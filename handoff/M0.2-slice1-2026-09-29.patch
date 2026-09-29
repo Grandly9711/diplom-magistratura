@@ -1,0 +1,426 @@
+--- a/internal/integration/kubernetes_resilience_test.go	2026-09-22 01:15:54.000000000 +0300
++++ b/internal/integration/kubernetes_resilience_test.go	2026-09-29 05:15:58.566872198 +0300
+@@ -551,15 +551,21 @@
+ 
+ func TestCollectKubernetesResilienceRepeatsPreflightBeforeEachFault(t *testing.T) {
+ 	cluster := healthyCluster()
+-	deploymentReads := 0
++	// The degradation is keyed to events rather than to a read count, so the
++	// number of target-resolution reads before the first fault does not move it
++	// into the restart observation.
++	restarted, restartObserved := false, false
+ 	cluster.onCommand = func(c *fakeCluster, line string) ([]byte, error, bool) {
+-		if strings.HasPrefix(line, "get deployment/") {
+-			deploymentReads++
+-			if deploymentReads == 3 {
+-				// The restart was confirmed, but the target degraded before the
+-				// next scenario began.
+-				c.ready = 1
+-			}
++		switch {
++		case strings.HasPrefix(line, "rollout restart"):
++			restarted = true
++		case restarted && strings.HasPrefix(line, "get endpoints"):
++			// A full post-restart observation ends with the endpoints read.
++			restartObserved = true
++		case restartObserved && strings.HasPrefix(line, "get deployment/"):
++			// The restart was confirmed, but the target degraded before the
++			// next scenario began.
++			c.ready = 1
+ 		}
+ 		return nil, nil, false
+ 	}
+--- a/internal/generator/generator.go	2026-09-29 03:15:56.000000000 +0300
++++ b/internal/generator/generator.go	2026-09-29 05:21:11.506016302 +0300
+@@ -208,7 +208,11 @@
+ 			lines = appendJenkinsStage(lines, getKubernetesBootstrapStageName(config), "", getKubernetesBootstrapCommands(config))
+ 		}
+ 
+-		lines = appendJenkinsStage(lines, "Deploy", "branch 'main'", getDeployCommands(info, config, JenkinsPlatform))
++		deployCommands := getDeployCommands(info, config, JenkinsPlatform)
++		if shouldEnsureKubernetesRuntime(strategy) {
++			deployCommands = []string{kubernetesDeployTargetScript(config, deployCommands)}
++		}
++		lines = appendJenkinsStage(lines, "Deploy", "branch 'main'", deployCommands)
+ 		if shouldRunKubeHunter(config, strategy) {
+ 			lines = appendJenkinsStageSteps(lines, "Runtime Security Scan", "branch 'main'", scannerSteps("kube-hunter", getKubeHunterCommands()[0]))
+ 		}
+@@ -607,10 +611,15 @@
+ 			`command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required on the Jenkins agent"; exit 1; }`,
+ 			`command -v docker >/dev/null 2>&1 || { echo "docker is required on the Jenkins agent"; exit 1; }`,
+ 			`minikube -p "${MINIKUBE_PROFILE:-minikube}" status >/dev/null 2>&1 || minikube start -p "${MINIKUBE_PROFILE:-minikube}" --keep-context --driver="${MINIKUBE_DRIVER:-docker}" --cpus="${MINIKUBE_CPUS:-2}" --memory="${MINIKUBE_MEMORY:-4096}" --disk-size="${MINIKUBE_DISK_SIZE:-10g}"`,
+-			`[ "$(kubectl config current-context)" = "${MINIKUBE_PROFILE:-minikube}" ] || { echo "Deploy requires an explicitly selected minikube context; refusing to use an unrelated current context"; exit 1; }`,
+ 			`kubectl --context="${MINIKUBE_PROFILE:-minikube}" cluster-info`,
+ 		}
+ 	default:
++		if context := strings.TrimSpace(config.Deployment.KubernetesContext); context != "" {
++			return []string{
++				`command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required on the Jenkins agent"; exit 1; }`,
++				commandWords("kubectl", "--context="+context, "cluster-info"),
++			}
++		}
+ 		return []string{
+ 			`command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required on the Jenkins agent"; exit 1; }`,
+ 			`kubectl config current-context`,
+@@ -619,6 +628,64 @@
+ 	}
+ }
+ 
++// kubernetesDeployTargetScript wraps the legacy Kubernetes deploy commands in
++// one shell step that selects a single kubeconfig context, verifies it and only
++// then runs the commands against a private kubeconfig containing nothing but
++// that context.
++//
++// Caller: buildJenkinsfile, for every strategy that reaches a cluster. The
++// generated step runs on the Jenkins agent with the agent's kubeconfig
++// credentials; it never writes the shared kubeconfig or its current context.
++// The target is the --kube-context value, or the minikube profile for the
++// minikube runtime. Without either, the step is a legacy demo: it pins the
++// agent's current context once and says so, which only prevents drift inside
++// the stage and does not authorize the target.
++//
++// Failure: an empty or unknown context, a context bound to a different
++// --kube-cluster name, a --kube-context that differs from the minikube profile
++// or an unreachable API server stops the step before the first deploy command.
++// The binding is by kubeconfig name, not by proven cluster identity, and does
++// not restrict namespace, workload or container; the commands keep the broad
++// legacy scope of the manifests they apply.
++func kubernetesDeployTargetScript(config domain.Config, commands []string) string {
++	context := strings.TrimSpace(config.Deployment.KubernetesContext)
++	cluster := strings.TrimSpace(config.Deployment.KubernetesCluster)
++	minikube := kubernetesRuntime(config) == domain.KubernetesRuntimeMinikube
++
++	lines := []string{"set -eu"}
++	switch {
++	case context != "":
++		lines = append(lines, "target_context="+shellArg(context))
++		if minikube {
++			lines = append(lines, `[ "$target_context" = "${MINIKUBE_PROFILE:-minikube}" ] || { echo "Deploy target context $target_context differs from minikube profile ${MINIKUBE_PROFILE:-minikube}; refusing to deploy" >&2; exit 1; }`)
++		}
++	case minikube:
++		lines = append(lines, `target_context="${MINIKUBE_PROFILE:-minikube}"`)
++	default:
++		lines = append(lines,
++			`target_context=$(kubectl config current-context)`,
++			`echo "Legacy demo deploy: no --kube-context was generated; using current context $target_context for this stage only"`,
++		)
++	}
++	lines = append(lines,
++		`[ -n "$target_context" ] || { echo "Deploy target context is empty; refusing to deploy" >&2; exit 1; }`,
++		`target_kubeconfig=$(umask 077 && mktemp "${TMPDIR:-/tmp}/pipeline-deploy-kubeconfig.XXXXXX")`,
++		`trap 'rm -f -- "$target_kubeconfig"' 0`,
++		`kubectl config view --raw --minify --flatten --context="$target_context" > "$target_kubeconfig"`,
++		`export KUBECONFIG="$target_kubeconfig"`,
++		`[ "$(kubectl config current-context)" = "$target_context" ] || { echo "Deploy kubeconfig is not bound to $target_context; refusing to deploy" >&2; exit 1; }`,
++	)
++	if cluster != "" {
++		lines = append(lines,
++			"target_cluster="+shellArg(cluster),
++			`[ "$(kubectl config view --minify -o 'jsonpath={.contexts[0].context.cluster}')" = "$target_cluster" ] || { echo "Deploy context $target_context is not bound to cluster $target_cluster; refusing to deploy" >&2; exit 1; }`,
++		)
++	}
++	lines = append(lines, `kubectl --request-timeout=10s cluster-info >/dev/null`)
++	lines = append(lines, commands...)
++	return strings.Join(lines, "\n")
++}
++
+ func kubernetesRuntime(config domain.Config) string {
+ 	return k8sruntime.Resolve(config.Deployment.KubernetesRuntime)
+ }
+@@ -682,7 +749,7 @@
+ 	build := commandWords("docker", "build", "-t", image, ".")
+ 	switch kubernetesRuntime(config) {
+ 	case domain.KubernetesRuntimeMinikube:
+-		return []string{`eval "$(minikube docker-env)" && ` + build}
++		return []string{`eval "$(minikube -p "${MINIKUBE_PROFILE:-minikube}" docker-env)" && ` + build}
+ 	default:
+ 		return []string{
+ 			build,
+--- a/internal/generator/generator_test.go	2026-09-29 03:15:58.000000000 +0300
++++ b/internal/generator/generator_test.go	2026-09-29 05:19:29.955799568 +0300
+@@ -522,8 +522,8 @@
+ 		`minikube -p "${MINIKUBE_PROFILE:-minikube}" status`,
+ 		`minikube start -p "${MINIKUBE_PROFILE:-minikube}"`,
+ 		`--keep-context`,
+-		`[ "$(kubectl config current-context)" = "${MINIKUBE_PROFILE:-minikube}" ]`,
+ 		`kubectl --context="${MINIKUBE_PROFILE:-minikube}" cluster-info`,
++		`target_context="${MINIKUBE_PROFILE:-minikube}"`,
+ 	} {
+ 		if !strings.Contains(result.Content, fragment) {
+ 			t.Fatalf("expected Jenkinsfile to include %q, content:\n%s", fragment, result.Content)
+@@ -532,7 +532,12 @@
+ 	if strings.Contains(result.Content, "update-context") {
+ 		t.Fatalf("Jenkinsfile must not switch the shared kubeconfig context, content:\n%s", result.Content)
+ 	}
+-	if !strings.Contains(result.Content, `eval "$(minikube docker-env)" && docker build`) {
++	// With --keep-context the shared current context stays as it was, so the
++	// minikube path must not require it to name the profile.
++	if strings.Contains(result.Content, `[ "$(kubectl config current-context)" = "${MINIKUBE_PROFILE:-minikube}" ]`) {
++		t.Fatalf("minikube bootstrap must not depend on the shared current context, content:\n%s", result.Content)
++	}
++	if !strings.Contains(result.Content, `eval "$(minikube -p "${MINIKUBE_PROFILE:-minikube}" docker-env)" && docker build`) {
+ 		t.Fatalf("expected Jenkinsfile to build image inside minikube docker daemon, content:\n%s", result.Content)
+ 	}
+ 	if !strings.Contains(result.Content, "kubectl apply -f k8s/") {
+--- a/internal/generator/command.go	2026-09-07 16:00:06.000000000 +0300
++++ b/internal/generator/command.go	2026-09-29 05:19:07.935702079 +0300
+@@ -93,6 +93,14 @@
+ 			return fmt.Errorf("%s must be valid UTF-8 without NUL", item.name)
+ 		}
+ 	}
++	for _, item := range []struct{ name, value string }{
++		{"Kubernetes context", config.Deployment.KubernetesContext},
++		{"Kubernetes cluster", config.Deployment.KubernetesCluster},
++	} {
++		if strings.ContainsAny(item.value, "\x00\r\n") || !utf8.ValidString(item.value) {
++			return fmt.Errorf("%s must be valid UTF-8 on one line without NUL", item.name)
++		}
++	}
+ 	if config.Deployment.Enabled && resolveDeploymentStrategy(info, config) == "helm" {
+ 		if !utf8.ValidString(getHelmDeployCommand(info.Path)) {
+ 			return fmt.Errorf("Helm chart path must be valid UTF-8")
+--- a/internal/generator/deploy_target_test.go	1970-01-01 03:00:00.000000000 +0300
++++ b/internal/generator/deploy_target_test.go	1970-01-01 03:00:00.000000000 +0300
+@@ -0,0 +1,242 @@
++package generator
++
++import (
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"pipeline-tool/internal/domain"
++)
++
++// fakeKubectl serves a kubeconfig made of "current-context:" and "cluster:"
++// lines. Contexts known to the shared kubeconfig are listed in FAKE_CONTEXTS as
++// name=cluster pairs. Every call is logged together with the kubeconfig it saw.
++const fakeKubectl = `#!/bin/sh
++cfg=${KUBECONFIG:-}
++current=$(sed -n 's/^current-context: //p' "$cfg" 2>/dev/null)
++printf 'kubectl %s | KUBECONFIG=%s current=%s\n' "$*" "$cfg" "$current" >> "$COMMAND_LOG"
++case "$*" in
++  "config view --raw --minify --flatten --context="*)
++    wanted=${6#--context=}
++    for pair in $FAKE_CONTEXTS; do
++      if [ "${pair%%=*}" = "$wanted" ]; then
++        printf 'current-context: %s\ncluster: %s\n' "${FAKE_MINIFY_CONTEXT:-$wanted}" "${pair#*=}"
++        exit 0
++      fi
++    done
++    echo "error: no context exists with the name: $wanted" >&2
++    exit 1;;
++  "config current-context")
++    [ -n "$current" ] || exit 1
++    echo "$current";;
++  "config view --minify -o jsonpath={.contexts[0].context.cluster}")
++    sed -n 's/^cluster: //p' "$cfg";;
++  "--request-timeout=10s cluster-info")
++    [ -z "${FAKE_API_DOWN:-}" ];;
++  apply*)
++    if [ -n "${FAKE_SWITCH_SHARED:-}" ]; then
++      printf 'current-context: %s\n' "$FAKE_SWITCH_SHARED" > "$SHARED_KUBECONFIG"
++    fi;;
++esac
++`
++
++type deployTargetRun struct {
++	exitErr error
++	output  string
++	log     string
++	shared  string
++	tmpDir  string
++}
++
++func runDeployTargetScript(t *testing.T, script string, env map[string]string) deployTargetRun {
++	t.Helper()
++	if _, err := exec.LookPath("sh"); err != nil {
++		t.Skip("sh is not available")
++	}
++	dir := t.TempDir()
++	binDir := filepath.Join(dir, "bin")
++	tmpDir := filepath.Join(dir, "tmp")
++	for _, path := range []string{binDir, tmpDir} {
++		if err := os.Mkdir(path, 0o755); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err := os.WriteFile(filepath.Join(binDir, "kubectl"), []byte(fakeKubectl), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	shared := filepath.Join(dir, "shared-kubeconfig")
++	if err := os.WriteFile(shared, []byte("current-context: prod\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	logPath := filepath.Join(dir, "commands.log")
++
++	cmd := exec.Command("sh", "-c", script)
++	cmd.Env = []string{
++		"PATH=" + binDir + ":" + os.Getenv("PATH"),
++		"TMPDIR=" + tmpDir,
++		"KUBECONFIG=" + shared,
++		"SHARED_KUBECONFIG=" + shared,
++		"COMMAND_LOG=" + logPath,
++		"FAKE_CONTEXTS=prod=cluster-prod demo=cluster-demo",
++	}
++	for key, value := range env {
++		cmd.Env = append(cmd.Env, key+"="+value)
++	}
++	output, err := cmd.CombinedOutput()
++	logBytes, _ := os.ReadFile(logPath)
++	sharedBytes, _ := os.ReadFile(shared)
++	t.Logf("script output:\n%s", output)
++	return deployTargetRun{exitErr: err, output: string(output), log: string(logBytes), shared: string(sharedBytes), tmpDir: tmpDir}
++}
++
++func (r deployTargetRun) applies() []string {
++	var applies []string
++	for _, line := range strings.Split(r.log, "\n") {
++		if strings.HasPrefix(line, "kubectl apply") {
++			applies = append(applies, line)
++		}
++	}
++	return applies
++}
++
++func deployTargetConfig(runtime, context, cluster string) domain.Config {
++	config := domain.Config{Platform: JenkinsPlatform}
++	config.Deployment.Enabled = true
++	config.Deployment.KubernetesRuntime = runtime
++	config.Deployment.KubernetesContext = context
++	config.Deployment.KubernetesCluster = cluster
++	return config
++}
++
++func TestDeployTargetScriptAppliesOnlyThroughThePinnedExplicitContext(t *testing.T) {
++	script := kubernetesDeployTargetScript(deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", "cluster-demo"), []string{"kubectl apply -f k8s/"})
++	run := runDeployTargetScript(t, script, nil)
++
++	if run.exitErr != nil {
++		t.Fatalf("expected the deploy to run, got %v; log:\n%s", run.exitErr, run.log)
++	}
++	applies := run.applies()
++	if len(applies) != 1 || !strings.Contains(applies[0], "current=demo") || !strings.Contains(applies[0], "KUBECONFIG="+run.tmpDir+"/pipeline-deploy-kubeconfig.") {
++		t.Fatalf("expected one apply through a private kubeconfig bound to demo, got %v", applies)
++	}
++	if run.shared != "current-context: prod\n" {
++		t.Fatalf("the shared kubeconfig must not change, got %q", run.shared)
++	}
++	if leftovers, _ := filepath.Glob(filepath.Join(run.tmpDir, "pipeline-deploy-kubeconfig.*")); len(leftovers) != 0 {
++		t.Fatalf("the private kubeconfig must be removed, found %v", leftovers)
++	}
++}
++
++func TestDeployTargetScriptRefusesBeforeEffect(t *testing.T) {
++	cases := []struct {
++		name   string
++		config domain.Config
++		env    map[string]string
++		reason string
++	}{
++		{"unknown context", deployTargetConfig(domain.KubernetesRuntimeK3s, "ghost", ""), nil, "no context exists with the name: ghost"},
++		{"minified kubeconfig bound elsewhere", deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", ""), map[string]string{"FAKE_MINIFY_CONTEXT": "prod"}, "Deploy kubeconfig is not bound to demo"},
++		{"context bound to another cluster", deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", "cluster-prod"), nil, "is not bound to cluster cluster-prod"},
++		{"unreachable API server", deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", ""), map[string]string{"FAKE_API_DOWN": "1"}, ""},
++		{"explicit context differs from minikube profile", deployTargetConfig(domain.KubernetesRuntimeMinikube, "prod", ""), map[string]string{"MINIKUBE_PROFILE": "demo"}, "differs from minikube profile demo"},
++		{"minikube profile without a context", deployTargetConfig(domain.KubernetesRuntimeMinikube, "", ""), map[string]string{"MINIKUBE_PROFILE": "ghost"}, "no context exists with the name: ghost"},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			script := kubernetesDeployTargetScript(tc.config, []string{"kubectl apply -f k8s/"})
++			run := runDeployTargetScript(t, script, tc.env)
++			if run.exitErr == nil {
++				t.Fatalf("expected a refusal; log:\n%s", run.log)
++			}
++			if applies := run.applies(); len(applies) != 0 {
++				t.Fatalf("expected no effect before the target is verified, got %v", applies)
++			}
++			if !strings.Contains(run.output, tc.reason) {
++				t.Fatalf("expected refusal reason %q, got output:\n%s", tc.reason, run.output)
++			}
++			if tc.reason == "" && !strings.Contains(run.log, "kubectl --request-timeout=10s cluster-info") {
++				t.Fatalf("expected the refusal at the API reachability check, log:\n%s", run.log)
++			}
++			if leftovers, _ := filepath.Glob(filepath.Join(run.tmpDir, "pipeline-deploy-kubeconfig.*")); len(leftovers) != 0 {
++				t.Fatalf("the private kubeconfig must be removed on refusal, found %v", leftovers)
++			}
++		})
++	}
++}
++
++func TestDeployTargetScriptKeepsMinikubeProfileWhenSharedContextDiffers(t *testing.T) {
++	script := kubernetesDeployTargetScript(deployTargetConfig(domain.KubernetesRuntimeMinikube, "", ""), []string{"kubectl apply -f k8s/"})
++	run := runDeployTargetScript(t, script, map[string]string{"MINIKUBE_PROFILE": "demo"})
++
++	if run.exitErr != nil {
++		t.Fatalf("a different shared current context must not block the profile deploy, got %v; log:\n%s", run.exitErr, run.log)
++	}
++	if applies := run.applies(); len(applies) != 1 || !strings.Contains(applies[0], "current=demo") {
++		t.Fatalf("expected the apply to target the minikube profile, got %v", applies)
++	}
++}
++
++func TestLegacyDeployTargetScriptPinsTheContextAgainstLaterDrift(t *testing.T) {
++	script := kubernetesDeployTargetScript(deployTargetConfig(domain.KubernetesRuntimeK3s, "", ""), []string{"kubectl apply -f k8s/", "kubectl apply -f k8s/extra/"})
++	// Another job switches the shared current context after the first apply.
++	run := runDeployTargetScript(t, script, map[string]string{"FAKE_SWITCH_SHARED": "demo"})
++
++	if run.exitErr != nil {
++		t.Fatalf("expected the legacy deploy to run, got %v; log:\n%s", run.exitErr, run.log)
++	}
++	applies := run.applies()
++	if len(applies) != 2 {
++		t.Fatalf("expected two applies, got %v", applies)
++	}
++	for _, apply := range applies {
++		if !strings.Contains(apply, "current=prod") {
++			t.Fatalf("expected every apply to stay on the context pinned at stage start, got %v", applies)
++		}
++	}
++	if !strings.Contains(script, "Legacy demo deploy") {
++		t.Fatalf("expected the legacy path to be labelled as demo, script:\n%s", script)
++	}
++}
++
++func TestGenerateJenkinsBindsKubernetesDeployToExplicitTarget(t *testing.T) {
++	projectDir := t.TempDir()
++	writeGeneratorFile(t, projectDir, "k8s/deployment.yaml", "apiVersion: apps/v1\nkind: Deployment\n")
++	info := domain.ProjectInfo{Path: projectDir, Language: "unknown", Deployment: []string{"kubernetes"}}
++	config := deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", "cluster-demo")
++
++	content := generateJenkins(info, config).Content
++
++	for _, fragment := range []string{
++		"kubectl --context=demo cluster-info",
++		"target_context=demo",
++		"target_cluster=cluster-demo",
++		`export KUBECONFIG="$target_kubeconfig"`,
++	} {
++		if !strings.Contains(content, fragment) {
++			t.Fatalf("expected Jenkinsfile to include %q, content:\n%s", fragment, content)
++		}
++	}
++	deploy := content[strings.Index(content, "stage('Deploy')"):]
++	bind := strings.Index(deploy, `export KUBECONFIG=`)
++	apply := strings.Index(deploy, "kubectl apply -f k8s/")
++	if bind < 0 || apply < 0 || bind > apply || strings.Count(deploy[:apply], "sh '") != 1 {
++		t.Fatalf("expected the apply to run in the same shell step after the target binding, content:\n%s", deploy)
++	}
++	if strings.Contains(content, "Legacy demo deploy") {
++		t.Fatalf("an explicit target must not be labelled legacy, content:\n%s", content)
++	}
++}
++
++func TestGeneratePipelineRejectsMultilineKubernetesTarget(t *testing.T) {
++	projectDir := t.TempDir()
++	writeGeneratorFile(t, projectDir, "k8s/deployment.yaml", "apiVersion: apps/v1\nkind: Deployment\n")
++	info := domain.ProjectInfo{Path: projectDir, Language: "unknown", Deployment: []string{"kubernetes"}}
++	config := deployTargetConfig(domain.KubernetesRuntimeK3s, "demo\nkubectl delete ns prod", "")
++	config.OutputDir = t.TempDir()
++
++	if _, err := GeneratePipeline(info, config); err == nil {
++		t.Fatal("expected a multi-line context to be rejected")
++	}
++}

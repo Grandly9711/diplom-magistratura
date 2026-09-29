@@ -1,0 +1,30 @@
+# Начало локальной разработки A′
+
+Снимок: 29.09.2026. Это **полная передаваемая рабочая копия** последнего сохранившегося `diplom.zip` с начатыми правками M0.2, проектными skills и сохранившимися материалами A′. Это не готовый диплом, не восстановленная история Git и не зелёный baseline. Рабочая SQL v1 от 13.09 безвозвратно утрачена; вложенный SQL-комплект проверялся только на снимке 12.09.
+
+## Куда смотреть
+
+1. `../AGENTS.md` — текущий код и расположение skills. `.agents/skills/implement-a-prime/` — разработка Codex и Astra; `.agents/skills/review-a-prime/` — независимое ревью; `.agents/skills/prepare-a-prime-routine/` — задания Copilot.
+2. `AGENT-SKILLS-ROLES-2026-09-29.md` заменяет **только** прежний список ролей с Claude на Codex–Astra–Copilot. Старый `AGENT-KICKOFF.md` сохранён как исторический анализ задач и входного архива, но его трёхагентный состав устарел.
+3. `ADR.md`, `ADR-2026-09-29-GITOPS-SCALE.md`, `ADR-2026-09-29-ATTESTATION-INTEROP.md`, затем `AGENT-CONTEXT.md`, `BRIEF-FOR-MAIN-AGENT.md`, `ARCHITECTURE-REPORT.md`. Эти документы задают **TARGET**, а не описывают уже реализованный код. `README.md`, `schema/operation-store-target.postgresql.sql`, `diagrams/09-effect-attempt-state.mmd` и два протокола рядом — исторические ссылки на модель 12/22.09 для разрешения ссылок из контекста, не новая принятая миграция.
+4. `witness-signature-check-2026-09-28/` — сохранённый строгий SQL-комплект, включая `run-all-strict.sh`, тесты и логи. Он **не слит** в новую базовую схему. Не запускать скрипт на рабочей БД: он рассчитан на явно выбранную одноразовую PostgreSQL.
+5. `IMPLEMENTATION-STATUS-2026-09-29.md` — точные результаты сделанного M0.2; `POTENTIAL-BUGS-AND-GATES.md` — гипотезы и проверки, а не доказательство ошибок; `M0.2-initial-code-2026-09-29.patch` — исторический diff относительно исходного ZIP.
+
+## Ближайший обязательный gate
+
+На машине с Go 1.22+ установить зависимости обычным способом и выполнить из корня:
+
+```sh
+go test -buildvcs=false -count=1 ./...
+go vet -buildvcs=false ./...
+gofmt -l .
+bash -n minikube.sh scripts/*.sh
+bash scripts/test-minikube-context-isolation.sh
+bash scripts/test-check-pipeline-context-isolation.sh
+```
+
+Сохранить exit codes и лог красного теста до/после исправления. В упаковочной среде Go отсутствовал, поэтому полного Go-прогона нет. Shell-тесты используют fake `kubectl`/`minikube`, не живой кластер. Правки M0.2 ещё не доказывают authorization точной цели до effect; широкие legacy пути должны оставаться **demo**. Только после подтверждённого зелёного прогона и ревью создать **новую** точку Git (`git init`, commit) в локальной копии. В архиве `.git` намеренно отсутствует.
+
+## Важно при переносе
+
+`.gitignore` сохраняет исходники, `go.mod`, примеры манифестов, миграции и project skills; он скрывает локальные бинарники, отчёты, IDE-состояние, kubeconfig и секреты. Архив не содержит локальную `.claude/settings.local.json` с разрешениями команд или `.idea/`. Перед первым коммитом проверить `git status --ignored` и убедиться, что в новом репозитории нет ключей, kubeconfig и персональных конфигураций.

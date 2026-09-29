@@ -1,0 +1,52 @@
+--- a/internal/cli/run.go	2026-09-22 01:12:50.000000000 +0300
++++ b/internal/cli/run.go	2026-09-29 05:33:49.820388465 +0300
+@@ -279,7 +279,7 @@
+ 		runKubernetes:       flagSet.Bool("run-kubernetes", false, ""),
+ 		keepOutput:          flagSet.Bool("keep-output", false, ""),
+ 		reportFile:          flagSet.String("output-report", "", ""),
+-		namespace:           flagSet.String("namespace", "default", ""),
++		namespace:           flagSet.String("namespace", "", ""),
+ 		workload:            flagSet.String("workload", "", ""),
+ 		container:           flagSet.String("container", "", ""),
+ 		selector:            flagSet.String("selector", "", ""),
+@@ -876,7 +876,7 @@
+ 	fmt.Println("  --kube-context <name>    Exact kubeconfig context for Kubernetes access")
+ 	fmt.Println("  --kube-cluster <name>    Optional explicit kubeconfig cluster override")
+ 	fmt.Println("  --image-injection <mode> Kubernetes image injection: none, workloads")
+-	fmt.Println("  --namespace <name>       Kubernetes namespace for live checks")
++	fmt.Println("  --namespace <name>       Kubernetes namespace; required for live checks (no implicit default)")
+ 	fmt.Println("  --workload <name>        Exact apps/v1 Deployment name for live checks")
+ 	fmt.Println("  --container <name>       Exact container within the target Deployment")
+ 	fmt.Println("  --selector <selector>    Read-only filter for subordinate diagnostics")
+--- a/internal/cli/run_test.go	2026-09-22 01:18:32.000000000 +0300
++++ b/internal/cli/run_test.go	2026-09-29 05:33:42.855032174 +0300
+@@ -610,3 +610,29 @@
+ 		t.Fatalf("write failed for %s: %v", relPath, err)
+ 	}
+ }
++
++// An omitted --namespace must not be mistaken for an explicit choice of the
++// default namespace: live checks mutate or observe the exact target, so the
++// operator has to name its namespace.
++func TestLiveKubernetesChecksRequireExplicitNamespaceFlag(t *testing.T) {
++	parse := func(args ...string) cliOptions {
++		t.Helper()
++		flagSet := newCLIFlagSet("test-pipeline")
++		flags := registerPipelineFlags(flagSet)
++		if err := flagSet.Parse(args); err != nil {
++			t.Fatalf("parse failed: %v", err)
++		}
++		return flags.options()
++	}
++	target := []string{"--run-kubernetes-checks", "--kube-context", "lab-admin", "--workload", "api", "--container", "application"}
++
++	if validateKubernetesTargetOptions(parse(target...), true) {
++		t.Fatal("expected live checks without --namespace to be rejected")
++	}
++	if !validateKubernetesTargetOptions(parse(append(target, "--namespace", "default")...), true) {
++		t.Fatal("expected an explicitly named default namespace to be accepted")
++	}
++	if !validateKubernetesTargetOptions(parse("--namespace", ""), false) {
++		t.Fatal("generation without live checks must not require a namespace")
++	}
++}

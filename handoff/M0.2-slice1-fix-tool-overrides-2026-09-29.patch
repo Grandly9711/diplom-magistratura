@@ -1,0 +1,129 @@
+--- a/internal/generator/generator.go	2026-09-29 05:32:30.503396096 +0300
++++ b/internal/generator/generator.go	2026-09-29 05:52:34.491430506 +0300
+@@ -531,9 +531,9 @@
+ 	var commands []string
+ 	switch strategy {
+ 	case "skaffold":
+-		commands = append(getKubernetesDockerBuildCommands(info, config), "skaffold run")
++		commands = append(getKubernetesDockerBuildCommands(info, config), "skaffold run"+deployTargetToolFlags)
+ 	case "helm":
+-		commands = append(getKubernetesDockerBuildCommands(info, config), getHelmDeployCommand(info.Path))
++		commands = append(getKubernetesDockerBuildCommands(info, config), getHelmDeployCommand(info.Path)+deployTargetToolFlags)
+ 	case "kustomize":
+ 		commands = append(getKubernetesDockerBuildCommands(info, config), getKustomizeDeployCommand(info.Path))
+ 	case "docker-compose":
+@@ -628,6 +628,23 @@
+ 	}
+ }
+ 
++// deployTargetToolFlags names the verified context and private kubeconfig to
++// Helm and Skaffold explicitly, so a context in skaffold.yaml or in the tool's
++// own settings cannot select another target. The variables exist only inside
++// kubernetesDeployTargetScript, which wraps every strategy that uses them.
++const deployTargetToolFlags = ` --kube-context "$target_context" --kubeconfig "$KUBECONFIG"`
++
++// deployTargetOverrideVariables are the environment variables Helm and
++// Skaffold document as overriding the kubeconfig, context, API server or
++// credentials. The Deploy step clears them before any effect; otherwise an
++// agent-wide HELM_KUBEAPISERVER or SKAFFOLD_KUBECONFIG would redirect the
++// effect after the target was verified.
++var deployTargetOverrideVariables = []string{
++	"HELM_KUBECONTEXT", "HELM_KUBEAPISERVER", "HELM_KUBETOKEN", "HELM_KUBEASUSER",
++	"HELM_KUBEASGROUPS", "HELM_KUBECAFILE", "HELM_KUBEINSECURE_SKIP_TLS_VERIFY",
++	"HELM_KUBETLS_SERVER_NAME", "SKAFFOLD_KUBECONFIG", "SKAFFOLD_KUBE_CONTEXT",
++}
++
+ // kubernetesDeployTargetScript wraps the legacy Kubernetes deploy commands in
+ // one shell step that selects a single kubeconfig context, verifies it and only
+ // then runs the commands against a private kubeconfig containing nothing but
+@@ -646,7 +663,9 @@
+ // or an unreachable API server stops the step before the first deploy command.
+ // The binding is by kubeconfig name, not by proven cluster identity, and does
+ // not restrict namespace, workload or container; the commands keep the broad
+-// legacy scope of the manifests they apply.
++// legacy scope of the manifests they apply. Helm and Skaffold receive the
++// context and kubeconfig explicitly and lose their documented target
++// overrides; their real behavior is tested only against stand-ins.
+ func kubernetesDeployTargetScript(config domain.Config, commands []string) string {
+ 	context := strings.TrimSpace(config.Deployment.KubernetesContext)
+ 	cluster := strings.TrimSpace(config.Deployment.KubernetesCluster)
+@@ -673,6 +692,7 @@
+ 		`trap 'rm -f -- "$target_kubeconfig"' 0`,
+ 		`kubectl config view --raw --minify --flatten --context="$target_context" > "$target_kubeconfig"`,
+ 		`export KUBECONFIG="$target_kubeconfig"`,
++		"unset "+strings.Join(deployTargetOverrideVariables, " "),
+ 		`[ "$(kubectl config current-context)" = "$target_context" ] || { echo "Deploy kubeconfig is not bound to $target_context; refusing to deploy" >&2; exit 1; }`,
+ 	)
+ 	if cluster != "" {
+--- a/internal/generator/deploy_target_test.go	2026-09-29 05:32:20.651445650 +0300
++++ b/internal/generator/deploy_target_test.go	2026-09-29 05:52:21.779790921 +0300
+@@ -42,6 +42,13 @@
+ esac
+ `
+ 
++// fakeTargetTool stands in for helm and skaffold. It logs its argv and the
++// tool-specific variables that Helm and Skaffold document as overriding the
++// kubeconfig, context or API server.
++const fakeTargetTool = `#!/bin/sh
++printf '%s %s | overrides=%s%s%s%s%s\n' "${0##*/}" "$*" "${HELM_KUBEAPISERVER:-}" "${HELM_KUBECONTEXT:-}" "${HELM_KUBETOKEN:-}" "${SKAFFOLD_KUBECONFIG:-}" "${SKAFFOLD_KUBE_CONTEXT:-}" >> "$COMMAND_LOG"
++`
++
+ type deployTargetRun struct {
+ 	exitErr error
+ 	output  string
+@@ -66,6 +73,11 @@
+ 	if err := os.WriteFile(filepath.Join(binDir, "kubectl"), []byte(fakeKubectl), 0o755); err != nil {
+ 		t.Fatal(err)
+ 	}
++	for _, tool := range []string{"helm", "skaffold"} {
++		if err := os.WriteFile(filepath.Join(binDir, tool), []byte(fakeTargetTool), 0o755); err != nil {
++			t.Fatal(err)
++		}
++	}
+ 	shared := filepath.Join(dir, "shared-kubeconfig")
+ 	if err := os.WriteFile(shared, []byte("current-context: prod\n"), 0o600); err != nil {
+ 		t.Fatal(err)
+@@ -240,3 +252,43 @@
+ 		t.Fatal("expected a multi-line context to be rejected")
+ 	}
+ }
++
++func TestDeployTargetScriptNeutralizesHelmAndSkaffoldTargetOverrides(t *testing.T) {
++	projectDir := t.TempDir()
++	writeGeneratorFile(t, projectDir, "Chart.yaml", "apiVersion: v2\nname: app\nversion: 0.1.0\n")
++	writeGeneratorFile(t, projectDir, "skaffold.yaml", "apiVersion: skaffold/v4beta6\nkind: Config\n")
++	overrides := map[string]string{
++		"HELM_KUBEAPISERVER":    "https://prod.example",
++		"HELM_KUBECONTEXT":      "prod",
++		"HELM_KUBETOKEN":        "prod-token",
++		"SKAFFOLD_KUBECONFIG":   "/tmp/prod-kubeconfig",
++		"SKAFFOLD_KUBE_CONTEXT": "prod",
++	}
++	for _, strategy := range []string{"helm", "skaffold"} {
++		t.Run(strategy, func(t *testing.T) {
++			config := deployTargetConfig(domain.KubernetesRuntimeK3s, "demo", "cluster-demo")
++			config.Deployment.Strategy = strategy
++			info := domain.ProjectInfo{Path: projectDir, Language: "unknown"}
++			run := runDeployTargetScript(t, kubernetesDeployTargetScript(config, getDeployCommands(info, config, JenkinsPlatform)), overrides)
++			if run.exitErr != nil {
++				t.Fatalf("expected the deploy to run, got %v; log:\n%s", run.exitErr, run.log)
++			}
++			var effect string
++			for _, line := range strings.Split(run.log, "\n") {
++				if strings.HasPrefix(line, strategy+" ") {
++					effect = line
++				}
++			}
++			if effect == "" {
++				t.Fatalf("expected a %s effect, log:\n%s", strategy, run.log)
++			}
++			if !strings.HasSuffix(effect, "| overrides=") {
++				t.Fatalf("tool-specific target overrides reached the effect: %q", effect)
++			}
++			wantFlags := "--kube-context demo --kubeconfig " + run.tmpDir + "/pipeline-deploy-kubeconfig."
++			if !strings.Contains(effect, wantFlags) {
++				t.Fatalf("expected the effect to name the verified context and snapshot explicitly, got %q", effect)
++			}
++		})
++	}
++}

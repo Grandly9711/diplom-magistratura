@@ -1,0 +1,492 @@
+--- a/internal/generator/generator.go
++++ b/internal/generator/generator.go
+@@ -606,8 +606,9 @@
+ 			`command -v minikube >/dev/null 2>&1 || { echo "minikube is required on the Jenkins agent"; exit 1; }`,
+ 			`command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required on the Jenkins agent"; exit 1; }`,
+ 			`command -v docker >/dev/null 2>&1 || { echo "docker is required on the Jenkins agent"; exit 1; }`,
+-			`minikube -p "${MINIKUBE_PROFILE:-minikube}" status >/dev/null 2>&1 || minikube start -p "${MINIKUBE_PROFILE:-minikube}" --driver="${MINIKUBE_DRIVER:-docker}" --cpus="${MINIKUBE_CPUS:-2}" --memory="${MINIKUBE_MEMORY:-4096}" --disk-size="${MINIKUBE_DISK_SIZE:-10g}"`,
+-			`minikube -p "${MINIKUBE_PROFILE:-minikube}" update-context`,
++			`minikube -p "${MINIKUBE_PROFILE:-minikube}" status >/dev/null 2>&1 || minikube start -p "${MINIKUBE_PROFILE:-minikube}" --keep-context --driver="${MINIKUBE_DRIVER:-docker}" --cpus="${MINIKUBE_CPUS:-2}" --memory="${MINIKUBE_MEMORY:-4096}" --disk-size="${MINIKUBE_DISK_SIZE:-10g}"`,
++			`[ "$(kubectl config current-context)" = "${MINIKUBE_PROFILE:-minikube}" ] || { echo "Deploy requires an explicitly selected minikube context; refusing to use an unrelated current context"; exit 1; }`,
++			`kubectl --context="${MINIKUBE_PROFILE:-minikube}" cluster-info`,
+ 		}
+ 	default:
+ 		return []string{
+--- a/internal/generator/generator_test.go
++++ b/internal/generator/generator_test.go
+@@ -521,11 +521,16 @@
+ 	for _, fragment := range []string{
+ 		`minikube -p "${MINIKUBE_PROFILE:-minikube}" status`,
+ 		`minikube start -p "${MINIKUBE_PROFILE:-minikube}"`,
+-		`minikube -p "${MINIKUBE_PROFILE:-minikube}" update-context`,
++		`--keep-context`,
++		`[ "$(kubectl config current-context)" = "${MINIKUBE_PROFILE:-minikube}" ]`,
++		`kubectl --context="${MINIKUBE_PROFILE:-minikube}" cluster-info`,
+ 	} {
+ 		if !strings.Contains(result.Content, fragment) {
+ 			t.Fatalf("expected Jenkinsfile to include %q, content:\n%s", fragment, result.Content)
+ 		}
++	}
++	if strings.Contains(result.Content, "update-context") {
++		t.Fatalf("Jenkinsfile must not switch the shared kubeconfig context, content:\n%s", result.Content)
+ 	}
+ 	if !strings.Contains(result.Content, `eval "$(minikube docker-env)" && docker build`) {
+ 		t.Fatalf("expected Jenkinsfile to build image inside minikube docker daemon, content:\n%s", result.Content)
+--- a/internal/integration/integration.go
++++ b/internal/integration/integration.go
+@@ -438,15 +438,12 @@
+ 	return []string{
+ 		"start",
+ 		"-p", config.Profile,
++		"--keep-context",
+ 		"--driver=" + config.Driver,
+ 		"--cpus=" + config.CPUs,
+ 		"--memory=" + config.Memory,
+ 		"--disk-size=" + config.DiskSize,
+ 	}
+-}
+-
+-func (config minikubeStartConfig) updateContextArgs() []string {
+-	return []string{"-p", config.Profile, "update-context"}
+ }
+ 
+ func addCheck(report *domain.IntegrationReport, name string, passed bool, message string) {
+--- a/internal/integration/integration_test.go
++++ b/internal/integration/integration_test.go
+@@ -130,11 +130,8 @@
+ 	if got, want := config.statusArgs(), []string{"-p", "minikube", "status"}; !reflect.DeepEqual(got, want) {
+ 		t.Fatalf("status args mismatch: got %v, want %v", got, want)
+ 	}
+-	if got, want := config.startArgs(), []string{"start", "-p", "minikube", "--driver=docker", "--cpus=2", "--memory=4096", "--disk-size=10g"}; !reflect.DeepEqual(got, want) {
++	if got, want := config.startArgs(), []string{"start", "-p", "minikube", "--keep-context", "--driver=docker", "--cpus=2", "--memory=4096", "--disk-size=10g"}; !reflect.DeepEqual(got, want) {
+ 		t.Fatalf("start args mismatch: got %v, want %v", got, want)
+-	}
+-	if got, want := config.updateContextArgs(), []string{"-p", "minikube", "update-context"}; !reflect.DeepEqual(got, want) {
+-		t.Fatalf("update-context args mismatch: got %v, want %v", got, want)
+ 	}
+ }
+ 
+@@ -150,11 +147,8 @@
+ 	if got, want := config.statusArgs(), []string{"-p", "demo", "status"}; !reflect.DeepEqual(got, want) {
+ 		t.Fatalf("status args mismatch: got %v, want %v", got, want)
+ 	}
+-	if got, want := config.startArgs(), []string{"start", "-p", "demo", "--driver=podman", "--cpus=4", "--memory=8192", "--disk-size=20g"}; !reflect.DeepEqual(got, want) {
++	if got, want := config.startArgs(), []string{"start", "-p", "demo", "--keep-context", "--driver=podman", "--cpus=4", "--memory=8192", "--disk-size=20g"}; !reflect.DeepEqual(got, want) {
+ 		t.Fatalf("start args mismatch: got %v, want %v", got, want)
+-	}
+-	if got, want := config.updateContextArgs(), []string{"-p", "demo", "update-context"}; !reflect.DeepEqual(got, want) {
+-		t.Fatalf("update-context args mismatch: got %v, want %v", got, want)
+ 	}
+ }
+ 
+--- a/minikube.sh
++++ b/minikube.sh
+@@ -21,6 +21,10 @@
+   fi
+ done
+ 
++kube() {
++  command kubectl --context "$MINIKUBE_PROFILE" "$@"
++}
++
+ required_files=(
+   "$K8S_DIR/namespace.yaml"
+   "$K8S_DIR/pv-pvc.yaml"
+@@ -40,6 +44,7 @@
+   echo "Starting minikube profile '$MINIKUBE_PROFILE'..."
+   minikube start \
+     -p "$MINIKUBE_PROFILE" \
++    --keep-context \
+     --cpus="$MINIKUBE_CPUS" \
+     --memory="$MINIKUBE_MEMORY" \
+     --disk-size="$MINIKUBE_DISK_SIZE" \
+@@ -49,40 +54,38 @@
+   fi
+ fi
+ 
+-minikube -p "$MINIKUBE_PROFILE" update-context
+-
+ echo "Preparing Jenkins PV directory in minikube..."
+ minikube -p "$MINIKUBE_PROFILE" ssh 'sudo mkdir -p /data/jenkins-home && sudo chown -R 1000:1000 /data/jenkins-home'
+ 
+ echo "Applying Kubernetes manifests from: $K8S_DIR"
+-kubectl apply -f "$K8S_DIR/namespace.yaml"
+-kubectl apply -f "$K8S_DIR/pv-pvc.yaml"
+-kubectl apply -f "$K8S_DIR/rbac.yaml"
+-kubectl apply -f "$K8S_DIR/deployment.yaml"
+-kubectl apply -f "$K8S_DIR/service.yaml"
++kube apply -f "$K8S_DIR/namespace.yaml"
++kube apply -f "$K8S_DIR/pv-pvc.yaml"
++kube apply -f "$K8S_DIR/rbac.yaml"
++kube apply -f "$K8S_DIR/deployment.yaml"
++kube apply -f "$K8S_DIR/service.yaml"
+ 
+ echo "Waiting for jenkins deployment rollout..."
+-if ! kubectl -n "$NAMESPACE" rollout status deployment/jenkins --timeout=300s; then
++if ! kube -n "$NAMESPACE" rollout status deployment/jenkins --timeout=300s; then
+   echo
+   echo "Jenkins rollout failed. Diagnostics:"
+-  kubectl -n "$NAMESPACE" get pods -o wide || true
+-  kubectl -n "$NAMESPACE" describe deployment jenkins || true
++  kube -n "$NAMESPACE" get pods -o wide || true
++  kube -n "$NAMESPACE" describe deployment jenkins || true
+ 
+-  pod_name="$(kubectl -n "$NAMESPACE" get pods -l app=jenkins -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
++  pod_name="$(kube -n "$NAMESPACE" get pods -l app=jenkins -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
+   if [[ -n "$pod_name" ]]; then
+-    kubectl -n "$NAMESPACE" describe pod "$pod_name" || true
+-    kubectl -n "$NAMESPACE" logs "$pod_name" --tail=200 || true
++    kube -n "$NAMESPACE" describe pod "$pod_name" || true
++    kube -n "$NAMESPACE" logs "$pod_name" --tail=200 || true
+   fi
+   exit 1
+ fi
+ 
+ echo "Jenkins is ready."
+ echo "Service:"
+-kubectl -n "$NAMESPACE" get svc jenkins
++kube -n "$NAMESPACE" get svc jenkins
+ 
+ jenkins_url="$(minikube -p "$MINIKUBE_PROFILE" service -n "$NAMESPACE" jenkins --url 2>/dev/null | head -n1 || true)"
+ if [[ -n "$jenkins_url" ]]; then
+   echo "Open Jenkins: $jenkins_url"
+ else
+-  echo "Run manually: minikube service -n $NAMESPACE jenkins --url"
++  echo "Run manually: minikube -p $MINIKUBE_PROFILE service -n $NAMESPACE jenkins --url"
+ fi
+--- a/scripts/check-pipeline-on-project.sh
++++ b/scripts/check-pipeline-on-project.sh
+@@ -10,6 +10,7 @@
+ KEEP_OUTPUT=false
+ SKIP_SMOKE=false
+ OUTPUT_DIR=""
++SCOPED_KUBECONFIG=""
+ TMP_OUTPUT=false
+ MINIKUBE_CHECK=false
+ START_MINIKUBE=false
+@@ -133,6 +134,22 @@
+   fi
+ }
+ 
++# All direct kubectl calls select the requested profile, regardless of the
++# user's current context. Child health scripts inherit a private kubeconfig.
++kube() {
++  command kubectl --context "$MINIKUBE_PROFILE" "$@"
++}
++
++scope_kubeconfig_for_children() {
++  SCOPED_KUBECONFIG="$(mktemp "${TMPDIR:-/tmp}/pipeline-kubeconfig.XXXXXX")"
++  if ! kubectl config view --raw --flatten > "$SCOPED_KUBECONFIG"; then
++    echo "Error: cannot snapshot kubeconfig for isolated minikube checks." >&2
++    return 1
++  fi
++  export KUBECONFIG="$SCOPED_KUBECONFIG"
++  kubectl config use-context "$MINIKUBE_PROFILE" >/dev/null
++}
++
+ print_command() {
+   printf '>>'
+   printf ' %q' "$@"
+@@ -294,11 +311,11 @@
+   echo "Starting minikube profile '$MINIKUBE_PROFILE'..."
+   minikube start \
+     -p "$MINIKUBE_PROFILE" \
++    --keep-context \
+     --cpus="$MINIKUBE_CPUS" \
+     --memory="$MINIKUBE_MEMORY" \
+     --disk-size="$MINIKUBE_DISK_SIZE" \
+     --driver="$MINIKUBE_DRIVER"
+-  minikube -p "$MINIKUBE_PROFILE" update-context
+ }
+ 
+ resolve_k8s_manifest_dir() {
+@@ -324,29 +341,29 @@
+ 
+   # Apply namespace first when present.
+   if [[ -f "$K8S_MANIFEST_DIR/namespace.yaml" ]]; then
+-    kubectl apply -f "$K8S_MANIFEST_DIR/namespace.yaml"
++    kube apply -f "$K8S_MANIFEST_DIR/namespace.yaml"
+   fi
+   if [[ -f "$K8S_MANIFEST_DIR/namespace.yml" ]]; then
+-    kubectl apply -f "$K8S_MANIFEST_DIR/namespace.yml"
++    kube apply -f "$K8S_MANIFEST_DIR/namespace.yml"
+   fi
+ 
+   local manifests=()
+-  mapfile -t manifests < <(
++  mapfile -t manifests <<< "$(
+     find "$K8S_MANIFEST_DIR" -maxdepth 1 -type f \
+       \( -name '*.yaml' -o -name '*.yml' \) \
+       ! -name '*example*' \
+       ! -name 'namespace.yaml' \
+       ! -name 'namespace.yml' | sort
+-  )
+-
+-  if [[ "${#manifests[@]}" -eq 0 ]]; then
++  )"
++
++  if [[ -z "${manifests[0]:-}" ]]; then
+     echo "No manifests found to apply in $K8S_MANIFEST_DIR (excluding *example*)." >&2
+     return 1
+   fi
+ 
+   local manifest
+   for manifest in "${manifests[@]}"; do
+-    kubectl apply -f "$manifest"
++    kube apply -f "$manifest"
+   done
+ }
+ 
+@@ -377,12 +394,12 @@
+   fi
+ 
+   local manifests=()
+-  mapfile -t manifests < <(
++  mapfile -t manifests <<< "$(
+     find "$K8S_MANIFEST_DIR" -maxdepth 1 -type f \
+       \( -name '*.yaml' -o -name '*.yml' \) \
+       ! -name '*example*' | sort
+-  )
+-  if [[ "${#manifests[@]}" -eq 0 ]]; then
++  )"
++  if [[ -z "${manifests[0]:-}" ]]; then
+     return 0
+   fi
+ 
+@@ -391,14 +408,14 @@
+   for manifest in "${manifests[@]}"; do
+     while IFS= read -r hp; do
+       [[ -n "$hp" ]] && host_paths+=("$hp")
+-    done < <(extract_hostpaths_from_manifest "$manifest")
++    done <<< "$(extract_hostpaths_from_manifest "$manifest")"
+   done
+ 
+   if [[ "${#host_paths[@]}" -eq 0 ]]; then
+     return 0
+   fi
+ 
+-  mapfile -t host_paths < <(printf '%s\n' "${host_paths[@]}" | sort -u)
++  mapfile -t host_paths <<< "$(printf '%s\n' "${host_paths[@]}" | sort -u)"
+ 
+   local path
+   for path in "${host_paths[@]}"; do
+@@ -412,8 +429,8 @@
+   require_cmd kubectl
+ 
+   local deployments
+-  mapfile -t deployments < <(kubectl get deploy -n "$MINIKUBE_NAMESPACE" -o name 2>/dev/null || true)
+-  if [[ "${#deployments[@]}" -eq 0 ]]; then
++  mapfile -t deployments <<< "$(kube get deploy -n "$MINIKUBE_NAMESPACE" -o name 2>/dev/null || true)"
++  if [[ -z "${deployments[0]:-}" ]]; then
+     echo "Warning: no deployments found in namespace '$MINIKUBE_NAMESPACE' after apply."
+     return 0
+   fi
+@@ -421,7 +438,7 @@
+   local dep
+   for dep in "${deployments[@]}"; do
+     echo "Waiting rollout: $dep"
+-    kubectl rollout status -n "$MINIKUBE_NAMESPACE" "$dep" --timeout="$ROLLOUT_TIMEOUT"
++    kube rollout status -n "$MINIKUBE_NAMESPACE" "$dep" --timeout="$ROLLOUT_TIMEOUT"
+   done
+ }
+ 
+@@ -455,22 +472,21 @@
+ 
+ ensure_kube_api_available() {
+   require_cmd kubectl
+-
+-  if kubectl cluster-info >/dev/null 2>&1; then
+-    return 0
+-  fi
+-
+-  if [[ "$START_MINIKUBE" == "true" ]]; then
++  require_cmd minikube
++
++  if ! minikube -p "$MINIKUBE_PROFILE" status >/dev/null 2>&1 && [[ "$START_MINIKUBE" == "true" ]]; then
+     start_minikube_if_needed
+-    if kubectl cluster-info >/dev/null 2>&1; then
+-      return 0
+-    fi
+-  fi
+-
+-  echo "Error: Kubernetes API is unavailable for kubectl." >&2
++  fi
++  if minikube -p "$MINIKUBE_PROFILE" status >/dev/null 2>&1 &&
++    kube cluster-info >/dev/null 2>&1; then
++    scope_kubeconfig_for_children
++    return 0
++  fi
++
++  echo "Error: minikube profile '$MINIKUBE_PROFILE' is unavailable for kubectl." >&2
+   echo "Fix options:" >&2
+   echo "  1) run this script with --start-minikube" >&2
+-  echo "  2) or start cluster manually and set kubectl context (e.g. minikube update-context)" >&2
++  echo "  2) or start the selected profile manually; the shared current context will not be changed" >&2
+   return 1
+ }
+ 
+@@ -927,15 +943,19 @@
+ 
+ if [[ "$TMP_OUTPUT" == "true" ]]; then
+   OUTPUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pipeline-check.XXXXXX")"
+-  cleanup() {
+-    if [[ "$KEEP_OUTPUT" != "true" ]]; then
+-      rm -rf "$OUTPUT_DIR"
+-    fi
+-  }
+-  trap cleanup EXIT
+ else
+   OUTPUT_DIR="$PROJECT_PATH"
+ fi
++
++cleanup() {
++  if [[ -n "$SCOPED_KUBECONFIG" ]]; then
++    rm -f -- "$SCOPED_KUBECONFIG"
++  fi
++  if [[ "$TMP_OUTPUT" == "true" && "$KEEP_OUTPUT" != "true" ]]; then
++    rm -rf -- "$OUTPUT_DIR"
++  fi
++}
++trap cleanup EXIT
+ 
+ echo "Project: $PROJECT_PATH"
+ echo "Output:  $OUTPUT_DIR"
+@@ -972,6 +992,7 @@
+ if [[ "$MINIKUBE_CHECK" == "true" ]]; then
+   echo "Running minikube deployment and service validation..."
+   ensure_kube_api_available
++  resolve_k8s_manifest_dir
+   prepare_minikube_hostpaths
+   apply_manifests_to_minikube
+   wait_rollout_in_namespace
+--- a/scripts/test-check-pipeline-context-isolation.sh
++++ b/scripts/test-check-pipeline-context-isolation.sh
+@@ -0,0 +1,85 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++TEST_DIR="$(mktemp -d "$ROOT_DIR/.test-context.XXXXXX")"
++trap 'rm -rf -- "$TEST_DIR"' EXIT
++mkdir -p "$TEST_DIR/bin" "$TEST_DIR/repo/scripts" "$TEST_DIR/project/k8s"
++cp "$ROOT_DIR/scripts/check-pipeline-on-project.sh" "$TEST_DIR/repo/scripts/"
++printf 'kind: Namespace\n' > "$TEST_DIR/project/k8s/namespace.yaml"
++printf 'kind: Deployment\n' > "$TEST_DIR/project/k8s/deployment.yaml"
++
++cat > "$TEST_DIR/bin/minikube" <<'EOF'
++#!/usr/bin/env bash
++printf 'minikube %s\n' "$*" >> "$COMMAND_LOG"
++if [[ "$*" == *' status' ]]; then
++  [[ -e "$CLUSTER_STARTED" ]]
++elif [[ "$1" == start ]]; then
++  touch "$CLUSTER_STARTED"
++fi
++EOF
++cat > "$TEST_DIR/bin/kubectl" <<'EOF'
++#!/usr/bin/env bash
++printf 'kubectl %s KUBECONFIG=%s\n' "$*" "${KUBECONFIG:-}" >> "$COMMAND_LOG"
++if [[ "$1" == config && "$2" == view ]]; then
++  echo 'apiVersion: v1'
++  exit 0
++fi
++if [[ "$1" == config && "$2" == use-context && "$3" == demo ]]; then
++  [[ -n "${KUBECONFIG:-}" && -f "$KUBECONFIG" ]] || exit 96
++  printf 'selected=demo\n' >> "$KUBECONFIG"
++  exit 0
++fi
++if [[ "$1" == --context && "$2" == demo ]]; then
++  exit 0
++fi
++[[ -n "${KUBECONFIG:-}" && -f "$KUBECONFIG" ]] || exit 97
++grep -q '^selected=demo$' "$KUBECONFIG" || exit 98
++EOF
++cat > "$TEST_DIR/repo/pipeline-tool" <<'EOF'
++#!/usr/bin/env bash
++if [[ "$1" == generate ]]; then
++  while [[ "$#" -gt 0 ]]; do
++    if [[ "$1" == --output ]]; then
++      mkdir -p "$2"
++      printf 'pipeline {\n}\n' > "$2/Jenkinsfile"
++      exit 0
++    fi
++    shift
++  done
++  exit 99
++fi
++EOF
++cat > "$TEST_DIR/repo/scripts/realtime-service-watch.sh" <<'EOF'
++#!/usr/bin/env bash
++kubectl get svc -n demo
++EOF
++cat > "$TEST_DIR/repo/scripts/minikube-service-integration.sh" <<'EOF'
++#!/usr/bin/env bash
++kubectl get svc -n demo
++EOF
++chmod +x "$TEST_DIR/bin/"* "$TEST_DIR/repo/pipeline-tool" "$TEST_DIR/repo/scripts/"*
++
++COMMAND_LOG="$TEST_DIR/commands.log" CLUSTER_STARTED="$TEST_DIR/started" \
++  PATH="$TEST_DIR/bin:$PATH" TMPDIR="$TEST_DIR" MINIKUBE_PROFILE=demo \
++  bash "$TEST_DIR/repo/scripts/check-pipeline-on-project.sh" \
++    --project "$TEST_DIR/project" --skip-smoke --tmp-output \
++    --minikube-check --start-minikube > "$TEST_DIR/output.log"
++
++grep -q '^minikube start -p demo --keep-context ' "$TEST_DIR/commands.log"
++grep -q '^kubectl --context demo apply -f ' "$TEST_DIR/commands.log"
++grep -q '^kubectl config use-context demo KUBECONFIG=' "$TEST_DIR/commands.log"
++[[ "$(grep -c '^kubectl get svc -n demo ' "$TEST_DIR/commands.log")" -eq 2 ]]
++if grep -q 'update-context' "$TEST_DIR/commands.log"; then
++  echo 'shared context was switched' >&2
++  exit 1
++fi
++if grep '^kubectl get svc -n demo ' "$TEST_DIR/commands.log" | grep -v "KUBECONFIG=$TEST_DIR/pipeline-kubeconfig" >/dev/null; then
++  echo 'a child command did not inherit the private kubeconfig' >&2
++  exit 1
++fi
++if compgen -G "$TEST_DIR/pipeline-kubeconfig.*" >/dev/null; then
++  echo 'private kubeconfig was not removed' >&2
++  exit 1
++fi
++echo 'pipeline helper context isolation: passed (fake commands only)'
+--- a/scripts/test-minikube-context-isolation.sh
++++ b/scripts/test-minikube-context-isolation.sh
+@@ -0,0 +1,40 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++TEST_DIR="$(mktemp -d "$ROOT_DIR/.test-context.XXXXXX")"
++trap 'rm -rf -- "$TEST_DIR"' EXIT
++mkdir -p "$TEST_DIR/bin"
++
++cat > "$TEST_DIR/bin/minikube" <<'EOF'
++#!/usr/bin/env bash
++printf 'minikube %s\n' "$*" >> "$COMMAND_LOG"
++if [[ "$*" == *' service '* ]]; then
++  printf 'http://127.0.0.1:30000\n'
++fi
++EOF
++
++cat > "$TEST_DIR/bin/kubectl" <<'EOF'
++#!/usr/bin/env bash
++printf 'kubectl %s\n' "$*" >> "$COMMAND_LOG"
++if [[ "$1" != --context || "$2" != demo ]]; then
++  printf 'kubectl call was not bound to demo: %s\n' "$*" >&2
++  exit 99
++fi
++EOF
++chmod +x "$TEST_DIR/bin/minikube" "$TEST_DIR/bin/kubectl"
++
++COMMAND_LOG="$TEST_DIR/commands.log" PATH="$TEST_DIR/bin:$PATH" \
++  MINIKUBE_PROFILE=demo START_MINIKUBE=true \
++  bash "$ROOT_DIR/minikube.sh" > "$TEST_DIR/output.log"
++
++grep -q '^minikube start -p demo --keep-context ' "$TEST_DIR/commands.log"
++if grep -q 'update-context' "$TEST_DIR/commands.log"; then
++  echo 'minikube attempted to switch the shared context' >&2
++  exit 1
++fi
++if grep '^kubectl ' "$TEST_DIR/commands.log" | grep -v '^kubectl --context demo ' >/dev/null; then
++  echo 'kubectl was called without the selected context' >&2
++  exit 1
++fi
++echo 'minikube context isolation: passed (fake commands only)'

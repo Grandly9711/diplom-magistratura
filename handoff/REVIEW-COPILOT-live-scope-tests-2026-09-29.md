@@ -1,0 +1,8 @@
+# Ревью ведущего: Copilot C2 — `internal/integration/kubernetes_live_scope_test.go` (29.09.2026, Claude)
+
+**Вердикт: принят.**
+
+- Allowance соблюдён: изменён/создан только разрешённый новый файл (проверено по mtime дерева; прочие изменения за период — handoff-файлы Claude).
+- Тесты вызывают реальный `addKubernetesChecks` с подставным `kubectl` в `PATH` (runtime `external`). Проверяют: первый вызов — snapshot выбранного context без `--kubeconfig`; все последующие — один и тот же `--kubeconfig` + `--context lab-admin`; нет `--cluster`; каждый ожидаемый namespaced GET (`deployment/api`, `deploy`, `pods`, `svc`, `endpoints`, `events`) присутствует и несёт `-n demo`; snapshot удалён; при cluster `prod` — failed «Kubernetes cluster binding», запрос jsonpath к pinned context выполнен, ни одного `cluster-info`/`get` после него. Два пробела, найденных spot check Copilot (вакуумная проверка namespace, недоказанный binding query), закрыты до сдачи.
+- Независимо повторено ведущим: `go test -race -count=3` на новых тестах — ok; `go vet ./...` — 0; `gofmt` — пусто. Мутанты реализации (копия дерева): без сверки cluster в `addKubernetesChecks`, без pin, без cleanup, без `--kubeconfig`, с `--cluster`, сборщики без scoped-аргументов — **все 6 убиты**. Первый из них закрывает ранее непокрытый путь среза 3.
+- Замечание без блокировки: вспомогательные функции `hasFlagValue`, `containsArgument`, `equalStrings`, `findIntegrationCheck` объявлены на уровне пакета `integration` с общими именами — при появлении одноимённых хелперов в других тестах будет конфликт компиляции; при следующей правке файла можно дать им префикс `liveScope`.
