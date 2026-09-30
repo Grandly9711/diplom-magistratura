@@ -18,12 +18,15 @@
 go test -buildvcs=false -count=1 ./...
 go vet -buildvcs=false ./...
 gofmt -l .
-bash -n minikube.sh scripts/*.sh
+for script in minikube.sh scripts/*.sh
+do
+  bash -n "$script" || exit "$?"
+done
 bash scripts/test-minikube-context-isolation.sh
 bash scripts/test-check-pipeline-context-isolation.sh
 ```
 
-Сохранить exit codes и лог красного теста до/после исправления. В упаковочной среде Go отсутствовал; 30.09.2026 на локальной копии полный прогон выше (go 1.26.8) завершился с кодом 0. Shell-тесты используют fake `kubectl`/`minikube`, не живой кластер. Правки M0.2 ещё не доказывают authorization точной цели до effect; широкие legacy пути должны оставаться **demo**. Новая точка Git создана: `65469e4 first commit` (29.09.2026); история до архива не восстановлена. В архиве `.git` намеренно отсутствовал.
+Сохранить exit codes и лог красного теста до/после исправления. В упаковочной среде Go отсутствовал; 30.09.2026 на локальной копии Go-проверки (go 1.26.8) и shell-тесты завершились с кодом 0. Тогда команда `bash -n minikube.sh scripts/*.sh` проверяла только `minikube.sh`: остальные пути передавались ему как аргументы. 01.10.2026 синтаксис каждого файла проверен отдельно циклом выше; все проверки завершились с кодом 0. Shell-тесты используют fake `kubectl`/`minikube`, не живой кластер. Правки M0.2 ещё не доказывают authorization точной цели до effect; широкие legacy пути должны оставаться **demo**. Новая точка Git создана: `65469e4 first commit` (29.09.2026); история до архива не восстановлена. В архиве `.git` намеренно отсутствовал.
 
 ## Важно при переносе
 
