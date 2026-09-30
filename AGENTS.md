@@ -2,7 +2,7 @@
 
 ## Current handoff and agent roles (29 September 2026)
 
-This tree is the surviving **legacy Jenkins CLI** with an incomplete M0.2 context-isolation change. It is not the trusted A′ implementation. Read `handoff/START-HERE.md` before adding A′ behavior; distinguish implemented, tested, and target properties. The former PostgreSQL v1 and Git history are lost. Do not call the current tree a green baseline until the full Go checks run successfully.
+This tree is the surviving **legacy Jenkins CLI** with an incomplete M0.2 context-isolation change. It is not the trusted A′ implementation. Read `handoff/START-HERE.md` before adding A′ behavior; distinguish implemented, tested, and target properties. The former PostgreSQL v1 and the pre-archive Git history are lost; a new Git root exists (`65469e4 first commit`, 29 September 2026). On 30 September 2026 this tree passed `go build ./...`, `go vet ./...`, `go test ./...`, `gofmt -l .` and the fake-`kubectl` shell tests: it is a green **legacy** baseline, not evidence of A′ properties.
 
 Shared project skills live in `.agents/skills/`: `implement-a-prime` for Codex and Astra, `review-a-prime` for their independent read-only reviews, and `prepare-a-prime-routine` for Copilot assignments. Codex and Astra own separate slices and propose fixes to each other without editing the reviewed slice. Copilot handles only bounded routine work, and a lead reviews its full diff. Each new public entity and important entry point should describe its purpose, lifecycle/caller, authority and failure behavior as specified in `.agents/skills/implement-a-prime/references/entity-comments.md`.
 
