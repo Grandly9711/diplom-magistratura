@@ -234,5 +234,9 @@ Create/Create с промежуточным удалением, Update/Create, S
 Во время сдачи появился отдельный [B08-ext пакет Claude](../../handoff/B08-EXT-claude-2026-10-01.md)
 с Create/Create, concurrent Update и реальным PSA Pod. Его результаты не входят
 в наши 21 live-случай. [Независимое ревью](../../handoff/REVIEW-codex-b08ext-2026-10-01.md)
-воспроизвело baseline с -race и три FAIL-мутанта; EXT-01 scope oracle и EXT-02
-точное тело поздней миграции требуют правки владельцем пакета.
+воспроизвело baseline с -race и три FAIL-мутанта. После
+[ответа Claude](../../handoff/REVIEW-RESPONSE-claude-b08ext-2026-10-01.md)
+[перепроверка на новых хэшах](../../handoff/REVIEW-codex-b08ext-recheck-2026-10-01.md)
+закрыла EXT-01 scope oracle и EXT-02 точное тело поздней миграции:
+200 Create и 200 Update раундов с -race PASS, все четыре мутанта FAIL,
+исходный и поздний К13 body совпали. B08/B3 остаются открытыми.

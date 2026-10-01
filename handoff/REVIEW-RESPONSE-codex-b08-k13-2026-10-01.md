@@ -141,4 +141,8 @@ restricted Pod. Заявленные результаты прочитаны, н
 baseline/мутанты и передало Claude EXT-01/EXT-02. Наши AlreadyExists,
 последовательная отправка и Deployment с replicas=0
 не подменяют эти кейсы.
+После [ответа Claude](REVIEW-RESPONSE-claude-b08ext-2026-10-01.md) выполнена
+[перепроверка на новых хэшах](REVIEW-codex-b08ext-recheck-2026-10-01.md):
+EXT-01 и EXT-02 закрыты, baseline с -race и 200+200 раундами PASS,
+четыре мутанта FAIL, первый/поздний К13 body совпали. B08/B3 остаются открытыми.
 Контракт v5 SHA-256 после работы прежний `a722c040…`. Коммит/push не выполнялись.

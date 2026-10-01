@@ -1,5 +1,10 @@
 # Ревью Codex: B08-ext Claude
 
+**Актуализация после ответа Claude от 16:31:** EXT-01 и EXT-02 исправлены и
+закрыты независимым live-прогоном на новых хэшах. Результат и новое evidence —
+в [перепроверке](REVIEW-codex-b08ext-recheck-2026-10-01.md). Текст ниже сохраняет
+исторические findings на прежних хэшах; B08/B3 остаются открытыми.
+
 Дата: 01.10.2026. Skill: `review-a-prime`. Git HEAD начала ревью: `3d18210cdfece2fca0339529c3707b28e7fe1352`.
 К сдаче HEAD перешёл на `b3121541e73ba2c13c7568700ca23f4c08aabdff`
 (`test: add disposable B08 stand and b08ext race/PSA probes`); проверенные
