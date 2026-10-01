@@ -1,6 +1,6 @@
 # Черновик контракта `SecureWorkload` v1alpha1, владения полями и scope/epoch
 
-Дата: 29.09.2026; редакция 2 — 01.10.2026; редакция 3 — 01.10.2026 (с точечными правками по `REVIEW-codex-contract-v3-2026-10-01.md`). Автор: Claude. Статус: **ЧЕРНОВИК; TARGET, не реализовано, не проверено.** Редакция 2 отвечает на ревью Codex `REVIEW-codex-contract-and-matrix-2026-10-01.md` (SW01–SW04), редакция 3 — на `REVIEW-codex-contract-v2-2026-10-01.md` (V2-01–V2-04, Q9); ответ по пунктам — `REVIEW-RESPONSE-claude-contract-2026-10-01.md`. Основание: `ADR-2026-09-29-GITOPS-SCALE.md` (далее ADR-G), `ADR-2026-09-29-ATTESTATION-INTEROP.md` (ADR-A), `ADR.md` (28.09), `AGENT-CONTEXT.md`, инварианты `README.md` I01–I24, I28–I31, ворота P01–P09 (`POTENTIAL-BUGS-AND-GATES.md`). Документ ничего не меняет в ADR. Где он делает выбор, выбор помечен **[Решение-кандидат Kn]** и требует принятия владельцем/ведущим. Уже принятые требования помечены ссылкой на ADR/инвариант. Вопросы — в §9, таблица случаев — в §8.
+Дата: 29.09.2026; редакция 2 — 01.10.2026; редакция 3 — 01.10.2026 (с точечными правками по `REVIEW-codex-contract-v3-2026-10-01.md`); редакция 4 — 01.10.2026, только §7 C5 `ReconciledAbsent` и строка §8 по вопросу Codex (`REVIEW-RESPONSE-codex-adr-draft-v2-2026-10-01.md`), обоснование — `REVIEW-claude-adr-draft-codex-v3-2026-10-01.md`; редакция 5 — 01.10.2026, только протокол записи К1 (§1), новое К13, строка `workload.replicas` §2.1, строки Create/managedFields/image/replicas/прочие поля §3, проверки P01, строки §9 и §10 по live-наблюдениям B08 (`REVIEW-claude-b08-d1-d5-2026-10-01.md`); редакция 5.1 — 01.10.2026, только V5-01 (`REVIEW-codex-contract-v5-2026-10-01.md`): условное снятие владения replicas, выбор записи managedFields и критерий успеха миграции в §1 п.2 и строках §3. К13 принят владельцем 01.10.2026; внесение в ADR — за владельцем ADR. Автор: Claude. Статус: **ЧЕРНОВИК; TARGET, не реализовано, не проверено.** Редакция 2 отвечает на ревью Codex `REVIEW-codex-contract-and-matrix-2026-10-01.md` (SW01–SW04), редакция 3 — на `REVIEW-codex-contract-v2-2026-10-01.md` (V2-01–V2-04, Q9); ответ по пунктам — `REVIEW-RESPONSE-claude-contract-2026-10-01.md`. Основание: `ADR-2026-09-29-GITOPS-SCALE.md` (далее ADR-G), `ADR-2026-09-29-ATTESTATION-INTEROP.md` (ADR-A), `ADR.md` (28.09), `AGENT-CONTEXT.md`, инварианты `README.md` I01–I24, I28–I31, ворота P01–P09 (`POTENTIAL-BUGS-AND-GATES.md`). Документ ничего не меняет в ADR. Где он делает выбор, выбор помечен **[Решение-кандидат Kn]** и требует принятия владельцем/ведущим. Уже принятые требования помечены ссылкой на ADR/инвариант. Вопросы — в §9, таблица случаев — в §8.
 
 Цель вехи ADR-G «Schema/contract review»: версионированный CRD, таблица владельцев полей, scope keys + epoch/CAS с тестами конкурентного claim, явная семантика prune — **до** фиксации новой SQL-базы.
 
@@ -9,6 +9,17 @@
 ADR-G §1: Argo CD применяет **только CR**; Deployment не получает Argo tracking-метку и не является каскадно удаляемым ребёнком CR (§3). Следствие: Argo не создаёт Deployment вовсе, значит **A′ — единственный writer всего защищаемого Deployment**, а исходные данные для Create должны приходить из самого CR.
 
 **[Решение-кандидат К1]** CR несёт ограниченный шаблон Deployment (§2.1 `spec.workload`). A′ создаёт Deployment целиком (Create, I04) и после этого обновляет **только** образ точного контейнера (owned conditional SSA, I05). Любое иное изменение шаблона в новой generation CR → `Rejected` с причиной `TemplateChangeUnsupported` (v1alpha1). Отдельный Effect `UpdateTemplate` — FUTURE.
+
+**[ред. 5] Протокол записи первого профиля (вариант D1(а), выбран Codex для B08).** Наблюдения сделаны на одном стенде: kube-apiserver v1.37.0 без controllers. Это кандидат, а не закрытый gate.
+
+1. **Create** — Kubernetes POST под manager `a-prime-executor`. Занятое имя → `AlreadyExists` без записи (I04). Это касается и запоздалого Create A после появления B. SSA Apply для Create **запрещён**: на занятом имени Apply меняет существующий объект, а `resourceVersion` в теле Apply на отсутствующем объекте сервер игнорирует и создаёт объект.
+2. **Миграция владения [Решение-кандидат К13]** — сразу после Create, отдельным Effect с собственным Attempt и Guard. Это мутация цели; неопределённый исход классифицируется (I17), а не повторяется вслепую. Тело — JSON Patch:
+   - `test` на `metadata.uid`, `metadata.resourceVersion` и **всю** собственную запись managedFields **[ред. 5.1]**. Запись выбирается как единственная с `manager=a-prime-executor`, `operation=Update`, `apiVersion=apps/v1`, `fieldsType=FieldsV1` и без `subresource`; фиксированный индекс не используется. Ни одной или несколько таких записей → отказ Plan до I/O;
+   - `replace` этой `operation` на `Apply`;
+   - `remove` её `f:spec/f:replicas` — **только если** проверенная запись это поле содержит **[ред. 5.1]**. Если владение уже перешло к другому manager (например, scale до миграции), `remove` не включается: безусловный `remove` отсутствующего пути даёт 422 и блокирует К13 (live, V5-01). Владение replicas не возвращается A′, чужие записи не меняются.
+
+   Иных изменений нет. Без миграции POST оставляет владельца `a-prime-executor/Update`, и любой последующий Apply того же manager получает FieldManagerConflict с самим собой (D1). Явный `managedFields` в теле POST сервер переписывает обратно на `Update`, поэтому это не обход. Отказ `test` → 422 без записи → `Foreign`/re-plan. До успешной миграции Update не планируется. **[ред. 5.1]** «Успешной» — по FSM 09, а не по HTTP 200: Attempt миграции проходит Verifying, и `Succeeded` требует независимого Witness evidence. Это прежние UID, spec и защищённая metadata, собственная запись с `operation=Apply` без `f:spec/f:replicas` и сохранённые чужие записи. Неопределённый исход оставляет hold C5; same-Effect retry — только после протокольного NO_EFFECT.
+3. **Update** — SSA Apply **полного** шаблона из CR (§2.1) с подставленным digest, без `spec.replicas`; UID+RV в теле, `force=false` (§3).
 
 Альтернатива К1′: Deployment создаёт Argo из Git, A′ владеет только `image`. Отвергается: Argo self-heal и A′ пишут один объект, create без `image` невозможен, а tracking-метка на Deployment прямо запрещена ADR-G §3.
 
@@ -27,7 +38,7 @@ ADR-G §1: Argo CD применяет **только CR**; Deployment не по�
 | `target.container` | DNS-1123 label | да | immutable | Точный контейнер; должен присутствовать в `workload.template`. |
 | `artifact.image` | string без tag | да | mutable | Репозиторий OCI. |
 | `artifact.digest` | `sha256:<64 hex>` | да | mutable | Pin по digest (I09). Tag запрещён схемой. |
-| `workload.replicas` | int32 ≥1 | нет | immutable в v1alpha1 | Только для Create. Если в namespace есть HPA на этот Deployment, поле игнорируется при Create и никогда не пишется A′ (см. §3). |
+| `workload.replicas` | int32 ≥1 | нет | immutable в v1alpha1 | Только для Create (тело POST). Если в namespace есть HPA на этот Deployment, поле игнорируется при Create. **[ред. 5]** Миграция К13 снимает с A′ владение `spec.replicas`, если оно ещё есть (ред. 5.1), Update его не содержит (см. §3). |
 | `workload.selector` | labelSelector (только matchLabels) | да | immutable | Селектор Deployment (Kubernetes и так делает его immutable). |
 | `workload.template` | ограниченный PodTemplate | да | immutable в v1alpha1 | Разрешённое подмножество по allowlist §9-Q3. `image` целевого контейнера подставляет A′ из `artifact`; образы прочих контейнеров обязаны быть pinned по digest (иначе I09 обходится через sidecar). |
 | `request.clientRequestID` | string, 1–128, `[A-Za-z0-9._:-]` | да | меняется при каждом изменении прочих полей spec | CI/инициатор задаёт уникальный ID (ADR 28.09 уточнение 1). Входит в `specDigest`. **[К8]** уникален в пределах ControlDomain и используется одним Operation (§4.1). |
@@ -63,15 +74,16 @@ Field manager A′ Executor: `a-prime-executor` (единственный). Argo
 | `SecureWorkload.spec` | Argo CD (из Git) | sync | apply CR | — |
 | `SecureWorkload.status` | A′ status adapter | асинхронно после store | status subresource, повторяемая запись | повтор записи не создаёт Effect |
 | `SecureWorkload.metadata.finalizers[aprime…/lifecycle]` | A′ Controller | после записи Operation в store, до допуска к dispatch (§6.1) | JSON Patch с `test` на `metadata.uid` и `resourceVersion` | см. §6.1 |
-| Deployment — весь объект при Create | A′ Executor | `AbsentTarget` | Kubernetes **Create** (не SSA), I04 | `AlreadyExists` → re-read/re-plan |
+| Deployment — весь объект при Create | A′ Executor | `AbsentTarget` | Kubernetes **Create** (POST, не SSA), I04 | `AlreadyExists` → re-read/re-plan; SSA для Create запрещён (§1, ред. 5) |
+| Deployment `metadata.managedFields[manager=a-prime-executor]` **[ред. 5, К13]** | A′ Executor | один раз после Create, отдельный Effect | JSON Patch: `test` UID/RV/всей собственной записи (выбор по manager/operation/apiVersion/fieldsType/без subresource), `replace` → `Apply`, `remove` `f:spec/f:replicas` только при наличии (ред. 5.1) | `test` не прошёл → 422 без записи → `Foreign`/re-plan, без повтора |
 | Deployment `metadata.labels[aprime…/owner]` (stable owner marker) | A′ Executor | Create | в теле Create | маркер один не доказывает владения (I03) |
 | Deployment `metadata.annotations[aprime…/operation]` | A′ Executor | Create/Update | в теле запроса | корреляция, подделываема (ADR-A) |
-| `spec.template.spec.containers[name=target].image` | A′ Executor | `OwnedTargetSnapshot` | SSA, `force=false`, field manager `a-prime-executor`, UID+resourceVersion precondition (I05) | конфликт менеджеров → `Foreign`/`AttentionRequired`, без force |
-| `spec.replicas` | A′ только в Create; далее — HPA или никто | Create | в теле Create | A′ никогда не включает поле в SSA Update |
+| `spec.template.spec.containers[name=target].image` | A′ Executor | `OwnedTargetSnapshot` после К13 | **[ред. 5]** SSA Apply **полного** шаблона CR без `spec.replicas`, с новым digest; `force=false`, field manager `a-prime-executor`, UID+resourceVersion в теле (I05). Минимальное image-only тело запрещено: SSA снимает владение опущенными полями (live: 422 или удаление поля). Остальные поля шаблона повторно утверждаются **тем же** значением; полное тело не даёт права их менять (К1) | конфликт менеджеров → `Foreign`/`AttentionRequired`, без force |
+| `spec.replicas` | A′ только в Create; далее — HPA или никто | Create | в теле POST Create; владение снимает К13, если оно ещё у A′ (ред. 5.1) | A′ никогда не включает поле в SSA Update. Live: при включённом поле после scale каждый Update получает FieldManagerConflict с `hpa-controller`; при опущенном поле без К13 SSA сбрасывает replicas к значению по умолчанию (2 → 1, HTTP 200) |
 | `metadata.ownerReferences` | **никто** (запрещено ставить CR владельцем) | — | — | наличие ownerReference на CR → `Foreign` (иначе GC удалит workload при удалении CR, ADR-G §3) |
-| прочие поля Deployment | A′ Create; после — никто | — | — | изменение посторонним actor обнаруживается сравнением с binding (P09), не считается автоматически `Foreign` |
+| прочие поля Deployment | A′ Create; после — никто | — | **[ред. 5]** поля шаблона CR A′ повторно утверждает тем же значением в каждом Update | поле, которое после A′ изменил посторонний manager, даёт FieldManagerConflict на следующем Update без записи (live) → `AttentionRequired`; поля вне шаблона обнаруживаются сравнением с binding (P09) и не считаются автоматически `Foreign` |
 
-Проверки P01: Argo self-heal включён, A′ обновил образ → Argo не откатывает (не управляет Deployment); посторонний manager пишет `image` → A′ SSA с `force=false` получает конфликт и уходит в `AttentionRequired`, не перезаписывает.
+Проверки P01: Argo self-heal включён, A′ обновил образ → Argo не откатывает (не управляет Deployment); посторонний manager пишет `image` → A′ SSA с `force=false` получает конфликт и уходит в `AttentionRequired`, не перезаписывает. **[ред. 5]** Дополнительно: посторонний Update меняет поле шаблона (например, образ sidecar) → Update A′ получает FieldManagerConflict и не откатывает; занятое имя при Create → `AlreadyExists` без записи; Update после К13 сохраняет `spec.replicas`, выставленный через scale.
 
 ## 4. Поток watch → Operation и дедупликация (P03, P07, P08)
 
@@ -282,8 +294,8 @@ placements(
 - **C5** **[К10]** `placement_holds(control_domain_id, placement_id, attempt_id, created_at, released_at, release_proof_ref)` с частичным уникальным индексом `(control_domain_id, placement_id) WHERE released_at IS NULL`. Hold создаётся в той же транзакции, что и `may_have_been_sent` (§6.2 п.4), и снимается не по состоянию Attempt, а только типизированным основанием:
   - `Succeeded` с действительным Witness evidence → hold снят; binding обновлён;
   - `FailedNoEffect` с протокольным NO_EFFECT → hold снят; разрешён новый Attempt **того же** Effect через новый Guard;
-  - `ReconciledAbsent` (Witness evidence текущего отсутствия) → hold снят; разрешён только **новый** Plan/Effect через Guard, same-Effect retry запрещён (FSM 09);
-  - `AttentionRequired` → hold **остаётся**. Снимает его только запись операторской развязки SecurityOperator (§9-Q6), содержащая свежее Witness evidence текущего состояния цели. Развязка не меняет вердикт Attempt и не превращает UNKNOWN в NO_EFFECT; после неё разрешён только новый Plan/Effect по свежему чтению через Guard. Истечение deadline hold не снимает.
+  - `ReconciledAbsent` → разрешён только **новый** Plan/Effect через Guard, same-Effect retry запрещён (FSM 09). **[ред. 4]** Одно свидетельство текущего отсутствия hold **не** снимает: оно не исключает позднее применение запроса этого или более раннего Attempt (I17). Hold снимается так же, как после `AttentionRequired`, если нет отдельного **completion proof**. Completion proof — проверенный окончательный ответ сервера, связанный с этим физическим Attempt (B09), при отсутствии других потенциально поздних Attempt этого Placement. Одного состояния `Verifying` или сохранённого Receipt недостаточно. С completion proof hold снимается после свежего Witness evidence по новому challenge, без операторской развязки. Условное правило B3 (`DRAFT-ADR-codex-SecureWorkload-2026-10-01.md`) может заменить это требование только после прохождения его gates, включая B08;
+  - `AttentionRequired` → hold **остаётся**. Снимает его только запись операторской развязки SecurityOperator (§9-Q6), содержащая свежее Witness evidence текущего состояния цели, полученное по новому challenge после запроса развязки. **[ред. 4]** Кроме того, развязка требует ссылку на проверяемый completion/stop proof для всех потенциально поздних Attempt этого Placement. Принципал оператора и причина таким proof не являются. Пока протокол такого proof не определён и условное правило B3 не включено, hold не снимается. Это ограничение доступности принято осознанно (Q6). Развязка не меняет вердикт Attempt и не превращает UNKNOWN в NO_EFFECT; после неё разрешён только новый Plan/Effect по свежему чтению через Guard. Истечение deadline hold не снимает.
   Именно hold, а не список состояний, сериализует R3.
 - **C6** `effect_attempts.dispatch_epoch` NOT NULL при `may_have_been_sent`; epoch не изменяется после записи.
 - **C7** `accepted_intents` UNIQUE по `(control_domain_id, client_request_id)` и `(control_domain_id, authorization_digest)` (К8).
@@ -319,6 +331,7 @@ placements(
 | Два recovery worker: один pin/dispatch, другой cleanup | сериализация `cr_lifecycle FOR UPDATE` | finalizer не снимается, пока Operation способен к dispatch | `cr_lifecycle.state = pinned` |
 | После маркера отозван ключ / истёк GuardDecision / подложный `valid` в БД | PEP отказывает (§6.2) | Attempt классифицируется, не `FailedNoEffect` по слову Executor | ноль мутаций после отказа; ушедший запрос не отзывается |
 | A: `AttentionRequired`, затем новый запрос B на тот же Placement | B принят, но dispatch ждёт | hold A активен | только после операторской развязки со свежим Witness evidence (C5) |
+| A: timeout → Reconciling → `ReconciledAbsent`, затем запрос B | B принят, но dispatch ждёт | hold A активен: текущее отсутствие не исключает поздний Create A | после completion proof (B09) или операторской развязки, затем свежее Witness evidence по новому challenge (C5, ред. 4) |
 | Locator вне allowlist / budget исчерпан | fetch не выполняется (§5.4) | fetch Attempt не резервируется | deploy Operation не создаётся |
 | Prune до установки finalizer | `Cancelled` (§6.1) | Attempt не резервировался | никогда не наступает |
 | Prune после finalizer, Attempt в `Reserved` | `Cancelled` (§6.2) | Operation `Cancelled`, затем `retained`, finalizer снят | запрещён |
@@ -346,6 +359,7 @@ placements(
 | К12 | `sourceRevision` в CR, `intentRevision` только в подписи, стабильный `authorizationLocator` (§5.1a) | двухэтапная подпись после Create |
 | К8 | Request ID одноразов в ControlDomain | уникальность по `(cr_uid, client_request_id)` — слабее, replay на другой CR отсекается только сравнением полей |
 | К9 | Operation `Accepted` → finalizer → `LifecyclePinned` → dispatch | finalizer до записи Operation — отвергнута (§6.1) |
+| К13 (ред. 5) | POST Create → условная миграция managedFields `Update→Apply` с `remove f:spec/f:replicas` только при наличии (ред. 5.1) → полный SSA Update (§1) | SSA Create — нарушает I04; POST + strategic-merge PATCH — сервер не обнаружит чужого владельца поля; POST + минимальный Apply — самоконфликт (D1) |
 
 Открытые вопросы (нужно решение до CRD-кода):
 
@@ -360,7 +374,7 @@ placements(
 
 | Ворота | Где закрывается контрактом | Чем проверять |
 |---|---|---|
-| P01 | §3, К1 | kind + real Argo, self-heal on |
+| P01 | §3, К1, К13 | kind + real Argo, self-heal on; B08 live (`conformance/kubernetes`, стенд `scripts/b08-disposable-stand.sh`) с отдельными случаями К13 |
 | P02 | §5 | unit (Authorizer) + envtest |
 | P03 | §4, §6.2, §7 (C5, К10) | SQL concurrency tests + envtest с двумя managers |
 | P04 | §6 | envtest: delete с Retain/Decommission, prune до/после finalizer |
