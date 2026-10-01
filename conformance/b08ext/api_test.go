@@ -194,8 +194,10 @@ func template(namespace, name, appImage string) map[string]any {
 }
 
 // createK13 performs contract §1 steps 1–2: POST Create, then the conditional
-// managedFields migration Update→Apply without f:spec/f:replicas.
-func (api *probeAPI) createK13(t *testing.T, body map[string]any) map[string]any {
+// managedFields migration Update→Apply without f:spec/f:replicas. It returns the
+// migrated object and the exact migration bytes, frozen before the first send,
+// so a test can replay that same physical request later.
+func (api *probeAPI) createK13(t *testing.T, body map[string]any) (map[string]any, json.RawMessage) {
 	t.Helper()
 	m := metadata(t, body)
 	namespace, name := str(t, m, "namespace"), str(t, m, "name")
@@ -222,11 +224,58 @@ func (api *probeAPI) createK13(t *testing.T, body map[string]any) map[string]any
 			patch = append(patch, map[string]any{"op": "remove", "path": "/metadata/managedFields/0/fieldsV1/f:spec/f:replicas"})
 		}
 	}
-	migrated := api.must(t, http.MethodPatch, deploymentPath(namespace, name)+"?fieldManager="+fieldManager, "application/json-patch+json", patch, http.StatusOK).object
+	frozen, err := json.Marshal(patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrated := api.must(t, http.MethodPatch, deploymentPath(namespace, name)+"?fieldManager="+fieldManager, "application/json-patch+json", json.RawMessage(frozen), http.StatusOK).object
 	if !reflect.DeepEqual(created["spec"], migrated["spec"]) {
 		t.Fatal("K13 migration changed spec")
 	}
-	return migrated
+	// Positive control of the real mutation: own entry is now Apply and no
+	// longer owns replicas.
+	after, ok := metadata(t, migrated)["managedFields"].([]any)
+	if !ok || len(after) != 1 {
+		t.Fatalf("migrated object must keep exactly one managedFields entry, got %v", metadata(t, migrated)["managedFields"])
+	}
+	own, _ := after[0].(map[string]any)
+	if own["manager"] != fieldManager || own["operation"] != "Apply" {
+		t.Fatalf("migration did not produce own Apply entry: %v", own)
+	}
+	if spec, ok := objectField(t, own, "fieldsV1")["f:spec"].(map[string]any); ok {
+		if _, owned := spec["f:replicas"]; owned {
+			t.Fatal("migration left replicas ownership with the executor")
+		}
+	}
+	return migrated, json.RawMessage(frozen)
+}
+
+// expectedAfterUpdate is the independent scope oracle for an image-only
+// Update: the pre-Update observation with only app.image replaced. It never
+// takes sidecar, env, replicas or labels from an Update body or a response.
+func expectedAfterUpdate(t *testing.T, observed map[string]any, appImage any) map[string]any {
+	t.Helper()
+	expected := copyObject(t, observed)
+	matched := 0
+	for _, item := range containers(t, expected) {
+		if c := item.(map[string]any); c["name"] == "app" {
+			c["image"] = appImage
+			matched++
+		}
+	}
+	if matched != 1 {
+		t.Fatal("observation must contain exactly one app container")
+	}
+	return expected
+}
+
+// scope is protected without resourceVersion: spec and identity metadata whose
+// change by an image-only Update would be a scope violation.
+func scope(t *testing.T, object map[string]any) map[string]any {
+	t.Helper()
+	p := protected(t, object)
+	delete(p, "resourceVersion")
+	return p
 }
 
 // updateBody is contract §1 step 3: the full template without replicas, the new

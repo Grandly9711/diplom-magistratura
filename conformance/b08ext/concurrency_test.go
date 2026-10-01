@@ -86,8 +86,8 @@ func TestConcurrentCreate(t *testing.T) {
 			t.Fatalf("round %d: loser HTTP %d reason %q, want 409 AlreadyExists; body=%s", round, loser.code, reason, loser.raw)
 		}
 		after := api.must(t, http.MethodGet, deploymentPath(namespace, name), "", nil, http.StatusOK).object
-		if metadata(t, after)["uid"] != metadata(t, results[won].object)["uid"] {
-			t.Fatalf("round %d: object UID differs from the winning Create", round)
+		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
+			t.Fatalf("round %d: object differs from the winning Create (spec, UID or RV)", round)
 		}
 		if appImage(t, after) != appImage(t, results[won].object) {
 			t.Fatalf("round %d: object image is not the winner's", round)
@@ -107,7 +107,7 @@ func TestConcurrentK13Update(t *testing.T) {
 	for round := range rounds(t) {
 		name := fmt.Sprintf("update-%03d", round)
 		tmpl := template(namespace, name, image("a"))
-		observed := api.createK13(t, copyObject(t, tmpl))
+		observed, _ := api.createK13(t, copyObject(t, tmpl))
 		bodies := []any{updateBody(t, tmpl, observed, image("b")), updateBody(t, tmpl, observed, image("c"))}
 		path := applyPath(namespace, name)
 		results, errs := race(api, http.MethodPatch, []string{path, path}, "application/apply-patch+yaml", bodies)
@@ -119,15 +119,17 @@ func TestConcurrentK13Update(t *testing.T) {
 			t.Fatalf("round %d: loser HTTP %d reason %q causes %v, want plain 409 RV Conflict; body=%s", round, loser.code, reason, causes, loser.raw)
 		}
 		after := api.must(t, http.MethodGet, deploymentPath(namespace, name), "", nil, http.StatusOK).object
-		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
-			t.Fatalf("round %d: state after the race differs from the winner's write (spec or RV)", round)
-		}
 		want := image("b")
 		if won == 1 {
 			want = image("c")
 		}
-		if appImage(t, after) != want {
-			t.Fatalf("round %d: image is not the winner's", round)
+		// Scope is judged against the pre-race observation, not the winner's
+		// response: a serializer that also changed the sidecar must fail here.
+		if !reflect.DeepEqual(scope(t, expectedAfterUpdate(t, observed, want)), scope(t, after)) {
+			t.Fatalf("round %d: Update changed more than app.image", round)
+		}
+		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
+			t.Fatalf("round %d: state after the race differs from the winner's write (spec or RV)", round)
 		}
 		if metadata(t, after)["resourceVersion"] == metadata(t, observed)["resourceVersion"] {
 			t.Fatalf("round %d: winning Update did not advance RV", round)

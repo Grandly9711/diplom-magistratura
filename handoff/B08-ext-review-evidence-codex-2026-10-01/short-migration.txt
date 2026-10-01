@@ -1,0 +1,13 @@
+=== RUN   TestCreateAcrossDeletion
+    create_test.go:16: API gitVersion=v1.37.0
+    create_test.go:17: fixture namespace=aprime-b08x-482ce8d6eb7f UID=c00825a9-06f7-4c04-8fc5-15ef7fd82eca
+=== RUN   TestCreateAcrossDeletion/late_create_after_replacement
+    create_test.go:38: REVIEW CONTROL: shortened migration returns 200, Apply stays Apply; RV 924 -> 924
+    create_test.go:39: API GET /apis/apps/v1/namespaces/aprime-b08x-482ce8d6eb7f/deployments/replaced HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" not found","reason":"NotFound","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":404}
+    create_test.go:45: UID history observed by this client: A=1ffcd55b-8c28-4adf-9dc3-c01ef8bc7142, then absent, then B=bcde9e72-ee47-40ef-b9da-265707067325
+    create_test.go:47: API POST /apis/apps/v1/namespaces/aprime-b08x-482ce8d6eb7f/deployments?fieldManager=a-prime-executor HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" already exists","reason":"AlreadyExists","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":409}
+    create_test.go:51: API PATCH /apis/apps/v1/namespaces/aprime-b08x-482ce8d6eb7f/deployments/replaced?fieldManager=a-prime-executor HTTP 422 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server rejected our request due to an error in our request","reason":"Invalid","details":{},"code":422}
+--- PASS: TestCreateAcrossDeletion (0.03s)
+    --- PASS: TestCreateAcrossDeletion/late_create_after_replacement (0.03s)
+PASS
+ok  	pipeline-tool/conformance/b08ext	0.036s

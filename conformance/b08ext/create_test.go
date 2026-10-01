@@ -24,15 +24,11 @@ func TestCreateAcrossDeletion(t *testing.T) {
 		path := deploymentPath(namespace, name)
 		bodyA := template(namespace, name, image("a"))
 		frozenA := copyObject(t, bodyA)
-		a := api.createK13(t, bodyA)
+		// frozenMigration is the exact K13 request A already sent successfully.
+		a, frozenMigration := api.createK13(t, bodyA)
 		uidA := str(t, metadata(t, a), "uid")
-		frozenMigration := []map[string]any{
-			{"op": "test", "path": "/metadata/uid", "value": uidA},
-			{"op": "test", "path": "/metadata/resourceVersion", "value": metadata(t, a)["resourceVersion"]},
-			{"op": "replace", "path": "/metadata/managedFields/0/operation", "value": "Apply"},
-		}
 		api.removeDeployment(t, path, uidA)
-		b := api.createK13(t, template(namespace, name, image("b")))
+		b, _ := api.createK13(t, template(namespace, name, image("b")))
 		uidB := str(t, metadata(t, b), "uid")
 		if uidA == uidB {
 			t.Fatal("replacement reused UID")
@@ -51,6 +47,9 @@ func TestCreateAcrossDeletion(t *testing.T) {
 		if !reflect.DeepEqual(protected(t, b), protected(t, after)) {
 			t.Fatal("late Create or migration of A changed replacement B")
 		}
+		if !reflect.DeepEqual(metadata(t, b)["managedFields"], metadata(t, after)["managedFields"]) {
+			t.Fatal("late migration of A changed managedFields of replacement B")
+		}
 		if appImage(t, after) != image("b") {
 			t.Fatal("replacement B lost its image")
 		}
@@ -63,7 +62,7 @@ func TestCreateAcrossDeletion(t *testing.T) {
 		name := "absent"
 		path := deploymentPath(namespace, name)
 		frozenA := template(namespace, name, image("a"))
-		first := api.createK13(t, copyObject(t, frozenA))
+		first, _ := api.createK13(t, copyObject(t, frozenA))
 		uidFirst := str(t, metadata(t, first), "uid")
 		api.removeDeployment(t, path, uidFirst)
 		late := api.must(t, http.MethodPost, collection, "application/json", frozenA, http.StatusCreated).object

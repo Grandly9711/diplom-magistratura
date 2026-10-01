@@ -1,34 +1,34 @@
 === RUN   TestConcurrentCreate
     concurrency_test.go:74: API gitVersion=v1.37.0
-    concurrency_test.go:75: fixture namespace=aprime-b08x-a98e4d362b96 UID=fa58df4a-1b70-411f-93ee-f4798c557411
-    concurrency_test.go:96: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [98 102]
---- PASS: TestConcurrentCreate (1.20s)
+    concurrency_test.go:75: fixture namespace=aprime-b08x-90121b56112c UID=c4d74cc1-7375-4b2d-b5cd-d40b8f28f2db
+    concurrency_test.go:96: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [93 107]
+--- PASS: TestConcurrentCreate (1.71s)
 === RUN   TestConcurrentK13Update
     concurrency_test.go:104: API gitVersion=v1.37.0
-    concurrency_test.go:105: fixture namespace=aprime-b08x-f973e236338f UID=3ed1de18-e9e2-4317-863f-923a255d871e
-    concurrency_test.go:136: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [84 116]
---- PASS: TestConcurrentK13Update (3.11s)
+    concurrency_test.go:105: fixture namespace=aprime-b08x-17c9edbbe75f UID=efb56554-5c35-4f00-9f2c-921749edafff
+    concurrency_test.go:138: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [105 95]
+--- PASS: TestConcurrentK13Update (4.47s)
 === RUN   TestCreateAcrossDeletion
     create_test.go:16: API gitVersion=v1.37.0
-    create_test.go:17: fixture namespace=aprime-b08x-d811e7c018eb UID=b6f88bdb-bf60-4be8-a113-57aca9c23992
+    create_test.go:17: fixture namespace=aprime-b08x-6ace086e36af UID=059c1007-6fb4-4468-a4c8-b89de396aca9
 === RUN   TestCreateAcrossDeletion/late_create_after_replacement
-    create_test.go:34: API GET /apis/apps/v1/namespaces/aprime-b08x-d811e7c018eb/deployments/replaced HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" not found","reason":"NotFound","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":404}
-    create_test.go:40: UID history observed by this client: A=b276a55c-2b7c-4182-9863-6ac3116fadd3, then absent, then B=ab56d810-8791-452d-8ef7-9811448c790e
-    create_test.go:42: API POST /apis/apps/v1/namespaces/aprime-b08x-d811e7c018eb/deployments?fieldManager=a-prime-executor HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" already exists","reason":"AlreadyExists","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":409}
-    create_test.go:46: API PATCH /apis/apps/v1/namespaces/aprime-b08x-d811e7c018eb/deployments/replaced?fieldManager=a-prime-executor HTTP 422 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server rejected our request due to an error in our request","reason":"Invalid","details":{},"code":422}
+    create_test.go:30: API GET /apis/apps/v1/namespaces/aprime-b08x-6ace086e36af/deployments/replaced HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" not found","reason":"NotFound","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":404}
+    create_test.go:36: UID history observed by this client: A=f9a045a6-25ce-4eb0-843c-32b83678dce9, then absent, then B=343fe16b-c091-48e4-aa96-0388c088232a
+    create_test.go:38: API POST /apis/apps/v1/namespaces/aprime-b08x-6ace086e36af/deployments?fieldManager=a-prime-executor HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" already exists","reason":"AlreadyExists","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":409}
+    create_test.go:42: API PATCH /apis/apps/v1/namespaces/aprime-b08x-6ace086e36af/deployments/replaced?fieldManager=a-prime-executor HTTP 422 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server rejected our request due to an error in our request","reason":"Invalid","details":{},"code":422}
 === RUN   TestCreateAcrossDeletion/late_create_on_absent_name_creates
-    create_test.go:68: API GET /apis/apps/v1/namespaces/aprime-b08x-d811e7c018eb/deployments/absent HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"absent\" not found","reason":"NotFound","details":{"name":"absent","group":"apps","kind":"deployments"},"code":404}
-    create_test.go:74: late Create on absent name created a new incarnation: ae96a3aa-7bf8-4e36-bc05-01476fc12485 -> absent -> 2c8ef4e9-f0c3-42f1-90a0-b6143fd420d1 (not NO_EFFECT)
+    create_test.go:67: API GET /apis/apps/v1/namespaces/aprime-b08x-6ace086e36af/deployments/absent HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"absent\" not found","reason":"NotFound","details":{"name":"absent","group":"apps","kind":"deployments"},"code":404}
+    create_test.go:73: late Create on absent name created a new incarnation: 49606702-79c3-4fc5-8d89-804e19acc4c7 -> absent -> 6fe086f0-6a92-44b9-91ee-e07c126336db (not NO_EFFECT)
 --- PASS: TestCreateAcrossDeletion (0.06s)
     --- PASS: TestCreateAcrossDeletion/late_create_after_replacement (0.04s)
-    --- PASS: TestCreateAcrossDeletion/late_create_on_absent_name_creates (0.01s)
+    --- PASS: TestCreateAcrossDeletion/late_create_on_absent_name_creates (0.02s)
 === RUN   TestPodSecurityRestricted
     psa_test.go:29: API gitVersion=v1.37.0
-    psa_test.go:30: fixture namespace=aprime-b08x-179cfe3580f3 UID=6d7d6732-0c0b-4f9f-aaec-55e009c02c2e
-    psa_test.go:36: API POST /api/v1/namespaces/aprime-b08x-179cfe3580f3/pods HTTP 403 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"app\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"app\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"app\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")","reason":"Forbidden","details":{"name":"baseline-only","kind":"pods"},"code":403}
-    psa_test.go:43: API GET /api/v1/namespaces/aprime-b08x-179cfe3580f3/pods/baseline-only HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" not found","reason":"NotFound","details":{"name":"baseline-only","kind":"pods"},"code":404}
-    psa_test.go:46: restricted Pod admitted: UID=248f6792-fc72-4f65-823f-b6b1326b991f
+    psa_test.go:30: fixture namespace=aprime-b08x-32f7b4532747 UID=e4a9a440-c042-40a1-979d-9bdf52770e43
+    psa_test.go:36: API POST /api/v1/namespaces/aprime-b08x-32f7b4532747/pods HTTP 403 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"app\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"app\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"app\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")","reason":"Forbidden","details":{"name":"baseline-only","kind":"pods"},"code":403}
+    psa_test.go:43: API GET /api/v1/namespaces/aprime-b08x-32f7b4532747/pods/baseline-only HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" not found","reason":"NotFound","details":{"name":"baseline-only","kind":"pods"},"code":404}
+    psa_test.go:46: restricted Pod admitted: UID=c229ad33-b486-4e8b-a4ed-a07c8a2d2270
     psa_test.go:60: Deployment accepted with warning only: [299 - "would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (containers \"app\", \"sidecar\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (containers \"app\", \"sidecar\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or containers \"app\", \"sidecar\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or containers \"app\", \"sidecar\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"]
 --- PASS: TestPodSecurityRestricted (0.02s)
 PASS
-ok  	pipeline-tool/conformance/b08ext	4.395s
+ok  	pipeline-tool/conformance/b08ext	7.295s
