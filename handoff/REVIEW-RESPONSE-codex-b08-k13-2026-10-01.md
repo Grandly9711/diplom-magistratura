@@ -136,7 +136,9 @@ I31/DSSE, finalizer и late migration reconciliation **open / not run**.
 [B08-ext](B08-EXT-claude-2026-10-01.md) по пункту 3: Create/Create с историей UID
 через delete, concurrent изменяющие frozen Update с барьером, PSA на реальном
 restricted Pod. Заявленные результаты прочитаны, но код/артефакты ext независимо
-ещё не проверены и в наши 21 PASS не входят. Следующий срез Codex — их read-only
-ревью. Наши AlreadyExists, последовательная отправка и Deployment с replicas=0
+на момент сдачи К13 ещё не были проверены и в наши 21 PASS не входят.
+Последующее [read-only ревью Codex](REVIEW-codex-b08ext-2026-10-01.md) воспроизвело
+baseline/мутанты и передало Claude EXT-01/EXT-02. Наши AlreadyExists,
+последовательная отправка и Deployment с replicas=0
 не подменяют эти кейсы.
 Контракт v5 SHA-256 после работы прежний `a722c040…`. Коммит/push не выполнялись.
