@@ -24,9 +24,28 @@ do
 done
 bash scripts/test-minikube-context-isolation.sh
 bash scripts/test-check-pipeline-context-isolation.sh
+bash scripts/test-b08-disposable-stand.sh
 ```
 
 Сохранить exit codes и лог красного теста до/после исправления. В упаковочной среде Go отсутствовал; 30.09.2026 на локальной копии Go-проверки (go 1.26.8) и shell-тесты завершились с кодом 0. Тогда команда `bash -n minikube.sh scripts/*.sh` проверяла только `minikube.sh`: остальные пути передавались ему как аргументы. 01.10.2026 синтаксис каждого файла проверен отдельно циклом выше; все проверки завершились с кодом 0. Shell-тесты используют fake `kubectl`/`minikube`, не живой кластер. Правки M0.2 ещё не доказывают authorization точной цели до effect; широкие legacy пути должны оставаться **demo**. Новая точка Git создана: `65469e4 first commit` (29.09.2026); история до архива не восстановлена. В архиве `.git` намеренно отсутствовал.
+
+## Live-пробы B08 (опционально)
+
+Пробы опциональны: они требуют отдельно скачанных бинарников etcd/kube-apiserver/kubectl (`setup-envtest use -p path 1.37.0 --bin-dir <dir>` из usage скрипта); обычный `go test ./...` их не запускает (build tag `b08`), без `APRIME_B08_ENDPOINT` тесты дают SKIP, и SKIP не является свидетельством.
+
+```sh
+B08_EVIDENCE_DIR="$(mktemp -d /tmp/aprime-b08-evidence.XXXXXX)"
+export B08_BIN_DIR=/absolute/path/to/envtest/binaries
+export B08_STAND_DIR="$B08_EVIDENCE_DIR/stand"
+bash scripts/b08-disposable-stand.sh up
+APRIME_B08_ENDPOINT="http://127.0.0.1:${B08_PROXY_PORT:-18001}" APRIME_B08_DISPOSABLE=true APRIME_B08_NO_CONTROLLERS=true go test -buildvcs=false -tags b08 -count=1 -v ./conformance/kubernetes
+APRIME_B08_ENDPOINT="http://127.0.0.1:${B08_PROXY_PORT:-18001}" APRIME_B08_DISPOSABLE=true go test -tags b08 -count=1 -v ./conformance/b08ext
+bash scripts/b08-disposable-stand.sh down --purge
+```
+
+Сохраняйте evidence **вне** каталога стенда, чтобы последующий purge его не уничтожил; полный порядок команд приведён в `conformance/kubernetes/README.md`.
+
+Граница стенда: это голый apiserver без controllers; kind, webhooks, другие версии и B09 не проверяются (см. «Не проверялось» в `handoff/B08-EXT-claude-2026-10-01.md`).
 
 ## Важно при переносе
 
