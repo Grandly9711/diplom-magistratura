@@ -1,0 +1,58 @@
+=== RUN   TestConcurrentCreate
+    concurrency_test.go:74: API gitVersion=v1.37.0
+    concurrency_test.go:75: fixture namespace=aprime-b08x-c9da4158afa6 UID=a315d8ce-fe1e-4341-9b07-b4790df1a8ea
+    concurrency_test.go:96: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [99 101]
+--- PASS: TestConcurrentCreate (2.90s)
+=== RUN   TestConcurrentK13Update
+    concurrency_test.go:104: API gitVersion=v1.37.0
+    concurrency_test.go:105: fixture namespace=aprime-b08x-7cf95ec77744 UID=bbc79703-bb4f-4f73-9a5c-ce8c40bc15b9
+    concurrency_test.go:138: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [91 109]
+--- PASS: TestConcurrentK13Update (5.13s)
+=== RUN   TestReplicaSetPodSecurity
+    controllers_test.go:129: API gitVersion=v1.37.0
+    controllers_test.go:130: fixture namespace=aprime-b08x-e9418e7fc36c UID=4f88be6c-ca97-4a8e-a011-0f45976c4082
+    controllers_test.go:139: unrestricted Deployment accepted, warnings: [299 - "would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (containers \"app\", \"sidecar\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (containers \"app\", \"sidecar\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or containers \"app\", \"sidecar\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or containers \"app\", \"sidecar\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"]
+    controllers_test.go:141: ReplicaSet of unrestricted Deployment reports FailedCreate by PodSecurity: condition FailedCreate: pods "unrestricted-97567b799-6tzrm" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (containers "app", "sidecar" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (containers "app", "sidecar" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or containers "app", "sidecar" must set securityContext.runAsNonRoot=true), seccompProfile (pod or containers "app", "sidecar" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+    controllers_test.go:158: restricted Deployment gets a Pod from its ReplicaSet: 1 Pods
+--- PASS: TestReplicaSetPodSecurity (7.21s)
+=== RUN   TestHPAKeepsReplicasAcrossK13Update
+    controllers_test.go:247: API gitVersion=v1.37.0
+    controllers_test.go:248: fixture namespace=aprime-b08x-aca844d81cee UID=ba8bdbcb-e844-4a02-9684-79fa18d6ec65
+    controllers_test.go:263: HPA raises replicas to minReplicas via scale: replicas=2
+    controllers_test.go:289: API PATCH /apis/apps/v1/namespaces/aprime-b08x-aca844d81cee/deployments/hpa?fieldManager=a-prime-executor&force=false HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"Operation cannot be fulfilled on deployments.apps \"hpa\": the object has been modified; please apply your changes to the latest version and try again","reason":"Conflict","details":{"name":"hpa","group":"apps","kind":"deployments"},"code":409}
+    controllers_test.go:289: Apply attempt 1: RV precondition Conflict from a concurrent writer, re-reading
+    controllers_test.go:298: Update with replicas=1 after K13 accepted without conflict (hazard)
+    controllers_test.go:299: HPA restores minReplicas after the overwrite: replicas=2
+--- PASS: TestHPAKeepsReplicasAcrossK13Update (15.24s)
+=== RUN   TestGarbageCollectionOwnerReference
+    controllers_test.go:311: API gitVersion=v1.37.0
+    controllers_test.go:312: fixture namespace=aprime-b08x-c991216011f5 UID=13bfa0d2-0ebd-4c6e-b95c-700c51b3d3fc
+    controllers_test.go:325: owned Deployment has its ReplicaSet: 1 ReplicaSets
+    controllers_test.go:332: API GET /apis/apps/v1/namespaces/aprime-b08x-c991216011f5/deployments/owned HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"owned\" not found","reason":"NotFound","details":{"name":"owned","group":"apps","kind":"deployments"},"code":404}
+    controllers_test.go:331: GC deletes the owned Deployment and its ReplicaSet: Deployment HTTP 404, 0 ReplicaSets
+--- PASS: TestGarbageCollectionOwnerReference (0.56s)
+=== RUN   TestCreateAcrossDeletion
+    create_test.go:16: API gitVersion=v1.37.0
+    create_test.go:17: fixture namespace=aprime-b08x-c04fc2c6ff51 UID=7272487c-995b-43e1-9bec-679a1e84e65d
+=== RUN   TestCreateAcrossDeletion/late_create_after_replacement
+    create_test.go:30: API GET /apis/apps/v1/namespaces/aprime-b08x-c04fc2c6ff51/deployments/replaced HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" not found","reason":"NotFound","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":404}
+    create_test.go:34: Deployment controller settled: resourceVersion 2878 -> 2878
+    create_test.go:39: UID history observed by this client: A=069b0319-f11e-4db1-97e1-a597d05386ec, then absent, then B=d06cbb58-fc42-45df-ac6d-be1f738987cc
+    create_test.go:41: API POST /apis/apps/v1/namespaces/aprime-b08x-c04fc2c6ff51/deployments?fieldManager=a-prime-executor HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" already exists","reason":"AlreadyExists","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":409}
+    create_test.go:45: API PATCH /apis/apps/v1/namespaces/aprime-b08x-c04fc2c6ff51/deployments/replaced?fieldManager=a-prime-executor HTTP 422 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server rejected our request due to an error in our request","reason":"Invalid","details":{},"code":422}
+=== RUN   TestCreateAcrossDeletion/late_create_on_absent_name_creates
+    create_test.go:70: API GET /apis/apps/v1/namespaces/aprime-b08x-c04fc2c6ff51/deployments/absent HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"absent\" not found","reason":"NotFound","details":{"name":"absent","group":"apps","kind":"deployments"},"code":404}
+    create_test.go:76: late Create on absent name created a new incarnation: d85c8c49-b29e-4abb-acf6-415d31736117 -> absent -> 957bb158-8643-49ab-ad38-c754a3d4d29f (not NO_EFFECT)
+--- PASS: TestCreateAcrossDeletion (1.59s)
+    --- PASS: TestCreateAcrossDeletion/late_create_after_replacement (1.56s)
+    --- PASS: TestCreateAcrossDeletion/late_create_on_absent_name_creates (0.02s)
+=== RUN   TestPodSecurityRestricted
+    psa_test.go:29: API gitVersion=v1.37.0
+    psa_test.go:30: fixture namespace=aprime-b08x-4636c662d6a9 UID=80550d70-0847-4784-b042-175f70006f1d
+    psa_test.go:36: API POST /api/v1/namespaces/aprime-b08x-4636c662d6a9/pods HTTP 403 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"app\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"app\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"app\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")","reason":"Forbidden","details":{"name":"baseline-only","kind":"pods"},"code":403}
+    psa_test.go:43: API GET /api/v1/namespaces/aprime-b08x-4636c662d6a9/pods/baseline-only HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods \"baseline-only\" not found","reason":"NotFound","details":{"name":"baseline-only","kind":"pods"},"code":404}
+    psa_test.go:46: restricted Pod admitted: UID=723e738b-3069-40f7-9a08-02a1197f0829
+    psa_test.go:60: Deployment accepted with warning only: [299 - "would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (containers \"app\", \"sidecar\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (containers \"app\", \"sidecar\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or containers \"app\", \"sidecar\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or containers \"app\", \"sidecar\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"]
+--- PASS: TestPodSecurityRestricted (0.03s)
+PASS
+ok  	pipeline-tool/conformance/b08ext	33.684s

@@ -1,0 +1,11 @@
+--- conformance/b08ext/controllers_test.go	2026-10-01 17:27:10.832789125 +0300
++++ <scratchpad>/mut/m2.go	2026-10-01 23:46:39.579963397 +0300
+@@ -319,7 +319,7 @@
+ 	ownerUID := str(t, metadata(t, owner), "uid")
+ 
+ 	owned := template(namespace, "owned", image("a"))
+-	metadata(t, owned)["ownerReferences"] = []any{map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "name": "owner", "uid": ownerUID}}
++	_ = []any{map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "name": "owner", "uid": ownerUID}}
+ 	ownedUID := str(t, metadata(t, api.must(t, http.MethodPost, deployments, "application/json", owned, http.StatusCreated).object), "uid")
+ 	freeUID := str(t, metadata(t, api.must(t, http.MethodPost, deployments, "application/json", template(namespace, "free", image("a")), http.StatusCreated).object), "uid")
+ 	eventually(t, "owned Deployment has its ReplicaSet", func() (bool, string) {

@@ -28,7 +28,10 @@ func TestCreateAcrossDeletion(t *testing.T) {
 		a, frozenMigration := api.createK13(t, bodyA)
 		uidA := str(t, metadata(t, a), "uid")
 		api.removeDeployment(t, path, uidA)
-		b, _ := api.createK13(t, template(namespace, name, image("b")))
+		api.createK13(t, template(namespace, name, image("b")))
+		// With controllers B is also written by the Deployment controller;
+		// the oracle snapshot is taken only after those writes have settled.
+		b := api.settled(t, path)
 		uidB := str(t, metadata(t, b), "uid")
 		if uidA == uidB {
 			t.Fatal("replacement reused UID")
