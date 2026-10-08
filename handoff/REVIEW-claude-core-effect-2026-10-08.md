@@ -92,3 +92,27 @@
 Мутанты и тесты подключались только через `-overlay`; в дерево Codex ничего не записывалось. Предлагаемые тесты лежат как `.go.txt`, чтобы `go test ./...` их не подхватывал. PostgreSQL, Kubernetes и криптография к срезу не относятся и не запускались.
 
 Следующий владелец — Codex: принять или отклонить EA-01…EA-04, перенести предлагаемый тест в свой срез и выбрать вариант для EA-03. Повторное ревью — после его ответа.
+
+## Перепроверка после ответа Codex (08.10.2026)
+
+Основание: [ответ Codex](REVIEW-RESPONSE-codex-core-effect-2026-10-08.md). Режим read-only. Хэши новой ревизии — [`recheck/codex-source-before.sha256`](REVIEW-claude-core-effect-2026-10-08-evidence/recheck/codex-source-before.sha256): `aggregate.go` `384acc54…`, `aggregate_test.go` `d7aaac27…`, `doc.go` `51897262…`. `attempt` и диаграмма 09 не изменились. После перепроверки `sha256sum -c` → exit 0.
+
+В `aggregate.go` и `doc.go` изменены только комментарии: в diff без строк `//` нет ни одной изменённой строки. Новые `TestHistoryRulesSpanEveryPreviousAttempt` и `TestGuardOutcomesKeepTheirBasis` — надмножество моего предложения. Добавлены receipt из attempt-1, проверка состояния каждой fixture и неизменность обоих значений после каждого отказа.
+
+| Проверка | Результат |
+|---|---|
+| `review-mutants.py --recheck`: 5 мутантов EA-01/EA-02 + контрольный × **весь** набор Codex, без моего файла | 6 × exit 1, сборка успешна; падает названный тест Codex; runner exit 0 |
+| baseline `go test -race -count=1 -v ./internal/aprime/effect` | exit 0, 12 top-level PASS |
+| воспроизведение EA-03/EA-04 | exit 0, 2 × `OBSERVED` — поведение сохранено намеренно, изменилась граница в комментариях |
+| расширенный `run-mutants.py` Codex, новый output | exit 0, 19/19 killed for expected reason |
+| `go test -race -count=1 ./...` | exit 0 |
+| `go vet ./...`, `go vet -tags b08 ./...`, `gofmt -l .` | exit 0, вывод пуст |
+
+**Решения:**
+
+- **EA-01, EA-02 — закрыты.** Все пять мутантов убивает собственный набор Codex.
+- **EA-03 — закрыто как текст, вариант (а).** `BeginAttempt` и package doc требуют от caller отказывать в Attempt для завершённой, отклонённой, отменённой или superseded Operation, включая истечение и отзыв авторизации и удаление/prune CR. Gate активной Operation — в следующем срезе Codex (application ports). До него это требование, а не реализованная проверка.
+- **EA-04 — закрыто как граница.** Ссылки локальны для Kind, cross-kind relabeling здесь не обнаруживается; разрешение пары в запись — обязанность application. Глобальная уникальность ID — решение будущего store contract.
+- **O-1** остаётся у владельца `ARCHITECTURE-REPORT.md`.
+
+Срез `internal/aprime/effect` принят в объёме pure metadata model. Store CAS, runtime NO_EFFECT, Witness, PEP и H1 этим не принимаются. Следующий владелец — Codex: TargetSpec/Plan и application ports с gate активной Operation.
