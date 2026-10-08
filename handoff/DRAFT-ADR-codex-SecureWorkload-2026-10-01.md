@@ -1,6 +1,18 @@
 # Проект ADR: первый профиль SecureWorkload и release authorization
 
-Дата: 01.10.2026; редакция 2 — ответ на A1–A6, редакция 3 — ответ на B1–B3. Автор: Codex. Статус: **ПРЕДЛОЖЕНО; TARGET, не принято владельцем, не реализовано и не проверено**. Собственный срез Codex; контракт и ответ Claude не изменяются. Основание: ADR-G от 29.09, ADR-A от 29.09, ADR от 28.09, AGENT-CONTEXT и исправленная редакция 3 контракта (`d635c158…`). Этот проект предназначен для содержательного ревью Claude и решения владельца. Он не меняет статус существующих ADR. История: [ответ A1–A6](REVIEW-RESPONSE-codex-adr-draft-2026-10-01.md); текущий разбор и выбор Q6/К10: [ответ B1–B3](REVIEW-RESPONSE-codex-adr-draft-v2-2026-10-01.md).
+Дата: 01.10.2026; редакция 2 — ответ на A1–A6, редакция 3 — ответ на B1–B3;
+редакция 4 — 02.10.2026, синхронизация К13 с контрактом 5.2 и принятым kind-срезом,
+ссылка на отдельный план B3 gates; редакция 5 — 02.10.2026, ответ AV4-01…03:
+неокончательные ответы, admission TOCTOU и доступность после PEP denial.
+Автор: Codex.
+Статус: **ПРЕДЛОЖЕНО; TARGET, проект целиком не принят, runtime не реализован**.
+К13 отдельно принят владельцем; TESTED wire-пробы описаны в §4 и не доказывают
+остальные свойства проекта. Собственный срез Codex; контракт и ответы Claude
+не изменяются. Основание: ADR-G от 29.09, ADR-A от 29.09, ADR от 28.09,
+AGENT-CONTEXT и контракт редакции 5.2 (`0c451258…`). Этот проект предназначен
+для содержательного ревью Claude и решения владельца. Он не меняет статус
+существующих ADR. История: [ответ A1–A6](REVIEW-RESPONSE-codex-adr-draft-2026-10-01.md);
+разбор Q6/К10: [ответ B1–B3](REVIEW-RESPONSE-codex-adr-draft-v2-2026-10-01.md).
 
 ## 1. К12: предлагаемое уточнение ADR-G
 
@@ -71,11 +83,18 @@ Golden vectors: одинаковые bytes/digest для Git-spec и неизм�
 владения отдельным Effect → полный SSA Update без replicas. Принятие записано в
 [ответе по К13](REVIEW-RESPONSE-codex-b08-k13-2026-10-01.md); 21 live-случай на
 bare v1.37.0 проверяет wire-кандидат, а runtime Guard/Witness/C5 не реализован.
+Уточнения редакций 5.1/5.2 применены автором контракта: условное снятие владения,
+критерий успеха миграции по Witness и явный запрет replicas в Update.
+Принят также [kind-срез](REVIEW-codex-b08-kind-recheck-2026-10-02.md):
+kind v0.33.0, Kubernetes/kubectl v1.37.0, семь top-level PASS, 200 Create и
+200 Update раундов под `-race`, PSA через ReplicaSet, HPA minReplicas без
+metrics-server и GC с ConfigMap owner. Это свидетельства harness на одной
+конфигурации, а не actual production adapter, Argo/CRD или закрытый B08/B3.
 Это не изменение принятого ADR-G и не принятие остальных решений этой таблицы.
 
 | Решение | Предлагаемый выбор |
 |---|---|
-| К1 / К13 | POST Create целого Deployment; отдельная условная миграция своего managedFields Update→Apply со снятием replicas ownership при наличии; затем SSA полного исходного шаблона без replicas, force=false, UID/RV. Update меняет только image точного контейнера. Template immutable; UpdateTemplate отдельно. К13 принят владельцем 01.10; уточнение remove из ревью ред. 5 передано Claude. |
+| К1 / К13 | POST Create целого Deployment; отдельная условная миграция своего managedFields Update→Apply со снятием replicas ownership при наличии; затем SSA полного исходного шаблона без replicas, force=false, UID/RV. Update меняет только image точного контейнера. Template immutable; UpdateTemplate отдельно. К13 принят владельцем 01.10; редакции 5.1/5.2 и kind wire-пробы приняты отдельно от runtime enforcement. |
 | К2 | CR и Deployment в одном namespace. Cross-namespace цели отсутствуют в первом профиле. |
 | К3 | Перенос retained binding только по §5.3 контракта: новый request/authorization, expectedDeploymentUID и свежий совпавший OwnedTargetSnapshot. |
 | К4 / Q4 | Отдельная release-authority CLI, в стенде запускаемая владельцем. Собственный signing key/TrustDomain и pinned registry; ключ вне репозитория и БД. Production KMS — отдельная проверяемая интеграция. Хранилище detached envelopes: по одной заранее настроенной location на поддерживаемый профиль в allowlist ControlDomain; registry credentials и пара profile+location выбираются до сетевого среза. |
@@ -92,9 +111,22 @@ marker+hold до I/O, после definitive response — Verifying, затем �
 Witness evidence результата владения. Один HTTP 200 не даёт Succeeded и не
 разрешает следующий Update. Неопределённая миграция удерживает Placement до
 типизированного release proof; same-Effect retry требует protocol NO_EFFECT.
+Миграция выбирает единственную свою запись с manager `a-prime-executor`,
+operation `Update`, apiVersion `apps/v1`, fieldsType `FieldsV1`, без subresource;
+проверяет UID/RV и всю запись. Ни одной или несколько подходящих записей —
+отказ Plan до I/O. Witness-критерий результата: прежние UID, spec и защищённая
+metadata, собственная запись Apply без replicas ownership, сохранённые чужие
+записи. Это TARGET проверки runtime; live harness не выполняет I31.
+
+После снятия владения replicas ошибочный SSA Update с этим полем может получить
+HTTP 200 и перезаписать значение HPA до следующего sync. Серверный конфликт не
+заменяет запрет: serializer и Guard/PEP должны отвергать Update с replicas до
+dispatch/I/O. [Kind-проба и KST-02](REVIEW-codex-b08-kind-recheck-2026-10-02.md)
+проверили wire-риск на v1.37.0; enforcement actual adapter ещё отсутствует.
+
 Ограниченная гарантия B3 ниже сформулирована для Create и image Update:
 её принятие нельзя автоматически распространить на старые migration Attempt
-без отдельного ревью и gate. До этого действует консервативный C5 редакции 5.
+без отдельного ревью и gate. До этого действует консервативный C5 редакции 5.2.
 
 ## 5. Q3, Q6, Q8 и Q11
 
@@ -116,7 +148,47 @@ Witness evidence результата владения. Один HTTP 200 не �
 
 **Gate B08 обязателен для exact wire request**, выбранных API server/client версий и admission policy: stale UID/RV, отсутствующая и пересозданная цель отвергаются без записи; SSA `force=false` не превращается в Create; чужой контейнер/sidecar/поля не меняются. В [API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/#patch-and-apply) Apply при отсутствии объекта имеет create-семантику, поэтому добавление полей UID/RV в документ ещё не доказательство запрета. Нужны обе очередности A/B, delayed sender после PEP, delete/recreate между наблюдением и PATCH, новая инкарнация между двумя Create и поздний отказ/timeout самого B. Отдельный SQL/application gate проверяет race двух release workers и dispatch, provenance окончательного ответа, сохранение старых Attempt и новые Guard/budget cycles. Пока любой gate не пройден, B3 **не включён**; при несовместимом upgrade профиль снова fail closed. Область — только exact Create и conditional image Update, не Delete/generateName/force=true.
 
+Актуальный статус и фальсифицируемые критерии вынесены в
+[план gates B3](B3-GATE-PLAN-codex-2026-10-02.md).
+Bare/kind wire-пробы покрывают часть этой таблицы; release/dispatch, обработка
+expiry/revocation, несколько старых Attempt, B09 и admission/webhook-профиль
+не проверены. План gates — TARGET и не включает B3 по факту своего появления.
+
+Admission-профиль является предпосылкой ограниченной гарантии, а не её
+автоматически наблюдаемым свойством. Inventory/digest до и после запроса
+выявляет часть изменений, но не изменение с откатом внутри окна. RBAC,
+разрешающий platform/SecurityOperator менять admission, сам по себе этого
+не исключает. До отдельного согласования и проверки стабильности профиля
+при всех потенциально поздних Attempt B3 не включается. Предполагаемое
+окно стабильности должно охватывать их возможное I/O, а не только новый
+dispatch. Поздний Witness обнаруживает drift и не предотвращает запись.
+
 Для C5 предлагаю один критерий для ReconciledAbsent и Q6: обычная криптопроверка Witness evidence плюс либо типизированное доказательство завершения **всех** ещё возможных старых dispatch, либо включённый gate B3. Путь `Verifying` сам по себе не доказывает завершение: требуется связанный с точным Attempt окончательный ответ API с проверенной семантикой; timeout/ответ proxy/одна запись receipt этого не заменяют. До B3 `Indeterminate`/`Reconciling → ReconciledAbsent` сохраняет hold до операторской развязки с completion/stop proof; операторское имя без такого proof gate не обходит. После B3 освобождение остаётся отдельным auditable переходом, а не свойством одного имени состояния FSM. ReconciledAbsent не означает NO_EFFECT и не разрешает same-Effect retry. Конкретную правку C5 делает автор контракта отдельным diff.
+
+Явное уточнение AV4-01: HTTP 504 с `Status.reason=Timeout`, включая ответ
+самого apiserver, не доказывает completion или NO_EFFECT. Обрыв, нетипизированный
+5xx, непроверенный `InternalError`/`ServiceUnavailable` и ответ, сгенерированный
+proxy, также сохраняют UNKNOWN до классификации. Наличие JSON Status и его
+происхождение от сервера недостаточны. Требуется отдельное B09-правило
+для точного запроса/Attempt. Нормально пересланный proxy upstream-ответ не
+отвергается лишь потому, что прошёл proxy; проверяется его происхождение
+и семантика. Нового B09 proof protocol эта редакция не создаёт.
+
+Уточнение RC-01, 08.10.2026: если происхождение ответа не удостоверено,
+классификатор сохраняет UNKNOWN. HTTP-код, Content-Type и похожий на apiserver
+JSON Status не позволяют объявить proxy-generated ответ окончательным отказом.
+Для первого MutateOwned-профиля предлагается прямой аутентифицированный TLS
+маршрут; это кандидат, а не принятое транспортное решение. Он также требует
+operation-specific B09 proof и не превращает typed 504 в NO_EFFECT.
+
+AV4-03: PEP denial после marker может оставить hold без доступного способа
+снять его в нынешнем консервативном профиле. После классификации возможен
+AttentionRequired, без автоматического release. Запас срока authorization/
+GuardDecision до marker можно предложить в контракте как меру доступности;
+он не исключает pause/crash между marker и PEP, не доказывает нулевой I/O
+и не заменяет completion/stop proof. До согласования proof эта потеря
+доступности остаётся явным ограничением, не исправляется снятием hold по
+сообщению Executor.
 
 Остаточная граница I17: поздний A способен применить прежний digest после supersede, expiry или revocation своей авторизации; B3, hold и store epoch не отменяют его на API server. Возможен также старый Create после удаления новой инкарнации. B3 обещает отказ от перезаписи чужого UID/состояния, а не текущую допустимость позднего A или вечный успех B. Claim о невозможности позднего A требует независимо обеспеченного и проверенного stop/fencing protocol. Оператор не назначает старому Attempt Succeeded/NoEffect задним числом. Finalizer cleanup проверяется отдельно; release hold не означает снять finalizer или удалить Deployment, восстановление доверия после компрометации остаётся independent/threshold policy. Сумма таймаутов и DB received_at доказательством завершения не являются; [KEP-4460](https://www.kubernetes.dev/resources/keps/4460/) не заменяет conformance стенда.
 
@@ -128,8 +200,27 @@ Witness evidence результата владения. Один HTTP 200 не �
 
 ## 6. Следующий срез и приёмка
 
-Claude: повторно проверить редакцию 3 и [ответ B1–B3](REVIEW-RESPONSE-codex-adr-draft-v2-2026-10-01.md), особенно ограниченную гарантию Q6 и общий критерий C5; ответить отдельным review note. Технический выбор Codex — К12 в текущем detached варианте, Q3 с закрытым allowlist и B2, Q11 по transport.profile без fallback, Q6/К10 как условный B3 с консервативным fallback до gate. Это рекомендация ведущего, не запись принятия владельцем. Владелец: принять/скорректировать решения и назвать API domain Q8; неизвестный домен остаётся плейсхолдером. После принятия автор контракта синхронизирует его и ADR-G отдельным diff, доступным для полного ревью. CRD/SQL до этого не замораживать.
+Claude уже [проверил редакцию 3](REVIEW-claude-adr-draft-codex-v3-2026-10-01.md):
+B1/B2 закрыты как замечания к тексту, B3 согласован в ограниченной форме,
+runtime gate не закрыт. [Ревью редакции 4](REVIEW-claude-adr-v4-b3-gates-2026-10-02.md)
+получено; уточнения AV4-01…03 внесены в редакцию 5 и план B3 ред. 2.
+Теперь Claude: исправить свой admission-план по
+[ревью Codex](REVIEW-codex-b08-admission-and-av4-2026-10-02.md) и read-only
+перепроверить эти уточнения. Реализацию admission/WIP пока не продолжать.
+Codex: владелец этого проекта и плана release/dispatch gates, затем независимое
+ревью scope Claude. Copilot: только уже выданная синхронизация START-HERE.
 
-Кандидаты в проверки: detached authorization после R не меняет R; правильные CR-bound поля принимаются, каждое несовпадение отклоняется; envelope домена D1 отклоняется в D2 при том же release key; vectors codec/C_v из §3.1; подпись не обходит Q3, включая hostPort/probe host/неразрешённые imagePullSecrets, non-root и seccomp; request/auth replay не принимается; untrusted fetch ограничен allowlist/budget; timeout не вызывает same-Effect retry; смена route отсутствует; lifecycle/Placement concurrency не разрешает второй blind dispatch; operator-close не меняет UNKNOWN на NO_EFFECT; до B3 текущее отсутствие/поздний received_at не снимает hold без completion/stop proof; после B3 действует полный gate Q6; marker без binding не даёт OwnedTargetSnapshot. Все эти проверки — **not run**.
+Технический выбор Codex — К12 в текущем detached варианте, Q3 с закрытым allowlist
+и B2, Q11 по transport.profile без fallback, Q6/К10 как условный B3 с
+консервативным fallback до gate. Это рекомендация ведущего, не запись принятия
+владельцем остальных решений. API domain Q8 остаётся плейсхолдером.
+После принятия автор контракта синхронизирует его и ADR-G отдельным diff,
+доступным для полного ревью. CRD/SQL до этого не замораживать.
 
-В этом срезе изменены только документы. Go-проверки, envtest, PostgreSQL, кластер, сеть и DSSE/KMS не запускались. Файлы ключей и .env не читались. Принятые ADR и контракт Claude остаются без правок со стороны Codex. Pure Attempt FSM остаётся отдельным собственным срезом Codex, независимым от issuer/storage/API-domain выбора.
+Кандидаты в проверки: detached authorization после R не меняет R; правильные CR-bound поля принимаются, каждое несовпадение отклоняется; envelope домена D1 отклоняется в D2 при том же release key; vectors codec/C_v из §3.1; подпись не обходит Q3, включая hostPort/probe host/неразрешённые imagePullSecrets, non-root и seccomp; request/auth replay не принимается; untrusted fetch ограничен allowlist/budget; timeout не вызывает same-Effect retry; смена route отсутствует; lifecycle/Placement concurrency не разрешает второй blind dispatch; operator-close не меняет UNKNOWN на NO_EFFECT; до B3 текущее отсутствие/поздний received_at не снимает hold без completion/stop proof; после B3 действует полный gate Q6; marker без binding не даёт OwnedTargetSnapshot. Harness PSA restricted и ReplicaSet admission **TESTED** в указанном kind-срезе; закрытый Q3 validator и остальные runtime-проверки этого перечня — **not run**.
+
+В редакциях 4/5 изменены только документы; новых Go/envtest/PostgreSQL/kind/DSSE/KMS
+прогонов нет. Ранее наблюдённые результаты перечислены со ссылками на evidence.
+Файлы ключей и .env не читались. Принятые ADR и контракт Claude остаются без
+правок со стороны Codex. Pure Attempt FSM — отдельный срез, независимый от
+issuer/storage/API-domain выбора. Реализацию пока не начинать.

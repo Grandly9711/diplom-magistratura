@@ -25,6 +25,7 @@ done
 bash scripts/test-minikube-context-isolation.sh
 bash scripts/test-check-pipeline-context-isolation.sh
 bash scripts/test-b08-disposable-stand.sh
+bash scripts/test-b08-kind-stand.sh
 ```
 
 Сохранить exit codes и лог красного теста до/после исправления. В упаковочной среде Go отсутствовал; 30.09.2026 на локальной копии Go-проверки (go 1.26.8) и shell-тесты завершились с кодом 0. Тогда команда `bash -n minikube.sh scripts/*.sh` проверяла только `minikube.sh`: остальные пути передавались ему как аргументы. 01.10.2026 синтаксис каждого файла проверен отдельно циклом выше; все проверки завершились с кодом 0. Shell-тесты используют fake `kubectl`/`minikube`, не живой кластер. Правки M0.2 ещё не доказывают authorization точной цели до effect; широкие legacy пути должны оставаться **demo**. Новая точка Git создана: `65469e4 first commit` (29.09.2026); история до архива не восстановлена. В архиве `.git` намеренно отсутствовал.
@@ -45,7 +46,45 @@ bash scripts/b08-disposable-stand.sh down --purge
 
 Сохраняйте evidence **вне** каталога стенда, чтобы последующий purge его не уничтожил; полный порядок команд приведён в `conformance/kubernetes/README.md`.
 
-Граница стенда: это голый apiserver без controllers; kind, webhooks, другие версии и B09 не проверяются (см. «Не проверялось» в `handoff/B08-EXT-claude-2026-10-01.md`).
+Граница bare-стенда: перечисленные ограничения относятся к этому голому
+apiserver без controllers; они не описывают отдельный kind-прогон ниже. Для
+kind, webhooks, других версий и B09 нужны отдельные проверки.
+
+## Live-пробы B08 на kind (опционально)
+
+**AS-IS:** это одноразовый kind-стенд с controllers; нужны работающие Docker и заранее установленные kind/kubectl в `B08_BIN_DIR`; скрипт инструменты не устанавливает, kind может скачать закреплённый digest образа node.
+`B08_STAND_DIR` — новый абсолютный путь; proxy слушает loopback,
+ambient kubeconfig не используется. Это полномочия оператора тестового стенда,
+а не реализованная авторизация A′.
+
+**TESTED:** kind v0.33.0 и Kubernetes/kubectl v1.37.0 с закреплённым digest
+образа; другие версии не покрыты. Обычный `go test ./...` не запускает `b08`;
+нужны все три opt-in ниже, а SKIP не свидетельствует о прохождении. Recheck:
+семь top-level тестов PASS, 200 Create и 200 К13 Update раундов под `-race`,
+очистка успешна; KST-01/KST-02 закрыты. HPA проверяет minReplicas без
+metrics-server, GC использует ConfigMap как owner; это не metrics-based scaling и
+не реальный CRD. Пробы не доказывают production Guard/PEP, webhooks или
+полный B08/B3; B08 и B3 остаются открытыми.
+
+```sh
+B08_KIND_EVIDENCE_DIR="$(mktemp -d /tmp/aprime-b08-kind-evidence.XXXXXX)"
+export B08_BIN_DIR=/absolute/path/to/kind-and-kubectl
+export B08_STAND_DIR="$B08_KIND_EVIDENCE_DIR/stand"
+export B08_PROXY_PORT=18002
+bash scripts/b08-kind-stand.sh up
+bash scripts/b08-kind-stand.sh status
+APRIME_B08_ENDPOINT=http://127.0.0.1:18002 APRIME_B08_DISPOSABLE=true \
+  APRIME_B08_CONTROLLERS=true APRIME_B08_RACE_ROUNDS=200 \
+  GOCACHE=/tmp/diplom-go-cache \
+  go test -buildvcs=false -race -tags b08 -count=1 -v ./conformance/b08ext
+bash scripts/b08-kind-stand.sh down --purge
+```
+
+При падении теста сначала сохраните manifest и логи вне state dir, не копируйте
+kubeconfig/ключи, затем выполните `down --purge`. При ошибке очистки сохраните
+state и сообщите ведущему. Подробности: [recheck](REVIEW-codex-b08-kind-recheck-2026-10-02.md)
+и [evidence](B08-kind-recheck-evidence-codex-2026-10-02/). **TARGET:** Guard/PEP
+остаётся нереализованным; этот kind-срез не закрывает полный B08/B3.
 
 ## Важно при переносе
 
