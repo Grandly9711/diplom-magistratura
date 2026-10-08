@@ -309,6 +309,98 @@ func TestRetryRequiresFreshGuardAndReservation(t *testing.T) {
 	}
 }
 
+// TestHistoryRulesSpanEveryPreviousAttempt rejects retries based on the first
+// attempt and reuse of records from non-adjacent history (review EA-01). These
+// metadata fixtures have no authority; errors must preserve the whole value.
+func TestHistoryRulesSpanEveryPreviousAttempt(t *testing.T) {
+	first := advance(t, begin(t, newEffect(t), "attempt-1"), attempt.GuardAllow, attempt.DispatchCommitted, attempt.ResponseReceived, attempt.NoEffectProven)
+	old := first.Attempts()[0]
+	for _, open := range []struct {
+		state  attempt.State
+		events []attempt.Event
+	}{
+		{attempt.Proposed, nil},
+		{attempt.Reserved, []attempt.Event{attempt.GuardAllow}},
+		{attempt.Executing, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted}},
+		{attempt.Indeterminate, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}},
+	} {
+		t.Run("latest-"+string(open.state), func(t *testing.T) {
+			e := advance(t, begin(t, first, "attempt-2"), open.events...)
+			history, version := e.Attempts(), e.Version()
+			if got := history[1].State; got != open.state {
+				t.Fatalf("fixture state = %s, want %s", got, open.state)
+			}
+			next, err := e.BeginAttempt("attempt-3")
+			if !errors.Is(err, ErrRetry) {
+				t.Fatalf("second open attempt accepted while attempt-2 is %s: %v", open.state, err)
+			}
+			expectUnchanged(t, e, next, e.Identity(), version, history)
+		})
+	}
+	second := advance(t, begin(t, first, "attempt-2"), attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven)
+	history := second.Attempts()
+	next, err := second.BeginAttempt("attempt-1")
+	if !errors.Is(err, ErrAttempt) {
+		t.Fatalf("ID of a non-latest attempt reused: %v", err)
+	}
+	expectUnchanged(t, second, next, second.Identity(), second.Version(), history)
+	third := begin(t, second, "attempt-3")
+	for _, change := range []struct {
+		name   string
+		change func(*Input)
+	}{
+		{"attempt-1-reservation", func(i *Input) { i.ReservationRef = old.ReservationRef }},
+		{"attempt-1-guard", func(i *Input) { i.Basis.Reference = old.Guard.Reference }},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			input := fact(third, attempt.GuardAllow)
+			change.change(&input)
+			history := third.Attempts()
+			next, err := third.Advance("attempt-3", input)
+			if !errors.Is(err, ErrBasis) {
+				t.Fatalf("%s reused two attempts later: %v", change.name, err)
+			}
+			expectUnchanged(t, third, next, third.Identity(), third.Version(), history)
+		})
+	}
+	for _, test := range []struct {
+		event  attempt.Event
+		before []attempt.Event
+		old    Basis
+	}{
+		{attempt.DispatchCommitted, []attempt.Event{attempt.GuardAllow}, old.Command},
+		{attempt.ResponseReceived, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted}, old.Receipt},
+		{attempt.NoEffectProven, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted}, old.Outcome},
+	} {
+		t.Run("attempt-1-"+string(test.event), func(t *testing.T) {
+			e := advance(t, third, test.before...)
+			input := fact(e, test.event)
+			input.Basis.Reference = test.old.Reference
+			history := e.Attempts()
+			next, err := e.Advance("attempt-3", input)
+			if !errors.Is(err, ErrBasis) {
+				t.Fatalf("attempt-1 %s reused two attempts later: %v", test.event, err)
+			}
+			expectUnchanged(t, e, next, e.Identity(), e.Version(), history)
+		})
+	}
+}
+
+// TestGuardOutcomesKeepTheirBasis observes terminal Guard decisions directly
+// (review EA-02); retry denial alone cannot detect a lost outcome record.
+func TestGuardOutcomesKeepTheirBasis(t *testing.T) {
+	for _, event := range []attempt.Event{attempt.GuardDeny, attempt.GuardNoOp} {
+		t.Run(string(event), func(t *testing.T) {
+			e := begin(t, newEffect(t), "attempt-1")
+			input := fact(e, event)
+			got := advance(t, e, event).Attempts()[0]
+			if got.Outcome != input.Basis || got.Guard != input.Basis || got.ReservationRef != "" || got.Dispatch != NotCommitted {
+				t.Fatalf("%s lost its terminal basis: %+v", event, got)
+			}
+		})
+	}
+}
+
 func TestHistoricalAttemptCannotBeAdvanced(t *testing.T) {
 	e := advance(t, begin(t, newEffect(t), "attempt-1"), attempt.GuardAllow, attempt.CancelBeforeDispatch)
 	late := fact(e, attempt.DispatchCommitted)

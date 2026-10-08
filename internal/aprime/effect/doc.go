@@ -9,6 +9,10 @@
 // Basis references do not prove signatures, trust, freshness, record existence,
 // or protocol-specific NO_EFFECT. The application must check those independently
 // and persist a returned value with its expected previous version before I/O.
+// It must also check that the Operation still permits work; a locally retryable
+// cancelled attempt cannot reopen a rejected or completed Operation. Record
+// references are scoped by kind, so changing the kind requires independent
+// resolution and verification of that record, not just another metadata label.
 // Concurrent value snapshots can diverge; only an external transactional store
 // with CAS, scope/epoch checks, and atomic reservations can select one writer.
 package effect

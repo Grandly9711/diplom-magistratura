@@ -89,6 +89,24 @@ def main():
         ("uncertain-event-carries-proof", "if input.Basis != (Basis{}) {",
          "if input.Event == attempt.GuardAllow && input.Basis != (Basis{}) {",
          "TestUncertaintyPreservesDispatchAndCannotCarryProof", "uncertain event accepted proof"),
+        # Non-adjacent history and terminal Guard bases, from Claude EA-01/02.
+        ("retry-checks-first-attempt", "!e.retryEligible(e.attempts[len(e.attempts)-1])",
+         "!e.retryEligible(e.attempts[0])", "TestHistoryRulesSpanEveryPreviousAttempt",
+         "second open attempt accepted"),
+        ("duplicate-id-latest-only",
+         "\tfor _, previous := range e.attempts {\n\t\tif previous.ID == id {\n\t\t\treturn e, ErrAttempt\n\t\t}\n\t}\n",
+         "\tif len(e.attempts) != 0 && e.attempts[len(e.attempts)-1].ID == id {\n\t\treturn e, ErrAttempt\n\t}\n",
+         "TestHistoryRulesSpanEveryPreviousAttempt", "ID of a non-latest attempt reused"),
+        ("reservation-adjacent-only",
+         "\t\tfor _, previous := range e.attempts {\n\t\t\tif previous.ReservationRef == input.ReservationRef {",
+         "\t\tfor _, previous := range e.attempts[max(0, len(e.attempts)-2):] {\n\t\t\tif previous.ReservationRef == input.ReservationRef {",
+         "TestHistoryRulesSpanEveryPreviousAttempt", "attempt-1-reservation reused two attempts later"),
+        ("basis-adjacent-only", "\tfor _, previous := range e.attempts {\n\t\tfor _, recorded := range",
+         "\tfor _, previous := range e.attempts[max(0, len(e.attempts)-2):] {\n\t\tfor _, recorded := range",
+         "TestHistoryRulesSpanEveryPreviousAttempt", "reused two attempts later"),
+        ("guard-outcome-dropped", "\tif state.Terminal() {\n\t\tupdated.Outcome = input.Basis",
+         "\tif state.Terminal() && input.Event != attempt.GuardDeny && input.Event != attempt.GuardNoOp {\n\t\tupdated.Outcome = input.Basis",
+         "TestGuardOutcomesKeepTheirBasis", "lost its terminal basis"),
     ]
     results = []
     with tempfile.TemporaryDirectory(prefix="aprime-effect-mutants-") as directory:
@@ -110,8 +128,9 @@ def main():
                 original.splitlines(True), changed.splitlines(True),
                 fromfile="aggregate.go", tofile="mutant/aggregate.go")))
             result = {"name": name, "test": test, "exit": process.returncode,
-                      "killed_for_expected_reason": process.returncode != 0
-                      and diagnostic in process.stdout and "build failed" not in process.stdout,
+                      "killed_for_expected_reason": process.returncode == 1
+                      and diagnostic in process.stdout and "--- FAIL: " + test in process.stdout
+                      and "build failed" not in process.stdout and "setup failed" not in process.stdout,
                       "command": command}
             results.append(result)
             (output / "mutants.json").write_text(json.dumps(results, indent=2) + "\n")

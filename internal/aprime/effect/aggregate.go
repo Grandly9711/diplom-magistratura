@@ -51,6 +51,8 @@ const (
 // Basis is a typed reference to an immutable record for one exact attempt. Its
 // caller must check authority, proof semantics, and current trust before Advance.
 // Changing Binding cannot turn an old record into a fresh verified proof.
+// References are local to Kind: cross-kind relabeling is not detected here.
+// The application must resolve Kind/Reference to the correct immutable record.
 type Basis struct {
 	Kind      BasisKind
 	Reference string
@@ -141,7 +143,11 @@ func (e Effect) Attempts() []AttemptSnapshot {
 // the first attempt it requires correctly based FailedNoEffect, or Cancelled
 // without a marker. Current absence and other outcomes reject same-Effect retry.
 // This local check grants no authority: every new attempt still needs fresh
-// Guard/budget checks, and a cancelled Operation must be rejected by its caller.
+// Guard/budget checks. The caller must reject attempts for any completed,
+// rejected, cancelled, or superseded Operation, including authorization expiry
+// or revocation and CR deletion/prune under the SecureWorkload contract.
+// CancellationRecord carries no reason here: the caller must distinguish local
+// recovery of a live Operation from cancellation that ends that Operation.
 func (e Effect) BeginAttempt(id string) (Effect, error) {
 	if !e.identity.valid() || !reference(id) {
 		return e, ErrReference
