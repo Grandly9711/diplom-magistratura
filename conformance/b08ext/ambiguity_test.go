@@ -3,16 +3,19 @@
 package b08ext_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
-// The probes in this file cover the remaining wire-level items of the B08
-// gate list (draft ADR rev. 3): an Update B whose answer is a server timeout,
+// The probes in this file cover the remaining wire-level items of gate B08 in
+// Codex's draft ADR (rev. 5: a late refusal or timeout of B itself, and a new
+// incarnation between Creates): an Update B whose answer is a server timeout,
 // followed by a late A frozen on the same UID/RV; a Delete racing a Create of
 // the same name; and more than two senders on one snapshot. They observe the
 // API server only. Classifying a timeout as UNKNOWN, holds and same-Effect
@@ -35,33 +38,46 @@ func generation(t *testing.T, object map[string]any) int64 {
 	return n
 }
 
-// controllerScope is scope without the revision annotation, which the
-// Deployment controller (not an Update) raises after every template change.
-// Only that one key is dropped, and from both sides of a comparison.
-func controllerScope(t *testing.T, object map[string]any) map[string]any {
-	t.Helper()
-	p := scope(t, copyObject(t, object))
-	if annotations, ok := p["annotations"].(map[string]any); ok {
-		delete(annotations, "deployment.kubernetes.io/revision")
-	}
-	return p
-}
-
 func isPlainConflict(r response) bool {
 	reason, causes := statusReason(r.object)
 	return r.code == http.StatusConflict && reason == "Conflict" && len(causes) == 0
 }
 
+// etcdRequestTimeout is the exact message of the typed 500 that B received on
+// kind v1.37.0 on 08.10.2026 (review ET-01).
+const etcdRequestTimeout = "etcdserver: request timed out"
+
+// isEtcdTimeout accepts only that answer's shape: HTTP 500 and a v1 Status
+// with status Failure, body code 500, no reason or the empty string as reason,
+// and exactly etcdRequestTimeout as message. statusReason is not used because
+// it also returns "" for a reason of another type (review ET-02). The shape
+// does not prove which process produced the answer. Like a 504 it leaves B's
+// outcome unknown; the probe then observes the state.
+func isEtcdTimeout(r response) bool {
+	o := r.object
+	if r.code != http.StatusInternalServerError || o == nil || o["kind"] != "Status" || o["apiVersion"] != "v1" ||
+		o["status"] != "Failure" || o["message"] != etcdRequestTimeout {
+		return false
+	}
+	if code, ok := o["code"].(json.Number); !ok || code.String() != "500" {
+		return false
+	}
+	reason, present := o["reason"]
+	return !present || reason == ""
+}
+
 // TestTimedOutUpdateThenLateA sends the contract Update B with a server-side
 // timeout and, after B's outcome had time to land, the late Update A frozen on
-// the same UID/RV. Whatever B answered, the spec must change exactly once
-// (generation +1) and end as B's or A's full intended state. A 504 followed by
-// a rejected A shows directly that a timeout is not NO_EFFECT.
+// the same UID/RV. B may answer 200, 504 Timeout, the typed 500 of
+// isEtcdTimeout or an untyped proxy 500; any other answer fails the probe.
+// Whatever B answered, the spec must change exactly once (generation +1) and
+// end as B's or A's full intended state. A 504 followed by a rejected A shows
+// directly that a timeout is not NO_EFFECT.
 func TestTimedOutUpdateThenLateA(t *testing.T) {
 	api := newAPI(t)
 	namespace := api.namespace(t, nil)
 	classes := map[string]int{}
-	appliedAfterAmbiguity := 0
+	appliedAfterAmbiguity, etcdTimeouts := 0, 0
 	for round := range rounds(t) {
 		name := fmt.Sprintf("timeout-%03d", round)
 		path := deploymentPath(namespace, name)
@@ -81,10 +97,13 @@ func TestTimedOutUpdateThenLateA(t *testing.T) {
 		}
 		bReason, _ := statusReason(b.object)
 		bTimedOut := b.code == http.StatusGatewayTimeout && bReason == "Timeout"
+		bEtcd := err == nil && isEtcdTimeout(b)
 		if bUntyped {
 			t.Logf("round %d: B (timeout=%s) untyped answer: %v", round, timeout, err)
+		} else if bEtcd {
+			t.Logf("round %d: B (timeout=%s) typed 500 etcd timeout: %s", round, timeout, b.raw)
 		} else if b.code != http.StatusOK && !bTimedOut {
-			t.Fatalf("round %d: B (timeout=%s) HTTP %d reason %q, want 200, 504 Timeout or untyped proxy 500; body=%s", round, timeout, b.code, bReason, b.raw)
+			t.Fatalf("round %d: B (timeout=%s) HTTP %d reason %q, want 200, 504 Timeout, typed 500 etcd timeout or untyped proxy 500; body=%s", round, timeout, b.code, bReason, b.raw)
 		}
 		// The server keeps executing a timed-out write; give it time to land
 		// before A, so that "B applied after 504" is observable.
@@ -110,10 +129,13 @@ func TestTimedOutUpdateThenLateA(t *testing.T) {
 			t.Fatalf("round %d: generation %d -> %d, want exactly one spec change", round, base, got)
 		}
 		class := fmt.Sprintf("B %d, A %d", b.code, a.code)
-		if bTimedOut || bUntyped {
+		if bTimedOut || bUntyped || bEtcd {
 			label := "B 504"
 			if bUntyped {
 				label = "B untyped 500"
+			} else if bEtcd {
+				label = "B typed 500 etcd timeout"
+				etcdTimeouts++
 			}
 			if a.code == http.StatusOK {
 				class = label + " not applied, A 200"
@@ -126,7 +148,58 @@ func TestTimedOutUpdateThenLateA(t *testing.T) {
 	}
 	t.Logf("%d rounds, timeouts %v: outcome classes %v", rounds(t), timeouts, classes)
 	if appliedAfterAmbiguity == 0 {
-		t.Logf("NOTE: no B with a 504 or untyped answer was observed to apply; the 'timeout is not NO_EFFECT' case was not sampled")
+		t.Logf("NOTE: no B with a 504, typed 500 etcd timeout or untyped answer was observed to apply; the 'timeout is not NO_EFFECT' case was not sampled")
+	}
+	if etcdTimeouts == 0 {
+		t.Logf("NOTE: no typed 500 etcd timeout was sampled; that branch is covered offline by TestEtcdTimeoutPredicate only")
+	}
+}
+
+// TestEtcdTimeoutPredicate is offline: it feeds the recorded answer and its
+// near misses through send's decoding into isEtcdTimeout (review ET-01/ET-02).
+// It needs no endpoint and says nothing about a live server.
+func TestEtcdTimeoutPredicate(t *testing.T) {
+	const recorded = `{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"etcdserver: request timed out","code":500}`
+	body := func(replace ...string) string {
+		s := recorded
+		for i := 0; i+1 < len(replace); i += 2 {
+			if !strings.Contains(s, replace[i]) {
+				t.Fatalf("case pattern %q not in the recorded body", replace[i])
+			}
+			s = strings.Replace(s, replace[i], replace[i+1], 1)
+		}
+		return s
+	}
+	cases := []struct {
+		name string
+		code int
+		raw  string
+		ok   bool
+	}{
+		{"recorded kind answer", 500, recorded, true},
+		{"empty-string reason", 500, body(`"code":500`, `"reason":"","code":500`), true},
+		{"reason InternalError", 500, body(`"code":500`, `"reason":"InternalError","code":500`), false},
+		{"reason 0", 500, body(`"code":500`, `"reason":0,"code":500`), false},
+		{"reason null", 500, body(`"code":500`, `"reason":null,"code":500`), false},
+		{"leader-failure message", 500, body(`timed out"`, `timed out, possibly due to previous leader failure"`), false},
+		{"wrapped message", 500, body(`"etcdserver`, `"Internal error occurred: etcdserver`), false},
+		{"message missing", 500, body(`"message":"etcdserver: request timed out",`, ``), false},
+		{"message not a string", 500, body(`"etcdserver: request timed out"`, `["etcdserver: request timed out"]`), false},
+		{"HTTP 504", 504, recorded, false},
+		{"body code 504", 500, body(`"code":500`, `"code":504`), false},
+		{"body code string", 500, body(`"code":500`, `"code":"500"`), false},
+		{"body code 500.0", 500, body(`"code":500`, `"code":500.0`), false},
+		{"body code missing", 500, body(`,"code":500`, ``), false},
+		{"not a Status", 500, body(`"kind":"Status"`, `"kind":"Deployment"`), false},
+		{"other apiVersion", 500, body(`"apiVersion":"v1"`, `"apiVersion":"v2"`), false},
+		{"status Success", 500, body(`"status":"Failure"`, `"status":"Success"`), false},
+		{"untyped proxy 500", 500, "stream error: stream ID 1; INTERNAL_ERROR; received from peer\n", false},
+	}
+	for _, c := range cases {
+		r, err := decodeResponse(c.code, []byte(c.raw))
+		if got := err == nil && isEtcdTimeout(r); got != c.ok {
+			t.Errorf("%s: accepted=%v (decode error %v), want %v", c.name, got, err, c.ok)
+		}
 	}
 }
 
@@ -209,8 +282,8 @@ func TestWideConcurrentCreate(t *testing.T) {
 			}
 		}
 		after := api.must(t, http.MethodGet, deploymentPath(namespace, name), "", nil, http.StatusOK).object
-		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
-			t.Fatalf("round %d: object differs from the winning Create", round)
+		if diff := writtenDiff(t, results[won].object, after); diff != "" {
+			t.Fatalf("round %d: object differs from the winning Create: %s", round, diff)
 		}
 	}
 	t.Logf("%d concurrent Create rounds of %d: winners by request index %v", rounds(t), raceWidth, wins)

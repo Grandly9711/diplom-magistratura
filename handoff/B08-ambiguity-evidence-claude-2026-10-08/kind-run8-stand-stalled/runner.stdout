@@ -1,0 +1,53 @@
+Traceback (most recent call last):
+  File "/home/user/code/university/magistr/diplom/handoff/B08-ambiguity-evidence-claude-2026-10-08/run-ambiguity.py", line 135, in main
+    entry, text = run([go, "test", "-buildvcs=false", "-tags", "b08", "-count=1", "-v",
+                  ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       "-timeout", "30m", "-overlay", str(overlay), "-run", f"^{test}$", PKG],
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      root, mutant_env, out / (name + ".txt"), 30 * 60 + 120)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/code/university/magistr/diplom/handoff/B08-ambiguity-evidence-claude-2026-10-08/run-ambiguity.py", line 68, in run
+    process = subprocess.run(command, cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=timeout)
+  File "/usr/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 2129, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1269, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['/home/user/.local/bin/go', 'test', '-buildvcs=false', '-tags', 'b08', '-count=1', '-v', '-timeout', '30m', '-overlay', '/tmp/aprime-b08-ambiguity-mutants-rt7lvqu6/m1-late-a-unconditional.json', '-run', '^TestTimedOutUpdateThenLateA$', './conformance/b08ext']' timed out after 1920 seconds
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/user/code/university/magistr/diplom/handoff/B08-ambiguity-evidence-claude-2026-10-08/run-ambiguity.py", line 175, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/code/university/magistr/diplom/handoff/B08-ambiguity-evidence-claude-2026-10-08/run-ambiguity.py", line 144, in main
+    result["stand_down"], _ = run(script + ["down", "--purge"], root, env, out / "stand-down.txt", 300)
+                              ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/code/university/magistr/diplom/handoff/B08-ambiguity-evidence-claude-2026-10-08/run-ambiguity.py", line 68, in run
+    process = subprocess.run(command, cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=timeout)
+  File "/usr/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 2129, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1269, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['bash', 'scripts/b08-kind-stand.sh', 'down', '--purge']' timed out after 300 seconds
+runner exit=1

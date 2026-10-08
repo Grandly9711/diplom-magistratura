@@ -1,0 +1,18 @@
+# B08 disposable stand manifest
+created_utc: 2026-10-08T21:13:46Z
+stand_dir: /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand
+sha256 etcd: 6f27ae12fec11d33dafbce9ca8dff02bd15447355dac90b311270896e72513fa
+sha256 kube-apiserver: 6207beb6d74effa86ccfdbd624c1699477755993d6056e41f90b65e6341b7f78
+sha256 kubectl: 6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f
+version etcd: etcd Version: 3.7.0
+version kube-apiserver: Kubernetes v1.37.0
+version kubectl: Client Version: v1.37.0
+controllers: none (no kube-controller-manager, no scheduler)
+admission: apiserver defaults minus ServiceAccount
+authorization: AlwaysAllow, one-time token (not recorded here)
+etcd: /home/user/.local/aprime-b08-envtest/k8s/1.37.0-linux-amd64/etcd --data-dir /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/etcd --listen-client-urls http://127.0.0.1:23791 --advertise-client-urls http://127.0.0.1:23791 --listen-peer-urls http://127.0.0.1:23792 --initial-advertise-peer-urls http://127.0.0.1:23792 --initial-cluster default=http://127.0.0.1:23792
+kube-apiserver: /home/user/.local/aprime-b08-envtest/k8s/1.37.0-linux-amd64/kube-apiserver --etcd-servers http://127.0.0.1:23791 --bind-address 127.0.0.1 --secure-port 26443 --cert-dir /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/certs --authorization-mode AlwaysAllow --token-auth-file /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/tokens.csv --disable-admission-plugins ServiceAccount --service-account-issuer https://b08.invalid --service-account-key-file /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/certs/sa.key --service-account-signing-key-file /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/certs/sa.key --service-cluster-ip-range 10.0.0.0/24
+proxy: /home/user/.local/aprime-b08-envtest/k8s/1.37.0-linux-amd64/kubectl --kubeconfig /tmp/aprime-b08-ambiguity-bare-uidaf2vz/stand/kubeconfig proxy --address=127.0.0.1 --port=18001
+apiserver gitVersion via proxy: v1.37.0
+kube-system uid: 709e0b4f-7caa-4c25-9c35-13c40c1e959f
+endpoint: http://127.0.0.1:18001

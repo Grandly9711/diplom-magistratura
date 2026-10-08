@@ -105,8 +105,8 @@ func TestConcurrentCreate(t *testing.T) {
 			t.Fatalf("round %d: loser HTTP %d reason %q, want 409 AlreadyExists; body=%s", round, loser.code, reason, loser.raw)
 		}
 		after := api.must(t, http.MethodGet, deploymentPath(namespace, name), "", nil, http.StatusOK).object
-		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
-			t.Fatalf("round %d: object differs from the winning Create (spec, UID or RV)", round)
+		if diff := writtenDiff(t, results[won].object, after); diff != "" {
+			t.Fatalf("round %d: object differs from the winning Create: %s", round, diff)
 		}
 		if appImage(t, after) != appImage(t, results[won].object) {
 			t.Fatalf("round %d: object image is not the winner's", round)
@@ -118,7 +118,8 @@ func TestConcurrentCreate(t *testing.T) {
 // TestConcurrentK13Update freezes two mutating full-template Updates on one
 // UID/RV pair after K13 Create+migration and releases them by one barrier.
 // Exactly one may write; the loser gets a plain RV Conflict and leaves the
-// winner's spec and resourceVersion intact.
+// winner's spec and resourceVersion intact (with controllers only the
+// Deployment controller may write after it, see writtenDiff).
 func TestConcurrentK13Update(t *testing.T) {
 	api := newAPI(t)
 	namespace := api.namespace(t, nil)
@@ -144,11 +145,12 @@ func TestConcurrentK13Update(t *testing.T) {
 		}
 		// Scope is judged against the pre-race observation, not the winner's
 		// response: a serializer that also changed the sidecar must fail here.
-		if !reflect.DeepEqual(scope(t, expectedAfterUpdate(t, observed, want)), scope(t, after)) {
+		// The revision annotation is the Deployment controller's, not the Update's.
+		if !reflect.DeepEqual(controllerScope(t, expectedAfterUpdate(t, observed, want)), controllerScope(t, after)) {
 			t.Fatalf("round %d: Update changed more than app.image", round)
 		}
-		if !reflect.DeepEqual(protected(t, results[won].object), protected(t, after)) {
-			t.Fatalf("round %d: state after the race differs from the winner's write (spec or RV)", round)
+		if diff := writtenDiff(t, results[won].object, after); diff != "" {
+			t.Fatalf("round %d: state after the race differs from the winner's write: %s", round, diff)
 		}
 		if metadata(t, after)["resourceVersion"] == metadata(t, observed)["resourceVersion"] {
 			t.Fatalf("round %d: winning Update did not advance RV", round)

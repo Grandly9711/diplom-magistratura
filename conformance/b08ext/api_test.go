@@ -104,15 +104,25 @@ func (api *probeAPI) send(method, path, contentType string, body any) (response,
 	if err != nil || len(raw) > 4<<20 {
 		return response{}, fmt.Errorf("%s %s: unreadable or oversized body (HTTP %d)", method, path, resp.StatusCode)
 	}
-	out := response{code: resp.StatusCode, warning: resp.Header.Values("Warning"), raw: raw}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(&out.object); err != nil {
+	out, err := decodeResponse(resp.StatusCode, raw)
+	out.warning = resp.Header.Values("Warning")
+	if err != nil {
 		// The code and raw body stay available to a caller that classifies an
 		// untyped answer (for example a proxy's 500 after a stream reset).
 		return out, fmt.Errorf("%s %s: non-JSON HTTP %d: %q", method, path, resp.StatusCode, raw[:min(len(raw), 200)])
 	}
 	return out, nil
+}
+
+// decodeResponse is send's decoding of one answer body, with numbers kept as
+// json.Number. Offline predicate tests feed recorded bodies through it, so they
+// see an answer exactly as a live probe does.
+func decodeResponse(code int, raw []byte) (response, error) {
+	out := response{code: code, raw: raw}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	err := decoder.Decode(&out.object)
+	return out, err
 }
 
 // call logs every non-2xx body verbatim so a rejection reason stays auditable.
@@ -195,17 +205,31 @@ func template(namespace, name, appImage string) map[string]any {
 	}
 }
 
+// k13Replans bounds how often createK13 rebuilds a migration that another
+// writer's update made stale before it arrived. On kind v1.37.0 the Deployment
+// controller's status writes right after Create took exactly 3 re-plans in 9 of
+// 15 and 10 of 21 calls on 08.10.2026 (kind runs 4 and 2 of the B08 ambiguity
+// evidence, counted by replan-depth.py), so a bound of 3 left no margin.
+const k13Replans = 10
+
 // createK13 performs contract §1 steps 1–2: POST Create, then the conditional
-// managedFields migration Update→Apply without f:spec/f:replicas. It returns the
-// migrated object and the exact migration bytes, frozen before the first send,
-// so a test can replay that same physical request later.
+// managedFields migration Update→Apply without f:spec/f:replicas, built by
+// k13Migration from the latest observation and accepted only by the full K13
+// criterion checkMigration. With controllers, the Deployment controller may
+// write between that observation and the migration; the migration's `test`
+// then fails with a plain 422 Invalid. createK13 checks that the refusal wrote
+// nothing, re-plans from a fresh read and logs it, at most k13Replans times,
+// and logs how many re-plans an accepted migration took; any other answer
+// fails the test. It returns the migrated object and the exact
+// bytes of the migration that succeeded, so a test can replay that physical
+// request later.
 func (api *probeAPI) createK13(t *testing.T, body map[string]any) (map[string]any, json.RawMessage) {
 	t.Helper()
 	m := metadata(t, body)
 	namespace, name := str(t, m, "namespace"), str(t, m, "name")
-	created := api.must(t, http.MethodPost, "/apis/apps/v1/namespaces/"+namespace+"/deployments?fieldManager="+fieldManager,
+	observed := api.must(t, http.MethodPost, "/apis/apps/v1/namespaces/"+namespace+"/deployments?fieldManager="+fieldManager,
 		"application/json", body, http.StatusCreated).object
-	cm := metadata(t, created)
+	cm := metadata(t, observed)
 	fields, ok := cm["managedFields"].([]any)
 	if !ok || len(fields) != 1 {
 		t.Fatalf("created object must have exactly one managedFields entry, got %v", cm["managedFields"])
@@ -214,42 +238,40 @@ func (api *probeAPI) createK13(t *testing.T, body map[string]any) (map[string]an
 	if entry["manager"] != fieldManager || entry["operation"] != "Update" || entry["apiVersion"] != "apps/v1" || entry["fieldsType"] != "FieldsV1" || entry["subresource"] != nil {
 		t.Fatalf("unexpected managedFields entry after POST: %v", entry)
 	}
-	patch := []map[string]any{
-		{"op": "test", "path": "/metadata/uid", "value": cm["uid"]},
-		{"op": "test", "path": "/metadata/resourceVersion", "value": cm["resourceVersion"]},
-		{"op": "test", "path": "/metadata/managedFields/0", "value": entry},
-		{"op": "replace", "path": "/metadata/managedFields/0/operation", "value": "Apply"},
-	}
-	// Contract ред. 5.1 (V5-01): remove replicas ownership only if it is still ours.
-	if spec, ok := objectField(t, entry, "fieldsV1")["f:spec"].(map[string]any); ok {
-		if _, owned := spec["f:replicas"]; owned {
-			patch = append(patch, map[string]any{"op": "remove", "path": "/metadata/managedFields/0/fieldsV1/f:spec/f:replicas"})
+	path := deploymentPath(namespace, name)
+	for replan := 0; ; replan++ {
+		frozen, err := json.Marshal(k13Migration(t, observed))
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	frozen, err := json.Marshal(patch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	migrated := api.must(t, http.MethodPatch, deploymentPath(namespace, name)+"?fieldManager="+fieldManager, "application/json-patch+json", json.RawMessage(frozen), http.StatusOK).object
-	if !reflect.DeepEqual(created["spec"], migrated["spec"]) {
-		t.Fatal("K13 migration changed spec")
-	}
-	// Positive control of the real mutation: own entry is now Apply and no
-	// longer owns replicas.
-	after, ok := metadata(t, migrated)["managedFields"].([]any)
-	if !ok || len(after) != 1 {
-		t.Fatalf("migrated object must keep exactly one managedFields entry, got %v", metadata(t, migrated)["managedFields"])
-	}
-	own, _ := after[0].(map[string]any)
-	if own["manager"] != fieldManager || own["operation"] != "Apply" {
-		t.Fatalf("migration did not produce own Apply entry: %v", own)
-	}
-	if spec, ok := objectField(t, own, "fieldsV1")["f:spec"].(map[string]any); ok {
-		if _, owned := spec["f:replicas"]; owned {
-			t.Fatal("migration left replicas ownership with the executor")
+		r := api.call(t, http.MethodPatch, path+"?fieldManager="+fieldManager, "application/json-patch+json", json.RawMessage(frozen))
+		if r.code == http.StatusOK {
+			checkMigration(t, observed, r.object)
+			if replan > 0 {
+				t.Logf("K13 migration accepted after %d re-plans (limit %d)", replan, k13Replans)
+			}
+			return r.object, json.RawMessage(frozen)
 		}
+		if reason, causes := statusReason(r.object); r.code != http.StatusUnprocessableEntity || reason != "Invalid" || len(causes) != 0 || replan == k13Replans {
+			t.Fatalf("K13 migration HTTP %d reason %q causes %v after %d re-plans", r.code, reason, causes, replan)
+		}
+		// A refused migration writes nothing of ours: the own entry, the spec and
+		// the UID are exactly those of the observation it was built from.
+		fresh := api.must(t, http.MethodGet, path, "", nil, http.StatusOK).object
+		_, was := ownEntry(t, observed)
+		_, own := ownEntry(t, fresh)
+		if !reflect.DeepEqual(was, own) || !reflect.DeepEqual(observed["spec"], fresh["spec"]) || metadata(t, fresh)["uid"] != cm["uid"] {
+			t.Fatalf("refused K13 migration wrote: own entry %v -> %v, UID %v", was, own, metadata(t, fresh)["uid"])
+		}
+		var writers []string
+		for _, item := range otherEntries(t, fresh) {
+			e, _ := item.(map[string]any)
+			writers = append(writers, fmt.Sprintf("%v/%v/%v", e["manager"], e["operation"], e["subresource"]))
+		}
+		t.Logf("K13 migration refused by its test precondition without a write (resourceVersion %v -> %v; other managedFields entries now %v); re-planned from a fresh read",
+			metadata(t, observed)["resourceVersion"], metadata(t, fresh)["resourceVersion"], writers)
+		observed = fresh
 	}
-	return migrated, json.RawMessage(frozen)
 }
 
 // expectedAfterUpdate is the independent scope oracle for an image-only

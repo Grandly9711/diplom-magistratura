@@ -94,6 +94,69 @@ func (api *probeAPI) settled(t *testing.T, path string) map[string]any {
 	return out
 }
 
+// controllerScope is scope without the revision annotation, which the
+// Deployment controller (not an Update) raises after every template change.
+// Only that one key is dropped, and from both sides of a comparison. When it
+// was the only annotation, the remainder counts as no annotations, the same as
+// on an object the controller has not reached yet (review WD-01). Without
+// APRIME_B08_CONTROLLERS=true nothing writes that annotation, so it is scope.
+func controllerScope(t *testing.T, object map[string]any) map[string]any {
+	t.Helper()
+	p := scope(t, copyObject(t, object))
+	if os.Getenv("APRIME_B08_CONTROLLERS") != "true" {
+		return p
+	}
+	if annotations, ok := p["annotations"].(map[string]any); ok {
+		delete(annotations, "deployment.kubernetes.io/revision")
+		if len(annotations) == 0 {
+			p["annotations"] = nil
+		}
+	}
+	return p
+}
+
+// writtenDiff compares a GET right after a write with the object that write
+// returned and returns "" when it is still that object. Without
+// APRIME_B08_CONTROLLERS=true nothing else writes, so the protected fields,
+// resourceVersion included, must be equal. With controllers the Deployment
+// controller may already have written status and the revision annotation,
+// which moves resourceVersion: then controllerScope and our own managedFields
+// entry must be equal and every other entry must be kube-controller-manager's.
+// That manager name is a label the server records, not an authenticated
+// author. Otherwise it returns both sides of the comparison for the failure
+// message. TestWrittenDiffOracle checks both branches offline.
+func writtenDiff(t *testing.T, written, after map[string]any) string {
+	t.Helper()
+	show := func(v any) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("marshal diff side: %v", err)
+		}
+		return string(b)
+	}
+	if os.Getenv("APRIME_B08_CONTROLLERS") != "true" {
+		w, a := protected(t, written), protected(t, after)
+		if reflect.DeepEqual(w, a) {
+			return ""
+		}
+		return fmt.Sprintf("written %s, after %s", show(w), show(a))
+	}
+	w, a := controllerScope(t, written), controllerScope(t, after)
+	_, was := ownEntry(t, written)
+	_, own := ownEntry(t, after)
+	var foreign []any
+	for _, item := range otherEntries(t, after) {
+		if entry, _ := item.(map[string]any); entry["manager"] != "kube-controller-manager" {
+			foreign = append(foreign, item)
+		}
+	}
+	if reflect.DeepEqual(w, a) && reflect.DeepEqual(was, own) && len(foreign) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("written %s own entry %s, after %s own entry %s, resourceVersion %v -> %v, foreign entries %s",
+		show(w), show(was), show(a), show(own), metadata(t, written)["resourceVersion"], metadata(t, after)["resourceVersion"], show(foreign))
+}
+
 // restrictedTemplate is the B08 template with the securityContext fields the
 // "restricted" Pod Security profile requires; nothing else differs.
 func restrictedTemplate(namespace, name, appImage string) map[string]any {

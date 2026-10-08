@@ -566,9 +566,15 @@ func TestAdmissionA01Invocation(t *testing.T) {
 		c := api.exchange(t, "A-01 Create in "+namespace, http.MethodPost, createPath(namespace), "application/json", tmpl)
 		check("Create", c, http.StatusCreated)
 		created[namespace] = c.object
-		m := api.exchange(t, "A-01 migration in "+namespace, http.MethodPatch, migrationPath(namespace, name), "application/json-patch+json", k13Migration(t, c.object))
+		// As in A-11, the migration is built from the settled object: one built
+		// from the Create answer goes stale when the Deployment controller writes
+		// status first, and its `test` then fails with a plain 422 Invalid (kind
+		// run of 08.10.2026, control namespace).
+		stable := api.settled(t, deploymentPath(namespace, name))
+		raw(t, "A-01 snapshot before migration in "+namespace, stable)
+		m := api.exchange(t, "A-01 migration in "+namespace, http.MethodPatch, migrationPath(namespace, name), "application/json-patch+json", k13Migration(t, stable))
 		check("migration", m, http.StatusOK)
-		checkMigration(t, c.object, m.object)
+		checkMigration(t, stable, m.object)
 		observed := api.settled(t, deploymentPath(namespace, name))
 		raw(t, "A-01 snapshot before Update in "+namespace, observed)
 		u := api.exchange(t, "A-01 Update in "+namespace, http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", updateBody(t, tmpl, observed, image("b")))

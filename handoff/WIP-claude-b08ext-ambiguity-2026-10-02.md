@@ -2,7 +2,9 @@
 
 Дата: 02.10.2026. Автор и владелец: Claude. База `4f0bf70`, рабочее дерево.
 
-Статус: **WIP / не сдано на ревью / не принято**. Работа остановлена до нового разрешения пользователя.
+**09.10.2026: сдано на ревью — [отчёт](B08-AMBIGUITY-claude-2026-10-09.md).** Ниже — история WIP.
+
+Статус на 02.10: **WIP / не сдано на ревью / не принято**. Работа остановлена до нового разрешения пользователя.
 
 **08.10.2026, решение владельца:** довести срез до сдачи (§«Что нужно для сдачи») после повторного ревью admission у Codex. До этого код не меняется. Код закоммичен в `96008ad` как замороженный WIP. Логи добавлены через `git add -f`.
 
@@ -40,6 +42,17 @@ SHA-256 текущей редакции: [`source-current.sha256`](B08-ambiguity
 - **`kind-timeout200.log`.** Прогон на финальной редакции **прерван** на раунде 8 при остановке, итог не получен.
 - Голый стенд на новых пробах не прогонялся, этот прогон тоже прерван.
 - **`mutants-not-run/`.** Три подготовленных overlay-мутанта: поздний A без UID/RV, Create через SSA Apply, широкий Update без RV. **Не запускались.**
+
+## Прогоны 09.10.2026 (раннер `run-ambiguity.py`)
+
+Evidence: [`B08-ambiguity-evidence-claude-2026-10-08/`](B08-ambiguity-evidence-claude-2026-10-08/). У kind-прогонов 1–9 и голых 1–4 есть отдельные каталоги с суффиксом причины, у прогонов 8 и 9 ещё `NOTE.md`.
+
+- **kind 9** упал на старом oracle `TestConcurrentCreate`: Deployment controller пишет в объект между ответом Create и GET. Та же гонка была в `TestWideConcurrentCreate` и `TestConcurrentK13Update`. Исправлено хелпером `writtenDiff` (`controllers_test.go`): без контроллеров равенство строгое, resourceVersion включительно; с контроллерами не сравниваются только resourceVersion и аннотация ревизии, а все чужие записи managedFields должны принадлежать `kube-controller-manager`. Подробности в `kind-run9-create-oracle/NOTE.md`.
+- **kind 10** (`kind/`) на исправленной редакции: runner exit 0, 19 тестов + 2 подтеста PASS с `-race`, по 200 раундов. Мутанты m1, m2, m3 убиты по ожидаемой причине. Timeout-проба: `B 200, A 409` — 95; `B 504 but applied, A 409` — 27; `B 504 not applied, A 200` — 77; `B untyped 500 but applied, A 409` — 1. Сна хоста нет, стенд снят, `MemAvailable` не ниже 4,5 GiB.
+- **bare** (`bare/`), та же редакция (хэши совпадают с kind 10): runner exit 0, 12 PASS, 3 SKIP (пробы контроллеров).
+- **Гейт** (`gate.txt`): build, vet, `vet -tags b08`, gofmt — exit 0. `go test ./...` и `-race`: зелёные все пакеты, кроме чужого неотслеживаемого WIP Codex `internal/aprime/application`. По его [checkpoint](PAUSED-codex-attempt-query-2026-10-08.md) gate snapshot-validation в `ReadAttempt` ещё не подключён, и тесты foreign snapshot и accepted-context должны падать; так и есть. Его не трогал.
+
+Не покрыто: на kind ветка `writtenDiff` для чужого писателя ни разу не срабатывала, мутанта для неё нет. Типизированный 500 etcd timeout на живом стенде не встретился.
 
 ## Что нужно для сдачи (только после разрешения)
 

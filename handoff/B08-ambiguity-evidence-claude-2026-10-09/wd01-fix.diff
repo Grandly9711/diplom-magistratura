@@ -1,0 +1,74 @@
+--- a/conformance/b08ext/ambiguity_test.go@reviewed
++++ b/conformance/b08ext/ambiguity_test.go
+@@ -38,18 +38,6 @@
+ 	return n
+ }
+ 
+-// controllerScope is scope without the revision annotation, which the
+-// Deployment controller (not an Update) raises after every template change.
+-// Only that one key is dropped, and from both sides of a comparison.
+-func controllerScope(t *testing.T, object map[string]any) map[string]any {
+-	t.Helper()
+-	p := scope(t, copyObject(t, object))
+-	if annotations, ok := p["annotations"].(map[string]any); ok {
+-		delete(annotations, "deployment.kubernetes.io/revision")
+-	}
+-	return p
+-}
+-
+ func isPlainConflict(r response) bool {
+ 	reason, causes := statusReason(r.object)
+ 	return r.code == http.StatusConflict && reason == "Conflict" && len(causes) == 0
+--- a/conformance/b08ext/controllers_test.go@reviewed
++++ b/conformance/b08ext/controllers_test.go
+@@ -94,6 +94,27 @@
+ 	return out
+ }
+ 
++// controllerScope is scope without the revision annotation, which the
++// Deployment controller (not an Update) raises after every template change.
++// Only that one key is dropped, and from both sides of a comparison. When it
++// was the only annotation, the remainder counts as no annotations, the same as
++// on an object the controller has not reached yet (review WD-01). Without
++// APRIME_B08_CONTROLLERS=true nothing writes that annotation, so it is scope.
++func controllerScope(t *testing.T, object map[string]any) map[string]any {
++	t.Helper()
++	p := scope(t, copyObject(t, object))
++	if os.Getenv("APRIME_B08_CONTROLLERS") != "true" {
++		return p
++	}
++	if annotations, ok := p["annotations"].(map[string]any); ok {
++		delete(annotations, "deployment.kubernetes.io/revision")
++		if len(annotations) == 0 {
++			p["annotations"] = nil
++		}
++	}
++	return p
++}
++
+ // writtenDiff compares a GET right after a write with the object that write
+ // returned and returns "" when it is still that object. Without
+ // APRIME_B08_CONTROLLERS=true nothing else writes, so the protected fields,
+@@ -101,7 +122,9 @@
+ // controller may already have written status and the revision annotation,
+ // which moves resourceVersion: then controllerScope and our own managedFields
+ // entry must be equal and every other entry must be kube-controller-manager's.
+-// Otherwise it returns both sides of the comparison for the failure message.
++// That manager name is a label the server records, not an authenticated
++// author. Otherwise it returns both sides of the comparison for the failure
++// message. TestWrittenDiffOracle checks both branches offline.
+ func writtenDiff(t *testing.T, written, after map[string]any) string {
+ 	t.Helper()
+ 	show := func(v any) string {
+--- a/conformance/b08ext/api_test.go@reviewed
++++ b/conformance/b08ext/api_test.go
+@@ -208,7 +208,8 @@
+ // k13Replans bounds how often createK13 rebuilds a migration that another
+ // writer's update made stale before it arrived. On kind v1.37.0 the Deployment
+ // controller's status writes right after Create took exactly 3 re-plans in 9 of
+-// 15 and 10 of 21 calls on 08.10.2026, so a bound of 3 left no margin.
++// 15 and 10 of 21 calls on 08.10.2026 (kind runs 4 and 2 of the B08 ambiguity
++// evidence, counted by replan-depth.py), so a bound of 3 left no margin.
+ const k13Replans = 10
+ 
+ // createK13 performs contract §1 steps 1–2: POST Create, then the conditional
