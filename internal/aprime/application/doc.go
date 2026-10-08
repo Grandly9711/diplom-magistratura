@@ -1,0 +1,13 @@
+// Package application coordinates proposal and read-only inspection of an
+// EffectAttempt using consumer-owned store ports. Only an active logical
+// Operation may propose new work; a cancelled attempt cannot reopen a closed or
+// superseded Operation. Reads validate exact context while allowing inspection
+// of closed work; a missing ID is not proof of absence of an external effect.
+//
+// The store supplies authoritative detached snapshots and commits by checking
+// Operation/Effect versions and current scope/worker/epoch in one transaction.
+// This package provides no store adapter, credentials, lease clock, intent
+// admission, CR lifecycle, proof verifier, Guard, budget reservation or dispatch.
+// Its read projections are not a persistent Operation FSM. Successful proposal
+// leaves the attempt Proposed, without an AuthorizedCommand or I/O permission.
+package application

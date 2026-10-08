@@ -1,0 +1,17 @@
+{
+  "go_version": "go version go1.27.1 linux/amd64",
+  "GOCACHE": "/tmp/diplom-resume-go-cache",
+  "checks": [
+    {"command": "go test -buildvcs=false -count=1 -v ./internal/aprime/application -run '^TestClosedOperationCannotStartOrRetryAnAttempt$'", "phase": "before Operation gate", "exit_code": 1, "log": "before-gate.txt"},
+    {"command": "go test -buildvcs=false -race -count=1 -v ./internal/aprime/application", "phase": "after gate, before additional foreign-effect fixture", "exit_code": 0, "log": "after-gate-race.txt"},
+    {"command": "python3 handoff/APP-ATTEMPT-codex-2026-10-08-evidence/run-mutants.py --output handoff/APP-ATTEMPT-codex-2026-10-08-evidence/mutants", "exit_code": 1, "accepted": false, "reason": "matcher expected a different diagnostic for ignore-pinned-store", "log": "mutants/run.json"},
+    {"command": "python3 handoff/APP-ATTEMPT-codex-2026-10-08-evidence/run-mutants.py --output handoff/APP-ATTEMPT-codex-2026-10-08-evidence/mutants-final", "exit_code": 0, "accepted": true, "mutants_killed": 23, "log": "mutants-final/run.json"},
+    {"command": "go build -buildvcs=false ./...", "exit_code": 0, "log": "build.txt"},
+    {"command": "go vet -buildvcs=false ./...", "exit_code": 0, "log": "vet.txt"},
+    {"command": "go test -buildvcs=false -race -count=1 ./...", "environment": "sandbox", "exit_code": 1, "reason": "legacy httptest local TCP listener denied", "log": "full-race-sandbox.txt"},
+    {"command": "go test -buildvcs=false -race -count=1 ./...", "environment": "outside sandbox", "exit_code": 0, "log": "full-race.txt"},
+    {"command": "gofmt -l internal/aprime/application", "exit_code": 0, "stdout": ""},
+    {"command": "git diff --check", "exit_code": 0, "stdout": ""}
+  ],
+  "limitations": "Fixture model only; no PostgreSQL, trusted clock, crypto verifier, Guard/PEP, dispatch or tagged B08 execution."
+}
