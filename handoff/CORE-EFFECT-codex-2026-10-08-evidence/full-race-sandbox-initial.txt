@@ -1,0 +1,41 @@
+$ go test -buildvcs=false -race -count=1 ./...
+exit: 1
+FAIL	./... [setup failed]
+# ./...
+pattern ./...: open /home/user/.cache/go-build/46/46244d479f5bb6d9732c3188371a9870b9dcc9144782a766bfd2d1abb4dc9a61-d: read-only file system
+?   	pipeline-tool	[no test files]
+?   	pipeline-tool/conformance/b08ext	[no test files]
+?   	pipeline-tool/conformance/kubernetes	[no test files]
+ok  	pipeline-tool/internal/analyzer	1.020s
+ok  	pipeline-tool/internal/aprime/attempt	1.021s
+ok  	pipeline-tool/internal/cli	1.044s
+?   	pipeline-tool/internal/domain	[no test files]
+ok  	pipeline-tool/internal/dora	1.017s
+ok  	pipeline-tool/internal/generator	1.573s
+--- FAIL: TestCollectHTTPSmokeCheckPassesOnSuccessfulStatus (0.00s)
+panic: httptest: failed to listen on a port: listen tcp6 [::1]:0: socket: operation not permitted [recovered, repanicked]
+
+goroutine 160 [running]:
+testing.tRunner.func1.2({0xf63138, 0xc0003fc970})
+	/usr/local/go/src/testing/testing.go:2123 +0x419
+testing.tRunner.func1()
+	/usr/local/go/src/testing/testing.go:2126 +0x65f
+panic({0xf63138?, 0xc0003fc970?})
+	/usr/local/go/src/runtime/panic.go:859 +0x125
+net/http/httptest.newLocalListener()
+	/usr/local/go/src/net/http/httptest/server.go:226 +0x165
+net/http/httptest.NewUnstartedServer(...)
+	/usr/local/go/src/net/http/httptest/server.go:284
+net/http/httptest.NewServer({0xfc02e0, 0xfc4c38})
+	/usr/local/go/src/net/http/httptest/server.go:267 +0x2c
+pipeline-tool/internal/integration.TestCollectHTTPSmokeCheckPassesOnSuccessfulStatus(0xc000524248)
+	/home/user/code/university/magistr/diplom/internal/integration/kubernetes_smoke_test.go:14 +0x45
+testing.tRunner(0xc000524248, 0xfc4958)
+	/usr/local/go/src/testing/testing.go:2193 +0x21d
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:2258 +0xb13
+FAIL	pipeline-tool/internal/integration	0.350s
+ok  	pipeline-tool/internal/k8sruntime	1.011s
+ok  	pipeline-tool/internal/projectfs	1.016s
+FAIL
+
