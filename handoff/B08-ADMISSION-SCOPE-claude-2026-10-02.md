@@ -2,7 +2,7 @@
 
 Дата: 02.10.2026. Автор и владелец: Claude. База `4f0bf70`. Задание: [TASK-claude-b08-admission-scope](TASK-claude-b08-admission-scope-2026-10-02.md).
 
-Редакция 2 — 02.10.2026, ответ на ADM-01…05 и «Дополнительные границы» из [ревью Codex](REVIEW-codex-b08-admission-and-av4-2026-10-02.md). Редакция 1 имела SHA-256 `2ef4f445…`.
+Редакция 2 — 02.10.2026, ответ на ADM-01…05 и «Дополнительные границы» из [ревью Codex](REVIEW-codex-b08-admission-and-av4-2026-10-02.md). Редакция 1 имела SHA-256 `2ef4f445…`. Редакция 2.1 — 08.10.2026, только решение владельца по §5 п.1 (контракт ред. 5.4, К15).
 
 Статус: **TARGET / тест-план. Все случаи ниже NOT RUN.** Код, стенд, ADR этим документом не меняются. B08 и B3 остаются открытыми. Версия — только Kubernetes v1.37.0 (kind v0.33.0, тот же node image по digest), матрица версий не расширяется.
 
@@ -137,7 +137,7 @@ Oracle различает их по Status (`reason`, `message`, `details.causes
 
 **[Кандидат решения, не принятое enforcement] Предпосылки поддерживаемого профиля P\*.** Пункты 1–3 — свойства конфигурации. П.4 — отдельная предпосылка стабильности, п.5 — детекторы. Ни один пункт не заменяет другой.
 
-1. **Нет mutating admission.** Ни одна mutating-политика (webhook или MAP), matching `apps/v1 deployments` CREATE/UPDATE в целевых namespace, не допускается. Минимальный вариант — ни одной.
+1. **Нет mutating admission.** Ни одна mutating-политика (webhook или MAP), matching `apps/v1 deployments` CREATE/UPDATE в целевых namespace, не допускается. Минимальный вариант — ни одной. **[ред. 2.1] Принят владельцем 08.10.2026** в варианте «в целевых namespace» (контракт ред. 5.4, К15). Это предпосылка профиля, а не enforcement.
 2. **[ред. 2, ADM-02] Обязательная validation действительно отказывает.**
    - Webhook: `failurePolicy: Fail`.
    - VAP: `failurePolicy: Fail` у политики **и** Binding с `validationActions`, содержащим `Deny`.
@@ -151,7 +151,7 @@ Oracle различает их по Status (`reason`, `message`, `details.causes
 5. **Детекторы (диагностика, не proof).** Digest профиля пишется в Attempt до marker. Observe сверяет его перед dispatch, Witness — после. Несовпадение → AttentionRequired, hold не снимается, release по B3 запрещён ([AV4-02](REVIEW-claude-adr-v4-b3-gates-2026-10-02.md)). Совпадение ничего не доказывает (A-08).
 6. **Dry-run (опционально, ранний отказ).** Server-side dry-run того же U (`dryRun=All`) перед записью сравнивает возвращённый объект с намерением. Это не доказательство: TOCTOU сохраняется, webhook с `sideEffects` или с иным поведением на dry-run может отличаться.
 
-Решение о P\* принимает владелец. До него любой профиль с mutating admission на Deployment считается неподдерживаемым.
+Решение о P\* принимает владелец. **[ред. 2.1]** П.1 принят 08.10.2026: профиль с mutating admission на Deployment в целевых namespace не поддерживается. Пп.2–6 остаются кандидатами.
 
 ## 6. Oracle при записях controllers
 
