@@ -108,7 +108,9 @@ func (api *probeAPI) send(method, path, contentType string, body any) (response,
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&out.object); err != nil {
-		return response{}, fmt.Errorf("%s %s: non-JSON HTTP %d", method, path, resp.StatusCode)
+		// The code and raw body stay available to a caller that classifies an
+		// untyped answer (for example a proxy's 500 after a stream reset).
+		return out, fmt.Errorf("%s %s: non-JSON HTTP %d: %q", method, path, resp.StatusCode, raw[:min(len(raw), 200)])
 	}
 	return out, nil
 }

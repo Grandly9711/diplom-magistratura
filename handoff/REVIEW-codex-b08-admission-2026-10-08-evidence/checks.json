@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-08",
+  "reviewed_revision": "4f0bf70 + working tree; admission SHA-256 dfe7e932803249c5cbe734ed864f91ca9dd1fb3090e3e83f8cd49162d8d12ecc",
+  "tagged_vet": {
+    "command": "GOCACHE=/tmp/diplom-resume-go-cache go vet -tags b08 ./conformance/...",
+    "exit": 0
+  },
+  "stand_up": {
+    "command": "B08_BIN_DIR=/home/user/.local/aprime-b08-bin B08_STAND_DIR=/tmp/aprime-codex-admission-20261008-stand B08_PROXY_PORT=18012 bash scripts/b08-kind-stand.sh up",
+    "exit": 0
+  },
+  "review": {
+    "command": "GOCACHE=/tmp/diplom-resume-go-cache APRIME_B08_DISPOSABLE=true python3 handoff/REVIEW-codex-b08-admission-2026-10-08-evidence/run-review.py --endpoint http://127.0.0.1:18012 --output handoff/REVIEW-codex-b08-admission-2026-10-08-evidence/live-final",
+    "exit": 0,
+    "results": "live-final/run.json"
+  },
+  "cleanup": {
+    "command": "B08_BIN_DIR=/home/user/.local/aprime-b08-bin B08_STAND_DIR=/tmp/aprime-codex-admission-20261008-stand B08_PROXY_PORT=18012 bash scripts/b08-kind-stand.sh down --purge",
+    "exit": 0,
+    "cluster": "aprime-b08k-725077bae156",
+    "state_directory_removed": true,
+    "foreground_proxy_stopped": true,
+    "k3s_used": false
+  },
+  "findings": [
+    "AL-01 confirmed",
+    "AL-02 confirmed"
+  ],
+  "peer_sources_edited": false
+}
+

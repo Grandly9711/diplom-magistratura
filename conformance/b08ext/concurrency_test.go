@@ -27,20 +27,35 @@ func rounds(t *testing.T) int {
 	return n
 }
 
+// request is one frozen send; its body is serialized only by send.
+type request struct {
+	method, path, contentType string
+	body                      any
+}
+
 // race freezes every request before any send, then releases all of them at
 // once. Errors are returned per request; no goroutine touches testing.T.
 func race(api *probeAPI, method string, paths []string, contentType string, bodies []any) ([]response, []error) {
-	out := make([]response, len(bodies))
-	errs := make([]error, len(bodies))
+	requests := make([]request, len(bodies))
+	for i := range bodies {
+		requests[i] = request{method, paths[i], contentType, bodies[i]}
+	}
+	return raceRequests(api, requests)
+}
+
+// raceRequests is race for requests that differ in method or content type.
+func raceRequests(api *probeAPI, requests []request) ([]response, []error) {
+	out := make([]response, len(requests))
+	errs := make([]error, len(requests))
 	start := make(chan struct{})
 	var wg sync.WaitGroup
-	for i := range bodies {
+	for i, r := range requests {
 		wg.Add(1)
-		go func(i int) {
+		go func(i int, r request) {
 			defer wg.Done()
 			<-start
-			out[i], errs[i] = api.send(method, paths[i], contentType, bodies[i])
-		}(i)
+			out[i], errs[i] = api.send(r.method, r.path, r.contentType, r.body)
+		}(i, r)
 	}
 	close(start)
 	wg.Wait()
@@ -62,7 +77,11 @@ func winner(t *testing.T, results []response, errs []error, success int) int {
 		}
 	}
 	if won < 0 {
-		t.Fatalf("no request succeeded: HTTP %d and %d", results[0].code, results[1].code)
+		codes := make([]int, len(results))
+		for i, r := range results {
+			codes[i] = r.code
+		}
+		t.Fatalf("no request succeeded: HTTP %v", codes)
 	}
 	return won
 }
