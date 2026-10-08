@@ -1,0 +1,63 @@
+Check generated CI/CD pipelines on a test project.
+
+Usage:
+  ./scripts/check-pipeline-on-project.sh --project <path> [options]
+
+Options:
+  -p, --project <path>       Path to target test project (required)
+      --tool <path>          Path to pipeline-tool binary (default: ./pipeline-tool)
+      --image <name>         Container image name passed to generated pipeline
+      --tmp-output           Generate into temp dir instead of project directory
+      --keep-output          Keep generated output directory
+      --skip-smoke           Skip local smoke commands
+      --minikube-check       Apply manifests and validate services in minikube
+      --start-minikube       Start minikube before deploy (used with --minikube-check)
+      --namespace <name>     Namespace for checks (required for live checks; minikube demo defaults to default)
+      --k8s-dir <path>       Manifests directory (default: <project>/k8s)
+      --services <list>      Comma-separated services for integration checks
+      --paths <spec>         Per-service HTTP paths: svc1=/health,svc2=/login
+      --scheme <http|https>  Scheme for integration checks (default: http)
+      --rollout-timeout <t>  Rollout timeout, example: 240s
+      --python-image <img>   Docker image for Python smoke checks (default: python:latest)
+      --hostpath-owner <uid:gid> Owner for minikube hostPath dirs (default: 1000:1000)
+      --integration-report <path> Run pipeline-tool test-pipeline and write JSON report
+      --run-kubernetes            Run live Kubernetes checks through pipeline-tool test-pipeline
+      --run-kubernetes-checks     Alias for --run-kubernetes
+      --kubernetes-runtime <name> Kubernetes runtime: minikube, k3s, external (default: minikube)
+      --kube-context <name>       Context for live checks (minikube defaults to selected profile)
+      --workload <name>           Exact Deployment for live checks
+      --container <name>          Exact container for live checks
+      --image-injection <mode>    Image injection mode: none, workloads (default: none)
+      --selector <selector>       Kubernetes selector for live/failure checks
+      --smoke-url <url>           HTTP smoke URL for pipeline-tool live checks
+      --watch                     Enable realtime snapshots in pipeline-tool live checks
+      --watch-interval <t>        Snapshot interval for --watch (default: 5s)
+      --watch-duration <t>        Snapshot duration for --watch (default: 1m)
+      --metrics                   Collect kubectl top metrics when available
+      --events                    Collect Kubernetes warning events
+      --logs                      Collect degraded pod logs
+      --failure-tests             Run opt-in rollout/pod resilience checks (requires --run-kubernetes)
+      --scale-failure-test        Include destructive scale down/up check (requires --failure-tests and --selector)
+      --kube-bench                Add opt-in kube-bench CIS scan stage to the pipeline
+      --kube-bench-benchmark <n>  kube-bench CIS benchmark target (e.g. cis-1.9, k3s-cis-1.7)
+      --kube-bench-config <dir>   kube-bench custom controls directory
+      --kubescape                 Add opt-in kubescape framework scan stage
+      --kubescape-framework <l>   kubescape frameworks, e.g. nsa,mitre,cis
+      --kubescape-policy <file>   kubescape custom framework/controls file
+      --kubescape-threshold <n>   Fail build when kubescape compliance score is below n
+      --observability             Generate observability starter assets
+      --benchmarks                Add benchmark stage/report to generated Jenkinsfile
+      --dora                      Add DORA report stage and aggregate DORA reports
+      --dora-input <path>         Directory with archived dora-report.json files
+      --dora-report <path>        Write aggregated DORA JSON report
+      --dora-prometheus <path>    Write DORA metrics in Prometheus text format
+      --prometheus-output <path>  Alias for --dora-prometheus
+      --serve-dora                Start DORA /metrics exporter after aggregation
+      --dora-listen <addr>        Listen address for --serve-dora (default: :9091)
+  -h, --help                 Show help
+
+Examples:
+  ./scripts/check-pipeline-on-project.sh --project ../tests_projects/Jarvis-Desktop-Voice-Assistant
+  ./scripts/check-pipeline-on-project.sh -p ../tests_projects/python-beginner-projects --skip-smoke
+  ./scripts/check-pipeline-on-project.sh -p ../tests_projects/SomeProject --minikube-check --namespace demo
+  ./scripts/check-pipeline-on-project.sh -p ./demo --integration-report ./reports/integration.json --run-kubernetes --namespace demo --workload api --container application --watch --metrics
