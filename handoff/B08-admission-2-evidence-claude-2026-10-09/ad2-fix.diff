@@ -1,0 +1,287 @@
+--- a/conformance/b08ext/admission_test.go@54d28efd
++++ b/conformance/b08ext/admission_test.go
+@@ -11,6 +11,7 @@
+ 	"fmt"
+ 	"net"
+ 	"net/http"
++	"net/http/httptest"
+ 	"reflect"
+ 	"sort"
+ 	"strconv"
+@@ -24,8 +25,8 @@
+ // Admission probes of the minimal slice in
+ // handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md §9: A-01, A-02, A-03, A-06
+ // (sidecar only), A-09 and A-11 on the exact K13 requests (POST Create, the
+-// managedFields migration, the conditional SSA Update); slice 2 adds A-05,
+-// A-08 and A-10 of plan §2.
++// managedFields migration, the conditional SSA Update); slice 2 adds A-04,
++// A-05, A-08 and A-10 of plan §2.
+ //
+ // Each probe owns fresh namespaces and cluster-scoped admission objects whose
+ // selectors match only its namespace (label kubernetes.io/metadata.name), so
+@@ -668,14 +669,26 @@
+ 	return out
+ }
+ 
+-// inventory logs every admission object of the cluster with a digest of its
+-// configuration and returns the digest of the sorted UID, generation and
++// admissionInventory is one read of the six admission collections: the digest
++// of what was read, the UIDs of the objects seen and the collections that were
++// not read as a list (a non-200 answer or no items array).
++type admissionInventory struct {
++	digest string
++	uids   map[string]bool
++	unread []string
++}
++
++// readInventory logs every admission object of the cluster with a digest of
++// its configuration and returns the digest of the sorted UID, generation and
+ // configuration digest of each. resourceVersion is logged but not digested: the
+ // server writes a VAP's type-checking status after creation, which changes it
+-// without a configuration change. Equal digests are a detector of some
+-// changes, never proof that nothing changed in between (plan §4, ADM-04).
+-func (api *probeAPI) inventory(t *testing.T, label string) string {
++// without a configuration change. A collection that cannot be read enters the
++// digest as "resource: HTTP N" and is listed in unread. Equal digests are a
++// detector of some changes, never proof that nothing changed in between
++// (plan §4, ADM-04).
++func (api *probeAPI) readInventory(t *testing.T, label string) admissionInventory {
+ 	t.Helper()
++	inv := admissionInventory{uids: map[string]bool{}}
+ 	var lines, keys []string
+ 	for _, resource := range []string{
+ 		"validatingwebhookconfigurations", "mutatingwebhookconfigurations",
+@@ -686,9 +699,13 @@
+ 		if r.code != http.StatusOK {
+ 			line := fmt.Sprintf("%s: HTTP %d", resource, r.code)
+ 			lines, keys = append(lines, line), append(keys, line)
++			inv.unread = append(inv.unread, line)
+ 			continue
+ 		}
+-		items, _ := r.object["items"].([]any)
++		items, ok := r.object["items"].([]any)
++		if !ok {
++			inv.unread = append(inv.unread, resource+": no items list")
++		}
+ 		for _, item := range items {
+ 			object, _ := item.(map[string]any)
+ 			m := metadata(t, object)
+@@ -704,14 +721,59 @@
+ 			key := fmt.Sprintf("%s/%v uid=%v gen=%v config=%x", resource, m["name"], m["uid"], m["generation"], sum)
+ 			keys = append(keys, key)
+ 			lines = append(lines, fmt.Sprintf("%s rv=%v", key, m["resourceVersion"]))
++			inv.uids[fmt.Sprint(m["uid"])] = true
+ 		}
+ 	}
+ 	sort.Strings(lines)
+ 	sort.Strings(keys)
+ 	sum := sha256.Sum256([]byte(strings.Join(keys, "\n")))
+-	digest := hex.EncodeToString(sum[:])
+-	t.Logf("admission inventory %s digest=%s\n  %s", label, digest, strings.Join(lines, "\n  "))
+-	return digest
++	inv.digest = hex.EncodeToString(sum[:])
++	t.Logf("admission inventory %s digest=%s\n  %s", label, inv.digest, strings.Join(lines, "\n  "))
++	return inv
++}
++
++// inventory is the change detector of the round: the digest of readInventory.
++func (api *probeAPI) inventory(t *testing.T, label string) string {
++	t.Helper()
++	return api.readInventory(t, label).digest
++}
++
++// completeInventory is the configuration snapshot A-08 reasons about (review
++// AD2-02): it counts only when all six collections were read as lists and
++// every object of want is among them. Otherwise its digest describes failed
++// reads, not a configuration, and the round is INCONCLUSIVE.
++func (api *probeAPI) completeInventory(t *testing.T, label string, want ...map[string]any) string {
++	t.Helper()
++	inv := api.readInventory(t, label)
++	var uids []string
++	for _, object := range want {
++		uids = append(uids, str(t, metadata(t, object), "uid"))
++	}
++	if err := inventoryGap(inv, uids); err != nil {
++		t.Fatalf("INCONCLUSIVE: the %s inventory is not a configuration snapshot: %v", label, err)
++	}
++	return inv.digest
++}
++
++// inventoryGap says why inv is not a complete snapshot holding uids: an
++// unread collection, a missing wanted object or no admission object at all.
++func inventoryGap(inv admissionInventory, uids []string) error {
++	if len(inv.unread) > 0 {
++		return fmt.Errorf("unread collections %v", inv.unread)
++	}
++	if len(inv.uids) == 0 {
++		return errors.New("no admission object was read")
++	}
++	var missing []string
++	for _, uid := range uids {
++		if !inv.uids[uid] {
++			missing = append(missing, uid)
++		}
++	}
++	if len(missing) > 0 {
++		return fmt.Errorf("wanted objects missing %v", missing)
++	}
++	return nil
+ }
+ 
+ func (api *probeAPI) sameInventory(t *testing.T, before string) {
+@@ -891,7 +953,8 @@
+ // than the connection refusal of A-03, and the tarpit counts a call on the
+ // real request. With the request's own ?timeout= shorter than the webhook
+ // timeout the answer becomes a 504 or the proxy's untyped 500: the probe files
+-// those as UNKNOWN (a04Class) and decides by a fresh read only. The control
++// those as UNKNOWN (a04Class), decides by a fresh read only and requires the
++// tarpit to count a call on each such request as well. The control
+ // switches the webhook to Ignore: the same Update then passes, but only after
+ // waiting out the webhook timeout.
+ func TestAdmissionA04WebhookTimeout(t *testing.T) {
+@@ -931,12 +994,31 @@
+ 		t.Fatal("NOT EXERCISED: the tarpit saw no webhook connection on the real Update")
+ 	}
+ 
++	// Every short-deadline attempt must reach the webhook itself (plan §3, fact
++	// 2; review AD2-01): the counter is read before the send and must grow
++	// within a bounded wait. Nothing else calls this webhook: its rule matches
++	// Deployment UPDATE in this namespace only, and controller status writes go
++	// to the status subresource.
++	called := func(n int64) bool {
++		for deadline := time.Now().Add(2 * time.Second); calls() <= n; time.Sleep(20 * time.Millisecond) {
++			if time.Now().After(deadline) {
++				return false
++			}
++		}
++		return true
++	}
+ 	classes := map[string]int{}
+ 	for attempt := range attempts {
++		n := calls()
+ 		r, err := api.send(http.MethodPatch, applyPath(namespace, name)+"&timeout=200ms", "application/apply-patch+yaml", body())
+ 		reason, _ := statusReason(r.object)
+ 		class := a04Class(r, err, hook)
+-		t.Logf("attempt %d with ?timeout=200ms: class %s, HTTP %d reason %q err %v; RAW %s", attempt, class, r.code, reason, err, r.raw)
++		reached := called(n)
++		t.Logf("attempt %d with ?timeout=200ms: class %s, HTTP %d reason %q err %v, tarpit connections %d -> %d; RAW %s",
++			attempt, class, r.code, reason, err, n, calls(), r.raw)
++		if !reached {
++			t.Fatalf("NOT EXERCISED: the tarpit saw no webhook connection on short-deadline attempt %d", attempt)
++		}
+ 		if class == "other" {
+ 			t.Fatalf("attempt %d with ?timeout=200ms: unexpected answer HTTP %d reason %q err %v", attempt, r.code, reason, err)
+ 		}
+@@ -1161,14 +1243,12 @@
+ 	}
+ 
+ 	// A stable policy present in both snapshots, so the digests cover a
+-	// non-empty profile; its validation is always true and never warns.
++	// non-empty profile; its validation is always true and never warns. Both
++	// snapshots must read all six collections and contain it (review AD2-02).
+ 	stable := "aprime-a08s-" + suffix(t)
+-	api.admit(t, "validatingadmissionpolicies", validatingPolicy(stable, drift, "true", "aprime A-08 stable profile", "UPDATE"))
+-	api.admit(t, "validatingadmissionpolicybindings", validatingBinding(stable, drift, "Warn"))
+-	before := api.inventory(t, "before")
+-	if empty := sha256.Sum256(nil); before == hex.EncodeToString(empty[:]) {
+-		t.Fatal("INCONCLUSIVE: the admission inventory is empty, so equal digests would be trivial")
+-	}
++	stablePolicy := api.admit(t, "validatingadmissionpolicies", validatingPolicy(stable, drift, "true", "aprime A-08 stable profile", "UPDATE"))
++	stableBinding := api.admit(t, "validatingadmissionpolicybindings", validatingBinding(stable, drift, "Warn"))
++	before := api.completeInventory(t, "before", stablePolicy, stableBinding)
+ 	// Barrier, part 1: the profile changes after the first snapshot.
+ 	policy := "aprime-a08-" + suffix(t)
+ 	mutation := api.admit(t, "mutatingadmissionpolicies", sidecarMutation(policy, drift, injected))
+@@ -1191,7 +1271,7 @@
+ 			return updateBody(t, tmpls[drift], api.must(t, http.MethodGet, path, "", nil, http.StatusOK).object, image("c"))
+ 		},
+ 		func(r response) bool { return r.code == http.StatusOK && sidecarImage(t, r.object) == image("d") })
+-	after := api.inventory(t, "after")
++	after := api.completeInventory(t, "after", stablePolicy, stableBinding)
+ 
+ 	stored := api.settled(t, path)
+ 	raw(t, "A-08 snapshot after the barrier", stored)
+@@ -1536,3 +1616,83 @@
+ 		}
+ 	}
+ }
++
++// TestInventoryCompleteness is offline (review AD2-02): readInventory reads the
++// six admission collections from a local stand-in server that answers as each
++// case says, and inventoryGap must accept only a complete read that holds the
++// wanted objects. Failed reads digest to a non-empty, stable value, so a digest
++// alone would let them pass. It needs no endpoint and says nothing about a
++// live server.
++func TestInventoryCompleteness(t *testing.T) {
++	type answer struct {
++		code int
++		body string
++	}
++	object := func(name, uid string) map[string]any {
++		return map[string]any{"metadata": map[string]any{"name": name, "uid": uid, "generation": 1}, "spec": map[string]any{"x": name}}
++	}
++	list := func(objects ...map[string]any) answer {
++		data, err := json.Marshal(map[string]any{"items": append([]map[string]any{}, objects...)})
++		if err != nil {
++			t.Fatal(err)
++		}
++		return answer{http.StatusOK, string(data)}
++	}
++	collections := []string{
++		"validatingwebhookconfigurations", "mutatingwebhookconfigurations",
++		"validatingadmissionpolicies", "validatingadmissionpolicybindings",
++		"mutatingadmissionpolicies", "mutatingadmissionpolicybindings",
++	}
++	forbidden := answer{http.StatusForbidden, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`}
++	wanted := []string{"uid-policy", "uid-binding"}
++	cases := []struct {
++		name     string
++		override map[string]answer
++		all      *answer
++		want     []string
++		ok       bool
++	}{
++		{"complete with the wanted objects", nil, nil, wanted, true},
++		{"every collection forbidden", nil, &forbidden, wanted, false},
++		{"every collection forbidden, nothing wanted", nil, &forbidden, nil, false},
++		{"one collection forbidden", map[string]answer{"mutatingwebhookconfigurations": forbidden}, nil, wanted, false},
++		{"one collection fails with 500", map[string]answer{"mutatingadmissionpolicies": {http.StatusInternalServerError, `{"kind":"Status","code":500}`}}, nil, wanted, false},
++		{"unsupported API", map[string]answer{"mutatingadmissionpolicybindings": {http.StatusNotFound, `{"kind":"Status","code":404}`}}, nil, wanted, false},
++		{"answer without an items list", map[string]answer{"validatingwebhookconfigurations": {http.StatusOK, `{"kind":"ValidatingWebhookConfigurationList"}`}}, nil, wanted, false},
++		{"wanted object missing", map[string]answer{"validatingadmissionpolicybindings": list()}, nil, wanted, false},
++		{"empty inventory", map[string]answer{"validatingadmissionpolicies": list(), "validatingadmissionpolicybindings": list()}, nil, nil, false},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			answers := map[string]answer{}
++			for _, resource := range collections {
++				answers[resource] = list()
++			}
++			answers["validatingadmissionpolicies"] = list(object("p", "uid-policy"))
++			answers["validatingadmissionpolicybindings"] = list(object("p-binding", "uid-binding"))
++			for resource, a := range c.override {
++				answers[resource] = a
++			}
++			if c.all != nil {
++				for _, resource := range collections {
++					answers[resource] = *c.all
++				}
++			}
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				a, ok := answers[strings.TrimPrefix(r.URL.Path, admissionAPI)]
++				if !ok || r.Method != http.MethodGet {
++					a = answer{http.StatusNotFound, `{"kind":"Status","code":404}`}
++				}
++				w.Header().Set("Content-Type", "application/json")
++				w.WriteHeader(a.code)
++				fmt.Fprint(w, a.body)
++			}))
++			defer server.Close()
++			api := &probeAPI{endpoint: server.URL, client: server.Client()}
++			inv := api.readInventory(t, c.name)
++			if err := inventoryGap(inv, c.want); (err == nil) != c.ok {
++				t.Errorf("inventoryGap error %v, want accepted=%v (digest %s, unread %v)", err, c.ok, inv.digest, inv.unread)
++			}
++		})
++	}
++}

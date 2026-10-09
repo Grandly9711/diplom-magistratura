@@ -7,12 +7,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -20,7 +25,8 @@ import (
 // Admission probes of the minimal slice in
 // handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md §9: A-01, A-02, A-03, A-06
 // (sidecar only), A-09 and A-11 on the exact K13 requests (POST Create, the
-// managedFields migration, the conditional SSA Update).
+// managedFields migration, the conditional SSA Update); slice 2 adds A-04,
+// A-05, A-08 and A-10 of plan §2.
 //
 // Each probe owns fresh namespaces and cluster-scoped admission objects whose
 // selectors match only its namespace (label kubernetes.io/metadata.name), so
@@ -43,8 +49,12 @@ const (
 	a01Matches  = true   // mutant false: selectors name a namespace that does not exist
 	a02Action   = "Deny" // mutant "Warn"
 	a03Failure  = "Fail" // mutant "Ignore"
+	a04Unknown  = true   // mutant false: a 504 to a short request deadline counts as no write
+	a05ViaVAP   = true   // mutant false: validation only in the Ignore webhook
 	a06Full     = true   // mutant false: oracle compares only app.image
+	a08Trust    = false  // mutant true: equal inventory digests accept the round
 	a09Precond  = true   // mutant false: Update body without UID/RV
+	a10Full     = true   // mutant false: migration oracle checks only operation Apply
 	a11Action   = "Deny" // mutant "Warn"
 	activateFor = 60 * time.Second
 )
@@ -109,20 +119,105 @@ func validatingBinding(policy, namespace, action string) map[string]any {
 // unreachableWebhook calls a closed loopback port of the API server host, so
 // every call fails at the transport without a webhook server or image.
 func unreachableWebhook(config, hook, namespace, failurePolicy string) map[string]any {
+	return webhookAt(config, hook, namespace, failurePolicy, "https://127.0.0.1:1/aprime-b08", 2)
+}
+
+// webhookAt is one validating webhook on Deployment UPDATE in namespace that
+// calls url with timeoutSeconds. No webhook server answers it in these probes.
+func webhookAt(config, hook, namespace, failurePolicy, url string, timeoutSeconds int) map[string]any {
 	return map[string]any{
 		"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingWebhookConfiguration",
 		"metadata": map[string]any{"name": config},
 		"webhooks": []any{map[string]any{
 			"name":         hook,
-			"clientConfig": map[string]any{"url": "https://127.0.0.1:1/aprime-b08"},
+			"clientConfig": map[string]any{"url": url},
 			"rules": []any{map[string]any{
 				"apiGroups": []any{"apps"}, "apiVersions": []any{"v1"}, "operations": []any{"UPDATE"},
 				"resources": []any{"deployments"}, "scope": "Namespaced",
 			}},
 			"namespaceSelector": nsSelector(namespace), "failurePolicy": failurePolicy, "matchPolicy": "Equivalent",
-			"sideEffects": "None", "admissionReviewVersions": []any{"v1"}, "timeoutSeconds": 2,
+			"sideEffects": "None", "admissionReviewVersions": []any{"v1"}, "timeoutSeconds": timeoutSeconds,
 		}},
 	}
+}
+
+// tarpit is the A-04 webhook endpoint. It listens on the host address whose
+// subnet contains a node's InternalIP (the kind stand's docker network), so
+// no packet leaves that network, accepts every connection and never writes:
+// the API server's TLS client waits for the server hello until the webhook
+// timeout. It returns the https URL and the number of accepted connections,
+// which counts webhook call attempts per request (plan §3, fact 2). The
+// listener and connections close when the test ends, after the webhook
+// configuration is deleted. A stand that does not run on this host has no
+// such address, and the probe is NOT EXERCISED.
+func (api *probeAPI) tarpit(t *testing.T) (string, func() int64) {
+	t.Helper()
+	var nodeIPs []net.IP
+	items, _ := api.must(t, http.MethodGet, "/api/v1/nodes", "", nil, http.StatusOK).object["items"].([]any)
+	for _, item := range items {
+		node, _ := item.(map[string]any)
+		status, _ := node["status"].(map[string]any)
+		addresses, _ := status["addresses"].([]any)
+		for _, a := range addresses {
+			if address, _ := a.(map[string]any); address["type"] == "InternalIP" {
+				if ip := net.ParseIP(fmt.Sprint(address["address"])); ip != nil {
+					nodeIPs = append(nodeIPs, ip)
+				}
+			}
+		}
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatalf("host interface addresses: %v", err)
+	}
+	var host net.IP
+	for _, a := range addrs {
+		ipnet, ok := a.(*net.IPNet)
+		if !ok || ipnet.IP.To4() == nil || ipnet.IP.IsLoopback() {
+			continue
+		}
+		for _, ip := range nodeIPs {
+			if ipnet.Contains(ip) && !ipnet.IP.Equal(ip) {
+				host = ipnet.IP
+			}
+		}
+	}
+	if host == nil {
+		t.Fatalf("NOT EXERCISED: no host address shares a subnet with node InternalIPs %v", nodeIPs)
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(host.String(), "0"))
+	if err != nil {
+		t.Fatalf("tarpit listen on %s: %v", host, err)
+	}
+	var accepted atomic.Int64
+	var mu sync.Mutex
+	var held []net.Conn
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			mu.Lock()
+			held = append(held, c)
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		listener.Close()
+		<-done
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range held {
+			c.Close()
+		}
+	})
+	url := "https://" + listener.Addr().String() + "/aprime-b08"
+	t.Logf("tarpit %s for node InternalIPs %v", url, nodeIPs)
+	return url, accepted.Load
 }
 
 // sidecarMutation replaces the image of the container named sidecar; the test
@@ -141,6 +236,44 @@ func sidecarMutation(name, namespace, sidecarImage string) map[string]any {
 			"mutations": []any{map[string]any{"patchType": "JSONPatch", "jsonPatch": map[string]any{"expression": expression}}},
 		},
 	}
+}
+
+// annotationMutation adds one annotation on Deployment UPDATE, which includes
+// the JSON Patch of the K13 migration. It adds into an existing map: the probes
+// apply it only to settled objects, which carry the revision annotation.
+func annotationMutation(name, namespace, key, value string) map[string]any {
+	pointer := "/metadata/annotations/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(key)
+	expression := fmt.Sprintf(`[JSONPatch{op: "add", path: %q, value: %q}]`, pointer, value)
+	return map[string]any{
+		"apiVersion": "admissionregistration.k8s.io/v1", "kind": "MutatingAdmissionPolicy",
+		"metadata": map[string]any{"name": name},
+		"spec": map[string]any{
+			"matchConstraints": map[string]any{
+				"resourceRules": deploymentRules("UPDATE"), "namespaceSelector": nsSelector(namespace),
+			},
+			"failurePolicy": "Fail", "reinvocationPolicy": "Never",
+			"mutations": []any{map[string]any{"patchType": "JSONPatch", "jsonPatch": map[string]any{"expression": expression}}},
+		},
+	}
+}
+
+func annotation(t *testing.T, object map[string]any, key string) any {
+	t.Helper()
+	annotations, _ := metadata(t, object)["annotations"].(map[string]any)
+	return annotations[key]
+}
+
+func withAnnotation(t *testing.T, object map[string]any, key, value string) map[string]any {
+	t.Helper()
+	out := copyObject(t, object)
+	m := metadata(t, out)
+	annotations, _ := m["annotations"].(map[string]any)
+	if annotations == nil {
+		annotations = map[string]any{}
+		m["annotations"] = annotations
+	}
+	annotations[key] = value
+	return out
 }
 
 func mutatingBinding(policy, namespace string) map[string]any {
@@ -172,6 +305,20 @@ func (api *probeAPI) admit(t *testing.T, resource string, body map[string]any) m
 		}
 	})
 	return created
+}
+
+// withdraw deletes an object made by admit before the probe ends, by UID
+// precondition (the A-08 barrier); admit's cleanup then finds it gone (404).
+// A refusal fails the test, so a policy cannot silently stay in place.
+func (api *probeAPI) withdraw(t *testing.T, resource string, created map[string]any) {
+	t.Helper()
+	m := metadata(t, created)
+	name, uid := str(t, m, "name"), str(t, m, "uid")
+	r := api.call(t, http.MethodDelete, admissionAPI+resource+"/"+name, "application/json", deleteOptions(uid))
+	if r.code != http.StatusOK && r.code != http.StatusAccepted {
+		t.Fatalf("withdraw %s/%s: HTTP %d", resource, name, r.code)
+	}
+	t.Logf("admission %s/%s UID=%s withdrawn", resource, name, uid)
 }
 
 // setWebhookFailurePolicy changes the failure policy of the single webhook of
@@ -247,6 +394,35 @@ func webhookCallFailed(r response, hook string) bool {
 	return r.code == http.StatusInternalServerError && strings.Contains(message(r.object), `failed calling webhook "`+hook+`"`)
 }
 
+// webhookTimedOut is the failurePolicy Fail answer to a webhook call that ran
+// into its own timeout (A-04), as opposed to the transport refusal of A-03.
+// Like webhookCallFailed it is server-generated and not a B09 NO_EFFECT proof.
+func webhookTimedOut(r response, hook string) bool {
+	text := message(r.object)
+	return webhookCallFailed(r, hook) && !strings.Contains(text, "connection refused") &&
+		(strings.Contains(text, "deadline exceeded") || strings.Contains(text, "Timeout exceeded") || strings.Contains(text, "timeout"))
+}
+
+// a04Class is the probe's classification of the answer to an Update whose own
+// ?timeout= is shorter than the webhook timeout (plan §2, A-04): the webhook
+// refusal is a server answer; a 504 Timeout or the untyped proxy 500 of a
+// stream reset leaves the write UNKNOWN, and only a fresh read decides. The
+// mutant a04Unknown=false files those as "refused", i.e. as no write.
+func a04Class(r response, err error, hook string) string {
+	reason, _ := statusReason(r.object)
+	switch {
+	case err == nil && webhookTimedOut(r, hook):
+		return "refused"
+	case (err == nil && r.code == http.StatusGatewayTimeout && reason == "Timeout") || (err != nil && r.code == http.StatusInternalServerError):
+		if !a04Unknown {
+			return "refused"
+		}
+		return "UNKNOWN"
+	default:
+		return "other"
+	}
+}
+
 // ownEntry returns the index and value of the executor's main-resource
 // managedFields entry. Controller entries may precede it.
 func ownEntry(t *testing.T, object map[string]any) (int, map[string]any) {
@@ -302,11 +478,20 @@ func k13Migration(t *testing.T, observed map[string]any) []map[string]any {
 // migration (review AL-02).
 func checkMigration(t *testing.T, before, after map[string]any) {
 	t.Helper()
+	if err := migrationError(t, before, after); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// migrationError is the criterion of checkMigration as an error, for a probe
+// that expects a profile to violate it (A-10). nil means the migration met it.
+func migrationError(t *testing.T, before, after map[string]any) error {
+	t.Helper()
 	_, was := ownEntry(t, before)
 	_, now := ownEntry(t, after)
 	if spec, ok := objectField(t, now, "fieldsV1")["f:spec"].(map[string]any); ok {
 		if _, owned := spec["f:replicas"]; owned {
-			t.Fatal("K13 migration left replicas ownership with the executor")
+			return errors.New("K13 migration left replicas ownership with the executor")
 		}
 	}
 	want := copyObject(t, was)
@@ -315,14 +500,15 @@ func checkMigration(t *testing.T, before, after map[string]any) {
 		delete(spec, "f:replicas")
 	}
 	if !reflect.DeepEqual(want, now) {
-		t.Fatalf("K13 migration changed the own entry beyond operation and replicas:\nwant %v\ngot  %v", want, now)
+		return fmt.Errorf("K13 migration changed the own entry beyond operation and replicas:\nwant %v\ngot  %v", want, now)
 	}
 	if !reflect.DeepEqual(otherEntries(t, before), otherEntries(t, after)) {
-		t.Fatal("K13 migration changed managedFields entries of other managers")
+		return errors.New("K13 migration changed managedFields entries of other managers")
 	}
 	if !reflect.DeepEqual(scope(t, before), scope(t, after)) {
-		t.Fatal("K13 migration changed UID, spec or protected metadata")
+		return errors.New("K13 migration changed UID, spec or protected metadata")
 	}
+	return nil
 }
 
 func otherEntries(t *testing.T, object map[string]any) []any {
@@ -461,12 +647,19 @@ func shape(t *testing.T, object map[string]any) map[string]any {
 // sidecar image. It shows field management, not the identity of a writer.
 func owners(t *testing.T, object map[string]any) []string {
 	t.Helper()
+	return fieldOwners(t, object, "f:spec", "f:template", "f:spec", "f:containers", `k:{"name":"sidecar"}`, "f:image")
+}
+
+// fieldOwners lists "manager/operation" of the managedFields entries whose
+// fieldsV1 contain the path keys; like owners, it is not writer identity.
+func fieldOwners(t *testing.T, object map[string]any, keys ...string) []string {
+	t.Helper()
 	fields, _ := metadata(t, object)["managedFields"].([]any)
 	var out []string
 	for _, item := range fields {
 		entry, _ := item.(map[string]any)
 		node, _ := entry["fieldsV1"].(map[string]any)
-		for _, key := range []string{"f:spec", "f:template", "f:spec", "f:containers", `k:{"name":"sidecar"}`, "f:image"} {
+		for _, key := range keys {
 			node, _ = node[key].(map[string]any)
 		}
 		if node != nil {
@@ -476,14 +669,26 @@ func owners(t *testing.T, object map[string]any) []string {
 	return out
 }
 
-// inventory logs every admission object of the cluster with a digest of its
-// configuration and returns the digest of the sorted UID, generation and
+// admissionInventory is one read of the six admission collections: the digest
+// of what was read, the UIDs of the objects seen and the collections that were
+// not read as a list (a non-200 answer or no items array).
+type admissionInventory struct {
+	digest string
+	uids   map[string]bool
+	unread []string
+}
+
+// readInventory logs every admission object of the cluster with a digest of
+// its configuration and returns the digest of the sorted UID, generation and
 // configuration digest of each. resourceVersion is logged but not digested: the
 // server writes a VAP's type-checking status after creation, which changes it
-// without a configuration change. Equal digests are a detector of some
-// changes, never proof that nothing changed in between (plan §4, ADM-04).
-func (api *probeAPI) inventory(t *testing.T, label string) string {
+// without a configuration change. A collection that cannot be read enters the
+// digest as "resource: HTTP N" and is listed in unread. Equal digests are a
+// detector of some changes, never proof that nothing changed in between
+// (plan §4, ADM-04).
+func (api *probeAPI) readInventory(t *testing.T, label string) admissionInventory {
 	t.Helper()
+	inv := admissionInventory{uids: map[string]bool{}}
 	var lines, keys []string
 	for _, resource := range []string{
 		"validatingwebhookconfigurations", "mutatingwebhookconfigurations",
@@ -494,9 +699,13 @@ func (api *probeAPI) inventory(t *testing.T, label string) string {
 		if r.code != http.StatusOK {
 			line := fmt.Sprintf("%s: HTTP %d", resource, r.code)
 			lines, keys = append(lines, line), append(keys, line)
+			inv.unread = append(inv.unread, line)
 			continue
 		}
-		items, _ := r.object["items"].([]any)
+		items, ok := r.object["items"].([]any)
+		if !ok {
+			inv.unread = append(inv.unread, resource+": no items list")
+		}
 		for _, item := range items {
 			object, _ := item.(map[string]any)
 			m := metadata(t, object)
@@ -512,14 +721,59 @@ func (api *probeAPI) inventory(t *testing.T, label string) string {
 			key := fmt.Sprintf("%s/%v uid=%v gen=%v config=%x", resource, m["name"], m["uid"], m["generation"], sum)
 			keys = append(keys, key)
 			lines = append(lines, fmt.Sprintf("%s rv=%v", key, m["resourceVersion"]))
+			inv.uids[fmt.Sprint(m["uid"])] = true
 		}
 	}
 	sort.Strings(lines)
 	sort.Strings(keys)
 	sum := sha256.Sum256([]byte(strings.Join(keys, "\n")))
-	digest := hex.EncodeToString(sum[:])
-	t.Logf("admission inventory %s digest=%s\n  %s", label, digest, strings.Join(lines, "\n  "))
-	return digest
+	inv.digest = hex.EncodeToString(sum[:])
+	t.Logf("admission inventory %s digest=%s\n  %s", label, inv.digest, strings.Join(lines, "\n  "))
+	return inv
+}
+
+// inventory is the change detector of the round: the digest of readInventory.
+func (api *probeAPI) inventory(t *testing.T, label string) string {
+	t.Helper()
+	return api.readInventory(t, label).digest
+}
+
+// completeInventory is the configuration snapshot A-08 reasons about (review
+// AD2-02): it counts only when all six collections were read as lists and
+// every object of want is among them. Otherwise its digest describes failed
+// reads, not a configuration, and the round is INCONCLUSIVE.
+func (api *probeAPI) completeInventory(t *testing.T, label string, want ...map[string]any) string {
+	t.Helper()
+	inv := api.readInventory(t, label)
+	var uids []string
+	for _, object := range want {
+		uids = append(uids, str(t, metadata(t, object), "uid"))
+	}
+	if err := inventoryGap(inv, uids); err != nil {
+		t.Fatalf("INCONCLUSIVE: the %s inventory is not a configuration snapshot: %v", label, err)
+	}
+	return inv.digest
+}
+
+// inventoryGap says why inv is not a complete snapshot holding uids: an
+// unread collection, a missing wanted object or no admission object at all.
+func inventoryGap(inv admissionInventory, uids []string) error {
+	if len(inv.unread) > 0 {
+		return fmt.Errorf("unread collections %v", inv.unread)
+	}
+	if len(inv.uids) == 0 {
+		return errors.New("no admission object was read")
+	}
+	var missing []string
+	for _, uid := range uids {
+		if !inv.uids[uid] {
+			missing = append(missing, uid)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("wanted objects missing %v", missing)
+	}
+	return nil
 }
 
 func (api *probeAPI) sameInventory(t *testing.T, before string) {
@@ -693,6 +947,178 @@ func TestAdmissionA03WebhookCallFailure(t *testing.T) {
 	}
 }
 
+// TestAdmissionA04WebhookTimeout checks a validating webhook with failurePolicy
+// Fail whose call runs into its 1 s timeout at a tarpit (plan §2, A-04): the
+// K13 Update is refused without a write, the answer names a timeout rather
+// than the connection refusal of A-03, and the tarpit counts a call on the
+// real request. With the request's own ?timeout= shorter than the webhook
+// timeout the answer becomes a 504 or the proxy's untyped 500: the probe files
+// those as UNKNOWN (a04Class), decides by a fresh read only and requires the
+// tarpit to count a call on each such request as well. The control
+// switches the webhook to Ignore: the same Update then passes, but only after
+// waiting out the webhook timeout.
+func TestAdmissionA04WebhookTimeout(t *testing.T) {
+	api := controllersAPI(t)
+	namespace := api.namespace(t, nil)
+	const name, attempts = "a04", 5
+	tmpl := template(namespace, name, image("a"))
+	api.createK13(t, copyObject(t, tmpl))
+	path := deploymentPath(namespace, name)
+	observed := api.settled(t, path)
+	url, calls := api.tarpit(t)
+	sfx := suffix(t)
+	config, hook := "aprime-a04-"+sfx, "a04-"+sfx+".b08.aprime.test"
+	api.admit(t, "validatingwebhookconfigurations", webhookAt(config, hook, namespace, "Fail", url, 1))
+	body := func() any { return updateBody(t, tmpl, observed, image("b")) }
+	api.await(t, "A-04 webhook call timing out", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body,
+		func(r response) bool { return webhookTimedOut(r, hook) })
+	before := api.inventory(t, "before")
+	unchanged := func(label string, code int) {
+		t.Helper()
+		after := api.settled(t, path)
+		raw(t, "A-04 snapshot after "+label, after)
+		if !reflect.DeepEqual(scope(t, observed), scope(t, after)) {
+			t.Fatalf("G-ADM 1 violated: %s changed protected fields (HTTP %d)", label, code)
+		}
+	}
+
+	raw(t, "A-04 snapshot before", observed)
+	n, start := calls(), time.Now()
+	r := api.exchange(t, "A-04 Update with timing-out webhook", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body())
+	t.Logf("Update with timing-out webhook after %s, tarpit connections %d -> %d: %s", time.Since(start), n, calls(), describe(r))
+	unchanged("the refused Update", r.code)
+	if !webhookTimedOut(r, hook) {
+		t.Fatalf("Update was not refused by the webhook call timeout: %s", describe(r))
+	}
+	if calls() <= n {
+		t.Fatal("NOT EXERCISED: the tarpit saw no webhook connection on the real Update")
+	}
+
+	// Every short-deadline attempt must reach the webhook itself (plan §3, fact
+	// 2; review AD2-01): the counter is read before the send and must grow
+	// within a bounded wait. Nothing else calls this webhook: its rule matches
+	// Deployment UPDATE in this namespace only, and controller status writes go
+	// to the status subresource.
+	called := func(n int64) bool {
+		for deadline := time.Now().Add(2 * time.Second); calls() <= n; time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				return false
+			}
+		}
+		return true
+	}
+	classes := map[string]int{}
+	for attempt := range attempts {
+		n := calls()
+		r, err := api.send(http.MethodPatch, applyPath(namespace, name)+"&timeout=200ms", "application/apply-patch+yaml", body())
+		reason, _ := statusReason(r.object)
+		class := a04Class(r, err, hook)
+		reached := called(n)
+		t.Logf("attempt %d with ?timeout=200ms: class %s, HTTP %d reason %q err %v, tarpit connections %d -> %d; RAW %s",
+			attempt, class, r.code, reason, err, n, calls(), r.raw)
+		if !reached {
+			t.Fatalf("NOT EXERCISED: the tarpit saw no webhook connection on short-deadline attempt %d", attempt)
+		}
+		if class == "other" {
+			t.Fatalf("attempt %d with ?timeout=200ms: unexpected answer HTTP %d reason %q err %v", attempt, r.code, reason, err)
+		}
+		if ((err == nil && r.code == http.StatusGatewayTimeout && reason == "Timeout") || (err != nil && r.code == http.StatusInternalServerError)) && class != "UNKNOWN" {
+			t.Fatalf("attempt %d: a 504 or untyped 500 to a short request deadline was classified %q, i.e. as no write", attempt, class)
+		}
+		classes[class]++
+		unchanged(fmt.Sprintf("short-deadline attempt %d", attempt), r.code)
+	}
+	t.Logf("A-04 Update with ?timeout=200ms under a 1 s webhook timeout, %d attempts: classes %v", attempts, classes)
+	if classes["UNKNOWN"] == 0 {
+		t.Fatal("NOT EXERCISED: no 504 or untyped 500 to a request deadline shorter than the webhook timeout")
+	}
+	api.sameInventory(t, before)
+
+	api.setWebhookFailurePolicy(t, config, "Ignore")
+	api.await(t, "A-04 control: Ignore in effect", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body,
+		func(r response) bool { return r.code == http.StatusOK })
+	n, start = calls(), time.Now()
+	r = api.exchange(t, "A-04 control Update with Ignore", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body())
+	elapsed := time.Since(start)
+	t.Logf("control Update with Ignore after %s, tarpit connections %d -> %d: %s", elapsed, n, calls(), describe(r))
+	if r.code != http.StatusOK {
+		t.Fatalf("control Update with Ignore: HTTP %d", r.code)
+	}
+	if calls() <= n {
+		t.Fatal("NOT EXERCISED: the tarpit saw no webhook connection on the control Update")
+	}
+	if elapsed < 900*time.Millisecond {
+		t.Fatalf("control Update answered after %s, before the 1 s webhook timeout could pass", elapsed)
+	}
+	final := api.settled(t, path)
+	raw(t, "A-04 snapshot after control Update", final)
+	if !reflect.DeepEqual(scope(t, withRevision(t, expectedAfterUpdate(t, observed, image("b")), observed, 1)), scope(t, final)) {
+		t.Fatal("control Update changed more than app.image")
+	}
+}
+
+// TestAdmissionA05IgnoredWebhookUnderDeny checks that a VAP with a Deny binding
+// still refuses the K13 Update to a forbidden image, without a write, while a
+// validating webhook in the same namespace fails at the transport and is
+// ignored (failurePolicy Ignore): the validating guarantee does not rest on
+// the webhook (plan §2, A-05). The webhook is first proven matched and failing
+// under Fail, as in A-03. Under Ignore its failure on the real request is not
+// visible in the answer, so only that earlier fact is evidence of a call.
+// The allowed image then passes and changes only app.image.
+func TestAdmissionA05IgnoredWebhookUnderDeny(t *testing.T) {
+	api := controllersAPI(t)
+	namespace := api.namespace(t, nil)
+	const name = "a05"
+	tmpl := template(namespace, name, image("a"))
+	api.createK13(t, copyObject(t, tmpl))
+	path := deploymentPath(namespace, name)
+	observed := api.settled(t, path)
+	forbidden, allowed := image("e"), image("b")
+	sfx := suffix(t)
+	config, hook, policy := "aprime-a05h-"+sfx, "a05-"+sfx+".b08.aprime.test", "aprime-a05d-"+sfx
+	body := func(appImage string) func() any {
+		return func() any { return updateBody(t, tmpl, observed, appImage) }
+	}
+	api.admit(t, "validatingwebhookconfigurations", unreachableWebhook(config, hook, namespace, "Fail"))
+	api.await(t, "A-05 webhook called and failing under Fail", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(allowed),
+		func(r response) bool { return webhookCallFailed(r, hook) })
+	api.setWebhookFailurePolicy(t, config, "Ignore")
+	api.await(t, "A-05 webhook failure ignored", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(allowed),
+		func(r response) bool { return r.code == http.StatusOK })
+	if a05ViaVAP {
+		expression := fmt.Sprintf("object.spec.template.spec.containers.all(c, c.name != 'app' || c.image != '%s')", forbidden)
+		api.admit(t, "validatingadmissionpolicies", validatingPolicy(policy, namespace, expression, "aprime A-05 forbidden app image", "UPDATE"))
+		api.admit(t, "validatingadmissionpolicybindings", validatingBinding(policy, namespace, "Deny"))
+		api.await(t, "A-05 VAP Deny on the forbidden image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(forbidden),
+			func(r response) bool { return deniedBy(r, policy) })
+	}
+	before := api.inventory(t, "before")
+
+	raw(t, "A-05 snapshot before", observed)
+	r := api.exchange(t, "A-05 Update to forbidden image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(forbidden)())
+	t.Logf("Update to forbidden image: %s", describe(r))
+	after := api.settled(t, path)
+	raw(t, "A-05 snapshot after refusal", after)
+	if !reflect.DeepEqual(scope(t, observed), scope(t, after)) {
+		t.Fatalf("G-ADM 1 violated: with the webhook ignored, the Update to the forbidden image changed protected fields (HTTP %d)", r.code)
+	}
+	if !deniedBy(r, policy) {
+		t.Fatalf("Update to the forbidden image was not refused by %s: %s", policy, describe(r))
+	}
+	api.sameInventory(t, before)
+
+	r = api.exchange(t, "A-05 Update to allowed image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", updateBody(t, tmpl, after, allowed))
+	t.Logf("Update to allowed image: %s", describe(r))
+	if r.code != http.StatusOK {
+		t.Fatalf("Update to the allowed image with the webhook ignored: HTTP %d", r.code)
+	}
+	final := api.settled(t, path)
+	raw(t, "A-05 snapshot after allowed Update", final)
+	if !reflect.DeepEqual(scope(t, withRevision(t, expectedAfterUpdate(t, after, allowed), after, 1)), scope(t, final)) {
+		t.Fatal("allowed Update changed more than app.image")
+	}
+}
+
 // TestAdmissionA06MutatingSidecar expects G-ADM to be refuted: a mutating
 // policy that replaces the sidecar image makes Create and the K13 Update
 // return 2xx while storing a sidecar the request never asked for. The probe
@@ -781,6 +1207,94 @@ func TestAdmissionA06MutatingSidecar(t *testing.T) {
 		t.Logf("A-06 Update: G-ADM refuted, HTTP 200 stored sidecar %v; sidecar image owners %v", injected, owners(t, after))
 	}
 	api.sameInventory(t, before)
+}
+
+// TestAdmissionA08ProfileDriftBetweenSnapshots demonstrates the ADM-04
+// boundary (plan §2, §4): a barrier creates the A-06 sidecar mutation after
+// the first admission inventory, the K13 Update is written under it, and the
+// barrier withdraws it before the second inventory. The two digests are equal
+// while the stored Update is not the intent, so an equal inventory proves
+// nothing about the profile between the snapshots. The round is a
+// demonstration of that boundary, not a PASS of any guarantee; the same Update
+// without the barrier, in a control namespace, stores exactly the intent.
+func TestAdmissionA08ProfileDriftBetweenSnapshots(t *testing.T) {
+	api := controllersAPI(t)
+	drift, control := api.namespace(t, nil), api.namespace(t, nil)
+	const name = "a08"
+	injected := image("f")
+	tmpls := map[string]map[string]any{}
+	observed := map[string]map[string]any{}
+	for _, namespace := range []string{drift, control} {
+		tmpls[namespace] = template(namespace, name, image("a"))
+		api.createK13(t, copyObject(t, tmpls[namespace]))
+		observed[namespace] = api.settled(t, deploymentPath(namespace, name))
+	}
+	intent := func(namespace string) map[string]any {
+		return withRevision(t, expectedAfterUpdate(t, observed[namespace], image("b")), observed[namespace], 1)
+	}
+
+	r := api.exchange(t, "A-08 control Update without the barrier", http.MethodPatch, applyPath(control, name), "application/apply-patch+yaml",
+		updateBody(t, tmpls[control], observed[control], image("b")))
+	if r.code != http.StatusOK {
+		t.Fatalf("control Update: HTTP %d", r.code)
+	}
+	if got := api.settled(t, deploymentPath(control, name)); !reflect.DeepEqual(scope(t, intent(control)), scope(t, got)) {
+		t.Fatal("control Update without the barrier changed more than app.image")
+	}
+
+	// A stable policy present in both snapshots, so the digests cover a
+	// non-empty profile; its validation is always true and never warns. Both
+	// snapshots must read all six collections and contain it (review AD2-02).
+	stable := "aprime-a08s-" + suffix(t)
+	stablePolicy := api.admit(t, "validatingadmissionpolicies", validatingPolicy(stable, drift, "true", "aprime A-08 stable profile", "UPDATE"))
+	stableBinding := api.admit(t, "validatingadmissionpolicybindings", validatingBinding(stable, drift, "Warn"))
+	before := api.completeInventory(t, "before", stablePolicy, stableBinding)
+	// Barrier, part 1: the profile changes after the first snapshot.
+	policy := "aprime-a08-" + suffix(t)
+	mutation := api.admit(t, "mutatingadmissionpolicies", sidecarMutation(policy, drift, injected))
+	binding := api.admit(t, "mutatingadmissionpolicybindings", mutatingBinding(policy, drift))
+	body := func() any { return updateBody(t, tmpls[drift], observed[drift], image("b")) }
+	api.await(t, "A-08 transient mutation active", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body,
+		func(r response) bool { return r.code == http.StatusOK && sidecarImage(t, r.object) == injected })
+	raw(t, "A-08 snapshot before Update", observed[drift])
+	r = api.exchange(t, "A-08 Update under the transient mutation", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body())
+	t.Logf("Update under the transient mutation: %s", describe(r))
+	if r.code != http.StatusOK {
+		t.Fatalf("Update under the transient mutation: HTTP %d", r.code)
+	}
+	// Barrier, part 2: the profile is restored before the second snapshot.
+	api.withdraw(t, "mutatingadmissionpolicybindings", binding)
+	api.withdraw(t, "mutatingadmissionpolicies", mutation)
+	path := deploymentPath(drift, name)
+	api.await(t, "A-08 transient mutation gone", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml",
+		func() any {
+			return updateBody(t, tmpls[drift], api.must(t, http.MethodGet, path, "", nil, http.StatusOK).object, image("c"))
+		},
+		func(r response) bool { return r.code == http.StatusOK && sidecarImage(t, r.object) == image("d") })
+	after := api.completeInventory(t, "after", stablePolicy, stableBinding)
+
+	stored := api.settled(t, path)
+	raw(t, "A-08 snapshot after the barrier", stored)
+	if sidecarImage(t, stored) != injected {
+		t.Fatal("NOT EXERCISED: the Update under the transient mutation stored the intended sidecar")
+	}
+	if !reflect.DeepEqual(scope(t, withSidecar(t, intent(drift), injected)), scope(t, stored)) {
+		t.Fatal("the Update under the transient mutation differs from the intent by more than the sidecar image")
+	}
+	if before != after {
+		t.Fatalf("INCONCLUSIVE: the barrier left the inventory changed (%s -> %s); the boundary was not demonstrated", before, after)
+	}
+	// A harness that takes equal digests as proof of an unchanged profile
+	// accepts the round without a fresh read (the plan's meaningful mutant).
+	accepted := reflect.DeepEqual(scope(t, intent(drift)), scope(t, stored))
+	if a08Trust {
+		accepted = before == after
+	}
+	if accepted {
+		t.Fatalf("ADM-04 boundary ignored: the round was accepted on equal inventory digests %s although the stored sidecar is %v, not the intent", before, injected)
+	}
+	t.Logf("A-08: inventory digest %s before and after; the stored Update carries sidecar %v from a policy that existed only in between; sidecar image owners %v",
+		before, injected, owners(t, stored))
 }
 
 // TestAdmissionA09PreconditionsUnderProfile checks G-ADM 3: under the profile
@@ -942,6 +1456,75 @@ func TestAdmissionA09PreconditionsUnderProfile(t *testing.T) {
 	t.Logf("A-09 outcomes: %+v", results)
 }
 
+// TestAdmissionA10MutatingMigration expects the K13 migration to be refuted
+// under a mutating profile (plan §2, A-10): a mutating policy on Deployment
+// UPDATE adds an annotation, fires on the migration's JSON Patch as well, and
+// the server answers 200. The K13 criterion (migrationError) must reject that
+// answer, so the migration is unsupported under such a profile and contract
+// §1 п.2 plans no Update after it. The probe passes when it observes exactly
+// that rejection and fails when the mutation is not observed (NOT EXERCISED)
+// or the criterion accepts it (NOT REFUTED). The control namespace migrates
+// without the policy and meets the criterion.
+func TestAdmissionA10MutatingMigration(t *testing.T) {
+	api := controllersAPI(t)
+	withMAP, control := api.namespace(t, nil), api.namespace(t, nil)
+	const name = "a10"
+	for _, namespace := range []string{withMAP, control} {
+		api.must(t, http.MethodPost, createPath(namespace), "application/json", template(namespace, name, image("a")), http.StatusCreated)
+		api.settled(t, deploymentPath(namespace, name))
+	}
+	const key, value = "b08.aprime.test/a10", "injected"
+	policy := "aprime-a10-" + suffix(t)
+	api.admit(t, "mutatingadmissionpolicies", annotationMutation(policy, withMAP, key, value))
+	api.admit(t, "mutatingadmissionpolicybindings", mutatingBinding(policy, withMAP))
+	before := api.inventory(t, "before")
+	fresh := func() any {
+		return k13Migration(t, api.must(t, http.MethodGet, deploymentPath(withMAP, name), "", nil, http.StatusOK).object)
+	}
+	api.await(t, "A-10 mutation on the migration", http.MethodPatch, migrationPath(withMAP, name), "application/json-patch+json", fresh,
+		func(r response) bool { return r.code == http.StatusOK && annotation(t, r.object, key) == value })
+	criterion := func(before, after map[string]any) error {
+		if !a10Full {
+			if _, own := ownEntry(t, after); own["operation"] != "Apply" {
+				return fmt.Errorf("own entry is %v, not Apply", own["operation"])
+			}
+			return nil
+		}
+		return migrationError(t, before, after)
+	}
+
+	for _, namespace := range []string{withMAP, control} {
+		path := deploymentPath(namespace, name)
+		observed := api.settled(t, path)
+		raw(t, "A-10 snapshot before migration in "+namespace, observed)
+		r := api.exchange(t, "A-10 migration in "+namespace, http.MethodPatch, migrationPath(namespace, name), "application/json-patch+json", k13Migration(t, observed))
+		t.Logf("migration in %s: %s", namespace, describe(r))
+		if r.code != http.StatusOK {
+			t.Fatalf("migration in %s: HTTP %d", namespace, r.code)
+		}
+		if namespace == control {
+			checkMigration(t, observed, r.object)
+			continue
+		}
+		stored := api.must(t, http.MethodGet, path, "", nil, http.StatusOK).object
+		raw(t, "A-10 snapshot after migration in "+namespace, stored)
+		if annotation(t, stored, key) != value {
+			t.Fatal("NOT EXERCISED: the migration under the mutating policy stored no injected annotation")
+		}
+		err := criterion(observed, r.object)
+		if err == nil {
+			t.Fatal("NOT REFUTED: the migration under the mutating policy met the K13 criterion")
+		}
+		if !reflect.DeepEqual(scope(t, withAnnotation(t, observed, key, value)), scope(t, r.object)) {
+			t.Fatal("the migration under the mutating policy changed more than the injected annotation")
+		}
+		_, own := ownEntry(t, r.object)
+		t.Logf("A-10: K13 criterion rejected the migration answered HTTP 200: %v; annotation owners %v; own entry operation %v",
+			err, fieldOwners(t, r.object, "f:metadata", "f:annotations", "f:"+key), own["operation"])
+	}
+	api.sameInventory(t, before)
+}
+
 // TestAdmissionA11MigrationDenied checks that a VAP with a Deny binding on
 // Deployment UPDATE refuses the K13 migration: the own managedFields entry
 // stays Update and protected fields stay unchanged, so contract §1 п.2 plans
@@ -1031,5 +1614,85 @@ func TestPreconditionRefusalPredicate(t *testing.T) {
 		if err := preconditionRefusal(c.variant, c.r, uid); (err == nil) != c.ok {
 			t.Errorf("%s: predicate error %v, want accepted=%v", c.name, err, c.ok)
 		}
+	}
+}
+
+// TestInventoryCompleteness is offline (review AD2-02): readInventory reads the
+// six admission collections from a local stand-in server that answers as each
+// case says, and inventoryGap must accept only a complete read that holds the
+// wanted objects. Failed reads digest to a non-empty, stable value, so a digest
+// alone would let them pass. It needs no endpoint and says nothing about a
+// live server.
+func TestInventoryCompleteness(t *testing.T) {
+	type answer struct {
+		code int
+		body string
+	}
+	object := func(name, uid string) map[string]any {
+		return map[string]any{"metadata": map[string]any{"name": name, "uid": uid, "generation": 1}, "spec": map[string]any{"x": name}}
+	}
+	list := func(objects ...map[string]any) answer {
+		data, err := json.Marshal(map[string]any{"items": append([]map[string]any{}, objects...)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return answer{http.StatusOK, string(data)}
+	}
+	collections := []string{
+		"validatingwebhookconfigurations", "mutatingwebhookconfigurations",
+		"validatingadmissionpolicies", "validatingadmissionpolicybindings",
+		"mutatingadmissionpolicies", "mutatingadmissionpolicybindings",
+	}
+	forbidden := answer{http.StatusForbidden, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`}
+	wanted := []string{"uid-policy", "uid-binding"}
+	cases := []struct {
+		name     string
+		override map[string]answer
+		all      *answer
+		want     []string
+		ok       bool
+	}{
+		{"complete with the wanted objects", nil, nil, wanted, true},
+		{"every collection forbidden", nil, &forbidden, wanted, false},
+		{"every collection forbidden, nothing wanted", nil, &forbidden, nil, false},
+		{"one collection forbidden", map[string]answer{"mutatingwebhookconfigurations": forbidden}, nil, wanted, false},
+		{"one collection fails with 500", map[string]answer{"mutatingadmissionpolicies": {http.StatusInternalServerError, `{"kind":"Status","code":500}`}}, nil, wanted, false},
+		{"unsupported API", map[string]answer{"mutatingadmissionpolicybindings": {http.StatusNotFound, `{"kind":"Status","code":404}`}}, nil, wanted, false},
+		{"answer without an items list", map[string]answer{"validatingwebhookconfigurations": {http.StatusOK, `{"kind":"ValidatingWebhookConfigurationList"}`}}, nil, wanted, false},
+		{"wanted object missing", map[string]answer{"validatingadmissionpolicybindings": list()}, nil, wanted, false},
+		{"empty inventory", map[string]answer{"validatingadmissionpolicies": list(), "validatingadmissionpolicybindings": list()}, nil, nil, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			answers := map[string]answer{}
+			for _, resource := range collections {
+				answers[resource] = list()
+			}
+			answers["validatingadmissionpolicies"] = list(object("p", "uid-policy"))
+			answers["validatingadmissionpolicybindings"] = list(object("p-binding", "uid-binding"))
+			for resource, a := range c.override {
+				answers[resource] = a
+			}
+			if c.all != nil {
+				for _, resource := range collections {
+					answers[resource] = *c.all
+				}
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				a, ok := answers[strings.TrimPrefix(r.URL.Path, admissionAPI)]
+				if !ok || r.Method != http.MethodGet {
+					a = answer{http.StatusNotFound, `{"kind":"Status","code":404}`}
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(a.code)
+				fmt.Fprint(w, a.body)
+			}))
+			defer server.Close()
+			api := &probeAPI{endpoint: server.URL, client: server.Client()}
+			inv := api.readInventory(t, c.name)
+			if err := inventoryGap(inv, c.want); (err == nil) != c.ok {
+				t.Errorf("inventoryGap error %v, want accepted=%v (digest %s, unread %v)", err, c.ok, inv.digest, inv.unread)
+			}
+		})
 	}
 }

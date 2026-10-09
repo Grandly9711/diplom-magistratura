@@ -1,0 +1,22 @@
+--- admission_test.go
++++ overlay/admission_test.go
+@@ -345,7 +345,7 @@
+ 	}
+ 	if spec, ok := objectField(t, entry, "fieldsV1")["f:spec"].(map[string]any); ok {
+ 		if _, owned := spec["f:replicas"]; owned {
+-			patch = append(patch, map[string]any{"op": "remove", "path": at + "/fieldsV1/f:spec/f:replicas"})
++			// Review mutant: do not release replicas ownership.
+ 		}
+ 	}
+ 	return patch
+@@ -648,6 +648,10 @@
+ 		raw(t, "A-01 snapshot before migration in "+namespace, stable)
+ 		m := api.exchange(t, "A-01 migration in "+namespace, http.MethodPatch, migrationPath(namespace, name), "application/json-patch+json", k13Migration(t, stable))
+ 		check("migration", m, http.StatusOK)
++		_, reviewOwn := ownEntry(t, m.object)
++		reviewSpec, _ := objectField(t, reviewOwn, "fieldsV1")["f:spec"].(map[string]any)
++		_, reviewOwnsReplicas := reviewSpec["f:replicas"]
++		t.Logf("REVIEW migration still owns replicas: %v", reviewOwnsReplicas)
+ 		checkMigration(t, stable, m.object)
+ 		observed := api.settled(t, deploymentPath(namespace, name))
+ 		raw(t, "A-01 snapshot before Update in "+namespace, observed)
