@@ -7,8 +7,12 @@
 // Operation/scope/claim/accepted-context gates, store-wide AttemptID uniqueness
 // and preserve Plan and attempt history. Known rejection must not write; loss of
 // the commit response can still be ambiguous and needs adapter-specific faults.
-// The included test-only mutex model validates the suite, not PostgreSQL isolation, durability,
-// credentials, a trusted clock, proof verification or Kubernetes fencing. A real
-// adapter needs its own explicit disposable database and accepted schema/clock
+// RunCommitRecovery tests proposal ambiguity; RunQueryRecovery inspects the
+// stored outcome and closed/uncertain history through a reopened runtime client
+// and read-only query, without hidden repeat calls or new proposals.
+// The included test-only mutex model validates the suite, not PostgreSQL
+// isolation, durability, credentials, a trusted clock, proof verification or
+// Kubernetes fencing. A real adapter needs an explicit disposable database,
+// an Effect rehydration/event-seed contract and an accepted schema/clock
 // contract; no database version or durable Operation FSM is selected here.
 package attemptstore

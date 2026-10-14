@@ -148,6 +148,20 @@ func modelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.Fixture
 			s.records[slot(key)] = record
 			return nil
 		},
+		SetPlacement: func(ctx context.Context, key app.AttemptKey, placement app.Placement) error {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if contextError := ctx.Err(); contextError != nil {
+				return contextError
+			}
+			record, ok := s.records[slot(key)]
+			if !ok {
+				return app.ErrSnapshot
+			}
+			record.Placement = placement
+			s.records[slot(key)] = record
+			return nil
+		},
 		ReplaceClaim: func(ctx context.Context, key app.AttemptKey, worker string, epoch int64) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()

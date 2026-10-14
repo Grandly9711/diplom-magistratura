@@ -22,6 +22,9 @@ import (
 // original worker loses its claim; it must not echo a cached application proposal.
 // SetOperation changes only the projection/version specified by a scenario,
 // including accepted-context mismatches used to test commit-time revalidation.
+// SetPlacement changes only the scoped placement projection, leaving Plan and
+// Operation/Effect versions intact for the commit-time mismatch cases. It is a
+// privileged fault fixture, not permission to reassign a runtime placement.
 // ReplaceClaim installs a fresh live worker/epoch using the store's lease protocol.
 // ExpireClaim makes the current lease expired under the store's own clock, without
 // changing the key's epoch. These hooks grant no runtime service authority and
@@ -30,6 +33,7 @@ type Fixture struct {
 	Store        app.AttemptStore
 	Inspect      func(context.Context, app.AttemptKey) (app.AttemptSnapshot, error)
 	SetOperation func(context.Context, app.AttemptKey, app.OperationSnapshot) error
+	SetPlacement func(context.Context, app.AttemptKey, app.Placement) error
 	ReplaceClaim func(context.Context, app.AttemptKey, string, int64) error
 	ExpireClaim  func(context.Context, app.AttemptKey) error
 }
@@ -58,6 +62,33 @@ func Run(t *testing.T, factory Factory) {
 		s := seed(t, 1)
 		f, ctx := open(t, factory, s)
 		commitAndCheck(t, ctx, f, s, "new-attempt")
+	})
+	t.Run("placement-at-commit", func(t *testing.T) {
+		for _, change := range []struct {
+			name   string
+			change func(*app.Placement)
+		}{
+			{"cluster", func(p *app.Placement) { p.ClusterIdentity = "another-cluster" }},
+			{"namespace", func(p *app.Placement) { p.Namespace = "another-namespace" }},
+			{"deployment", func(p *app.Placement) { p.Deployment = "another-deployment" }},
+		} {
+			t.Run(change.name, func(t *testing.T) {
+				s, neighbor := seed(t, 1), seed(t, 2)
+				f, ctx := open(t, factory, s, neighbor)
+				want := s
+				change.change(&want.Placement)
+				mustSetup(t, f.SetPlacement(ctx, s.Key, want.Placement))
+				current := inspect(t, ctx, f, s.Key)
+				if !reflect.DeepEqual(want, current) {
+					t.Fatal("placement fixture changed versions or immutable context")
+				}
+				// Fresh CAS tokens leave only the Placement/Plan mismatch to refuse.
+				rejected(t, ctx, f, s.Key, command(current, "new-attempt"), nil, "placement")
+				if !reflect.DeepEqual(neighbor, inspect(t, ctx, f, neighbor.Key)) {
+					t.Fatal("placement fault or rejected commit changed the neighboring scope")
+				}
+			})
+		}
 	})
 	t.Run("retry-preserves-history", func(t *testing.T) {
 		s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.CancelBeforeDispatch)
@@ -383,7 +414,7 @@ func Run(t *testing.T, factory Factory) {
 func open(t *testing.T, factory Factory, records ...app.AttemptSnapshot) (Fixture, context.Context) {
 	t.Helper()
 	f := factory(t, records)
-	if f.Store == nil || f.Inspect == nil || f.SetOperation == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
+	if f.Store == nil || f.Inspect == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
 		t.Fatal("attemptstore: complete runtime/administrative fixture required")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

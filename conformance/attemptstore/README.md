@@ -20,6 +20,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
 | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
 | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
+| Перенаправленный Placement при неизменных Operation/Effect versions | Отказ по cluster/namespace/Deployment, без изменения соседнего scope |
 | Stale Operation/Effect versions | Отказ `ErrConflict`, без записи |
 | Чужие store metadata, scope, identity, worker/epoch | Отказ load и commit, без изменения исходных записей |
 | Смена worker/epoch, истечение lease | Отказ старому владельцу в commit |
@@ -36,11 +37,34 @@ synthetic refs и зарегистрировать cleanup через `t.Cleanup
 authoritative записи даже после потери worker claim, без возврата cached proposal.
 `SetOperation` нужен также для намеренно противоречивых projection fixtures:
 это fault injection проверки контекста, не разрешение runtime менять accepted
-intent. При интеграции реальной схемы нужно согласовать такие fixtures с её
-immutable constraints; нельзя незаметно отключать constraints или подменять
+intent. `SetPlacement` аналогично меняет только Placement projection, сохраняя
+Plan и версии Operation/Effect; hook обязателен для всех factories. Это не
+решение о разрешённой изменяемости placement в будущей схеме. При интеграции
+реальной схемы нужно согласовать такие fixtures с её immutable constraints;
+нельзя незаметно отключать constraints или подменять
 реальный `CommitAttempt` моделью ради зелёного результата.
-`ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Числа версий
-в seed — условные значения, не решение о новой SQL schema/canonicalization.
+`ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Версии
+Operation в seed условны; версии Effect и его Attempt выводятся из числа
+успешных `BeginAttempt`/`Advance`, а не задаются произвольно при replay.
+Версии store schema/canonicalization в fixtures не выбирают новую SQL-схему.
+
+`Run` пока не содержит отдельных отрицательных fixtures для внутреннего
+расхождения `Operation.ID` с key и `Plan.MatchesEffect(Effect)`. Модель
+проверяет их при commit, но удаление этих проверок текущий набор не обнаруживает.
+Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
+проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
+
+**Открытый контракт восстановления Effect (AP-02).** Текущая `Factory` получает
+готовые value snapshots. Они сохраняют проекцию Attempt и счётчики версий,
+но не определяют фактическую последовательность basis-free событий: два разных
+журнала могут давать одинаковый `Effect`. Mutex-модель сохраняет значение
+непосредственно; настоящего DB-backed восстановления по этому API пока нет.
+Перед реализацией adapter нужно передать factories точные event seeds и
+согласовать хранение и replay исходных `effect.Input`, включая BeginAttempt,
+порядок событий без basis и проверку версий. Нельзя сочинять прежние события по
+одному snapshot или объявлять этот набор доказательством готовой rehydration.
+Исправление AP-01 и открытый AP-02 описаны в
+[ответе владельца](../../handoff/REVIEW-RESPONSE-codex-ap01-ap02-2026-10-14.md).
 
 Отказ по **известному** gate в этих сценариях не должен менять записи.
 Потеря ответа после возможного commit — другой случай: ошибка не доказывает
@@ -121,3 +145,53 @@ Recovery runner использует Go overlays для 12 нарушений se
 требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
 Статус **unreviewed**; [отдельный handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+
+## Чтение после перезапуска клиента
+
+`RunQueryRecovery(t, recoveryFactory)` подключает `AttemptQueryService` к
+reopened runtime port той же factory. Это отдельный adapter contract из
+28 сценариев; production-код query и новые fixture hooks не добавляются.
+`Inspect` проверяет фактические записи независимо от результата query.
+
+- 18 комбинаций двух исходов proposal commit, трёх одинаково возвращаемых
+  ошибок и трёх вариантов предыстории. Ошибка первой recovery load остаётся
+  ошибкой с полностью нулевым результатом; следующая load различает записанную
+  и незаписанную Attempt, сохраняя контекст и всю историю. Проверяется также
+  чтение прежней Attempt и независимого соседнего scope.
+- Восемь изменений Operation после первого успешного чтения: пять неактивных
+  состояний, неизвестное состояние, cancellation и supersession flags.
+  Тот же клиент и второй reopened client читают новую версию; старый detached
+  результат не меняется. UNKNOWN и `may_have_been_sent` сохраняются, missing ID
+  не удаляет эту историю.
+- После смены worker/epoch старый полный key не возвращает usable snapshot;
+  свежий key читает прежнюю UNKNOWN Attempt. Это проверка metadata binding,
+  а не доказательство read authorization, lease expiry или Kubernetes fencing.
+- Намеренно противоречивый accepted context после первоначального успешного
+  чтения даёт ошибку и нулевой результат. Используется уже существующий
+  привилегированный `SetOperation`, с прежними ограничениями fixture.
+
+Каждый query выполняет одну service-to-port load; commit вызовов нет.
+Проверяется неизменность полных сохранённых записей после чтений. Внутренние
+SQL statements, промежуточные записи или adapter retries требуют отдельного
+tracing настоящего adapter. `NotRecorded` не разрешает retry и не является
+доказательством отсутствия внешнего эффекта.
+
+```go
+func TestDatabaseAttemptQueries(t *testing.T) {
+    attemptstore.RunQueryRecovery(t, newDatabaseRecoveryFixture)
+}
+```
+
+Factory в примере пока отсутствует; текущий прогон использует mutex-модель и
+переоткрытые wrappers над общей памятью. Process crash и DB durability этим
+не испытаны. Нет implicit migration, reset seed или fallback на модель.
+
+```sh
+GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/attemptstore -run '^TestReferenceModelSatisfiesQueryRecoveryContract$'
+python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output /tmp/aprime-store-query-mutants-new
+```
+
+Runner проверяет 12 нарушений query/runtime model через overlays: требуется
+named semantic FAIL, зелёная база, отсутствие data race и совпадение source
+hashes. Выходной каталог должен быть новым. Статус среза **unreviewed**;
+[handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
