@@ -1,0 +1,13 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -145,6 +145,10 @@
+ 		}
+ 		s.records[slot(record.Key)] = record
+ 		s.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)
++		if len(s.journal[slot(record.Key)]) >= 8 && s.journal[slot(record.Key)][4].Input.Event == "observe_or_wait" {
++			s.journal[slot(record.Key)][4].Input.Event = "reconciliation_started"
++			s.journal[slot(record.Key)][5].Input.Event = "still_unknown"
++		}
+ 	}
+ 	return contracts.Fixture{Store: s,
+ 		SetJournal: func(ctx context.Context, key app.AttemptKey, entries []effect.JournalEntry) error {

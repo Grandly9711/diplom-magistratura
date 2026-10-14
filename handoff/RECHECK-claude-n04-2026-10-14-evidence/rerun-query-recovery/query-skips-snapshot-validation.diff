@@ -1,0 +1,13 @@
+--- internal/aprime/application/queries.go
++++ internal/aprime/application/queries.go (overlay)
+@@ -90,9 +90,7 @@
+ 	if err := ctx.Err(); err != nil {
+ 		return AttemptReadResult{}, err
+ 	}
+-	if err := validateAttemptSnapshot(key, snapshot); err != nil {
+-		return AttemptReadResult{}, err
+-	}
++	// Mutation: expose unchecked store metadata.
+ 	result := AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: AttemptNotRecorded}
+ 	for _, recorded := range snapshot.Effect.Attempts() {
+ 		if recorded.ID == id {
