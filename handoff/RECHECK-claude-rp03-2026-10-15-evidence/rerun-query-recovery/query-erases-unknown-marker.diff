@@ -1,0 +1,10 @@
+--- internal/aprime/application/queries.go
++++ internal/aprime/application/queries.go (overlay)
+@@ -97,6 +97,7 @@
+ 	for _, recorded := range snapshot.Effect.Attempts() {
+ 		if recorded.ID == id {
+ 			result.Presence, result.Attempt = AttemptRecorded, recorded
++			result.Attempt.Dispatch = effect.NotCommitted
+ 			break
+ 		}
+ 	}

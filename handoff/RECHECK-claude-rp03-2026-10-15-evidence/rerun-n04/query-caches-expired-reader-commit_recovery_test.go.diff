@@ -1,0 +1,29 @@
+--- conformance/attemptstore/commit_recovery_test.go
++++ conformance/attemptstore/commit_recovery_test.go (overlay)
+@@ -24,6 +24,7 @@
+ type recoveryClient struct {
+ 	app.AttemptStore
+ 	faults *recoveryFaults
++	cache  map[app.AttemptKey]app.AttemptSnapshot
+ }
+ 
+ func (s *recoveryClient) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.AttemptSnapshot, error) {
+@@ -34,7 +35,17 @@
+ 	if failure != nil {
+ 		return app.AttemptSnapshot{}, failure
+ 	}
+-	return s.AttemptStore.LoadAttempt(ctx, key)
++	if cached, ok := s.cache[key]; ok {
++		return cached, nil
++	}
++	loaded, err := s.AttemptStore.LoadAttempt(ctx, key)
++	if err == nil {
++		if s.cache == nil {
++			s.cache = make(map[app.AttemptKey]app.AttemptSnapshot)
++		}
++		s.cache[key] = loaded
++	}
++	return loaded, err
+ }
+ 
+ func (s *recoveryClient) CommitAttempt(ctx context.Context, c app.AttemptCommit) error {
