@@ -1,0 +1,513 @@
+diff --git a/conformance/b08ext/admission_test.go b/conformance/b08ext/admission_test.go
+index c3240cd..b8e49e5 100644
+--- a/conformance/b08ext/admission_test.go
++++ b/conformance/b08ext/admission_test.go
+@@ -3,12 +3,19 @@
+ package b08ext_test
+ 
+ import (
++	"crypto/ecdsa"
++	"crypto/elliptic"
+ 	"crypto/rand"
+ 	"crypto/sha256"
++	"crypto/tls"
++	"crypto/x509"
++	"crypto/x509/pkix"
+ 	"encoding/hex"
+ 	"encoding/json"
++	"encoding/pem"
+ 	"errors"
+ 	"fmt"
++	"math/big"
+ 	"net"
+ 	"net/http"
+ 	"net/http/httptest"
+@@ -26,7 +33,8 @@ import (
+ // handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md §9: A-01, A-02, A-03, A-06
+ // (sidecar only), A-09 and A-11 on the exact K13 requests (POST Create, the
+ // managedFields migration, the conditional SSA Update); slice 2 adds A-04,
+-// A-05, A-08 and A-10 of plan §2.
++// A-05, A-08 and A-10 of plan §2; slice 3 adds A-12, a webhook server that
++// answers allowed:false.
+ //
+ // Each probe owns fresh namespaces and cluster-scoped admission objects whose
+ // selectors match only its namespace (label kubernetes.io/metadata.name), so
+@@ -56,6 +64,8 @@ const (
+ 	a09Precond  = true   // mutant false: Update body without UID/RV
+ 	a10Full     = true   // mutant false: migration oracle checks only operation Apply
+ 	a11Action   = "Deny" // mutant "Warn"
++	a12Decides  = true   // mutant false: the webhook server allows the forbidden image
++	a12Answers  = true   // mutant false: the server fails such calls (HTTP 500) instead of answering
+ 	activateFor = 60 * time.Second
+ )
+ 
+@@ -123,7 +133,7 @@ func unreachableWebhook(config, hook, namespace, failurePolicy string) map[strin
+ }
+ 
+ // webhookAt is one validating webhook on Deployment UPDATE in namespace that
+-// calls url with timeoutSeconds. No webhook server answers it in these probes.
++// calls url with timeoutSeconds. Only A-12 runs a server that answers it.
+ func webhookAt(config, hook, namespace, failurePolicy, url string, timeoutSeconds int) map[string]any {
+ 	return map[string]any{
+ 		"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingWebhookConfiguration",
+@@ -151,6 +161,49 @@ func webhookAt(config, hook, namespace, failurePolicy, url string, timeoutSecond
+ // configuration is deleted. A stand that does not run on this host has no
+ // such address, and the probe is NOT EXERCISED.
+ func (api *probeAPI) tarpit(t *testing.T) (string, func() int64) {
++	t.Helper()
++	host, nodeIPs := api.standHost(t)
++	listener, err := net.Listen("tcp", net.JoinHostPort(host.String(), "0"))
++	if err != nil {
++		t.Fatalf("tarpit listen on %s: %v", host, err)
++	}
++	var accepted atomic.Int64
++	var mu sync.Mutex
++	var held []net.Conn
++	done := make(chan struct{})
++	go func() {
++		defer close(done)
++		for {
++			c, err := listener.Accept()
++			if err != nil {
++				return
++			}
++			accepted.Add(1)
++			mu.Lock()
++			held = append(held, c)
++			mu.Unlock()
++		}
++	}()
++	t.Cleanup(func() {
++		listener.Close()
++		<-done
++		mu.Lock()
++		defer mu.Unlock()
++		for _, c := range held {
++			c.Close()
++		}
++	})
++	url := "https://" + listener.Addr().String() + "/aprime-b08"
++	t.Logf("tarpit %s for node InternalIPs %v", url, nodeIPs)
++	return url, accepted.Load
++}
++
++// standHost returns the host address whose subnet contains a node's
++// InternalIP, and those InternalIPs. On a kind stand it is the host side of
++// the stand's docker network, which the API server reaches without leaving
++// that network. A stand that does not run on this host has no such address:
++// the calling probe is NOT EXERCISED.
++func (api *probeAPI) standHost(t *testing.T) (net.IP, []net.IP) {
+ 	t.Helper()
+ 	var nodeIPs []net.IP
+ 	items, _ := api.must(t, http.MethodGet, "/api/v1/nodes", "", nil, http.StatusOK).object["items"].([]any)
+@@ -185,39 +238,187 @@ func (api *probeAPI) tarpit(t *testing.T) (string, func() int64) {
+ 	if host == nil {
+ 		t.Fatalf("NOT EXERCISED: no host address shares a subnet with node InternalIPs %v", nodeIPs)
+ 	}
++	return host, nodeIPs
++}
++
++// answeringWebhook is webhookAt for the A-12 server: failurePolicy Fail, a 5 s
++// timeout and the server's test CA as caBundle (JSON encodes it as base64).
++func answeringWebhook(config, hook, namespace, url string, caBundle []byte) map[string]any {
++	body := webhookAt(config, hook, namespace, "Fail", url, 5)
++	hooks, _ := body["webhooks"].([]any)
++	clientConfig, _ := hooks[0].(map[string]any)["clientConfig"].(map[string]any)
++	clientConfig["caBundle"] = caBundle
++	return body
++}
++
++// reviewCall is what the A-12 server saw in one AdmissionReview and what it
++// decided ("allowed", "denied", or "failed" under the a12Answers mutant).
++type reviewCall struct {
++	DryRun                                      bool
++	Operation, Namespace, Name, Image, Decision string
++	OptionsKind, FieldManager                   string
++}
++
++// answeringServer is the A-12 webhook endpoint (plan §2 after the table): an
++// HTTPS server in the test process on the stand host address, as the A-04
++// tarpit, so neither image nor pod is needed. Its certificate names that IP
++// and comes from a CA made for this probe only; the CA PEM is the webhook's
++// caBundle. It decides AdmissionReview v1 by app.image alone: forbidden gets
++// allowed:false with code 403 and the round marker; mimic gets allowed:false
++// shaped as the API server's own stale-resourceVersion refusal (409 Conflict
++// and its text); any other image gets allowed:true. Every call is recorded,
++// so a probe can show that a real request reached the server (plan §3, fact 2).
++// The server closes when the probe ends, after the webhook configuration is
++// deleted, because admit registers its cleanup later. It is a test fixture,
++// not a Guard or PEP, and answers only this probe's webhook.
++type answeringServer struct {
++	url      string
++	caBundle []byte
++	mu       sync.Mutex
++	calls    []reviewCall
++}
++
++func (api *probeAPI) answeringServer(t *testing.T, forbidden, mimic, marker string) *answeringServer {
++	t.Helper()
++	host, nodeIPs := api.standHost(t)
++	caPEM, certificate := testCertificates(t, host)
+ 	listener, err := net.Listen("tcp", net.JoinHostPort(host.String(), "0"))
+ 	if err != nil {
+-		t.Fatalf("tarpit listen on %s: %v", host, err)
++		t.Fatalf("answering server listen on %s: %v", host, err)
++	}
++	s := &answeringServer{caBundle: caPEM}
++	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		s.review(w, r, forbidden, mimic, marker)
++	}))
++	server.Listener.Close()
++	server.Listener = listener
++	server.TLS = &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12}
++	server.StartTLS()
++	t.Cleanup(server.Close)
++	s.url = server.URL + "/aprime-b08-a12"
++	t.Logf("answering webhook server %s for node InternalIPs %v", s.url, nodeIPs)
++	return s
++}
++
++// review answers one AdmissionReview. It runs on the server's goroutines and
++// therefore reports through the recorded calls, never through t.
++func (s *answeringServer) review(w http.ResponseWriter, r *http.Request, forbidden, mimic, marker string) {
++	var review struct {
++		APIVersion string `json:"apiVersion"`
++		Kind       string `json:"kind"`
++		Request    *struct {
++			UID       string         `json:"uid"`
++			Operation string         `json:"operation"`
++			Namespace string         `json:"namespace"`
++			Name      string         `json:"name"`
++			DryRun    *bool          `json:"dryRun"`
++			Object    map[string]any `json:"object"`
++			Options   map[string]any `json:"options"`
++		} `json:"request"`
++	}
++	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&review) != nil ||
++		review.APIVersion != "admission.k8s.io/v1" || review.Kind != "AdmissionReview" || review.Request == nil {
++		http.Error(w, "aprime A-12: not an AdmissionReview v1 request", http.StatusBadRequest)
++		return
++	}
++	request := review.Request
++	call := reviewCall{DryRun: request.DryRun != nil && *request.DryRun, Operation: request.Operation,
++		Namespace: request.Namespace, Name: request.Name, Image: reviewedImage(request.Object), Decision: "allowed"}
++	call.OptionsKind, _ = request.Options["kind"].(string)
++	call.FieldManager, _ = request.Options["fieldManager"].(string)
++	answer := map[string]any{"uid": request.UID, "allowed": true}
++	switch {
++	case call.Image == forbidden && a12Decides:
++		answer["allowed"], answer["status"] = false, map[string]any{"code": http.StatusForbidden, "reason": "Forbidden", "message": marker}
++	case call.Image == mimic:
++		answer["allowed"], answer["status"] = false, map[string]any{"code": http.StatusConflict, "reason": "Conflict",
++			"message": fmt.Sprintf("Operation cannot be fulfilled on deployments.apps %q: the object has been modified; "+
++				"please apply your changes to the latest version and try again", request.Name)}
++	}
++	if answer["allowed"] == false {
++		call.Decision = "denied"
++		if !a12Answers {
++			call.Decision = "failed"
++		}
+ 	}
+-	var accepted atomic.Int64
+-	var mu sync.Mutex
+-	var held []net.Conn
+-	done := make(chan struct{})
+-	go func() {
+-		defer close(done)
+-		for {
+-			c, err := listener.Accept()
+-			if err != nil {
+-				return
+-			}
+-			accepted.Add(1)
+-			mu.Lock()
+-			held = append(held, c)
+-			mu.Unlock()
++	s.mu.Lock()
++	s.calls = append(s.calls, call)
++	s.mu.Unlock()
++	if call.Decision == "failed" {
++		http.Error(w, "aprime A-12 mutant: the call fails instead of an answer", http.StatusInternalServerError)
++		return
++	}
++	w.Header().Set("Content-Type", "application/json")
++	json.NewEncoder(w).Encode(map[string]any{"apiVersion": "admission.k8s.io/v1", "kind": "AdmissionReview", "response": answer})
++}
++
++// seen copies the recorded calls for the evidence log.
++func (s *answeringServer) seen() []reviewCall {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return append([]reviewCall(nil), s.calls...)
++}
++
++// count counts the recorded calls for image with the given dryRun flag.
++func (s *answeringServer) count(image string, dryRun bool) int {
++	n := 0
++	for _, call := range s.seen() {
++		if call.DryRun == dryRun && call.Image == image {
++			n++
+ 		}
+-	}()
+-	t.Cleanup(func() {
+-		listener.Close()
+-		<-done
+-		mu.Lock()
+-		defer mu.Unlock()
+-		for _, c := range held {
+-			c.Close()
++	}
++	return n
++}
++
++// reviewedImage is the app image in an AdmissionReview object, or "". Unlike
++// appImage it never calls t, so the server goroutines may use it.
++func reviewedImage(object map[string]any) string {
++	spec, _ := object["spec"].(map[string]any)
++	pod, _ := spec["template"].(map[string]any)
++	podSpec, _ := pod["spec"].(map[string]any)
++	list, _ := podSpec["containers"].([]any)
++	for _, item := range list {
++		if c, _ := item.(map[string]any); c["name"] == "app" {
++			name, _ := c["image"].(string)
++			return name
+ 		}
+-	})
+-	url := "https://" + listener.Addr().String() + "/aprime-b08"
+-	t.Logf("tarpit %s for node InternalIPs %v", url, nodeIPs)
+-	return url, accepted.Load
++	}
++	return ""
++}
++
++// testCertificates makes a CA and a server certificate for ip, valid for one
++// hour. They serve this probe's webhook only; the keys never leave memory.
++func testCertificates(t *testing.T, ip net.IP) ([]byte, tls.Certificate) {
++	t.Helper()
++	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	now := time.Now()
++	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "aprime B08 A-12 test CA"},
++		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
++		KeyUsage: x509.KeyUsageCertSign}
++	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	caCert, err := x509.ParseCertificate(caDER)
++	if err != nil {
++		t.Fatal(err)
++	}
++	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leaf := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: ip.String()},
++		IPAddresses: []net.IP{ip}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
++		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
++	leafDER, err := x509.CreateCertificate(rand.Reader, leaf, caCert, &key.PublicKey, caKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}),
++		tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: key}
+ }
+ 
+ // sidecarMutation replaces the image of the container named sidecar; the test
+@@ -403,6 +604,20 @@ func webhookTimedOut(r response, hook string) bool {
+ 		(strings.Contains(text, "deadline exceeded") || strings.Contains(text, "Timeout exceeded") || strings.Contains(text, "timeout"))
+ }
+ 
++// webhookDecision is a webhook's explicit allowed:false. The webhook chooses
++// the code, reason and causes of that answer; the API server only prefixes
++// its message (ToStatusErr). That prefix alone marks the class (A-12).
++func webhookDecision(r response) bool {
++	text := message(r.object)
++	return r.object["kind"] == "Status" && strings.HasPrefix(text, `admission webhook "`) &&
++		strings.Contains(text, `" denied the request`)
++}
++
++// decidedBy is hook's explicit allowed:false, whatever code it chose.
++func decidedBy(r response, hook string) bool {
++	return webhookDecision(r) && strings.HasPrefix(message(r.object), `admission webhook "`+hook+`" denied the request`)
++}
++
+ // a04Class is the probe's classification of the answer to an Update whose own
+ // ?timeout= is shorter than the webhook timeout (plan §2, A-04): the webhook
+ // refusal is a server answer; a 504 Timeout or the untyped proxy 500 of a
+@@ -544,10 +759,16 @@ func statusCauses(object map[string]any) []map[string]any {
+ // (the stale UID). BadRequest, an unrelated validation error, a policy
+ // denial, RBAC and 5xx never qualify (review AL-01). It is not a B09
+ // classifier: no answer here gives A′ a right to resend.
++// A webhook's allowed:false may copy the code, reason, causes and text of
++// any of these refusals; only the server's prefix gives it away (A-12), so a
++// webhook decision never qualifies either.
+ func preconditionRefusal(variant string, r response, sentUID string) error {
+ 	if r.object["kind"] != "Status" {
+ 		return fmt.Errorf("answer is not a Status: %s", describe(r))
+ 	}
++	if webhookDecision(r) {
++		return fmt.Errorf("a webhook decision, not the %s precondition refusal: %s", variant, describe(r))
++	}
+ 	reason, causes, text := r.object["reason"], statusCauses(r.object), message(r.object)
+ 	switch variant {
+ 	case "stale_uid":
+@@ -1573,6 +1794,137 @@ func TestAdmissionA11MigrationDenied(t *testing.T) {
+ 	api.sameInventory(t, before)
+ }
+ 
++// TestAdmissionA12WebhookDecision checks a validating webhook whose server
++// answers (plan §2 after the table, A-12). The server runs in the test
++// process at the stand host address and decides by app.image only; the
++// webhook has failurePolicy Fail. Every request below carries fresh UID/RV.
++//
++//   - The K13 Update to the forbidden image is refused without a write. The
++//     answer is the webhook's decision with the round marker, not a failed
++//     call (A-03, A-04), and the server saw that very request (plan §3,
++//     fact 2).
++//   - The Update to the mimic image is refused with the 409 Conflict and the
++//     text of a stale resourceVersion. The server saw the request and the
++//     message carries the webhook's prefix, so the 409 is the webhook's.
++//     Code and reason therefore do not tell a precondition refusal from a
++//     webhook decision, and preconditionRefusal must reject this answer.
++//   - The control Update to an allowed image passes and changes only
++//     app.image.
++func TestAdmissionA12WebhookDecision(t *testing.T) {
++	api := controllersAPI(t)
++	namespace := api.namespace(t, nil)
++	const name = "a12"
++	tmpl := template(namespace, name, image("a"))
++	api.createK13(t, copyObject(t, tmpl))
++	path := deploymentPath(namespace, name)
++	observed := api.settled(t, path)
++	sfx := suffix(t)
++	forbidden, mimic, allowed := image("e"), image("c"), image("b")
++	marker := "aprime A-12 " + sfx + ": forbidden app image"
++	server := api.answeringServer(t, forbidden, mimic, marker)
++	config, hook := "aprime-a12-"+sfx, "a12-"+sfx+".b08.aprime.test"
++	api.admit(t, "validatingwebhookconfigurations", answeringWebhook(config, hook, namespace, server.url, server.caBundle))
++	body := func(snapshot map[string]any, appImage string) func() any {
++		return func() any { return updateBody(t, tmpl, snapshot, appImage) }
++	}
++	// Activation (plan §3, fact 1) is the server's own record of a dry-run call
++	// for the forbidden image. It presumes no answer class, so a server that
++	// allows or fails the call reaches the real request, whose answer must
++	// then tell the classes apart.
++	api.await(t, "A-12 webhook called on the forbidden image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml",
++		body(observed, forbidden), func(response) bool { return server.count(forbidden, true) > 0 })
++	api.await(t, "A-12 allowed image passes", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml",
++		body(observed, allowed), func(r response) bool { return r.code == http.StatusOK })
++	before := api.inventory(t, "before")
++	unchanged := func(label string, code int) map[string]any {
++		t.Helper()
++		after := api.settled(t, path)
++		raw(t, "A-12 snapshot after "+label, after)
++		if !reflect.DeepEqual(scope(t, observed), scope(t, after)) {
++			t.Fatalf("G-ADM 1 violated: %s changed protected fields (HTTP %d)", label, code)
++		}
++		return after
++	}
++
++	raw(t, "A-12 snapshot before", observed)
++	n := server.count(forbidden, false)
++	r := api.exchange(t, "A-12 Update to the forbidden image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(observed, forbidden)())
++	t.Logf("Update to the forbidden image: %s; server calls %d -> %d", describe(r), n, server.count(forbidden, false))
++	after := unchanged("the forbidden image", r.code)
++	if r.code < 400 || r.code >= 500 || !decidedBy(r, hook) || !strings.Contains(message(r.object), marker) {
++		t.Fatalf("Update to the forbidden image was not refused by the decision of %s: %s", hook, describe(r))
++	}
++	if server.count(forbidden, false) <= n {
++		t.Fatal("NOT EXERCISED: the server saw no call for the real Update to the forbidden image")
++	}
++
++	n = server.count(mimic, false)
++	r = api.exchange(t, "A-12 Update to the mimic image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(after, mimic)())
++	reason, causes := statusReason(r.object)
++	t.Logf("Update to the mimic image: %s; server calls %d -> %d", describe(r), n, server.count(mimic, false))
++	after = unchanged("the mimic image", r.code)
++	if server.count(mimic, false) <= n {
++		t.Fatal("NOT EXERCISED: the server saw no call for the real Update to the mimic image")
++	}
++	if !decidedBy(r, hook) {
++		t.Fatalf("Update to the mimic image was not refused by the decision of %s: %s", hook, describe(r))
++	}
++	if r.code != http.StatusConflict || reason != "Conflict" || len(causes) != 0 {
++		t.Fatalf("NOT REFUTED: the webhook's 409 Conflict did not reach the client as such: %s", describe(r))
++	}
++	if err := preconditionRefusal("stale_rv", r, ""); err == nil {
++		t.Fatalf("a webhook decision was accepted as the stale_rv precondition refusal: %s", describe(r))
++	}
++	t.Logf("A-12: with fresh preconditions the webhook's decision arrives as HTTP %d reason %q without causes; only the message prefix names %s",
++		r.code, reason, hook)
++
++	n = server.count(allowed, false)
++	r = api.exchange(t, "A-12 control Update to the allowed image", http.MethodPatch, applyPath(namespace, name), "application/apply-patch+yaml", body(after, allowed)())
++	t.Logf("control Update to the allowed image: %s; server calls %d -> %d", describe(r), n, server.count(allowed, false))
++	if r.code != http.StatusOK {
++		t.Fatalf("control Update to the allowed image: HTTP %d", r.code)
++	}
++	if server.count(allowed, false) <= n {
++		t.Fatal("NOT EXERCISED: the server saw no call for the control Update")
++	}
++	final := api.settled(t, path)
++	raw(t, "A-12 snapshot after control Update", final)
++	if !reflect.DeepEqual(scope(t, withRevision(t, expectedAfterUpdate(t, after, allowed), after, 1)), scope(t, final)) {
++		t.Fatal("control Update changed more than app.image")
++	}
++	raw(t, "A-12 webhook calls", server.seen())
++	api.sameInventory(t, before)
++}
++
++// TestWebhookDecisionPredicate is offline: decidedBy accepts only the API
++// server's prefix for the named webhook, whatever code the webhook chose, and
++// rejects a VAP denial and the failed call of A-03. It needs no endpoint.
++func TestWebhookDecisionPredicate(t *testing.T) {
++	const hook = "a12.b08.aprime.test"
++	status := func(code int, reason, text string) response {
++		return response{code: code, object: map[string]any{"kind": "Status", "reason": reason, "message": text}}
++	}
++	cases := []struct {
++		name string
++		r    response
++		ok   bool
++	}{
++		{"decision 403", status(403, "Forbidden", `admission webhook "`+hook+`" denied the request: marker`), true},
++		{"decision shaped as conflict", status(409, "Conflict", `admission webhook "`+hook+`" denied the request: the object has been modified`), true},
++		{"decision without explanation", status(400, "", `admission webhook "`+hook+`" denied the request without explanation`), true},
++		{"other webhook", status(403, "Forbidden", `admission webhook "other.b08.aprime.test" denied the request: marker`), false},
++		{"failed call", status(500, "InternalError", `Internal error occurred: failed calling webhook "`+hook+`": connection refused`), false},
++		{"VAP denial", status(403, "Forbidden", "ValidatingAdmissionPolicy 'p' with binding 'b' denied request: x"), false},
++		{"prefix not at start", status(409, "Conflict", `the object has been modified; admission webhook "`+hook+`" denied the request`), false},
++		{"not a Status", response{code: 403, object: map[string]any{"message": `admission webhook "` + hook + `" denied the request: marker`}}, false},
++	}
++	for _, c := range cases {
++		if got := decidedBy(c.r, hook); got != c.ok {
++			t.Errorf("%s: decidedBy = %v, want %v", c.name, got, c.ok)
++		}
++	}
++}
++
+ // TestPreconditionRefusalPredicate is offline: it shows that the A-09 predicate
+ // rejects answers of other classes with the same HTTP code family (review
+ // AL-01). It needs no endpoint and says nothing about a live server.
+@@ -1591,6 +1943,7 @@ func TestPreconditionRefusalPredicate(t *testing.T) {
+ 	}
+ 	uidCause := map[string]any{"reason": "FieldValueInvalid", "field": "metadata.uid", "message": `Invalid value: "` + uid + `": field is immutable`}
+ 	modified := `Operation cannot be fulfilled on deployments.apps "x": the object has been modified; please apply your changes to the latest version and try again`
++	webhook := `admission webhook "a12.b08.aprime.test" denied the request: `
+ 	cases := []struct {
+ 		name, variant string
+ 		r             response
+@@ -1608,6 +1961,10 @@ func TestPreconditionRefusalPredicate(t *testing.T) {
+ 		{"missing", "missing", status(409, "Conflict", "uid mismatch: the provided object specified uid "+uid+", and no existing object was found"), true},
+ 		{"missing, other UID", "missing", status(409, "Conflict", "uid mismatch: the provided object specified uid other, and no existing object was found"), false},
+ 		{"not a Status", "stale_rv", response{code: 409, object: map[string]any{"message": modified}}, false},
++		// A-12: a webhook's allowed:false shaped as each accepted refusal.
++		{"webhook shaped as stale rv", "stale_rv", status(409, "Conflict", webhook+modified), false},
++		{"webhook shaped as missing", "missing", status(409, "Conflict", webhook+"uid mismatch: the provided object specified uid "+uid+", and no existing object was found"), false},
++		{"webhook shaped as stale uid", "stale_uid", status(422, "Invalid", webhook+`metadata.uid: Invalid value: "`+uid+`": field is immutable`, uidCause), false},
+ 		{"unknown variant", "fresh", status(409, "Conflict", modified), false},
+ 	}
+ 	for _, c := range cases {
