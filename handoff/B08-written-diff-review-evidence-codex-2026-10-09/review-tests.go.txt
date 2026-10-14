@@ -1,0 +1,79 @@
+// These tests are appended to controllers_test.go only through go test -overlay.
+// The two JSON fixtures are extracted verbatim from Claude's kind run 10.
+
+func reviewWrittenFixture(t *testing.T, raw string) map[string]any {
+	t.Helper()
+	r, err := decodeResponse(200, []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.object
+}
+
+// TestReviewWrittenDiffRecordedControllerRevision is a regression expectation:
+// a recorded Create and its controller-only settled snapshot must compare equal.
+func TestReviewWrittenDiffRecordedControllerRevision(t *testing.T) {
+	t.Setenv("APRIME_B08_CONTROLLERS", "true")
+	written := reviewWrittenFixture(t, reviewRecordedCreate)
+	after := reviewWrittenFixture(t, reviewRecordedSettled)
+	if diff := writtenDiff(t, written, after); diff != "" {
+		t.Fatalf("controller-only revision addition rejected: %s", diff)
+	}
+}
+
+// TestReviewWrittenDiffControls exercises strict bare behavior and the kind
+// denial paths without a server. It holds annotations equal to isolate the
+// foreign-manager check from the separate normalization defect.
+func TestReviewWrittenDiffControls(t *testing.T) {
+	base := reviewWrittenFixture(t, reviewRecordedSettled)
+	cases := []struct {
+		name string
+		controllers bool
+		change func(map[string]any)
+		wantDiff bool
+	}{
+		{"identical bare", false, func(map[string]any) {}, false},
+		{"identical kind", true, func(map[string]any) {}, false},
+		{"bare RV", false, func(o map[string]any) { metadata(t, o)["resourceVersion"] = "999999" }, true},
+		{"kind controller status and RV", true, func(o map[string]any) {
+			metadata(t, o)["resourceVersion"] = "999999"
+			o["status"] = map[string]any{"observedGeneration": json.Number("1")}
+		}, false},
+		{"kind revision value", true, func(o map[string]any) {
+			metadata(t, o)["annotations"].(map[string]any)["deployment.kubernetes.io/revision"] = "2"
+			metadata(t, o)["resourceVersion"] = "999999"
+		}, false},
+		{"kind foreign status manager", true, func(o map[string]any) {
+			m := metadata(t, o)
+			m["managedFields"] = append(m["managedFields"].([]any), map[string]any{
+				"manager": "review-foreign-writer", "operation": "Update", "apiVersion": "apps/v1",
+				"subresource": "status", "fieldsType": "FieldsV1", "fieldsV1": map[string]any{"f:status": map[string]any{}},
+			})
+			m["resourceVersion"] = "999999"
+		}, true},
+		{"kind own entry changed", true, func(o map[string]any) {
+			_, own := ownEntry(t, o)
+			own["operation"] = "Apply"
+		}, true},
+		{"kind spec changed", true, func(o map[string]any) {
+			o["spec"].(map[string]any)["replicas"] = json.Number("9")
+		}, true},
+		{"kind label changed", true, func(o map[string]any) {
+			metadata(t, o)["labels"].(map[string]any)["foreign"] = "changed"
+		}, true},
+		{"kind UID changed", true, func(o map[string]any) { metadata(t, o)["uid"] = "foreign-uid" }, true},
+		{"kind other annotation changed", true, func(o map[string]any) {
+			metadata(t, o)["annotations"].(map[string]any)["foreign"] = "changed"
+		}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("APRIME_B08_CONTROLLERS", fmt.Sprint(c.controllers))
+			after := copyObject(t, base)
+			c.change(after)
+			if diff := writtenDiff(t, base, after); (diff != "") != c.wantDiff {
+				t.Fatalf("diff present=%v, want %v; %s", diff != "", c.wantDiff, diff)
+			}
+		})
+	}
+}
