@@ -1,0 +1,105 @@
+{
+ "go": "go version go1.27.1 linux/amd64",
+ "sources_before": {
+  "conformance/attemptstore/commit_recovery_test.go": "f704fa384602b0b5546c45a44e13eceb926b80fc3ece02b04dfd689fd06efee0",
+  "conformance/attemptstore/suite_test.go": "3e828c696c7b012be3353215713a0fe4acbfc27d926c282d40515501494eb6e6",
+  "conformance/attemptstore/suite.go": "a09ee9b2ca0474159b2bee2b51cde3dc04397a3cd17f7f4a9d72acb6acdd172c",
+  "conformance/attemptstore/commit_recovery.go": "89d6c169a12a2eabc842fcfb21b4487cb732fd753368bc71b8a9e56b67a7ff1f",
+  "conformance/attemptstore/query_recovery.go": "0ef53cd2113bedbd57b59a72e116a26cb069e7b2c4e62a4cca3600b6fad8090b",
+  "conformance/attemptstore/query_recovery_test.go": "2a960b8aaefa0b34151dd641a20aeb2e1faa1d278f3e0135ca664ea39bf62859",
+  "conformance/attemptstore/README.md": "3b48d8bca8d79e159746095b47b1de832f4c6e58cfd9af22a5424aea4c118e55",
+  "conformance/attemptstore/doc.go": "9ec70d54e005111099594fb68f4430126e7abbd6bcd2b18156393e239237a8db",
+  "internal/aprime/application/ports.go": "a888d19c203e4ec1d0295a49c5bebd708417e6be5f3fc01d07fba70a7dbace42",
+  "internal/aprime/application/attempts.go": "8e4021731bf86216bcdb1530e78618e23fda1a36db52d6699ca2e6fc9c02dd6f",
+  "internal/aprime/application/queries.go": "177cb2424ec13d7159cb704f54d2bd3b3fa86b3f4584751f029b90071da4fd8a",
+  "internal/aprime/effect/aggregate.go": "384acc54b34704f0789959598fbb781b027941e232e01242179f83f5c60be01a"
+ },
+ "sources_after": {
+  "conformance/attemptstore/commit_recovery_test.go": "f704fa384602b0b5546c45a44e13eceb926b80fc3ece02b04dfd689fd06efee0",
+  "conformance/attemptstore/suite_test.go": "3e828c696c7b012be3353215713a0fe4acbfc27d926c282d40515501494eb6e6",
+  "conformance/attemptstore/suite.go": "a09ee9b2ca0474159b2bee2b51cde3dc04397a3cd17f7f4a9d72acb6acdd172c",
+  "conformance/attemptstore/commit_recovery.go": "89d6c169a12a2eabc842fcfb21b4487cb732fd753368bc71b8a9e56b67a7ff1f",
+  "conformance/attemptstore/query_recovery.go": "0ef53cd2113bedbd57b59a72e116a26cb069e7b2c4e62a4cca3600b6fad8090b",
+  "conformance/attemptstore/query_recovery_test.go": "2a960b8aaefa0b34151dd641a20aeb2e1faa1d278f3e0135ca664ea39bf62859",
+  "conformance/attemptstore/README.md": "3b48d8bca8d79e159746095b47b1de832f4c6e58cfd9af22a5424aea4c118e55",
+  "conformance/attemptstore/doc.go": "9ec70d54e005111099594fb68f4430126e7abbd6bcd2b18156393e239237a8db",
+  "internal/aprime/application/ports.go": "a888d19c203e4ec1d0295a49c5bebd708417e6be5f3fc01d07fba70a7dbace42",
+  "internal/aprime/application/attempts.go": "8e4021731bf86216bcdb1530e78618e23fda1a36db52d6699ca2e6fc9c02dd6f",
+  "internal/aprime/application/queries.go": "177cb2424ec13d7159cb704f54d2bd3b3fa86b3f4584751f029b90071da4fd8a",
+  "internal/aprime/effect/aggregate.go": "384acc54b34704f0789959598fbb781b027941e232e01242179f83f5c60be01a"
+ },
+ "sources_unchanged": true,
+ "results": [
+  {
+   "name": "q0-current",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-run",
+    "^TestReferenceModelSatisfiesQueryRecoveryContract$",
+    "./conformance/attemptstore"
+   ],
+   "exit": 0,
+   "expected_exit": 0,
+   "diagnostics": [],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 0,
+   "pass_lines": 31,
+   "seconds": 1.28
+  },
+  {
+   "name": "q1-caching-reopened-client",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-overlay",
+    "/home/user/code/university/magistr/diplom/handoff/RECHECK-claude-application-store-2026-10-14-evidence/query-run/q1-caching-reopened-client/overlay.json",
+    "-run",
+    "^TestReferenceModelSatisfiesQueryRecoveryContract$",
+    "./conformance/attemptstore"
+   ],
+   "exit": 1,
+   "expected_exit": 1,
+   "diagnostics": [
+    "query lost stored presence/history/context",
+    "query exposed records under a stale scoped claim key"
+   ],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 12,
+   "pass_lines": 19,
+   "seconds": 0.35
+  },
+  {
+   "name": "q2-load-refuses-expired-lease",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-overlay",
+    "/home/user/code/university/magistr/diplom/handoff/RECHECK-claude-application-store-2026-10-14-evidence/query-run/q2-load-refuses-expired-lease/overlay.json",
+    "-run",
+    "^TestReferenceModelSatisfies",
+    "./conformance/attemptstore"
+   ],
+   "exit": 0,
+   "expected_exit": 0,
+   "diagnostics": [],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 0,
+   "pass_lines": 119,
+   "seconds": 1.41
+  }
+ ],
+ "accepted": true
+}

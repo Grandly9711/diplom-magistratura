@@ -1,0 +1,60 @@
+HEAD 9df2f0c7da47c060d64d21b72e39e38f82894b80; go version go1.27.1 linux/amd64
+$ git status --short
+ M conformance/attemptstore/README.md
+ M conformance/attemptstore/doc.go
+ M conformance/attemptstore/suite.go
+ M conformance/attemptstore/suite_test.go
+?? conformance/attemptstore/query_recovery.go
+?? conformance/attemptstore/query_recovery_test.go
+?? handoff/AP-FIX-codex-2026-10-09-evidence/
+?? handoff/B08-ambiguity-recheck-evidence-codex-2026-10-09/
+?? handoff/B08-etcd-timeout-review-evidence-codex-2026-10-08/
+?? handoff/B08-written-diff-review-evidence-codex-2026-10-09/
+?? handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md
+?? handoff/RECHECK-claude-application-store-2026-10-14-evidence/
+?? handoff/RECHECK-codex-b08-ambiguity-wd01-2026-10-09.md
+?? handoff/REVIEW-RESPONSE-codex-ap01-ap02-2026-10-14.md
+?? handoff/REVIEW-claude-application-store-2026-10-09-evidence/
+?? handoff/REVIEW-claude-application-store-2026-10-09.md
+?? handoff/REVIEW-codex-b08-ambiguity-and-written-diff-2026-10-09.md
+?? handoff/REVIEW-codex-b08-etcd-timeout-proposal-2026-10-08.md
+?? handoff/STORE-QUERY-codex-2026-10-09-evidence/
+?? handoff/TASK-claude-b08-written-diff-and-report-2026-10-09.md
+?? qodana.yaml
+$ go build -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false -tags b08 ./...
+exit=0
+$ go test -buildvcs=false -count=1 ./...
+?   	pipeline-tool	[no test files]
+ok  	pipeline-tool/conformance/attemptstore	0.012s
+?   	pipeline-tool/conformance/b08ext	[no test files]
+?   	pipeline-tool/conformance/kubernetes	[no test files]
+ok  	pipeline-tool/internal/analyzer	0.007s
+ok  	pipeline-tool/internal/aprime/application	0.007s
+ok  	pipeline-tool/internal/aprime/attempt	0.003s
+ok  	pipeline-tool/internal/aprime/effect	0.007s
+ok  	pipeline-tool/internal/aprime/plan	0.004s
+ok  	pipeline-tool/internal/aprime/target	0.003s
+ok  	pipeline-tool/internal/cli	0.016s
+?   	pipeline-tool/internal/domain	[no test files]
+ok  	pipeline-tool/internal/dora	0.007s
+ok  	pipeline-tool/internal/generator	0.449s
+ok  	pipeline-tool/internal/integration	0.294s
+ok  	pipeline-tool/internal/k8sruntime	0.002s
+ok  	pipeline-tool/internal/projectfs	0.004s
+exit=0
+$ go test -buildvcs=false -race -count=1 ./internal/aprime/... ./conformance/attemptstore
+ok  	pipeline-tool/internal/aprime/application	1.041s
+ok  	pipeline-tool/internal/aprime/attempt	1.018s
+ok  	pipeline-tool/internal/aprime/effect	1.036s
+ok  	pipeline-tool/internal/aprime/plan	1.023s
+ok  	pipeline-tool/internal/aprime/target	1.017s
+ok  	pipeline-tool/conformance/attemptstore	1.070s
+exit=0
+$ gofmt -l .
+exit=0
+$ git diff --check
+exit=0

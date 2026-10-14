@@ -1,0 +1,13 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -104,7 +104,9 @@
+ 		return fmt.Errorf("stored plan: %w", err)
+ 	}
+ 	metadata := snapshot.Plan.Metadata()
+-	if snapshot.Operation.Intent != acceptedIntent(metadata) {
++	expectedIntent := acceptedIntent(metadata)
++	expectedIntent.Target = snapshot.Operation.Intent.Target
++	if snapshot.Operation.Intent != expectedIntent {
+ 		return ErrIntentMismatch
+ 	}
+ 	targetFields := metadata.Target.Fields()
