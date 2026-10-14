@@ -2,7 +2,8 @@
 // EffectAttempt using consumer-owned store ports. Only an active logical
 // Operation may propose new work; a cancelled attempt cannot reopen a closed or
 // superseded Operation. Reads validate exact context while allowing inspection
-// of closed work; a missing ID is not proof of absence of an external effect.
+// of closed work and an expired but still current claim. Reading never renews a
+// lease; a missing ID is not proof of absence of an external effect.
 //
 // The store supplies authoritative detached snapshots and commits by checking
 // Operation/Effect versions and current scope/worker/epoch in one transaction.

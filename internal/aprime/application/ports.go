@@ -37,7 +37,9 @@ type Placement struct {
 
 // AttemptKey binds store selection to exact work and the worker's claimed epoch.
 // WorkerID/Epoch are assertions, not credentials or a live lease. The store must
-// check the authenticated caller and current unexpired claim on every write.
+// authenticate/authorize reads and writes, and match the current worker/epoch.
+// Lease expiry alone does not deny historical reads under that current key;
+// every write additionally requires an unexpired lease. A read never renews it.
 type AttemptKey struct {
 	Store    StoreIdentity
 	Scope    Scope
@@ -117,6 +119,9 @@ type AttemptCommit struct {
 
 // AttemptStore is consumed by AttemptService and implemented by a driven adapter.
 // LoadAttempt reads a consistent snapshot without creating missing rows.
+// It authenticates/authorizes the caller and checks the exact current key, but
+// permits historical inspection after lease expiry. Reading neither renews the
+// lease nor acquires another claim; a replaced worker/epoch fails with no snapshot.
 // It reconstructs Effect through effect.Replay from exact ordered journal
 // entries and their committed version. Invalid history returns an error and a
 // zero snapshot; a projection cannot be used to invent missing lifecycle facts.

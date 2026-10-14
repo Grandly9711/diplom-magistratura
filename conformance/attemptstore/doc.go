@@ -10,6 +10,8 @@
 // RunCommitRecovery tests proposal ambiguity; RunQueryRecovery inspects the
 // stored outcome and closed/uncertain history through a reopened runtime client
 // and read-only query, without hidden repeat calls or new proposals.
+// Lease expiry alone retains reads under the current exact key. These reads
+// cannot renew a claim or admit a commit; a new live claim rejects the old key.
 // Factories receive Seed with exact ordered BeginAttempt/Advance entries, not an
 // Effect snapshot. Loads replay authoritative entries with committed versions;
 // InspectJournal independently checks original inputs/order and append-only
@@ -24,5 +26,5 @@
 // isolation, durability, credentials, a trusted clock, proof verification or
 // Kubernetes fencing. A real adapter needs an explicit disposable database,
 // an accepted schema/clock contract and durable event storage; no database
-// version, read-on-expired-lease policy or durable Operation FSM is selected here.
+// version, trusted clock algorithm or durable Operation FSM is selected here.
 package attemptstore

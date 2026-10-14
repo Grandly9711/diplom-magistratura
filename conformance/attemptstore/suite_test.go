@@ -217,6 +217,7 @@ func modelFixture(t *testing.T, records []contracts.Seed) contracts.Fixture {
 			}
 			record.Key.WorkerID, record.Key.Epoch = worker, epoch
 			s.records[slot(key)] = record
+			s.expired[slot(key)] = false
 			return nil
 		},
 		ExpireClaim: func(ctx context.Context, key app.AttemptKey) error {

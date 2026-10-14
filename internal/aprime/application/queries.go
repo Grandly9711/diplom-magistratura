@@ -12,7 +12,10 @@ import (
 // this interface. LoadAttempt must return one detached consistent snapshot for
 // the full key, authenticate/authorize its caller and create no missing records.
 // WorkerID/Epoch retain their existing assertion semantics, not read credentials
-// or a lease renewal. Adapter errors, including missing Effect, remain errors.
+// or a lease renewal. An authorized read under the current full key remains
+// available after lease expiry; a replaced claim key refuses without a snapshot.
+// Adapter errors, including missing Effect, remain errors. Actual authentication
+// and scoped read grants are adapter responsibilities, not checked by this DTO.
 type AttemptReader interface {
 	LoadAttempt(context.Context, AttemptKey) (AttemptSnapshot, error)
 }
@@ -62,7 +65,8 @@ func NewAttemptQueryService(reader AttemptReader, expected StoreIdentity) (*Atte
 
 // ReadAttempt loads once and observes the requested ID without applying the
 // Operation's new-work gate. Recovery can therefore inspect cancelled, completed
-// or superseded work. Store/context/identity mismatches, load failure and context
+// or superseded work, including after lease expiry while its key remains current.
+// It never renews a claim. Store/context/identity mismatches, load failure and context
 // cancellation return a zero result without an automatic repeat. A missing ID is
 // a read observation only; an explicit BeginAttempt still loads and checks its
 // own eligibility before conditional commit. No referenced proof is verified.

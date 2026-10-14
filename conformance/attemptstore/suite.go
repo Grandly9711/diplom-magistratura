@@ -57,7 +57,9 @@ type Factory func(*testing.T, []Seed) Fixture
 // tests success, closed Operations, accepted-context changes, stale CAS,
 // scope/store/claim mismatch, expired lease, retry restrictions, missing rows,
 // store-wide AttemptID uniqueness, concurrent proposals and two independent
-// scopes. Known gate rejections must leave the inspected records unchanged;
+// scopes. Expired current claims retain read access without renewing write
+// eligibility; replacement must supply a fresh live claim and reject old reads.
+// Known gate rejections must leave the inspected records unchanged;
 // transport/commit-response loss remains ambiguous and is outside these cases.
 // The suite does not test audit/budget tables, DB roles, crash/restore durability, marker I/O
 // or the correctness of proof records; those need additional adapter-specific tests.
@@ -378,6 +380,47 @@ func Run(t *testing.T, factory Factory) {
 		f, ctx := open(t, factory, s)
 		mustSetup(t, f.ExpireClaim(ctx, s.Key))
 		rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), app.ErrConflict, "expired lease")
+	})
+	t.Run("expired-claim-read", func(t *testing.T) {
+		s, neighbor := seed(t, 1), seed(t, 2)
+		f, ctx := open(t, factory, s, neighbor)
+		mustSetup(t, f.ExpireClaim(ctx, s.Key))
+		checkRecoveryRecords(t, ctx, f, s, neighbor)
+		loaded, err := f.Store.LoadAttempt(ctx, s.Key)
+		if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
+			t.Fatalf("expired current claim lost inspectable records: %v", err)
+		}
+		checkRecoveryRecords(t, ctx, f, s, neighbor)
+		// A read must neither renew the expired claim nor authorize a write.
+		rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), app.ErrConflict, "expired claim after read")
+		checkRecoveryRecords(t, ctx, f, s, neighbor)
+		calls := &countedStore{AttemptStore: f.Store}
+		proposal, err := recoveryService(t, calls, s.Key.Store).BeginAttempt(ctx, s.Key, "new-attempt")
+		if !errors.Is(err, app.ErrConflict) {
+			t.Fatalf("expired proposal did not preserve the lease rejection: %v", err)
+		}
+		noRecoveryResult(t, proposal)
+		if calls.loads != 1 || calls.commits != 1 {
+			t.Fatal("expired proposal retried or skipped the conditional store gate")
+		}
+		checkRecoveryRecords(t, ctx, f, s, neighbor)
+		fresh := s
+		fresh.Key.WorkerID, fresh.Key.Epoch = "controller-2", s.Key.Epoch+1
+		mustSetup(t, f.ReplaceClaim(ctx, s.Key, fresh.Key.WorkerID, fresh.Key.Epoch))
+		checkRecoveryRecords(t, ctx, f, fresh, neighbor)
+		loaded, err = f.Store.LoadAttempt(ctx, s.Key)
+		if err == nil || !reflect.DeepEqual(app.AttemptSnapshot{}, loaded) {
+			t.Fatal("replacement admitted an expired reader's stale key or exposed a result")
+		}
+		loaded, err = f.Store.LoadAttempt(ctx, fresh.Key)
+		if err != nil || !reflect.DeepEqual(fresh.AttemptSnapshot, loaded) {
+			t.Fatalf("fresh replacement claim lost inspectable records: %v", err)
+		}
+		checkRecoveryRecords(t, ctx, f, fresh, neighbor)
+		// ReplaceClaim promises a new live claim; a sticky expiry flag would
+		// mask this control despite the correct worker/epoch and unchanged CAS.
+		commitAndCheck(t, ctx, f, fresh, "new-attempt")
+		checkRecoveryRecords(t, ctx, f, neighbor)
 	})
 	t.Run("retry-gates-at-commit", func(t *testing.T) {
 		for _, prior := range []struct {

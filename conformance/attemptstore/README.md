@@ -28,6 +28,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 | Stale Operation/Effect versions | Отказ `ErrConflict`, без записи |
 | Чужие store metadata, scope, identity, worker/epoch | Отказ load и commit, без изменения исходных записей |
 | Смена worker/epoch, истечение lease | Отказ старому владельцу в commit |
+| Истёкший текущий claim: load, query, затем commit | Чтение полной истории разрешено; lease не продлевается; commit отказывает; новый живой claim читает и пишет, старый key отказывает |
 | Open/UNKNOWN/current absence/прочие неразрешающие исходы | Нет blind retry |
 | Неверный/повторный AttemptID | Отказ; uniqueness проверяется также между Effect/scopes одного store |
 | Две конкурентные команды одной версии | Один CAS-победитель и одна новая Attempt |
@@ -79,8 +80,10 @@ Operation в seed условны; версии Effect и его Attempt выво
 **Event seeds/replay (AP-02): принят независимым ревью Claude.**
 Cases RP-01 для усечённого журнала приняты
 [независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
-Новый RP-02 case **unreviewed**;
-[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp02-2026-10-14.md).
+RP-02 принят [независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
+Расширение N-5 принято [перепроверкой](../../handoff/RECHECK-claude-n05-2026-10-14.md).
+Новые N-4 cases/контракт **unreviewed**;
+[handoff](../../handoff/HANDOFF-codex-expired-claim-read-2026-10-14.md).
 `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
 `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
 `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
@@ -129,8 +132,14 @@ DB-backed восстановления, append-only SQL constraints или WAL d
 Replay не аутентифицирует связно подменённый журнал, не проверяет подписи и
 не выводит authority из Basis metadata. Codec/canonical bytes, версия формата
 хранения, схема, DB роли и независимый audit integrity остаются отдельными gates.
-N-4 (чтение по ключу с истёкшим lease) сохраняется открытым до lease/clock
-контракта; этот срез не выбирает такое поведение.
+N-4: `LoadAttempt` и `AttemptReader` разрешают авторизованное чтение истории
+после expiry, пока полный worker/epoch key остаётся текущим. Чтение не
+продлевает lease; commit требует живой claim и отдельно проверяет все gates.
+После `ReplaceClaim` старый key отказывает с нулевым результатом, новый
+читает прежнюю историю. Это политика текущего worker recovery-порта,
+не реализация пользовательского status API или права чтения для аудитора.
+Реальная аутентификация/scoped grants, clock trust и expiry boundary по времени
+не испытаны. Model `expired` — утверждение fixture, не показание часов.
 Предыдущие AP-01 и query recovery приняты
 [перепроверкой Claude](../../handoff/RECHECK-claude-application-store-2026-10-14.md).
 Новый diff и evidence — в
@@ -157,8 +166,8 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
 kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
 неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
 Предыдущий контракт принят в заявленных модельных границах;
-event seeds/replay, Placement control N-3 и RP-01 приняты Claude; новый RP-02
-diff **unreviewed**. Исторические evidence и пределы —
+event seeds/replay, Placement control N-3, RP-01/RP-02 и N-5 приняты Claude;
+новый N-4 diff **unreviewed**. Исторические evidence и пределы —
 в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
 
 ## Потеря ответа после proposal commit
@@ -218,14 +227,16 @@ Recovery runner использует Go overlays для 12 нарушений se
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
 Предыдущий recovery набор принят как спецификация модели; перевод factory на
 event seeds и journal checks принят Claude; обязательный SetJournal тоже
-принят перепроверкой RP-01. Новый case RP-02 **unreviewed**.
+принят перепроверкой RP-01. RP-02 тоже принят независимой перепроверкой;
+новые N-4 cases **unreviewed**.
 [Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
 
 ## Чтение после перезапуска клиента
 
 `RunQueryRecovery(t, recoveryFactory)` подключает `AttemptQueryService` к
 reopened runtime port той же factory. Это отдельный adapter contract из
-28 сценариев; production-код query и новые fixture hooks не добавляются.
+32 сценария (28 прежних и четыре N-4); production-код query и новые fixture
+hooks не добавляются.
 `Inspect` проверяет фактические записи независимо от результата query.
 
 - 18 комбинаций двух исходов proposal commit, трёх одинаково возвращаемых
@@ -240,7 +251,11 @@ reopened runtime port той же factory. Это отдельный adapter con
   не удаляет эту историю.
 - После смены worker/epoch старый полный key не возвращает usable snapshot;
   свежий key читает прежнюю UNKNOWN Attempt. Это проверка metadata binding,
-  а не доказательство read authorization, lease expiry или Kubernetes fencing.
+  а не доказательство read authorization, реального lease clock или Kubernetes fencing.
+- Истёкший текущий claim читает UNKNOWN, закрытую Operation, cancelled-child
+  и NO_EFFECT-child через reopened client. Recorded и NotRecorded сохраняют
+  полный контекст/журнал; у retryable историй commit всё ещё отказывает по
+  expiry. Смена worker/epoch не меняет историю и лишает старый key доступа.
 - Намеренно противоречивый accepted context после первоначального успешного
   чтения даёт ошибку и нулевой результат. Используется уже существующий
   привилегированный `SetOperation`, с прежними ограничениями fixture.
@@ -273,7 +288,8 @@ Claude; перевод на event seeds/journal checks тоже принят в
 [ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
 Расширение factory для RP-01 принято
 [перепроверкой](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
-Новый case RP-02 **unreviewed**.
+RP-02 принят [перепроверкой](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
+Четыре новых `expired-claim/*` cases N-4 **unreviewed**.
 [Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
 
 Проверка нового replay и чувствительности journal oracles:

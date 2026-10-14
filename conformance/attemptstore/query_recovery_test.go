@@ -8,7 +8,7 @@ import (
 
 // TestReferenceModelSatisfiesQueryRecoveryContract runs the read contract against
 // reopened wrappers over shared model records. It tests the suite's oracles, not
-// an installed database, real process recovery, authorization or lease expiry.
+// an installed database, real process recovery, authorization or a lease clock.
 func TestReferenceModelSatisfiesQueryRecoveryContract(t *testing.T) {
 	contracts.RunQueryRecovery(t, recoveryModelFixture)
 }

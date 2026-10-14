@@ -16,6 +16,8 @@ import (
 // an isolated RecoveryFactory; all setup/fault hooks are required, never skipped.
 // Reads must expose the actual proposal outcome and full historical context,
 // including closed Operations and UNKNOWN attempts, without writes or retries.
+// An expired current claim permits inspection; reads cannot renew it. A replaced
+// claim key fails, and a new current key reads the same preserved history.
 // NotRecorded is only a scoped read observation. The suite grants no retry,
 // dispatch or proof authority and does not demonstrate real crash/WAL durability.
 func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
@@ -128,6 +130,55 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
 				checkQueryRead(t, ctx, fresh, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
 				queryCalls(t, freshCalls, 1)
 				checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
+			})
+		}
+	})
+	t.Run("expired-claim", func(t *testing.T) {
+		for _, prior := range []struct {
+			name      string
+			state     app.OperationState
+			events    []attempt.Event
+			retryable bool
+		}{
+			{"unknown", app.OperationActive, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}, false},
+			{"closed-unknown", app.OperationCancelled, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}, false},
+			{"cancelled-child", app.OperationActive, []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch}, true},
+			{"no-effect-child", app.OperationActive, []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven}, true},
+		} {
+			t.Run(prior.name, func(t *testing.T) {
+				before := withHistory(t, seed(t, 1), prior.events...)
+				before.Operation.State = prior.state
+				neighbor := seed(t, 2)
+				f, ctx := openQueryRecovery(t, factory, before, neighbor)
+				mustSetup(t, f.ExpireClaim(ctx, before.Key))
+				query, calls := reopenQuery(t, ctx, f, before.Key.Store)
+				// Expiry leaves historical inspection available under the current
+				// key, including UNKNOWN's marker and a closed Operation's context.
+				checkQueryRead(t, ctx, query, before, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
+				checkQueryRead(t, ctx, query, before, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
+				checkQueryRead(t, ctx, query, neighbor, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
+				queryCalls(t, calls, 3)
+				checkRecoveryRecords(t, ctx, f.Fixture, before, neighbor)
+				if prior.retryable {
+					// All new-work gates except lease are valid. If reading renewed
+					// it, this otherwise permitted proposal would wrongly commit.
+					rejected(t, ctx, f.Fixture, before.Key, command(before.AttemptSnapshot, "new-attempt"), app.ErrConflict, "expired claim after query")
+					checkRecoveryRecords(t, ctx, f.Fixture, before, neighbor)
+				}
+				fresh := before
+				fresh.Key.WorkerID, fresh.Key.Epoch = "controller-2", before.Key.Epoch+1
+				mustSetup(t, f.ReplaceClaim(ctx, before.Key, fresh.Key.WorkerID, fresh.Key.Epoch))
+				result, err := query.ReadAttempt(ctx, before.Key, "old-attempt")
+				if err == nil {
+					t.Fatal("expired reader retained a replaced claim key")
+				}
+				zeroQueryResult(t, result)
+				checkQueryRead(t, ctx, query, fresh, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
+				queryCalls(t, calls, 5)
+				second, secondCalls := reopenQuery(t, ctx, f, before.Key.Store)
+				checkQueryRead(t, ctx, second, fresh, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
+				queryCalls(t, secondCalls, 1)
+				checkRecoveryRecords(t, ctx, f.Fixture, fresh, neighbor)
 			})
 		}
 	})
