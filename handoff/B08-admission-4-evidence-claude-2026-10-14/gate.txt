@@ -1,0 +1,52 @@
+HEAD 0d7939320623d7c9ee62fb48afccabdd55858343; go version go1.27.1 linux/amd64
+$ git status --short
+ M conformance/attemptstore/README.md
+ M conformance/attemptstore/doc.go
+ M conformance/attemptstore/suite.go
+ M conformance/b08ext/admission_test.go
+ M handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md
+?? handoff/B08-ADMISSION-4-claude-2026-10-14.md
+?? handoff/B08-admission-4-evidence-claude-2026-10-14/
+?? handoff/RP02-journal-value-codex-2026-10-14-evidence/
+?? handoff/WIP-claude-b08-admission-4-2026-10-14.md
+?? qodana.yaml
+$ sha256sum conformance/b08ext/admission_test.go
+d0dbc0ba2acec3b1c1d00886a8ce9532bdfb3ae61a5c7d7891f78c7fb5251cee  conformance/b08ext/admission_test.go
+exit=0
+$ go build -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false -tags b08 ./...
+exit=0
+$ go test -buildvcs=false -count=1 ./...
+?   	pipeline-tool	[no test files]
+ok  	pipeline-tool/conformance/attemptstore	0.022s
+?   	pipeline-tool/conformance/b08ext	[no test files]
+?   	pipeline-tool/conformance/kubernetes	[no test files]
+ok  	pipeline-tool/internal/analyzer	0.007s
+ok  	pipeline-tool/internal/aprime/application	0.007s
+ok  	pipeline-tool/internal/aprime/attempt	0.005s
+ok  	pipeline-tool/internal/aprime/effect	0.014s
+ok  	pipeline-tool/internal/aprime/plan	0.007s
+ok  	pipeline-tool/internal/aprime/target	0.007s
+ok  	pipeline-tool/internal/cli	0.021s
+?   	pipeline-tool/internal/domain	[no test files]
+ok  	pipeline-tool/internal/dora	0.006s
+ok  	pipeline-tool/internal/generator	0.682s
+ok  	pipeline-tool/internal/integration	0.340s
+ok  	pipeline-tool/internal/k8sruntime	0.004s
+ok  	pipeline-tool/internal/projectfs	0.007s
+exit=0
+$ go test -buildvcs=false -tags b08 -race -count=1 ./conformance/b08ext
+ok  	pipeline-tool/conformance/b08ext	1.180s
+exit=0
+$ gofmt -l .
+exit=0
+$ git diff --check
+exit=0
+$ python3 -I -B handoff/B08-admission-4-evidence-claude-2026-10-14/anchors4.py 0d79393
+own slice literal, not an earlier anchor: 1 -> 2: '/metadata/annotations/b08.example.test~1advance' in /home/user/code/university/magistr/diplom/handoff/B08-admission-4-evidence-claude-2026-10-14/exploration/explore.py
+own slice literal, not an earlier anchor: 1 -> 2: 'len(causes) != 0' in /home/user/code/university/magistr/diplom/handoff/B08-admission-4-evidence-claude-2026-10-14/run-admission4.py
+50 runner literals found in 0d79393:conformance/b08ext/admission_test.go: 32 unique (possible anchors), 18 repeated (diagnostics only); 0 anchors changed
+exit=0

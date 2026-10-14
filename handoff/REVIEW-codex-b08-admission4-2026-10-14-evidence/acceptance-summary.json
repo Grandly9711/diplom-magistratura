@@ -1,0 +1,199 @@
+{
+  "head": "911b2f1412c26d1e9401ab3a9ae8ee8b52071986",
+  "accepted_for_review": true,
+  "scope": "B08 admission slice 4 A-07; no production Guard/PEP/B3/B09 acceptance",
+  "peer_and_reviewer_inputs_equal": true,
+  "reviewer_live_result": "handoff/REVIEW-codex-b08-admission4-2026-10-14-evidence/kind/result.json",
+  "reviewer_live_result_sha256": "91a60568929dfd04b54b7aed6967b7b0232541bd0851247b0d7456884feb9ec5",
+  "peer_live_result_sha256": "b701294a00ed0efce81f31214d5a2dc8e455dd3af8f45bead29788b60ebc2bdc",
+  "baseline": {
+    "exit": 0,
+    "top_level_pass": 30,
+    "subtest_pass": 30,
+    "fail": 0,
+    "skip": 0,
+    "race": true,
+    "rounds": 20
+  },
+  "mutants": [
+    {
+      "name": "a07-keeps-rv",
+      "test": "TestAdmissionA07PreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the policy the stale SSA Update was refused for \\[stale_rv recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a07-keeps-uid",
+      "test": "TestAdmissionA07PreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the policy the stale SSA Update was refused for \\[stale_uid recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a07-marker-only",
+      "test": "TestAdmissionA07PreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the policy the stale SSA Update was refused for \\[stale_rv stale_uid recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a07-json-without-test",
+      "test": "TestAdmissionA07PreconditionStripping",
+      "exit": 1,
+      "diagnostic": "G-ADM 3 violated for JSON Patch test: A-07 json_rv in ",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a07-json-predicate-ignores-causes-offline",
+      "test": "TestJSONTestRefusalPredicate",
+      "exit": 1,
+      "diagnostic": "stale UID by validation: jsonTestRefusal error <nil>, want accepted=false",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a07-json-predicate-ignores-policy-offline",
+      "test": "TestJSONTestRefusalPredicate",
+      "exit": 1,
+      "diagnostic": "policy denial with the same code: jsonTestRefusal error <nil>, want accepted=false",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "neg-a07-no-marker",
+      "test": "TestAdmissionA07PreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT EXERCISED: A-07 policy mutates the Update not observed",
+      "killed_for_expected_reason": true
+    }
+  ],
+  "host_suspended": false,
+  "state_dir_removed": true,
+  "run": {
+    "wall_seconds": 626.0,
+    "monotonic_seconds": 626.0,
+    "suspended": false
+  },
+  "matrix_sha256": "c4ae098d60130b220083b7ad931d12cdf58b1ef2a52437e1865018eac28097ea",
+  "gates": [
+    {
+      "manifest": "handoff/REVIEW-codex-b08-admission4-2026-10-14-evidence/gates-sandbox/checks.json",
+      "sha256": "443baf9ca054e744a90c2e2612518e0cac230e3d605a202a8c8b0726c95898d2",
+      "checks": [
+        {
+          "name": "build",
+          "command": [
+            "go",
+            "build",
+            "-buildvcs=false",
+            "./..."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:25:46.429056+00:00",
+          "monotonic_seconds": 0.4429595079996034,
+          "wall_seconds": 0.4429640769958496,
+          "passed": true
+        },
+        {
+          "name": "vet",
+          "command": [
+            "go",
+            "vet",
+            "-buildvcs=false",
+            "./..."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:25:46.872444+00:00",
+          "monotonic_seconds": 0.13039762400012478,
+          "wall_seconds": 0.13039946556091309,
+          "passed": true
+        },
+        {
+          "name": "vet-b08",
+          "command": [
+            "go",
+            "vet",
+            "-buildvcs=false",
+            "-tags",
+            "b08",
+            "./..."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:25:47.003313+00:00",
+          "monotonic_seconds": 0.13705840800002989,
+          "wall_seconds": 0.13705992698669434,
+          "passed": true
+        },
+        {
+          "name": "gofmt",
+          "command": [
+            "gofmt",
+            "-l",
+            "."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:25:47.140829+00:00",
+          "monotonic_seconds": 0.032619961999898806,
+          "wall_seconds": 0.03262138366699219,
+          "passed": true
+        },
+        {
+          "name": "diff-check",
+          "command": [
+            "git",
+            "diff",
+            "--check"
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:25:47.173890+00:00",
+          "monotonic_seconds": 0.007288342999800079,
+          "wall_seconds": 0.0072896480560302734,
+          "passed": true
+        }
+      ],
+      "sources_unchanged_and_current": true
+    },
+    {
+      "manifest": "handoff/REVIEW-codex-b08-admission4-2026-10-14-evidence/gates-tests/checks.json",
+      "sha256": "cbd18ae9895e3ebeec131860508811862bd76668004bd64189c1578dca50637b",
+      "checks": [
+        {
+          "name": "test",
+          "command": [
+            "go",
+            "test",
+            "-buildvcs=false",
+            "-count=1",
+            "./..."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:31:18.892148+00:00",
+          "monotonic_seconds": 0.9131844160001492,
+          "wall_seconds": 0.9131872653961182,
+          "passed": true
+        },
+        {
+          "name": "test-race",
+          "command": [
+            "go",
+            "test",
+            "-buildvcs=false",
+            "-race",
+            "-count=1",
+            "./..."
+          ],
+          "exit_code": 0,
+          "started_at": "2026-10-14T19:31:19.805774+00:00",
+          "monotonic_seconds": 2.4543252460002805,
+          "wall_seconds": 2.454326868057251,
+          "passed": true
+        }
+      ],
+      "sources_unchanged_and_current": true
+    }
+  ],
+  "sandbox_attempts": {
+    "kind": "Docker socket operation not permitted; baseline not run",
+    "test_and_test_race": "legacy httptest socket operation not permitted; repeated outside sandbox"
+  },
+  "reviewed_diff_sha256": "275dafd03c26f8d4ad0a1ca2476b360416d3a38f37f25ee07cf9e815a2a398ba"
+}
