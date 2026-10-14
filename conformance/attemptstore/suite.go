@@ -422,6 +422,42 @@ func Run(t *testing.T, factory Factory) {
 		commitAndCheck(t, ctx, f, fresh, "new-attempt")
 		checkRecoveryRecords(t, ctx, f, neighbor)
 	})
+	t.Run("expired-claim-key", func(t *testing.T) {
+		for _, change := range []struct {
+			name   string
+			change func(*app.AttemptKey)
+		}{
+			{"foreign-worker", func(k *app.AttemptKey) { k.WorkerID = "controller-2" }},
+			{"older-epoch", func(k *app.AttemptKey) { k.Epoch-- }},
+			{"newer-epoch", func(k *app.AttemptKey) { k.Epoch++ }},
+		} {
+			t.Run(change.name, func(t *testing.T) {
+				// Expiry permits inspection by the current key, not another
+				// reader of the same Effect. A retryable history makes the
+				// expiry gate the sole reason a later commit must still refuse.
+				s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.CancelBeforeDispatch)
+				neighbor := seed(t, 2)
+				f, ctx := open(t, factory, s, neighbor)
+				mustSetup(t, f.ExpireClaim(ctx, s.Key))
+				checkRecoveryRecords(t, ctx, f, s, neighbor)
+				wrong := s.Key
+				change.change(&wrong)
+				loaded, err := f.Store.LoadAttempt(ctx, wrong)
+				if err == nil || !reflect.DeepEqual(app.AttemptSnapshot{}, loaded) {
+					t.Fatal("expiry admitted a foreign claim key or exposed a snapshot")
+				}
+				checkRecoveryRecords(t, ctx, f, s, neighbor)
+				loaded, err = f.Store.LoadAttempt(ctx, s.Key)
+				if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
+					t.Fatalf("expired current key lost inspectable records after a foreign read: %v", err)
+				}
+				checkRecoveryRecords(t, ctx, f, s, neighbor)
+				// A refused foreign read must not secretly renew the valid key.
+				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), app.ErrConflict, "expired claim after foreign read")
+				checkRecoveryRecords(t, ctx, f, s, neighbor)
+			})
+		}
+	})
 	t.Run("retry-gates-at-commit", func(t *testing.T) {
 		for _, prior := range []struct {
 			name   string

@@ -29,6 +29,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 | Чужие store metadata, scope, identity, worker/epoch | Отказ load и commit, без изменения исходных записей |
 | Смена worker/epoch, истечение lease | Отказ старому владельцу в commit |
 | Истёкший текущий claim: load, query, затем commit | Чтение полной истории разрешено; lease не продлевается; commit отказывает; новый живой claim читает и пишет, старый key отказывает |
+| Истёкший claim, чужой worker и epoch−1/epoch+1 | Прямой load отказывает с нулевым snapshot; точный текущий key по-прежнему читает историю, expiry не снимается |
 | Open/UNKNOWN/current absence/прочие неразрешающие исходы | Нет blind retry |
 | Неверный/повторный AttemptID | Отказ; uniqueness проверяется также между Effect/scopes одного store |
 | Две конкурентные команды одной версии | Один CAS-победитель и одна новая Attempt |
@@ -82,8 +83,9 @@ Cases RP-01 для усечённого журнала приняты
 [независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
 RP-02 принят [независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
 Расширение N-5 принято [перепроверкой](../../handoff/RECHECK-claude-n05-2026-10-14.md).
-Новые N-4 cases/контракт **unreviewed**;
-[handoff](../../handoff/HANDOFF-codex-expired-claim-read-2026-10-14.md).
+N-4 принят [перепроверкой Claude](../../handoff/RECHECK-claude-n04-2026-10-14.md).
+Новый RP-03 case **unreviewed**;
+[ответ владельца](../../handoff/REVIEW-RESPONSE-codex-rp03-2026-10-14.md).
 `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
 `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
 `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
@@ -167,7 +169,7 @@ kill: runner требует конкретный subtest и semantic diagnostic,
 неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
 Предыдущий контракт принят в заявленных модельных границах;
 event seeds/replay, Placement control N-3, RP-01/RP-02 и N-5 приняты Claude;
-новый N-4 diff **unreviewed**. Исторические evidence и пределы —
+N-4 тоже принят; новый RP-03 diff **unreviewed**. Исторические evidence и пределы —
 в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
 
 ## Потеря ответа после proposal commit
@@ -227,8 +229,8 @@ Recovery runner использует Go overlays для 12 нарушений se
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
 Предыдущий recovery набор принят как спецификация модели; перевод factory на
 event seeds и journal checks принят Claude; обязательный SetJournal тоже
-принят перепроверкой RP-01. RP-02 тоже принят независимой перепроверкой;
-новые N-4 cases **unreviewed**.
+принят перепроверкой RP-01. RP-02 и N-4 тоже приняты независимой перепроверкой;
+новый RP-03 case **unreviewed**.
 [Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
 
 ## Чтение после перезапуска клиента
@@ -289,7 +291,8 @@ Claude; перевод на event seeds/journal checks тоже принят в
 Расширение factory для RP-01 принято
 [перепроверкой](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
 RP-02 принят [перепроверкой](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
-Четыре новых `expired-claim/*` cases N-4 **unreviewed**.
+Четыре `expired-claim/*` cases N-4 приняты
+[перепроверкой](../../handoff/RECHECK-claude-n04-2026-10-14.md).
 [Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
 
 Проверка нового replay и чувствительности journal oracles:
