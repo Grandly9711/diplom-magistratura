@@ -1,0 +1,13 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -128,6 +128,10 @@
+ 	record.Effect = next
+ 	s.journal[index] = append(s.journal[index], effect.JournalEntry{
+ 		Kind: effect.BeginAttemptEntry, AttemptID: c.AttemptID, EffectVersion: next.Version()})
++	if len(s.journal[index]) >= 8 && s.journal[index][4].Input.Event == "observe_or_wait" {
++		s.journal[index][4].Input.Event = "reconciliation_started"
++		s.journal[index][5].Input.Event = "still_unknown"
++	}
+ 	s.records[index] = record
+ 	return nil
+ }

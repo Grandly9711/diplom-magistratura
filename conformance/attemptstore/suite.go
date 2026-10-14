@@ -138,6 +138,55 @@ func Run(t *testing.T, factory Factory) {
 			})
 		}
 	})
+	t.Run("substituted-journal-at-use", func(t *testing.T) {
+		for _, prior := range []struct {
+			name             string
+			events, recorded []attempt.Event
+		}{
+			{"cancelled-vs-dispatched", []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch},
+				[]attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted}},
+			{"no-effect-vs-uncertain", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven},
+				[]attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}},
+		} {
+			t.Run(prior.name, func(t *testing.T) {
+				// Both histories are valid and have identical counters. Only
+				// the journal records possible dispatch without a retry basis.
+				s := withHistory(t, seed(t, 1), prior.events...)
+				recorded := withHistory(t, seed(t, 1), prior.recorded...)
+				if len(recorded.journal) != len(s.journal) || recorded.Effect.Version() != s.Effect.Version() ||
+					reflect.DeepEqual(recorded.Effect, s.Effect) {
+					t.Fatal("substitution must change facts while preserving journal length and committed version")
+				}
+				neighbor := seed(t, 2)
+				f, ctx := open(t, factory, s, neighbor)
+				corrupt := s
+				corrupt.journal = recorded.journal
+				mustSetup(t, f.SetJournal(ctx, s.Key, corrupt.journal))
+				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
+				loaded, err := f.Store.LoadAttempt(ctx, s.Key)
+				if err != nil {
+					if !reflect.DeepEqual(app.AttemptSnapshot{}, loaded) {
+						t.Fatal("substituted journal load exposed a result with an error")
+					}
+				} else if !reflect.DeepEqual(recorded.AttemptSnapshot, loaded) {
+					t.Fatal("load returned projection facts absent from the valid journal")
+				}
+				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
+				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), nil, "substituted journal")
+				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
+				// Restoring entries must restore valid work, without repairing
+				// cached projections or changing the original versions/claim.
+				mustSetup(t, f.SetJournal(ctx, s.Key, s.journal))
+				checkRecoveryRecords(t, ctx, f, s, neighbor)
+				loaded, err = f.Store.LoadAttempt(ctx, s.Key)
+				if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
+					t.Fatalf("restored substituted journal did not restore valid load: %v", err)
+				}
+				commitAndCheck(t, ctx, f, s, "new-attempt")
+				checkRecoveryRecords(t, ctx, f, neighbor)
+			})
+		}
+	})
 	t.Run("placement-at-commit", func(t *testing.T) {
 		for _, change := range []struct {
 			name   string

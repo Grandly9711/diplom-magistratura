@@ -20,6 +20,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 | Два разных журнала с равными Effect snapshots | Сохранение точных событий без basis, их порядка и версий, без восстановления журнала из snapshot |
 | Detached journal inspection | Изменение возвращённого view не меняет записи или результат runtime load |
 | Усечённый журнал за retryable проекцией | Load отказывает с нулевым snapshot; прямой commit не доверяет проекции; возврат журнала восстанавливает load/commit |
+| Валидный журнал той же длины/версии за retryable проекцией | Load возвращает факты журнала или нулевой отказ; commit не разрешает retry по устаревшей проекции |
 | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
 | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
 | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
@@ -76,8 +77,10 @@ Operation в seed условны; версии Effect и его Attempt выво
 проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
 
 **Event seeds/replay (AP-02): принят независимым ревью Claude.**
-Новые cases RP-01 для replay при runtime load/commit **unreviewed**;
-[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp01-2026-10-14.md).
+Cases RP-01 для усечённого журнала приняты
+[независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
+Новый RP-02 case **unreviewed**;
+[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp02-2026-10-14.md).
 `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
 `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
 `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
@@ -95,6 +98,27 @@ runtime `LoadAttempt` должен читать и replay реальные autho
 с новой проекцией/CAS version. Сохранённые Inputs и старые entries неизменяемы.
 `Run`, recovery и query recovery проверяют сохранность журнала при commit,
 отказе и последующих чтениях через независимый `InspectJournal`.
+
+RP-02: `substituted-journal-at-use/{cancelled-vs-dispatched,no-effect-vs-uncertain}`
+подставляет другой валидный журнал при равных длине и committed version,
+сохраняя retryable проекцию и соседний scope. В журнале Attempt Executing или
+UNKNOWN с marker, поэтому прямой commit обязан отказать без записей.
+Load допускает два безопасных результата: полностью нулевой snapshot с
+ошибкой либо snapshot с точным Effect из журнала. Возврат фактов устаревшей
+проекции запрещён даже после успешной validation. Исходный журнал затем
+возвращается; load и обычный commit снова проходят с прежними tokens.
+Новый кейс проверяет использование результата replay; case RP-01 проверяет
+усечение. Это не исчерпывающее доказательство любого способа rehydration.
+Повторить RP-02 и контроль допустимого нулевого отказа из корня репозитория
+с новым выходным каталогом:
+
+```sh
+python3 -I -B handoff/RP02-journal-value-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-rp02-review-new
+```
+
+Runner использует Go overlays и не переписывает исходники. Нужны зелёная
+база под `-race`, конкретный named semantic FAIL каждого из девяти мутантов
+и неизменные source hashes; build failure и data race не считаются kill.
 
 Сценарии `exact-event-seeds/{reconciled-twice,waited-twice}` имеют одинаковые
 Effect projections; подмена одного журнала другим обнаруживается по точным
@@ -133,8 +157,8 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
 kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
 неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
 Предыдущий контракт принят в заявленных модельных границах;
-event seeds/replay и Placement control N-3 приняты Claude; новый RP-01 diff
-**unreviewed**. Исторические evidence и пределы —
+event seeds/replay, Placement control N-3 и RP-01 приняты Claude; новый RP-02
+diff **unreviewed**. Исторические evidence и пределы —
 в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
 
 ## Потеря ответа после proposal commit
@@ -193,8 +217,8 @@ Recovery runner использует Go overlays для 12 нарушений se
 требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
 Предыдущий recovery набор принят как спецификация модели; перевод factory на
-event seeds и journal checks принят Claude; добавление обязательного SetJournal
-в factory boundary **unreviewed**.
+event seeds и journal checks принят Claude; обязательный SetJournal тоже
+принят перепроверкой RP-01. Новый case RP-02 **unreviewed**.
 [Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
 
 ## Чтение после перезапуска клиента
@@ -247,7 +271,9 @@ named semantic FAIL, зелёная база, отсутствие data race и 
 hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
 Claude; перевод на event seeds/journal checks тоже принят в
 [ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
-Новое расширение factory для RP-01 **unreviewed**.
+Расширение factory для RP-01 принято
+[перепроверкой](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
+Новый case RP-02 **unreviewed**.
 [Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
 
 Проверка нового replay и чувствительности journal oracles:

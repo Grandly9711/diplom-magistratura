@@ -17,6 +17,9 @@
 // A privileged SetJournal fault leaves the retryable projection/version intact
 // while truncating history: runtime load must fail with a zero snapshot and
 // commit must refuse without writing. Restoring history permits both again.
+// A valid replacement journal of the same length/version must supply all Effect
+// facts on a successful load, or produce a zero-result error. Validation alone
+// cannot justify returning retryable projection facts or committing through them.
 // The included test-only mutex model validates the suite, not PostgreSQL
 // isolation, durability, credentials, a trusted clock, proof verification or
 // Kubernetes fencing. A real adapter needs an explicit disposable database,

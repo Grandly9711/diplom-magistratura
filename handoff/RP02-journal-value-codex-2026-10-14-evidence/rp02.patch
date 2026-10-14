@@ -1,0 +1,160 @@
+diff --git a/conformance/attemptstore/README.md b/conformance/attemptstore/README.md
+index 6a35be0..a6b6c6d 100644
+--- a/conformance/attemptstore/README.md
++++ b/conformance/attemptstore/README.md
+@@ -20,6 +20,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п
+ | Два разных журнала с равными Effect snapshots | Сохранение точных событий без basis, их порядка и версий, без восстановления журнала из snapshot |
+ | Detached journal inspection | Изменение возвращённого view не меняет записи или результат runtime load |
+ | Усечённый журнал за retryable проекцией | Load отказывает с нулевым snapshot; прямой commit не доверяет проекции; возврат журнала восстанавливает load/commit |
++| Валидный журнал той же длины/версии за retryable проекцией | Load возвращает факты журнала или нулевой отказ; commit не разрешает retry по устаревшей проекции |
+ | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
+ | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
+ | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
+@@ -76,8 +77,10 @@ Operation в seed условны; версии Effect и его Attempt выво
+ проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
+ 
+ **Event seeds/replay (AP-02): принят независимым ревью Claude.**
+-Новые cases RP-01 для replay при runtime load/commit **unreviewed**;
+-[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp01-2026-10-14.md).
++Cases RP-01 для усечённого журнала приняты
++[независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
++Новый RP-02 case **unreviewed**;
++[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp02-2026-10-14.md).
+ `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
+ `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
+ `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
+@@ -96,6 +99,27 @@ runtime `LoadAttempt` должен читать и replay реальные autho
+ `Run`, recovery и query recovery проверяют сохранность журнала при commit,
+ отказе и последующих чтениях через независимый `InspectJournal`.
+ 
++RP-02: `substituted-journal-at-use/{cancelled-vs-dispatched,no-effect-vs-uncertain}`
++подставляет другой валидный журнал при равных длине и committed version,
++сохраняя retryable проекцию и соседний scope. В журнале Attempt Executing или
++UNKNOWN с marker, поэтому прямой commit обязан отказать без записей.
++Load допускает два безопасных результата: полностью нулевой snapshot с
++ошибкой либо snapshot с точным Effect из журнала. Возврат фактов устаревшей
++проекции запрещён даже после успешной validation. Исходный журнал затем
++возвращается; load и обычный commit снова проходят с прежними tokens.
++Новый кейс проверяет использование результата replay; case RP-01 проверяет
++усечение. Это не исчерпывающее доказательство любого способа rehydration.
++Повторить RP-02 и контроль допустимого нулевого отказа из корня репозитория
++с новым выходным каталогом:
++
++```sh
++python3 -I -B handoff/RP02-journal-value-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-rp02-review-new
++```
++
++Runner использует Go overlays и не переписывает исходники. Нужны зелёная
++база под `-race`, конкретный named semantic FAIL каждого из девяти мутантов
++и неизменные source hashes; build failure и data race не считаются kill.
++
+ Сценарии `exact-event-seeds/{reconciled-twice,waited-twice}` имеют одинаковые
+ Effect projections; подмена одного журнала другим обнаруживается по точным
+ Inputs даже при равных versions. Snapshot по-прежнему не определяет журнал,
+@@ -133,8 +157,8 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
+ kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
+ неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
+ Предыдущий контракт принят в заявленных модельных границах;
+-event seeds/replay и Placement control N-3 приняты Claude; новый RP-01 diff
+-**unreviewed**. Исторические evidence и пределы —
++event seeds/replay, Placement control N-3 и RP-01 приняты Claude; новый RP-02
++diff **unreviewed**. Исторические evidence и пределы —
+ в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
+ 
+ ## Потеря ответа после proposal commit
+@@ -193,8 +217,8 @@ Recovery runner использует Go overlays для 12 нарушений se
+ требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
+ и неизменные source hashes. Никакие repository Go-исходники не переписываются.
+ Предыдущий recovery набор принят как спецификация модели; перевод factory на
+-event seeds и journal checks принят Claude; добавление обязательного SetJournal
+-в factory boundary **unreviewed**.
++event seeds и journal checks принят Claude; обязательный SetJournal тоже
++принят перепроверкой RP-01. Новый case RP-02 **unreviewed**.
+ [Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+ 
+ ## Чтение после перезапуска клиента
+@@ -247,7 +271,9 @@ named semantic FAIL, зелёная база, отсутствие data race и
+ hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
+ Claude; перевод на event seeds/journal checks тоже принят в
+ [ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
+-Новое расширение factory для RP-01 **unreviewed**.
++Расширение factory для RP-01 принято
++[перепроверкой](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
++Новый case RP-02 **unreviewed**.
+ [Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+ 
+ Проверка нового replay и чувствительности journal oracles:
+diff --git a/conformance/attemptstore/doc.go b/conformance/attemptstore/doc.go
+index 2684e4e..2dbd6ed 100644
+--- a/conformance/attemptstore/doc.go
++++ b/conformance/attemptstore/doc.go
+@@ -17,6 +17,9 @@
+ // A privileged SetJournal fault leaves the retryable projection/version intact
+ // while truncating history: runtime load must fail with a zero snapshot and
+ // commit must refuse without writing. Restoring history permits both again.
++// A valid replacement journal of the same length/version must supply all Effect
++// facts on a successful load, or produce a zero-result error. Validation alone
++// cannot justify returning retryable projection facts or committing through them.
+ // The included test-only mutex model validates the suite, not PostgreSQL
+ // isolation, durability, credentials, a trusted clock, proof verification or
+ // Kubernetes fencing. A real adapter needs an explicit disposable database,
+diff --git a/conformance/attemptstore/suite.go b/conformance/attemptstore/suite.go
+index 045b4a3..f5a612d 100644
+--- a/conformance/attemptstore/suite.go
++++ b/conformance/attemptstore/suite.go
+@@ -138,6 +138,55 @@ func Run(t *testing.T, factory Factory) {
+ 			})
+ 		}
+ 	})
++	t.Run("substituted-journal-at-use", func(t *testing.T) {
++		for _, prior := range []struct {
++			name             string
++			events, recorded []attempt.Event
++		}{
++			{"cancelled-vs-dispatched", []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch},
++				[]attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted}},
++			{"no-effect-vs-uncertain", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven},
++				[]attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}},
++		} {
++			t.Run(prior.name, func(t *testing.T) {
++				// Both histories are valid and have identical counters. Only
++				// the journal records possible dispatch without a retry basis.
++				s := withHistory(t, seed(t, 1), prior.events...)
++				recorded := withHistory(t, seed(t, 1), prior.recorded...)
++				if len(recorded.journal) != len(s.journal) || recorded.Effect.Version() != s.Effect.Version() ||
++					reflect.DeepEqual(recorded.Effect, s.Effect) {
++					t.Fatal("substitution must change facts while preserving journal length and committed version")
++				}
++				neighbor := seed(t, 2)
++				f, ctx := open(t, factory, s, neighbor)
++				corrupt := s
++				corrupt.journal = recorded.journal
++				mustSetup(t, f.SetJournal(ctx, s.Key, corrupt.journal))
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				loaded, err := f.Store.LoadAttempt(ctx, s.Key)
++				if err != nil {
++					if !reflect.DeepEqual(app.AttemptSnapshot{}, loaded) {
++						t.Fatal("substituted journal load exposed a result with an error")
++					}
++				} else if !reflect.DeepEqual(recorded.AttemptSnapshot, loaded) {
++					t.Fatal("load returned projection facts absent from the valid journal")
++				}
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), nil, "substituted journal")
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				// Restoring entries must restore valid work, without repairing
++				// cached projections or changing the original versions/claim.
++				mustSetup(t, f.SetJournal(ctx, s.Key, s.journal))
++				checkRecoveryRecords(t, ctx, f, s, neighbor)
++				loaded, err = f.Store.LoadAttempt(ctx, s.Key)
++				if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
++					t.Fatalf("restored substituted journal did not restore valid load: %v", err)
++				}
++				commitAndCheck(t, ctx, f, s, "new-attempt")
++				checkRecoveryRecords(t, ctx, f, neighbor)
++			})
++		}
++	})
+ 	t.Run("placement-at-commit", func(t *testing.T) {
+ 		for _, change := range []struct {
+ 			name   string
