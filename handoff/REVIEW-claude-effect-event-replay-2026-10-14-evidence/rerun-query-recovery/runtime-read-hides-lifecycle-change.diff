@@ -1,0 +1,11 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -56,7 +56,7 @@
+ 	if record.Key != key {
+ 		return app.AttemptSnapshot{}, app.ErrSnapshot
+ 	}
+-	return record, nil
++	if record.Operation.State != app.OperationActive { record.Operation.State = app.OperationActive; record.Operation.Version-- }; return record, nil
+ }
+ 
+ func (s *modelStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) error {
