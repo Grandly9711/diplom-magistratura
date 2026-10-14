@@ -10,7 +10,12 @@
 остаются NOT RUN, матрица B3-01…14 не меняется.
 Редакция 5 — 15.10.2026, BC-08: процедура ред. 3 требует принятого правила
 matching К15; без него P1 не квалифицируется. Runtime gates не меняются.
-Статус: **TARGET / предложено для перепроверки Claude; B3 не включён**.
+Редакция 6 — 15.10.2026, база `333f2d4`: синхронизация с контрактом 5.7
+и протоколом ред. 4; AR-02/К18/К19 приняты, К17 отложен.
+Редакция 7 — 15.10.2026: владелец принял TARGET-протокол ред. 5 и PostgreSQL
+dispatch gate; [ADR](ADR-2026-10-15-ADMISSION-CHANGE-GATE.md). Основание
+непрерывности и runtime gates этим не принимаются.
+Статус: **TARGET / план gates; основание стабильности не принято, B3 не включён**.
 Это критерии будущих проверок, не код, SQL-схема или результаты новых тестов.
 Принятые ADR и контракт Claude не изменяются.
 
@@ -18,9 +23,16 @@ matching К15; без него P1 не квалифицируется. Runtime g
 
 - [ADR-проект ред. 5, Q6/К10](DRAFT-ADR-codex-SecureWorkload-2026-10-01.md):
   условный B3 ограничен exact POST Create и conditional image SSA Update.
-- [Контракт ред. 5.2, §6.2 и C5](DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md):
+- [Контракт ред. 5.7, §6.2 и C5](DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md):
   marker+hold атомарны; до B3 текущего отсутствия и операторской причины
   недостаточно для освобождения неопределённого dispatch.
+- Решения владельца 15.10 в §1 того же контракта: AR-02 принят как правило
+  проверки К15; К18 исключает authorizer/namespaceObject/params на K13;
+  К19 задаёт incident без auto-open; К17 отложен. Это не принятие процедуры
+  целиком, основания непрерывности или runtime gates.
+- Последующее решение владельца — ADR 15.10.2026: процедура целиком и
+  PostgreSQL gate приняты как TARGET, цена блокировки плановой смены при
+  UNKNOWN без proof принята. B3 и доказательства непрерывности остаются открытыми.
 - [Bare К13](REVIEW-RESPONSE-codex-b08-k13-2026-10-01.md): 21 live и 33 offline PASS.
 - [Kind recheck](REVIEW-codex-b08-kind-recheck-2026-10-02.md): семь top-level PASS,
   200+200 race раундов, PSA/ReplicaSet, HPA minReplicas и GC fixtures.
@@ -55,7 +67,7 @@ API-пробы служат только частичным свидетельс
 
 | ID | Управляемая трасса | Oracle и отрицательный случай | Слой |
 |---|---|---|---|
-| B3-01 | B08-профиль отсутствует, не принят, обнаружено изменение версии/body/admission или нет достаточного основания стабильности admission для late-set; среди старых Attempt есть неизвестный тип мутации либо К13 migration. | B3 release запрещён; остаётся ветка completion/stop proof. Inventory/digest служит детектором части изменений, без обещания обнаружить любое TOCTOU. Мутант включает B3 по одному флагу, PASS другого harness или равенству двух inventory snapshots. | Application/profile gate |
+| B3-01 | B08-профиль отсутствует, не принят, не квалифицирован по принятому AR-02, нарушает К18, обнаружено изменение версии/body/admission или нет достаточного основания стабильности admission для late-set; среди старых Attempt есть неизвестный тип мутации либо К13 migration. | B3 release запрещён; остаётся ветка completion/stop proof. Наблюдаемая утрата основания — incident по К19 без auto-open. Inventory/digest служит детектором части изменений, без обещания обнаружить любое TOCTOU. Мутант включает B3 по одному флагу, PASS другого harness, равенству двух inventory snapshots или допуску запрещённых К18 зависимостей через отложенный К17. | Application/profile gate |
 | B3-02 | AttentionRequired → запрос SecurityOperator → новый challenge → свежий exact Witness read; отдельно автоматическая ветка ReconciledAbsent. | Проверены полномочия соответствующей ветки, request/hold/target/Attempt digests, I29/I31 и актуальное доверие. Evidence старого challenge, чужая цель, поддельное `valid` или один reason не снимают hold. Мутант принимает evidence до запроса release. | Application + verifier + store |
 | B3-03 | B3 выключен; A и A0 потенциально поздние, completion proof имеется только для A. | Hold сохраняется. Release требует достаточного proof для всех поздних dispatch и свежего evidence; receipt, Verifying, timeout или received_at этого не заменяют. Мутант забывает A0 либо доверяет строке receipt. | B09 classifier + application |
 | B3-04 | B3 условно включён, потенциально поздние A и A0; один уже имеет терминальный verdict без proof завершения. | Release проверяет весь сохраняемый late-set, не только нетерминальные Attempt; старые markers, digests и verdict неизменны. Мутант строит late-set по `state != terminal`. | Store/application |
@@ -125,15 +137,25 @@ Fake/unit/barrier tests не доказывают реальную PostgreSQL с
 
 ## Следующий шаг и границы решения
 
-Продолжение 15.10.2026: [кандидат протокола остановки перед сменой admission](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md).
-Первый предлагаемый вариант требует доказанного завершения всего late-set
+Продолжение 15.10.2026: [принятый TARGET-протокол остановки перед сменой admission](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md).
+Первый принятый вариант требует доказанного завершения всего late-set
 и отдельного основания непрерывности эффективного P0 от раннего marker до
 Drained. Completion manifest не доказывает прошлый exact scope; текущий Witness
 не восстанавливает исторический fencing. При утрате основания — отдельный
 SuspendedUntrusted, без автоматического certificate/reopen. Документ содержит
 интерфейс с admission-срезом Claude и будущие AC-01…15, **NOT RUN**. Его появление не
-принимает основание стабильности и не включает B3. Перепроверка Claude и
-решение владельца остаются обязательными перед реализацией этого кандидата.
+принимает фактическое основание стабильности и не включает B3. Взаимное ревью
+исходного кандидата завершено; владелец принял процедуру целиком и PostgreSQL
+gate отдельным [ADR](ADR-2026-10-15-ADMISSION-CHANGE-GATE.md), с описанной
+потерей доступности. К17 отложен; текущий протокол — ред. 5. Повторное
+подтверждение выбора не требуется; следующие работы — scoped gate/store
+boundary, реализация и раздельные model/PostgreSQL/PEP/API gates.
+
+Проверка текущего документального среза — [handoff](HANDOFF-codex-b3-contract57-alignment-2026-10-15.md).
+Дальнейшие сведения о WIP/Copilot ниже относятся к историческому порядку работ
+02.10, а не к текущим незавершённым задачам Claude.
+
+### Исторический порядок работ редакции 2
 
 Claude перепроверяет матрицу ред. 2 и ADR ред. 5 read-only, а свой
 [B08 admission scope](B08-ADMISSION-SCOPE-claude-2026-10-02.md) исправляет по
