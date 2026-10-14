@@ -1,0 +1,1346 @@
+diff --git a/conformance/attemptstore/README.md b/conformance/attemptstore/README.md
+index ecf2d25..4c849a9 100644
+--- a/conformance/attemptstore/README.md
++++ b/conformance/attemptstore/README.md
+@@ -17,6 +17,8 @@ reservation, Guard, marker и разрешение внешнего I/O не п
+ | Сценарии | Проверяемое поведение |
+ |---|---|
+ | Первый proposal, Update с UID/opaque RV | Сохранение immutable контекста и preconditions |
++| Два разных журнала с равными Effect snapshots | Сохранение точных событий без basis, их порядка и версий, без восстановления журнала из snapshot |
++| Detached journal inspection | Изменение возвращённого view не меняет записи или результат runtime load |
+ | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
+ | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
+ | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
+@@ -35,6 +37,9 @@ reservation, Guard, marker и разрешение внешнего I/O не п
+ Factory обязана изолировать каждый subtest, подготовить backing records для
+ synthetic refs и зарегистрировать cleanup через `t.Cleanup`. `Inspect` читает
+ authoritative записи даже после потери worker claim, без возврата cached proposal.
++`InspectJournal` обязателен: независимо читает точные сохранённые записи в
++порядке commit, включая события без basis. Возвращённый slice должен быть
++отделён от записей; пустой slice и nil одинаково обозначают отсутствие событий.
+ `SetOperation` нужен также для намеренно противоречивых projection fixtures:
+ это fault injection проверки контекста, не разрешение runtime менять accepted
+ intent. `SetPlacement` аналогично меняет только Placement projection, сохраняя
+@@ -43,6 +48,10 @@ Plan и версии Operation/Effect; hook обязателен для всех
+ реальной схемы нужно согласовать такие fixtures с её immutable constraints;
+ нельзя незаметно отключать constraints или подменять
+ реальный `CommitAttempt` моделью ради зелёного результата.
++После отрицательного Placement case исходный Placement возвращается, и
++обычный commit обязан пройти. Этот положительный контроль N-3 обнаруживает
++fixture, которая маскировала отказ истечением lease. Аналогичный скрытый
++побочный эффект `SetOperation` отдельным положительным контролем не покрыт.
+ `ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Версии
+ Operation в seed условны; версии Effect и его Attempt выводятся из числа
+ успешных `BeginAttempt`/`Advance`, а не задаются произвольно при replay.
+@@ -54,17 +63,40 @@ Operation в seed условны; версии Effect и его Attempt выво
+ Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
+ проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
+ 
+-**Открытый контракт восстановления Effect (AP-02).** Текущая `Factory` получает
+-готовые value snapshots. Они сохраняют проекцию Attempt и счётчики версий,
+-но не определяют фактическую последовательность basis-free событий: два разных
+-журнала могут давать одинаковый `Effect`. Mutex-модель сохраняет значение
+-непосредственно; настоящего DB-backed восстановления по этому API пока нет.
+-Перед реализацией adapter нужно передать factories точные event seeds и
+-согласовать хранение и replay исходных `effect.Input`, включая BeginAttempt,
+-порядок событий без basis и проверку версий. Нельзя сочинять прежние события по
+-одному snapshot или объявлять этот набор доказательством готовой rehydration.
+-Исправление AP-01 и открытый AP-02 описаны в
+-[ответе владельца](../../handoff/REVIEW-RESPONSE-codex-ap01-ap02-2026-10-14.md).
++**Event seeds/replay (AP-02): реализовано, ожидает независимого ревью.**
++`Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
++`EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
++`effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
++результирующие Effect/Attempt versions и исходный `effect.Input` для Advance.
++BeginAttempt требует пустого Input и Attempt version 0. Порядок задаёт весь
++журнал Effect: версии должны непрерывно совпадать с успешными переходами.
++
++`effect.Replay(identity, entries, committedVersion)` проходит через `New`,
++`BeginAttempt` и `Advance`. Неизвестное событие, неправильный typed Basis или
++binding, недопустимый переход/retry, нарушение версии, пропуск записи либо
++усечение при неизменной committed version дают ошибку и нулевой Effect.
++`Seed.Snapshot()` вычисляет ожидаемую проекцию через replay для setup;
++runtime `LoadAttempt` должен читать и replay реальные authoritative записи.
++Успешный `CommitAttempt` атомарно добавляет одну BeginAttempt запись вместе
++с новой проекцией/CAS version. Сохранённые Inputs и старые entries неизменяемы.
++`Run`, recovery и query recovery проверяют сохранность журнала при commit,
++отказе и последующих чтениях через независимый `InspectJournal`.
++
++Сценарии `exact-event-seeds/{reconciled-twice,waited-twice}` имеют одинаковые
++Effect projections; подмена одного журнала другим обнаруживается по точным
++Inputs даже при равных versions. Snapshot по-прежнему не определяет журнал,
++но factory больше не должна его сочинять. Mutex-модель replay журнал при load
++и commit и сохраняет его в общей памяти вместе с проекцией. Это не проверка
++DB-backed восстановления, append-only SQL constraints или WAL durability.
++Replay не аутентифицирует связно подменённый журнал, не проверяет подписи и
++не выводит authority из Basis metadata. Codec/canonical bytes, версия формата
++хранения, схема, DB роли и независимый audit integrity остаются отдельными gates.
++N-4 (чтение по ключу с истёкшим lease) сохраняется открытым до lease/clock
++контракта; этот срез не выбирает такое поведение.
++Предыдущие AP-01 и query recovery приняты
++[перепроверкой Claude](../../handoff/RECHECK-claude-application-store-2026-10-14.md).
++Новый diff и evidence — в
++[handoff event replay](../../handoff/HANDOFF-codex-effect-event-replay-2026-10-14.md).
+ 
+ Отказ по **известному** gate в этих сценариях не должен менять записи.
+ Потеря ответа после возможного commit — другой случай: ошибка не доказывает
+@@ -86,7 +118,8 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
+ перезаписываются. Compilation failure, data race и посторонний FAIL не считаются
+ kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
+ неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
+-Статус этого среза — **unreviewed**; evidence и пределы приёмки зафиксированы
++Предыдущий контракт принят в заявленных модельных границах;
++новые event seeds/replay и N-3 **unreviewed**. Исторические evidence и пределы —
+ в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
+ 
+ ## Потеря ответа после proposal commit
+@@ -144,7 +177,9 @@ python3 handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py --output
+ Recovery runner использует Go overlays для 12 нарушений service/model;
+ требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
+ и неизменные source hashes. Никакие repository Go-исходники не переписываются.
+-Статус **unreviewed**; [отдельный handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
++Предыдущий recovery набор принят как спецификация модели; перевод factory на
++event seeds и journal checks **unreviewed**.
++[Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+ 
+ ## Чтение после перезапуска клиента
+ 
+@@ -193,5 +228,13 @@ python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output
+ 
+ Runner проверяет 12 нарушений query/runtime model через overlays: требуется
+ named semantic FAIL, зелёная база, отсутствие data race и совпадение source
+-hashes. Выходной каталог должен быть новым. Статус среза **unreviewed**;
+-[handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
++hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
++Claude; новый перевод на event seeds/journal checks **unreviewed**.
++[Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
++
++Проверка нового replay и чувствительности journal oracles:
++
++```sh
++GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./internal/aprime/effect ./conformance/attemptstore
++python3 -I -B handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-event-replay-mutants-new
++```
+diff --git a/conformance/attemptstore/commit_recovery.go b/conformance/attemptstore/commit_recovery.go
+index 2e2838e..b0e0b9b 100644
+--- a/conformance/attemptstore/commit_recovery.go
++++ b/conformance/attemptstore/commit_recovery.go
+@@ -40,7 +40,7 @@ type RecoveryFixture struct {
+ // RecoveryFactory creates an isolated fixture with explicit fault support.
+ // Each scenario receives its own records and cleanup. Unsupported fault points
+ // must fail setup, not silently skip a required recovery case.
+-type RecoveryFactory func(*testing.T, []app.AttemptSnapshot) RecoveryFixture
++type RecoveryFactory func(*testing.T, []Seed) RecoveryFixture
+ 
+ // RunCommitRecovery tests proposal-commit ambiguity through AttemptService and
+ // a fresh runtime store client. An error returns no proposal and triggers no
+@@ -79,7 +79,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
+ 					}
+ 					neighbor := seed(t, 2)
+ 					var recovery RecoveryFixture
+-					f, ctx := open(t, func(t *testing.T, records []app.AttemptSnapshot) Fixture {
++					f, ctx := open(t, func(t *testing.T, records []Seed) Fixture {
+ 						recovery = factory(t, records)
+ 						return recovery.Fixture
+ 					}, s, neighbor)
+@@ -102,8 +102,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
+ 					}
+ 					want := s
+ 					if fault == LoseCommitResponse {
+-						want.Effect, err = s.Effect.BeginAttempt("uncertain-proposal")
+-						mustSetup(t, err)
++						want = beginHistory(t, s, "uncertain-proposal")
+ 					}
+ 					checkRecoveryRecords(t, ctx, f, want, neighbor)
+ 
+@@ -126,7 +125,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
+ 					noRecoveryResult(t, got)
+ 					checkRecoveryRecords(t, recoveryCtx, f, want, neighbor)
+ 					loaded, err := reopened.LoadAttempt(recoveryCtx, s.Key)
+-					if err != nil || !reflect.DeepEqual(want, loaded) {
++					if err != nil || !reflect.DeepEqual(want.AttemptSnapshot, loaded) {
+ 						t.Fatalf("fresh recovery load did not observe actual commit outcome: %v", err)
+ 					}
+ 					if fault == FailBeforeCommit {
+@@ -135,8 +134,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
+ 						if err != nil || reopened.loads != 3 || reopened.commits != 1 {
+ 							t.Fatalf("explicit retry after unapplied commit did not succeed once: %v", err)
+ 						}
+-						want.Effect, err = s.Effect.BeginAttempt("uncertain-proposal")
+-						mustSetup(t, err)
++						want = beginHistory(t, s, "uncertain-proposal")
+ 						if !reflect.DeepEqual(want.Effect, got) {
+ 							t.Fatal("explicit retry lost history or gained authority")
+ 						}
+@@ -155,14 +153,14 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
+ 							noRecoveryResult(t, got)
+ 						}
+ 						// Direct store callers must also reject the stale original command.
+-						err = reopened.CommitAttempt(recoveryCtx, command(s, "uncertain-proposal"))
++						err = reopened.CommitAttempt(recoveryCtx, command(s.AttemptSnapshot, "uncertain-proposal"))
+ 						if !errors.Is(err, app.ErrConflict) {
+ 							t.Fatalf("replayed committed command was not a known conflict: %v", err)
+ 						}
+ 					}
+ 					checkRecoveryRecords(t, recoveryCtx, f, want, neighbor)
+ 					loaded, err = reopened.LoadAttempt(recoveryCtx, s.Key)
+-					if err != nil || !reflect.DeepEqual(want, loaded) {
++					if err != nil || !reflect.DeepEqual(want.AttemptSnapshot, loaded) {
+ 						t.Fatalf("final recovery load lost history or immutable context: %v", err)
+ 					}
+ 				})
+@@ -202,11 +200,12 @@ func noRecoveryResult(t *testing.T, got effect.Effect) {
+ 	}
+ }
+ 
+-func checkRecoveryRecords(t *testing.T, ctx context.Context, f Fixture, records ...app.AttemptSnapshot) {
++func checkRecoveryRecords(t *testing.T, ctx context.Context, f Fixture, records ...scenarioRecord) {
+ 	t.Helper()
+ 	for _, want := range records {
+-		if !reflect.DeepEqual(want, inspect(t, ctx, f, want.Key)) {
++		if !reflect.DeepEqual(want.AttemptSnapshot, inspect(t, ctx, f, want.Key)) {
+ 			t.Fatalf("commit recovery changed stored outcome/history/context: %s", want.Key.Identity.EffectID)
+ 		}
++		checkJournal(t, ctx, f, want)
+ 	}
+ }
+diff --git a/conformance/attemptstore/commit_recovery_test.go b/conformance/attemptstore/commit_recovery_test.go
+index 762a159..a8d3fc5 100644
+--- a/conformance/attemptstore/commit_recovery_test.go
++++ b/conformance/attemptstore/commit_recovery_test.go
+@@ -57,7 +57,7 @@ func (s *recoveryClient) CommitAttempt(ctx context.Context, c app.AttemptCommit)
+ // recoveryModelFixture reopens a client over the same in-memory backing model.
+ // Real adapters must provide their own fault points and reopen their real clients;
+ // successful tests here establish neither persistence nor process recovery.
+-func recoveryModelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.RecoveryFixture {
++func recoveryModelFixture(t *testing.T, records []contracts.Seed) contracts.RecoveryFixture {
+ 	t.Helper()
+ 	f := modelFixture(t, records)
+ 	backing, faults := f.Store, &recoveryFaults{}
+diff --git a/conformance/attemptstore/doc.go b/conformance/attemptstore/doc.go
+index 1611e42..83b3347 100644
+--- a/conformance/attemptstore/doc.go
++++ b/conformance/attemptstore/doc.go
+@@ -10,9 +10,13 @@
+ // RunCommitRecovery tests proposal ambiguity; RunQueryRecovery inspects the
+ // stored outcome and closed/uncertain history through a reopened runtime client
+ // and read-only query, without hidden repeat calls or new proposals.
++// Factories receive Seed with exact ordered BeginAttempt/Advance entries, not an
++// Effect snapshot. Loads replay authoritative entries with committed versions;
++// InspectJournal independently checks original inputs/order and append-only
++// preservation after commits, known rejection and recovery reads.
+ // The included test-only mutex model validates the suite, not PostgreSQL
+ // isolation, durability, credentials, a trusted clock, proof verification or
+ // Kubernetes fencing. A real adapter needs an explicit disposable database,
+-// an Effect rehydration/event-seed contract and an accepted schema/clock
+-// contract; no database version or durable Operation FSM is selected here.
++// an accepted schema/clock contract and durable event storage; no database
++// version, read-on-expired-lease policy or durable Operation FSM is selected here.
+ package attemptstore
+diff --git a/conformance/attemptstore/query_recovery.go b/conformance/attemptstore/query_recovery.go
+index e15eeb6..71b46f2 100644
+--- a/conformance/attemptstore/query_recovery.go
++++ b/conformance/attemptstore/query_recovery.go
+@@ -63,8 +63,7 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
+ 						want := before
+ 						presence, recorded := app.AttemptNotRecorded, effect.AttemptSnapshot{}
+ 						if fault == LoseCommitResponse {
+-							want.Effect, err = before.Effect.BeginAttempt("uncertain-proposal")
+-							mustSetup(t, err)
++							want = beginHistory(t, before, "uncertain-proposal")
+ 							presence = app.AttemptRecorded
+ 							history := want.Effect.Attempts()
+ 							recorded = history[len(history)-1]
+@@ -121,7 +120,7 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
+ 				checkQueryRead(t, ctx, query, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
+ 				checkQueryRead(t, ctx, query, want, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
+ 				queryCalls(t, calls, 3)
+-				if !reflect.DeepEqual(old.Snapshot, before) {
++				if !reflect.DeepEqual(old.Snapshot, before.AttemptSnapshot) {
+ 					t.Fatal("later lifecycle change mutated a detached query snapshot")
+ 				}
+ 				// A second client must observe the lifecycle change as well.
+@@ -169,10 +168,10 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
+ 	})
+ }
+ 
+-func openQueryRecovery(t *testing.T, factory RecoveryFactory, records ...app.AttemptSnapshot) (RecoveryFixture, context.Context) {
++func openQueryRecovery(t *testing.T, factory RecoveryFactory, records ...scenarioRecord) (RecoveryFixture, context.Context) {
+ 	t.Helper()
+ 	var recovery RecoveryFixture
+-	_, ctx := open(t, func(t *testing.T, records []app.AttemptSnapshot) Fixture {
++	_, ctx := open(t, func(t *testing.T, records []Seed) Fixture {
+ 		recovery = factory(t, records)
+ 		return recovery.Fixture
+ 	}, records...)
+@@ -195,14 +194,14 @@ func reopenQuery(t *testing.T, ctx context.Context, f RecoveryFixture, identity
+ 	return query, calls
+ }
+ 
+-func checkQueryRead(t *testing.T, ctx context.Context, query *app.AttemptQueryService, snapshot app.AttemptSnapshot,
++func checkQueryRead(t *testing.T, ctx context.Context, query *app.AttemptQueryService, snapshot scenarioRecord,
+ 	id string, presence app.AttemptPresence, recorded effect.AttemptSnapshot) app.AttemptReadResult {
+ 	t.Helper()
+ 	got, err := query.ReadAttempt(ctx, snapshot.Key, id)
+ 	if err != nil {
+ 		t.Fatalf("query refused inspectable records: %v", err)
+ 	}
+-	want := app.AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: presence, Attempt: recorded}
++	want := app.AttemptReadResult{Snapshot: snapshot.AttemptSnapshot, AttemptID: id, Presence: presence, Attempt: recorded}
+ 	if !reflect.DeepEqual(got, want) {
+ 		t.Fatalf("query lost stored presence/history/context: %s", id)
+ 	}
+diff --git a/conformance/attemptstore/suite.go b/conformance/attemptstore/suite.go
+index b0e4433..08c47f0 100644
+--- a/conformance/attemptstore/suite.go
++++ b/conformance/attemptstore/suite.go
+@@ -5,6 +5,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"reflect"
++	"slices"
+ 	"testing"
+ 	"time"
+ 
+@@ -20,6 +21,8 @@ import (
+ // seeds the requested immutable records, and registers its own cleanup with t.
+ // Inspect must read full persisted Operation/Plan/Effect history even after the
+ // original worker loses its claim; it must not echo a cached application proposal.
++// InspectJournal independently reads exact persisted entries in their committed
++// order, not an invented log reconstructed from the aggregate projection.
+ // SetOperation changes only the projection/version specified by a scenario,
+ // including accepted-context mismatches used to test commit-time revalidation.
+ // SetPlacement changes only the scoped placement projection, leaving Plan and
+@@ -30,20 +33,20 @@ import (
+ // changing the key's epoch. These hooks grant no runtime service authority and
+ // assert no crypto evidence. Any setup or inspection error fails the test.
+ type Fixture struct {
+-	Store        app.AttemptStore
+-	Inspect      func(context.Context, app.AttemptKey) (app.AttemptSnapshot, error)
+-	SetOperation func(context.Context, app.AttemptKey, app.OperationSnapshot) error
+-	SetPlacement func(context.Context, app.AttemptKey, app.Placement) error
+-	ReplaceClaim func(context.Context, app.AttemptKey, string, int64) error
+-	ExpireClaim  func(context.Context, app.AttemptKey) error
++	Store          app.AttemptStore
++	Inspect        func(context.Context, app.AttemptKey) (app.AttemptSnapshot, error)
++	InspectJournal func(context.Context, app.AttemptKey) ([]effect.JournalEntry, error)
++	SetOperation   func(context.Context, app.AttemptKey, app.OperationSnapshot) error
++	SetPlacement   func(context.Context, app.AttemptKey, app.Placement) error
++	ReplaceClaim   func(context.Context, app.AttemptKey, string, int64) error
++	ExpireClaim    func(context.Context, app.AttemptKey) error
+ }
+ 
+-// Factory creates an isolated adapter fixture from the given consistent value
+-// records. Each subtest calls it afresh; implementations must not reset or reuse
+-// a working database. Record refs are synthetic assertions requiring fixture
+-// backing records, not verified signatures. Version 1 is a fixture value only.
+-// The factory may translate projections to its schema; cleanup is its responsibility.
+-type Factory func(*testing.T, []app.AttemptSnapshot) Fixture
++// Factory creates an isolated adapter fixture from exact event seeds. Each
++// subtest calls it afresh; implementations must not reset a working database or
++// infer a replacement history from a projection. The factory may translate the
++// records to its accepted schema; backing records and cleanup are its responsibility.
++type Factory func(*testing.T, []Seed) Fixture
+ 
+ // Run applies the AttemptStore proposal contract directly to an adapter. It
+ // tests success, closed Operations, accepted-context changes, stale CAS,
+@@ -58,11 +61,40 @@ func Run(t *testing.T, factory Factory) {
+ 	if factory == nil {
+ 		t.Fatal("attemptstore: fixture factory required")
+ 	}
++	t.Run("exact-event-seeds", func(t *testing.T) {
++		for _, history := range []struct {
++			name   string
++			events []attempt.Event
++		}{
++			{"reconciled-twice", []attempt.Event{attempt.ReconciliationStarted, attempt.StillUnknown}},
++			{"waited-twice", []attempt.Event{attempt.ObserveOrWait, attempt.ObserveOrWait}},
++		} {
++			t.Run(history.name, func(t *testing.T) {
++				events := append([]attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain}, history.events...)
++				events = append(events, attempt.ReconciliationStarted, attempt.NoEffectProven)
++				s := withHistory(t, seed(t, 1), events...)
++				f, ctx := open(t, factory, s)
++				commitAndCheck(t, ctx, f, s, "new-attempt")
++			})
++		}
++	})
+ 	t.Run("commit-preserves-records", func(t *testing.T) {
+ 		s := seed(t, 1)
+ 		f, ctx := open(t, factory, s)
+ 		commitAndCheck(t, ctx, f, s, "new-attempt")
+ 	})
++	t.Run("journal-inspection-is-detached", func(t *testing.T) {
++		s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain)
++		f, ctx := open(t, factory, s)
++		view := inspectJournal(t, ctx, f, s.Key)
++		view[1].Input.Basis.Reference = "edited-view"
++		view[2].EffectVersion++
++		checkJournal(t, ctx, f, s)
++		loaded, err := f.Store.LoadAttempt(ctx, s.Key)
++		if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
++			t.Fatalf("journal inspection view changed runtime records: %v", err)
++		}
++	})
+ 	t.Run("placement-at-commit", func(t *testing.T) {
+ 		for _, change := range []struct {
+ 			name   string
+@@ -79,14 +111,19 @@ func Run(t *testing.T, factory Factory) {
+ 				change.change(&want.Placement)
+ 				mustSetup(t, f.SetPlacement(ctx, s.Key, want.Placement))
+ 				current := inspect(t, ctx, f, s.Key)
+-				if !reflect.DeepEqual(want, current) {
++				if !reflect.DeepEqual(want.AttemptSnapshot, current) {
+ 					t.Fatal("placement fixture changed versions or immutable context")
+ 				}
+ 				// Fresh CAS tokens leave only the Placement/Plan mismatch to refuse.
+ 				rejected(t, ctx, f, s.Key, command(current, "new-attempt"), nil, "placement")
+-				if !reflect.DeepEqual(neighbor, inspect(t, ctx, f, neighbor.Key)) {
++				if !reflect.DeepEqual(neighbor.AttemptSnapshot, inspect(t, ctx, f, neighbor.Key)) {
+ 					t.Fatal("placement fault or rejected commit changed the neighboring scope")
+ 				}
++				// Restore placement to expose a fault hook that masked refusal by
++				// changing hidden claim/lease state as well as the projection.
++				mustSetup(t, f.SetPlacement(ctx, s.Key, s.Placement))
++				commitAndCheck(t, ctx, f, s, "new-attempt")
++				checkRecoveryRecords(t, ctx, f, neighbor)
+ 			})
+ 		}
+ 	})
+@@ -187,7 +224,7 @@ func Run(t *testing.T, factory Factory) {
+ 	t.Run("operation-cas", func(t *testing.T) {
+ 		s := seed(t, 1)
+ 		f, ctx := open(t, factory, s)
+-		stale := command(s, "new-attempt")
++		stale := command(s.AttemptSnapshot, "new-attempt")
+ 		op := s.Operation
+ 		op.Version++
+ 		mustSetup(t, f.SetOperation(ctx, s.Key, op))
+@@ -197,7 +234,7 @@ func Run(t *testing.T, factory Factory) {
+ 		// A retryable aggregate isolates the CAS check from an open-child refusal.
+ 		s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.CancelBeforeDispatch)
+ 		f, ctx := open(t, factory, s)
+-		stale := command(s, "new-attempt")
++		stale := command(s.AttemptSnapshot, "new-attempt")
+ 		stale.ExpectedEffectVersion--
+ 		rejected(t, ctx, f, s.Key, stale, app.ErrConflict, "stale effect version")
+ 	})
+@@ -222,12 +259,12 @@ func Run(t *testing.T, factory Factory) {
+ 			t.Run(change.name, func(t *testing.T) {
+ 				s := seed(t, 1)
+ 				f, ctx := open(t, factory, s)
+-				wrong := command(s, "new-attempt")
++				wrong := command(s.AttemptSnapshot, "new-attempt")
+ 				change.change(&wrong.Key)
+ 				if _, err := f.Store.LoadAttempt(ctx, wrong.Key); err == nil {
+ 					t.Fatal("load admitted foreign store/scope/identity/claim")
+ 				}
+-				if !reflect.DeepEqual(s, inspect(t, ctx, f, s.Key)) {
++				if !reflect.DeepEqual(s.AttemptSnapshot, inspect(t, ctx, f, s.Key)) {
+ 					t.Fatal("rejected load changed persisted records")
+ 				}
+ 				rejected(t, ctx, f, s.Key, wrong, nil, "foreign store/scope/identity/claim")
+@@ -240,7 +277,7 @@ func Run(t *testing.T, factory Factory) {
+ 				s := seed(t, 1)
+ 				f, ctx := open(t, factory, s)
+ 				mustSetup(t, f.ReplaceClaim(ctx, s.Key, worker, s.Key.Epoch+1))
+-				rejected(t, ctx, f, s.Key, command(s, "new-attempt"), app.ErrConflict, "replaced worker epoch")
++				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), app.ErrConflict, "replaced worker epoch")
+ 			})
+ 		}
+ 	})
+@@ -248,7 +285,7 @@ func Run(t *testing.T, factory Factory) {
+ 		s := seed(t, 1)
+ 		f, ctx := open(t, factory, s)
+ 		mustSetup(t, f.ExpireClaim(ctx, s.Key))
+-		rejected(t, ctx, f, s.Key, command(s, "new-attempt"), app.ErrConflict, "expired lease")
++		rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), app.ErrConflict, "expired lease")
+ 	})
+ 	t.Run("retry-gates-at-commit", func(t *testing.T) {
+ 		for _, prior := range []struct {
+@@ -267,7 +304,7 @@ func Run(t *testing.T, factory Factory) {
+ 			t.Run(prior.name, func(t *testing.T) {
+ 				s := withHistory(t, seed(t, 1), prior.events...)
+ 				f, ctx := open(t, factory, s)
+-				rejected(t, ctx, f, s.Key, command(s, "new-attempt"), nil, "retry without NO_EFFECT or pre-dispatch cancellation")
++				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), nil, "retry without NO_EFFECT or pre-dispatch cancellation")
+ 			})
+ 		}
+ 	})
+@@ -276,7 +313,7 @@ func Run(t *testing.T, factory Factory) {
+ 		f, ctx := open(t, factory, first, second)
+ 		commitAndCheck(t, ctx, f, first, "shared-attempt-id")
+ 		committed := inspect(t, ctx, f, first.Key)
+-		rejected(t, ctx, f, second.Key, command(second, "shared-attempt-id"), nil, "store-wide attempt ID")
++		rejected(t, ctx, f, second.Key, command(second.AttemptSnapshot, "shared-attempt-id"), nil, "store-wide attempt ID")
+ 		if !reflect.DeepEqual(committed, inspect(t, ctx, f, first.Key)) {
+ 			t.Fatal("duplicate attempt ID changed its existing owner")
+ 		}
+@@ -286,12 +323,15 @@ func Run(t *testing.T, factory Factory) {
+ 		first, second := seed(t, 1), seed(t, 2)
+ 		f, ctx := open(t, factory, first, second)
+ 		type answer struct {
+-			before app.AttemptSnapshot
++			before scenarioRecord
+ 			err    error
+ 		}
+ 		start, answers := make(chan struct{}), make(chan answer, 2)
+-		for _, s := range []app.AttemptSnapshot{first, second} {
+-			go func() { <-start; answers <- answer{s, f.Store.CommitAttempt(ctx, command(s, "shared-attempt-id"))} }()
++		for _, s := range []scenarioRecord{first, second} {
++			go func() {
++				<-start
++				answers <- answer{s, f.Store.CommitAttempt(ctx, command(s.AttemptSnapshot, "shared-attempt-id"))}
++			}()
+ 		}
+ 		close(start)
+ 		winners := 0
+@@ -301,13 +341,12 @@ func Run(t *testing.T, factory Factory) {
+ 				want := got.before
+ 				if got.err == nil {
+ 					winners++
+-					var err error
+-					want.Effect, err = got.before.Effect.BeginAttempt("shared-attempt-id")
+-					mustSetup(t, err)
++					want = beginHistory(t, got.before, "shared-attempt-id")
+ 				}
+-				if !reflect.DeepEqual(want, inspect(t, ctx, f, got.before.Key)) {
++				if !reflect.DeepEqual(want.AttemptSnapshot, inspect(t, ctx, f, got.before.Key)) {
+ 					t.Fatal("concurrent duplicate attempt ID changed records beyond its winner")
+ 				}
++				checkJournal(t, ctx, f, want)
+ 			case <-ctx.Done():
+ 				t.Fatal("concurrent duplicate attempt ID commits did not complete")
+ 			}
+@@ -319,14 +358,14 @@ func Run(t *testing.T, factory Factory) {
+ 	t.Run("duplicate-attempt-id", func(t *testing.T) {
+ 		s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.CancelBeforeDispatch)
+ 		f, ctx := open(t, factory, s)
+-		rejected(t, ctx, f, s.Key, command(s, "old-attempt"), nil, "duplicate attempt ID")
++		rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "old-attempt"), nil, "duplicate attempt ID")
+ 	})
+ 	t.Run("invalid-attempt-id", func(t *testing.T) {
+ 		for _, id := range []string{"", " padded", "padded "} {
+ 			t.Run(fmt.Sprintf("%q", id), func(t *testing.T) {
+ 				s := seed(t, 1)
+ 				f, ctx := open(t, factory, s)
+-				rejected(t, ctx, f, s.Key, command(s, id), nil, "invalid attempt ID")
++				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, id), nil, "invalid attempt ID")
+ 			})
+ 		}
+ 	})
+@@ -336,7 +375,7 @@ func Run(t *testing.T, factory Factory) {
+ 		cancelled, cancel := context.WithCancel(ctx)
+ 		cancel()
+ 		before := inspect(t, ctx, f, s.Key)
+-		if err := f.Store.CommitAttempt(cancelled, command(s, "new-attempt")); !errors.Is(err, context.Canceled) {
++		if err := f.Store.CommitAttempt(cancelled, command(s.AttemptSnapshot, "new-attempt")); !errors.Is(err, context.Canceled) {
+ 			t.Fatalf("cancelled commit was not rejected: %v", err)
+ 		}
+ 		if !reflect.DeepEqual(before, inspect(t, ctx, f, s.Key)) {
+@@ -346,7 +385,7 @@ func Run(t *testing.T, factory Factory) {
+ 	t.Run("missing-effect-is-not-initialization", func(t *testing.T) {
+ 		s := seed(t, 1)
+ 		f, ctx := open(t, factory, s)
+-		missing := command(s, "new-attempt")
++		missing := command(s.AttemptSnapshot, "new-attempt")
+ 		missing.Key.Identity.EffectID = "missing-effect"
+ 		if _, err := f.Store.LoadAttempt(ctx, missing.Key); err == nil {
+ 			t.Fatal("missing Effect load produced a usable record")
+@@ -365,7 +404,7 @@ func Run(t *testing.T, factory Factory) {
+ 		}
+ 		start, answers := make(chan struct{}), make(chan answer, 2)
+ 		for _, id := range []string{"proposal-a", "proposal-b"} {
+-			go func() { <-start; answers <- answer{id, f.Store.CommitAttempt(ctx, command(s, id))} }()
++			go func() { <-start; answers <- answer{id, f.Store.CommitAttempt(ctx, command(s.AttemptSnapshot, id))} }()
+ 		}
+ 		close(start)
+ 		winner, conflicts := "", 0
+@@ -386,47 +425,50 @@ func Run(t *testing.T, factory Factory) {
+ 		if winner == "" || conflicts != 1 {
+ 			t.Fatal("concurrent commits have no unique CAS winner")
+ 		}
+-		want := s
+-		var err error
+-		want.Effect, err = s.Effect.BeginAttempt(winner)
+-		mustSetup(t, err)
+-		if !reflect.DeepEqual(want, inspect(t, ctx, f, s.Key)) {
++		want := beginHistory(t, s, winner)
++		if !reflect.DeepEqual(want.AttemptSnapshot, inspect(t, ctx, f, s.Key)) {
+ 			t.Fatal("concurrent commits changed more than one Proposed attempt")
+ 		}
++		checkJournal(t, ctx, f, want)
+ 	})
+ 	t.Run("independent-composite-scopes", func(t *testing.T) {
+ 		first, second := seed(t, 1), seed(t, 2)
+ 		f, ctx := open(t, factory, first, second)
+-		wrong := command(first, "cross-domain")
++		wrong := command(first.AttemptSnapshot, "cross-domain")
+ 		wrong.Key.Scope.ControlDomainID = second.Key.Scope.ControlDomainID
+ 		rejected(t, ctx, f, first.Key, wrong, nil, "cross-domain operation")
+-		if !reflect.DeepEqual(second, inspect(t, ctx, f, second.Key)) {
++		if !reflect.DeepEqual(second.AttemptSnapshot, inspect(t, ctx, f, second.Key)) {
+ 			t.Fatal("foreign-domain rejection changed another scope")
+ 		}
+ 		commitAndCheck(t, ctx, f, first, "first-attempt")
+-		if !reflect.DeepEqual(second, inspect(t, ctx, f, second.Key)) {
++		if !reflect.DeepEqual(second.AttemptSnapshot, inspect(t, ctx, f, second.Key)) {
+ 			t.Fatal("one scope changed another scope")
+ 		}
+ 		commitAndCheck(t, ctx, f, second, "second-attempt")
+ 	})
+ }
+ 
+-func open(t *testing.T, factory Factory, records ...app.AttemptSnapshot) (Fixture, context.Context) {
++func open(t *testing.T, factory Factory, records ...scenarioRecord) (Fixture, context.Context) {
+ 	t.Helper()
+-	f := factory(t, records)
+-	if f.Store == nil || f.Inspect == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
++	seeds := make([]Seed, len(records))
++	for index, record := range records {
++		seeds[index] = record.seed()
++	}
++	f := factory(t, seeds)
++	if f.Store == nil || f.Inspect == nil || f.InspectJournal == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
+ 		t.Fatal("attemptstore: complete runtime/administrative fixture required")
+ 	}
+ 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+ 	t.Cleanup(cancel)
+ 	for _, record := range records {
+-		if !reflect.DeepEqual(record, inspect(t, ctx, f, record.Key)) {
++		if !reflect.DeepEqual(record.AttemptSnapshot, inspect(t, ctx, f, record.Key)) {
+ 			t.Fatal("fixture does not preserve seeded records")
+ 		}
+ 		loaded, err := f.Store.LoadAttempt(ctx, record.Key)
+-		if err != nil || !reflect.DeepEqual(record, loaded) {
++		if err != nil || !reflect.DeepEqual(record.AttemptSnapshot, loaded) {
+ 			t.Fatalf("LoadAttempt lost consistent seeded records: %v", err)
+ 		}
++		checkJournal(t, ctx, f, record)
+ 	}
+ 	return f, ctx
+ }
+@@ -440,25 +482,39 @@ func inspect(t *testing.T, ctx context.Context, f Fixture, key app.AttemptKey) a
+ 	return s
+ }
+ 
++func inspectJournal(t *testing.T, ctx context.Context, f Fixture, key app.AttemptKey) []effect.JournalEntry {
++	t.Helper()
++	entries, err := f.InspectJournal(ctx, key)
++	if err != nil {
++		t.Fatalf("inspect persisted journal: %v", err)
++	}
++	return entries
++}
++
++func checkJournal(t *testing.T, ctx context.Context, f Fixture, want scenarioRecord) {
++	t.Helper()
++	if !slices.Equal(want.journal, inspectJournal(t, ctx, f, want.Key)) {
++		t.Fatal("store lost exact journal inputs, order or versions")
++	}
++}
++
+ func command(s app.AttemptSnapshot, id string) app.AttemptCommit {
+ 	return app.AttemptCommit{Key: s.Key, ExpectedOperationVersion: s.Operation.Version,
+ 		ExpectedEffectVersion: s.Effect.Version(), AttemptID: id}
+ }
+ 
+-func commitAndCheck(t *testing.T, ctx context.Context, f Fixture, before app.AttemptSnapshot, id string) {
++func commitAndCheck(t *testing.T, ctx context.Context, f Fixture, before scenarioRecord, id string) {
+ 	t.Helper()
+-	if err := f.Store.CommitAttempt(ctx, command(before, id)); err != nil {
++	if err := f.Store.CommitAttempt(ctx, command(before.AttemptSnapshot, id)); err != nil {
+ 		t.Fatalf("valid commit refused: %v", err)
+ 	}
+-	want := before
+-	var err error
+-	want.Effect, err = before.Effect.BeginAttempt(id)
+-	mustSetup(t, err)
+-	if !reflect.DeepEqual(want, inspect(t, ctx, f, before.Key)) {
++	want := beginHistory(t, before, id)
++	if !reflect.DeepEqual(want.AttemptSnapshot, inspect(t, ctx, f, before.Key)) {
+ 		t.Fatal("commit lost history or changed immutable context/authority")
+ 	}
++	checkJournal(t, ctx, f, want)
+ 	loaded, err := f.Store.LoadAttempt(ctx, before.Key)
+-	if err != nil || !reflect.DeepEqual(want, loaded) {
++	if err != nil || !reflect.DeepEqual(want.AttemptSnapshot, loaded) {
+ 		t.Fatalf("load did not observe committed records: %v", err)
+ 	}
+ }
+@@ -466,6 +522,7 @@ func commitAndCheck(t *testing.T, ctx context.Context, f Fixture, before app.Att
+ func rejected(t *testing.T, ctx context.Context, f Fixture, original app.AttemptKey, c app.AttemptCommit, want error, gate string) {
+ 	t.Helper()
+ 	before := inspect(t, ctx, f, original)
++	journal := append([]effect.JournalEntry(nil), inspectJournal(t, ctx, f, original)...)
+ 	err := f.Store.CommitAttempt(ctx, c)
+ 	if err == nil {
+ 		t.Fatalf("store admitted work through %s gate", gate)
+@@ -476,6 +533,9 @@ func rejected(t *testing.T, ctx context.Context, f Fixture, original app.Attempt
+ 	if !reflect.DeepEqual(before, inspect(t, ctx, f, original)) {
+ 		t.Fatalf("rejected %s commit changed persisted records", gate)
+ 	}
++	if !slices.Equal(journal, inspectJournal(t, ctx, f, original)) {
++		t.Fatalf("rejected %s commit changed persisted journal", gate)
++	}
+ }
+ 
+ func mustSetup(t *testing.T, err error) {
+@@ -493,7 +553,7 @@ func exactTarget(t *testing.T, fields target.Fields) target.TargetSpec {
+ }
+ 
+ // seed is a scoped metadata fixture, independent of any lost or future SQL schema.
+-func seed(t *testing.T, number int) app.AttemptSnapshot {
++func seed(t *testing.T, number int) scenarioRecord {
+ 	t.Helper()
+ 	exact, err := target.New(target.Fields{ClusterIdentity: "registered-cluster", Namespace: "workloads",
+ 		APIVersion: "apps/v1", Kind: "Deployment", Name: fmt.Sprintf("service-%d", number), Container: "app"})
+@@ -509,20 +569,18 @@ func seed(t *testing.T, number int) app.AttemptSnapshot {
+ 	mustSetup(t, err)
+ 	e, err := effect.New(key.Identity)
+ 	mustSetup(t, err)
+-	return app.AttemptSnapshot{Key: key,
++	return scenarioRecord{AttemptSnapshot: app.AttemptSnapshot{Key: key,
+ 		Placement: app.Placement{ClusterIdentity: "registered-cluster", Namespace: "workloads", Deployment: fmt.Sprintf("service-%d", number)},
+ 		Operation: app.OperationSnapshot{ID: key.Identity.OperationID, Version: 12, State: app.OperationActive,
+ 			Intent: app.AcceptedIntent{Target: exact, IntentRef: "intent", IntentRevision: 42, PrincipalRef: "principal",
+ 				ClientRequestID: fmt.Sprintf("request-%d", number), Transport: plan.DirectMTLS, OwnerRef: "owner",
+ 				ArtifactAuthorizationRef: "authorization", DesiredStateRef: "template"}},
+-		Plan: p, Effect: e}
++		Plan: p, Effect: e}}
+ }
+ 
+-func withHistory(t *testing.T, s app.AttemptSnapshot, events ...attempt.Event) app.AttemptSnapshot {
++func withHistory(t *testing.T, s scenarioRecord, events ...attempt.Event) scenarioRecord {
+ 	t.Helper()
+-	var err error
+-	s.Effect, err = s.Effect.BeginAttempt("old-attempt")
+-	mustSetup(t, err)
++	s = beginHistory(t, s, "old-attempt")
+ 	for _, event := range events {
+ 		kinds := map[attempt.Event]effect.BasisKind{attempt.GuardAllow: effect.GuardDecisionRecord,
+ 			attempt.GuardDeny: effect.GuardDecisionRecord, attempt.GuardNoOp: effect.GuardDecisionRecord,
+@@ -538,8 +596,7 @@ func withHistory(t *testing.T, s app.AttemptSnapshot, events ...attempt.Event) a
+ 		if event == attempt.GuardAllow {
+ 			input.ReservationRef = "old-reservation"
+ 		}
+-		s.Effect, err = s.Effect.Advance("old-attempt", input)
+-		mustSetup(t, err)
++		s = advanceHistory(t, s, "old-attempt", input)
+ 	}
+ 	return s
+ }
+diff --git a/conformance/attemptstore/suite_test.go b/conformance/attemptstore/suite_test.go
+index 5c1d6ea..adda7f5 100644
+--- a/conformance/attemptstore/suite_test.go
++++ b/conformance/attemptstore/suite_test.go
+@@ -7,15 +7,19 @@ import (
+ 
+ 	contracts "pipeline-tool/conformance/attemptstore"
+ 	app "pipeline-tool/internal/aprime/application"
++	"pipeline-tool/internal/aprime/effect"
+ )
+ 
+ // modelStore is a test-only reference for validating the conformance suite.
+ // It checks commit gates independently of application.ProposeAttempt so omission
+ // of a storage gate cannot be hidden by that service helper. The mutex models
+ // one transaction; expired is an explicit assertion, not a real lease clock.
++// Load replays a separate in-memory journal; Inspect reads the stored projection
++// and InspectJournal reads detached entries. This is not durable event storage.
+ type modelStore struct {
+ 	mu      sync.Mutex
+ 	records map[recordKey]app.AttemptSnapshot
++	journal map[recordKey][]effect.JournalEntry
+ 	expired map[recordKey]bool
+ }
+ 
+@@ -44,6 +48,11 @@ func (s *modelStore) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.A
+ 	if record.Key.Store != key.Store {
+ 		return app.AttemptSnapshot{}, app.ErrStoreIdentity
+ 	}
++	replayed, err := effect.Replay(record.Key.Identity, s.journal[slot(key)], record.Effect.Version())
++	if err != nil {
++		return app.AttemptSnapshot{}, err
++	}
++	record.Effect = replayed
+ 	if record.Key != key {
+ 		return app.AttemptSnapshot{}, app.ErrSnapshot
+ 	}
+@@ -67,6 +76,11 @@ func (s *modelStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) err
+ 	if record.Key.Scope != c.Key.Scope || record.Key.Identity != c.Key.Identity {
+ 		return app.ErrSnapshot
+ 	}
++	replayed, err := effect.Replay(record.Key.Identity, s.journal[index], record.Effect.Version())
++	if err != nil {
++		return err
++	}
++	record.Effect = replayed
+ 	if record.Key.WorkerID != c.Key.WorkerID || record.Key.Epoch != c.Key.Epoch || s.expired[index] {
+ 		return app.ErrConflict
+ 	}
+@@ -112,19 +126,39 @@ func (s *modelStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) err
+ 		return err
+ 	}
+ 	record.Effect = next
++	s.journal[index] = append(s.journal[index], effect.JournalEntry{
++		Kind: effect.BeginAttemptEntry, AttemptID: c.AttemptID, EffectVersion: next.Version()})
+ 	s.records[index] = record
+ 	return nil
+ }
+ 
+ // modelFixture gives the suite administrative hooks distinct from the runtime
+ // port. All backing records are synthetic. No production adapter is installed.
+-func modelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.Fixture {
++func modelFixture(t *testing.T, records []contracts.Seed) contracts.Fixture {
+ 	t.Helper()
+-	s := &modelStore{records: make(map[recordKey]app.AttemptSnapshot), expired: make(map[recordKey]bool)}
+-	for _, record := range records {
++	s := &modelStore{records: make(map[recordKey]app.AttemptSnapshot),
++		journal: make(map[recordKey][]effect.JournalEntry), expired: make(map[recordKey]bool)}
++	for _, seed := range records {
++		record, err := seed.Snapshot()
++		if err != nil {
++			t.Fatalf("model seed replay: %v", err)
++		}
+ 		s.records[slot(record.Key)] = record
++		s.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)
+ 	}
+ 	return contracts.Fixture{Store: s,
++		InspectJournal: func(ctx context.Context, key app.AttemptKey) ([]effect.JournalEntry, error) {
++			s.mu.Lock()
++			defer s.mu.Unlock()
++			if err := ctx.Err(); err != nil {
++				return nil, err
++			}
++			entries, ok := s.journal[slot(key)]
++			if !ok {
++				return nil, app.ErrSnapshot
++			}
++			return append([]effect.JournalEntry(nil), entries...), nil
++		},
+ 		Inspect: func(ctx context.Context, key app.AttemptKey) (app.AttemptSnapshot, error) {
+ 			s.mu.Lock()
+ 			defer s.mu.Unlock()
+diff --git a/handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py b/handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py
+index 5ae4059..97144cd 100644
+--- a/handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py
++++ b/handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py
+@@ -131,6 +131,11 @@ def main():
+         for name, edits, case, diagnostic in MUTANTS:
+             mutated = original
+             for needle, replacement in edits:
++                # Replay now imports effect in the model itself. Older source
++                # versions still need this import; never add it twice.
++                effect_import = '\n\t"pipeline-tool/internal/aprime/effect"'
++                if replacement == needle + effect_import and effect_import in mutated:
++                    continue
+                 if mutated.count(needle) != 1:
+                     raise RuntimeError("mutation anchor is not unique: " + name)
+                 mutated = mutated.replace(needle, replacement, 1)
+diff --git a/handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py b/handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py
+index 4184143..acb7815 100644
+--- a/handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py
++++ b/handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py
+@@ -113,6 +113,11 @@ def main():
+             original = (root / source).read_text()
+             mutated = original
+             for needle, replacement in edits:
++                # Keep historical mutants valid when replay already imports
++                # effect in the current model. Their semantic edits stay intact.
++                effect_import = '\n\t"pipeline-tool/internal/aprime/effect"'
++                if replacement == needle + effect_import and effect_import in mutated:
++                    continue
+                 if mutated.count(needle) != 1:
+                     raise RuntimeError("mutation anchor is not unique: " + name)
+                 mutated = mutated.replace(needle, replacement, 1)
+diff --git a/internal/aprime/application/ports.go b/internal/aprime/application/ports.go
+index 562ad00..96ecca9 100644
+--- a/internal/aprime/application/ports.go
++++ b/internal/aprime/application/ports.go
+@@ -117,10 +117,15 @@ type AttemptCommit struct {
+ 
+ // AttemptStore is consumed by AttemptService and implemented by a driven adapter.
+ // LoadAttempt reads a consistent snapshot without creating missing rows.
++// It reconstructs Effect through effect.Replay from exact ordered journal
++// entries and their committed version. Invalid history returns an error and a
++// zero snapshot; a projection cannot be used to invent missing lifecycle facts.
+ // CommitAttempt must atomically recheck expected store identity, composite scope,
+ // placement/intent/Plan relationship, active Operation, current authenticated
+ // worker epoch and unexpired lease, both versions, retry eligibility and unique
+ // AttemptID, then derive and persist exactly one Proposed attempt via Effect.
++// The BeginAttempt journal entry and resulting projection/version are committed
++// together; existing entries and original Advance Inputs are append-only.
+ // It must preserve immutable Plan/content/history and never reserve budgets or
+ // dispatch. Missing rows, failed gates, cancellation and conflicts fail closed.
+ // Nil means a durable commit. Any error leaves its outcome unconfirmed to the
+diff --git a/internal/aprime/effect/doc.go b/internal/aprime/effect/doc.go
+index 5b41854..f62aec1 100644
+--- a/internal/aprime/effect/doc.go
++++ b/internal/aprime/effect/doc.go
+@@ -15,4 +15,9 @@
+ // resolution and verification of that record, not just another metadata label.
+ // Concurrent value snapshots can diverge; only an external transactional store
+ // with CAS, scope/epoch checks, and atomic reservations can select one writer.
++//
++// Replay reconstructs an Effect from exact ordered BeginAttempt/Advance entries
++// through these same rules, checking the recorded and committed versions. A
++// snapshot does not determine basis-free event history. Replay checks structure;
++// authoritative storage and independently verified Basis records remain required.
+ package effect
+diff --git a/internal/aprime/effect/replay.go b/internal/aprime/effect/replay.go
+new file mode 100644
+index 0000000..8d94c20
+--- /dev/null
++++ b/internal/aprime/effect/replay.go
+@@ -0,0 +1,74 @@
++package effect
++
++import (
++	"errors"
++	"fmt"
++)
++
++// JournalKind distinguishes attempt creation from a lifecycle fact in the
++// persisted order. Unknown kinds are rejected; no transition is inferred.
++type JournalKind string
++
++const (
++	// BeginAttemptEntry records a successful BeginAttempt with no Input.
++	BeginAttemptEntry JournalKind = "begin_attempt"
++	// AdvanceEntry records a successful Advance with its exact original Input.
++	AdvanceEntry JournalKind = "advance"
++)
++
++// JournalEntry records one accepted proposal in an Effect's ordered journal.
++// The adapter appends it with the projection and CAS in the same transaction.
++// Versions are the resulting counters, including basis-free events; they are
++// checked during Replay, never used to invent missing events. The journal must
++// come from authoritative records: these metadata do not authenticate history.
++type JournalEntry struct {
++	Kind           JournalKind
++	AttemptID      string
++	EffectVersion  int64
++	AttemptVersion int64
++	Input          Input
++}
++
++// ErrJournal rejects inconsistent order, versions, entry shape or domain facts.
++// Replay wraps the underlying domain error, when present, for errors.Is callers.
++var ErrJournal = errors.New("effect: invalid journal")
++
++// Replay reconstructs a detached Effect from an authoritative ordered journal.
++// A driven store adapter supplies the immutable identity, exact entries and
++// committed Effect version; New, BeginAttempt and Advance enforce the same
++// structural rules as live proposals. Any error returns a zero Effect, never a
++// usable prefix. This performs no I/O, resolves no Basis record and verifies no
++// proof, signature or authority. A coherent substituted journal cannot be
++// distinguished without independent integrity/authenticity controls.
++func Replay(identity Identity, entries []JournalEntry, expectedVersion int64) (Effect, error) {
++	current, err := New(identity)
++	if err != nil {
++		return Effect{}, fmt.Errorf("%w: %w", ErrJournal, err)
++	}
++	for index, entry := range entries {
++		var next Effect
++		switch entry.Kind {
++		case BeginAttemptEntry:
++			if entry.Input != (Input{}) {
++				return Effect{}, fmt.Errorf("%w: entry %d: begin contains input", ErrJournal, index)
++			}
++			next, err = current.BeginAttempt(entry.AttemptID)
++		case AdvanceEntry:
++			next, err = current.Advance(entry.AttemptID, entry.Input)
++		default:
++			return Effect{}, fmt.Errorf("%w: entry %d: unknown kind", ErrJournal, index)
++		}
++		if err != nil {
++			return Effect{}, fmt.Errorf("%w: entry %d: %w", ErrJournal, index, err)
++		}
++		latest := next.attempts[len(next.attempts)-1]
++		if entry.EffectVersion != next.Version() || entry.AttemptVersion != latest.Version {
++			return Effect{}, fmt.Errorf("%w: entry %d: version mismatch", ErrJournal, index)
++		}
++		current = next
++	}
++	if current.Version() != expectedVersion {
++		return Effect{}, fmt.Errorf("%w: committed version mismatch", ErrJournal)
++	}
++	return current, nil
++}
+diff --git a/internal/aprime/effect/replay_test.go b/internal/aprime/effect/replay_test.go
+new file mode 100644
+index 0000000..b6de3b4
+--- /dev/null
++++ b/internal/aprime/effect/replay_test.go
+@@ -0,0 +1,152 @@
++package effect
++
++import (
++	"errors"
++	"reflect"
++	"testing"
++
++	"pipeline-tool/internal/aprime/attempt"
++)
++
++// replayFixture records exact inputs alongside independent live proposals.
++// References are synthetic metadata, not verified proof or persisted authority.
++func replayFixture(t *testing.T, events ...attempt.Event) (Effect, []JournalEntry) {
++	t.Helper()
++	e := begin(t, newEffect(t), "attempt-1")
++	entries := []JournalEntry{{Kind: BeginAttemptEntry, AttemptID: "attempt-1", EffectVersion: 1}}
++	for _, event := range events {
++		input := fact(e, event)
++		next, err := e.Advance("attempt-1", input)
++		if err != nil {
++			t.Fatal(err)
++		}
++		e = next
++		entries = append(entries, JournalEntry{Kind: AdvanceEntry, AttemptID: "attempt-1",
++			EffectVersion: e.Version(), AttemptVersion: e.Attempts()[0].Version, Input: input})
++	}
++	return e, entries
++}
++
++func TestReplayExactHistoryAndRetry(t *testing.T) {
++	first, entries := replayFixture(t, attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain,
++		attempt.ReconciliationStarted, attempt.StillUnknown, attempt.ReconciliationStarted, attempt.NoEffectProven)
++	want := begin(t, first, "attempt-2")
++	entries = append(entries, JournalEntry{Kind: BeginAttemptEntry, AttemptID: "attempt-2", EffectVersion: want.Version()})
++	original := append([]JournalEntry(nil), entries...)
++	got, err := Replay(want.Identity(), entries, want.Version())
++	if err != nil || !reflect.DeepEqual(want, got) {
++		t.Fatalf("replay lost exact history or retry projection: %v", err)
++	}
++	if !reflect.DeepEqual(original, entries) {
++		t.Fatal("replay changed source journal")
++	}
++	entries[1].Input.Basis.Reference = "edited-after-replay"
++	if !reflect.DeepEqual(want, got) {
++		t.Fatal("source journal mutation changed replayed aggregate")
++	}
++	if got.Attempts()[0].Dispatch != MayHaveBeenSent || got.Attempts()[1].Dispatch != NotCommitted {
++		t.Fatal("replay erased prior dispatch or granted a marker to the new attempt")
++	}
++}
++
++func TestReplayEmptyEffect(t *testing.T) {
++	want := newEffect(t)
++	got, err := Replay(want.Identity(), nil, 0)
++	if err != nil || !reflect.DeepEqual(want, got) {
++		t.Fatalf("empty journal did not preserve empty Effect: %v", err)
++	}
++}
++
++func TestReplayLifecycleProofs(t *testing.T) {
++	for _, test := range []struct {
++		name   string
++		events []attempt.Event
++	}{
++		{"succeeded", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.ResponseReceived, attempt.EffectObserved}},
++		{"current-absence", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.ResponseReceived, attempt.CurrentAbsenceObserved}},
++		{"denied", []attempt.Event{attempt.GuardDeny}},
++		{"noop", []attempt.Event{attempt.GuardNoOp}},
++		{"cancelled", []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch}},
++		{"attention", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain, attempt.ReconciliationStarted, attempt.EscalateReconciliation}},
++		{"unavailable", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.ResponseReceived, attempt.EvidenceUnavailable}},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			want, entries := replayFixture(t, test.events...)
++			got, err := Replay(want.Identity(), entries, want.Version())
++			if err != nil || !reflect.DeepEqual(want, got) {
++				t.Fatalf("replay lost lifecycle proof or dispatch history: %v", err)
++			}
++		})
++	}
++}
++
++// These distinct valid logs deliberately have an identical aggregate projection.
++// Replay must consume the supplied events; a snapshot cannot select a history.
++func TestReplayDistinctJournalsShareProjection(t *testing.T) {
++	first, a := replayFixture(t, attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain,
++		attempt.ReconciliationStarted, attempt.StillUnknown, attempt.ReconciliationStarted, attempt.NoEffectProven)
++	second, b := replayFixture(t, attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain,
++		attempt.ObserveOrWait, attempt.ObserveOrWait, attempt.ReconciliationStarted, attempt.NoEffectProven)
++	if reflect.DeepEqual(a, b) || !reflect.DeepEqual(first, second) {
++		t.Fatal("fixture no longer demonstrates snapshot ambiguity")
++	}
++	for _, entries := range [][]JournalEntry{a, b} {
++		got, err := Replay(first.Identity(), entries, first.Version())
++		if err != nil || !reflect.DeepEqual(first, got) {
++			t.Fatalf("exact basis-free journal did not replay: %v", err)
++		}
++	}
++}
++
++func TestReplayRejectsMalformedJournal(t *testing.T) {
++	want, valid := replayFixture(t, attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain,
++		attempt.ReconciliationStarted, attempt.StillUnknown, attempt.ReconciliationStarted, attempt.NoEffectProven)
++	tests := []struct {
++		name  string
++		edit  func(*Identity, *[]JournalEntry, *int64)
++		cause error
++	}{
++		{"identity", func(i *Identity, _ *[]JournalEntry, _ *int64) { i.PlanID = "" }, ErrReference},
++		{"unknown-kind", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4].Kind = "invented" }, nil},
++		{"begin-with-input", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[0].Input = (*e)[1].Input }, nil},
++		{"effect-version-gap", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4].EffectVersion++ }, nil},
++		{"attempt-version-gap", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4].AttemptVersion++ }, nil},
++		{"begin-attempt-version", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[0].AttemptVersion = 1 }, nil},
++		{"committed-version", func(_ *Identity, _ *[]JournalEntry, v *int64) { *v++ }, nil},
++		{"negative-version", func(_ *Identity, _ *[]JournalEntry, v *int64) { *v = -1 }, nil},
++		{"truncated-tail", func(_ *Identity, e *[]JournalEntry, _ *int64) { *e = (*e)[:len(*e)-1] }, nil},
++		{"deleted-wait", func(_ *Identity, e *[]JournalEntry, _ *int64) { *e = append((*e)[:5], (*e)[6:]...) }, nil},
++		{"reordered-events", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4], (*e)[5] = (*e)[5], (*e)[4] }, attempt.ErrInvalidTransition},
++		{"advance-before-begin", func(_ *Identity, e *[]JournalEntry, _ *int64) { *e = (*e)[1:] }, ErrAttempt},
++		{"unknown-event", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4].Input.Event = "invented" }, attempt.ErrInvalidTransition},
++		{"foreign-attempt", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[4].AttemptID = "foreign" }, ErrAttempt},
++		{"foreign-basis", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[7].Input.Basis.Binding.PlanID = "foreign" }, ErrBasis},
++		{"untyped-proof", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[7].Input.Basis.Kind = WitnessAbsenceRecord }, ErrBasis},
++		{"proof-on-wait", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[5].Input.Basis = (*e)[7].Input.Basis }, ErrBasis},
++		{"missing-reservation", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[1].Input.ReservationRef = "" }, ErrReference},
++		{"reservation-on-wait", func(_ *Identity, e *[]JournalEntry, _ *int64) { (*e)[5].Input.ReservationRef = "extra" }, ErrBasis},
++		{"blind-retry", func(_ *Identity, e *[]JournalEntry, _ *int64) {
++			*e = append((*e)[:4], JournalEntry{Kind: BeginAttemptEntry, AttemptID: "attempt-2", EffectVersion: 5})
++		}, ErrRetry},
++		{"duplicate-begin", func(_ *Identity, e *[]JournalEntry, _ *int64) {
++			*e = append(*e, JournalEntry{Kind: BeginAttemptEntry, AttemptID: "attempt-1", EffectVersion: 9})
++		}, ErrAttempt},
++	}
++	for _, test := range tests {
++		t.Run(test.name, func(t *testing.T) {
++			identity, entries, version := want.Identity(), append([]JournalEntry(nil), valid...), want.Version()
++			test.edit(&identity, &entries, &version)
++			original := append([]JournalEntry(nil), entries...)
++			got, err := Replay(identity, entries, version)
++			if !errors.Is(err, ErrJournal) || (test.cause != nil && !errors.Is(err, test.cause)) {
++				t.Fatalf("replay admitted malformed journal or lost error identity: %v", err)
++			}
++			if !reflect.DeepEqual(Effect{}, got) {
++				t.Fatal("failed replay exposed usable prefix")
++			}
++			if !reflect.DeepEqual(original, entries) {
++				t.Fatal("failed replay changed source journal")
++			}
++		})
++	}
++}
+diff --git a/conformance/attemptstore/seed.go b/conformance/attemptstore/seed.go
+new file mode 100644
+index 0000000..fa86d6c
+--- /dev/null
++++ b/conformance/attemptstore/seed.go
+@@ -0,0 +1,70 @@
++package attemptstore
++
++import (
++	"testing"
++
++	app "pipeline-tool/internal/aprime/application"
++	"pipeline-tool/internal/aprime/effect"
++	"pipeline-tool/internal/aprime/plan"
++)
++
++// Seed gives an isolated adapter factory exact records and ordered Effect events.
++// It deliberately supplies no prebuilt Effect. The factory persists every entry
++// and its original Input, including basis-free events, using fixture authority;
++// synthetic Basis references need backing records, not fabricated signatures.
++// EffectVersion is the committed counter to check against replay. Operation and
++// store versions are fixture metadata and do not select a production schema.
++type Seed struct {
++	Key           app.AttemptKey
++	Placement     app.Placement
++	Operation     app.OperationSnapshot
++	Plan          plan.ActionPlan
++	EffectVersion int64
++	Journal       []effect.JournalEntry
++}
++
++// Snapshot derives the expected detached projection from this seed's exact
++// journal via the domain replay rules. A factory may use it for fixture setup;
++// real LoadAttempt must replay authoritative persisted events. Invalid history
++// returns a zero snapshot and an error, without granting any proof authority.
++func (s Seed) Snapshot() (app.AttemptSnapshot, error) {
++	e, err := effect.Replay(s.Key.Identity, s.Journal, s.EffectVersion)
++	if err != nil {
++		return app.AttemptSnapshot{}, err
++	}
++	return app.AttemptSnapshot{Key: s.Key, Placement: s.Placement, Operation: s.Operation, Plan: s.Plan, Effect: e}, nil
++}
++
++// scenarioRecord keeps an independent live-proposal oracle alongside the exact
++// inputs generated by a scenario. Only Seed crosses the adapter factory boundary.
++type scenarioRecord struct {
++	app.AttemptSnapshot
++	journal []effect.JournalEntry
++}
++
++func (s scenarioRecord) seed() Seed {
++	return Seed{Key: s.Key, Placement: s.Placement, Operation: s.Operation, Plan: s.Plan,
++		EffectVersion: s.Effect.Version(), Journal: append([]effect.JournalEntry(nil), s.journal...)}
++}
++
++func beginHistory(t *testing.T, s scenarioRecord, id string) scenarioRecord {
++	t.Helper()
++	next, err := s.Effect.BeginAttempt(id)
++	mustSetup(t, err)
++	s.Effect = next
++	s.journal = append(append([]effect.JournalEntry(nil), s.journal...), effect.JournalEntry{
++		Kind: effect.BeginAttemptEntry, AttemptID: id, EffectVersion: next.Version()})
++	return s
++}
++
++func advanceHistory(t *testing.T, s scenarioRecord, id string, input effect.Input) scenarioRecord {
++	t.Helper()
++	next, err := s.Effect.Advance(id, input)
++	mustSetup(t, err)
++	s.Effect = next
++	history := next.Attempts()
++	s.journal = append(append([]effect.JournalEntry(nil), s.journal...), effect.JournalEntry{
++		Kind: effect.AdvanceEntry, AttemptID: id, EffectVersion: next.Version(),
++		AttemptVersion: history[len(history)-1].Version, Input: input})
++	return s
++}
+diff --git a/handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py b/handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py
+new file mode 100644
+index 0000000..b1e4667
+--- /dev/null
++++ b/handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py
+@@ -0,0 +1,137 @@
++#!/usr/bin/env python3
++"""Check exact event replay and journal oracles through Go overlays only."""
++
++import argparse
++import datetime
++import difflib
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import tempfile
++import time
++
++
++REPLAY = "internal/aprime/effect/replay.go"
++MODEL = "conformance/attemptstore/suite_test.go"
++CORE = "TestReplayRejectsMalformedJournal"
++STORE = "TestReferenceModelSatisfiesAttemptStoreContract"
++VERSIONS = "entry.EffectVersion != next.Version() || entry.AttemptVersion != latest.Version"
++FINAL = '\tif current.Version() != expectedVersion {\n\t\treturn Effect{}, fmt.Errorf("%w: committed version mismatch", ErrJournal)\n\t}\n'
++BEGIN = '\t\t\tif entry.Input != (Input{}) {\n\t\t\t\treturn Effect{}, fmt.Errorf("%w: entry %d: begin contains input", ErrJournal, index)\n\t\t\t}\n'
++APPEND = '\ts.journal[index] = append(s.journal[index], effect.JournalEntry{\n\t\tKind: effect.BeginAttemptEntry, AttemptID: c.AttemptID, EffectVersion: next.Version()})'
++REWRITE = '\n\t\tif len(s.journal[slot(record.Key)]) >= 8 && s.journal[slot(record.Key)][4].Input.Event == "observe_or_wait" {\n\t\t\ts.journal[slot(record.Key)][4].Input.Event = "reconciliation_started"\n\t\t\ts.journal[slot(record.Key)][5].Input.Event = "still_unknown"\n\t\t}'
++DIAGNOSTIC = "replay admitted malformed journal or lost error identity"
++JOURNAL = "store lost exact journal inputs, order or versions"
++
++# Each variant must fail at its specific semantic oracle; build failures and
++# unrelated failures do not count. The valid alternative journal has the same
++# Effect projection, so a snapshot-only oracle would miss its substitution.
++MUTANTS = [
++    ("ignore-effect-version", REPLAY, [(VERSIONS, "entry.AttemptVersion != latest.Version")], CORE + "/effect-version-gap", DIAGNOSTIC),
++    ("ignore-attempt-version", REPLAY, [(VERSIONS, "entry.EffectVersion != next.Version() || latest.ID == \"\"")], CORE + "/attempt-version-gap", DIAGNOSTIC),
++    ("ignore-committed-version", REPLAY, [(FINAL, "")], CORE + "/truncated-tail", DIAGNOSTIC),
++    ("ignore-begin-input", REPLAY, [(BEGIN, "")], CORE + "/begin-with-input", DIAGNOSTIC),
++    ("expose-failed-prefix", REPLAY,
++     [('return Effect{}, fmt.Errorf("%w: entry %d: %w", ErrJournal, index, err)',
++       'return current, fmt.Errorf("%w: entry %d: %w", ErrJournal, index, err)')],
++     CORE + "/foreign-basis", "failed replay exposed usable prefix"),
++    ("normalize-foreign-basis", REPLAY,
++     [('next, err = current.Advance(entry.AttemptID, entry.Input)',
++       'if entry.Input.Basis.Kind != "" { entry.Input.Basis.Binding = Binding{Identity: identity, AttemptID: entry.AttemptID} }; next, err = current.Advance(entry.AttemptID, entry.Input)')],
++     CORE + "/foreign-basis", DIAGNOSTIC),
++    ("normalize-foreign-attempt", REPLAY,
++     [('next, err = current.Advance(entry.AttemptID, entry.Input)',
++       'next, err = current.Advance(current.attempts[len(current.attempts)-1].ID, entry.Input)')],
++     CORE + "/foreign-attempt", DIAGNOSTIC),
++    ("invent-equivalent-seed-history", MODEL,
++     [('s.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)',
++       's.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)' + REWRITE)],
++     STORE + "/exact-event-seeds/waited-twice", JOURNAL),
++    ("commit-without-journal-entry", MODEL, [(APPEND, "")], STORE + "/commit-preserves-records", JOURNAL),
++    ("commit-wrong-journal-version", MODEL, [(APPEND, APPEND.replace("next.Version()", "next.Version()-1"))],
++     STORE + "/commit-preserves-records", JOURNAL),
++    ("rewrite-prior-basis-free-events", MODEL,
++     [(APPEND, APPEND + REWRITE.replace("slot(record.Key)", "index").replace("\n\t\t", "\n\t"))],
++     STORE + "/exact-event-seeds/waited-twice", JOURNAL),
++    ("inspection-aliases-journal", MODEL,
++     [('return append([]effect.JournalEntry(nil), entries...), nil', 'return entries, nil')],
++     STORE + "/journal-inspection-is-detached", JOURNAL),
++    ("placement-hook-masks-gate-with-expired-lease", MODEL,
++     [('record.Placement = placement', 'record.Placement = placement\n\t\t\ts.expired[slot(key)] = true')],
++     STORE + "/placement-at-commit/cluster", "valid commit refused"),
++]
++
++
++def hashes(root):
++    paths = sorted((root / "internal/aprime").rglob("*.go")) + sorted((root / "conformance/attemptstore").glob("*.go"))
++    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
++
++
++def run(root, out, name, command):
++    wall, mono = time.time(), time.monotonic()
++    result = subprocess.run(command, cwd=root, env=dict(os.environ, GOCACHE="/tmp/diplom-go-cache"),
++                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=180)
++    elapsed, wall_elapsed = time.monotonic() - mono, time.time() - wall
++    (out / (name + ".txt")).write_text(result.stdout)
++    return {"command": command, "exit_code": result.returncode,
++            "started_at": datetime.datetime.fromtimestamp(wall, datetime.timezone.utc).isoformat(),
++            "monotonic_seconds": elapsed, "wall_seconds": wall_elapsed,
++            "host_suspended": abs(wall_elapsed - elapsed) > 60}, result.stdout
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--output", required=True)
++    args = parser.parse_args()
++    root, out = Path.cwd(), Path(args.output).resolve()
++    out.mkdir(parents=True, exist_ok=False)
++    before = hashes(root)
++    report = {"go_version": subprocess.check_output(["go", "version"], text=True).strip(),
++              "sources_before": before, "mutants": [], "accepted": False}
++    try:
++        baseline, output = run(root, out, "baseline-race", ["go", "test", "-buildvcs=false", "-race", "-count=1", "-v",
++            "./internal/aprime/...", "./conformance/attemptstore"])
++        report["baseline"] = baseline
++        if baseline["exit_code"] != 0 or baseline["host_suspended"] or "--- PASS: " + STORE + " " not in output:
++            raise RuntimeError("baseline is not green uninterrupted evidence")
++        for name, source, edits, test, diagnostic in MUTANTS:
++            original = (root / source).read_text()
++            mutated = original
++            for needle, replacement in edits:
++                if mutated.count(needle) != 1:
++                    raise RuntimeError("mutation anchor is not unique: " + name)
++                mutated = mutated.replace(needle, replacement, 1)
++            (out / (name + ".diff")).write_text("".join(difflib.unified_diff(
++                original.splitlines(True), mutated.splitlines(True), fromfile=source, tofile=source + " (overlay)")))
++            with tempfile.TemporaryDirectory(prefix="aprime-event-replay-") as temporary:
++                folder = Path(temporary)
++                altered, overlay = folder / Path(source).name, folder / "overlay.json"
++                altered.write_text(mutated)
++                overlay.write_text(json.dumps({"Replace": {str(root / source): str(altered)}}))
++                pattern = "/".join("^" + re.escape(part) + "$" for part in test.split("/"))
++                package = "./internal/aprime/effect" if source == REPLAY else "./conformance/attemptstore"
++                record, output = run(root, out, name, ["go", "test", "-buildvcs=false", "-race", "-count=1", "-v",
++                    "-overlay=" + str(overlay), "-run=" + pattern, package])
++                record.update(name=name, source=source, named_test=test, diagnostic=diagnostic,
++                              killed=record["exit_code"] == 1 and not record["host_suspended"]
++                              and "[build failed]" not in output and "WARNING: DATA RACE" not in output
++                              and "--- FAIL: " + test + " " in output and diagnostic in output)
++                report["mutants"].append(record)
++                if not record["killed"]:
++                    raise RuntimeError("mutant did not fail for its named semantic reason: " + name)
++                print(name + ": expected semantic failure", flush=True)
++        if hashes(root) != before:
++            raise RuntimeError("sources changed during overlays")
++        report["accepted"] = True
++    finally:
++        report["sources_after"] = hashes(root)
++        (out / "run.json").write_text(json.dumps(report, indent=2) + "\n")
++        (out / "sources.sha256").write_text("".join(f"{digest}  {path}\n" for path, digest in before.items()))
++    print(f"{len(report['mutants'])} broken replay/journal variants rejected; sources unchanged", flush=True)
++
++
++if __name__ == "__main__":
++    main()

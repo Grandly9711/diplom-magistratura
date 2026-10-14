@@ -17,6 +17,9 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 | Сценарии | Проверяемое поведение |
 |---|---|
 | Первый proposal, Update с UID/opaque RV | Сохранение immutable контекста и preconditions |
+| Два разных журнала с равными Effect snapshots | Сохранение точных событий без basis, их порядка и версий, без восстановления журнала из snapshot |
+| Detached journal inspection | Изменение возвращённого view не меняет записи или результат runtime load |
+| Усечённый журнал за retryable проекцией | Load отказывает с нулевым snapshot; прямой commit не доверяет проекции; возврат журнала восстанавливает load/commit |
 | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
 | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
 | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
@@ -35,6 +38,20 @@ reservation, Guard, marker и разрешение внешнего I/O не п�
 Factory обязана изолировать каждый subtest, подготовить backing records для
 synthetic refs и зарегистрировать cleanup через `t.Cleanup`. `Inspect` читает
 authoritative записи даже после потери worker claim, без возврата cached proposal.
+`InspectJournal` обязателен: независимо читает точные сохранённые записи в
+порядке commit, включая события без basis. Возвращённый slice должен быть
+отделён от записей; пустой slice и nil одинаково обозначают отсутствие событий.
+`SetJournal` обязателен для corruption fixtures RP-01: заменяет только журнал,
+сохраняя полную проекцию, committed version и claim. Это привилегированная
+инъекция рассогласования, не runtime API изменения append-only истории.
+`truncated-journal-at-use/{cancelled,no-effect}` удаляет terminal entry за
+проекцией, разрешающей retry. Runtime load должен отказать с нулевым snapshot,
+прямой commit — отказать без изменения всех записей/entries, включая соседний
+scope. После возврата исходного журнала load и обычный commit должны пройти.
+Так набор обнаруживает adapter, доверяющий проекции вместо replay, и fixture,
+маскирующую refusal потерей lease. Если принятая схема исключит рассогласование
+по построению, нужны отдельные tests её constraint и согласование fault
+boundary; нельзя отключать constraints или незаметно подменять runtime model.
 `SetOperation` нужен также для намеренно противоречивых projection fixtures:
 это fault injection проверки контекста, не разрешение runtime менять accepted
 intent. `SetPlacement` аналогично меняет только Placement projection, сохраняя
@@ -43,6 +60,10 @@ Plan и версии Operation/Effect; hook обязателен для всех
 реальной схемы нужно согласовать такие fixtures с её immutable constraints;
 нельзя незаметно отключать constraints или подменять
 реальный `CommitAttempt` моделью ради зелёного результата.
+После отрицательного Placement case исходный Placement возвращается, и
+обычный commit обязан пройти. Этот положительный контроль N-3 обнаруживает
+fixture, которая маскировала отказ истечением lease. Аналогичный скрытый
+побочный эффект `SetOperation` отдельным положительным контролем не покрыт.
 `ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Версии
 Operation в seed условны; версии Effect и его Attempt выводятся из числа
 успешных `BeginAttempt`/`Advance`, а не задаются произвольно при replay.
@@ -54,17 +75,42 @@ Operation в seed условны; версии Effect и его Attempt выво
 Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
 проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
 
-**Открытый контракт восстановления Effect (AP-02).** Текущая `Factory` получает
-готовые value snapshots. Они сохраняют проекцию Attempt и счётчики версий,
-но не определяют фактическую последовательность basis-free событий: два разных
-журнала могут давать одинаковый `Effect`. Mutex-модель сохраняет значение
-непосредственно; настоящего DB-backed восстановления по этому API пока нет.
-Перед реализацией adapter нужно передать factories точные event seeds и
-согласовать хранение и replay исходных `effect.Input`, включая BeginAttempt,
-порядок событий без basis и проверку версий. Нельзя сочинять прежние события по
-одному snapshot или объявлять этот набор доказательством готовой rehydration.
-Исправление AP-01 и открытый AP-02 описаны в
-[ответе владельца](../../handoff/REVIEW-RESPONSE-codex-ap01-ap02-2026-10-14.md).
+**Event seeds/replay (AP-02): принят независимым ревью Claude.**
+Новые cases RP-01 для replay при runtime load/commit **unreviewed**;
+[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp01-2026-10-14.md).
+`Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
+`EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
+`effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
+результирующие Effect/Attempt versions и исходный `effect.Input` для Advance.
+BeginAttempt требует пустого Input и Attempt version 0. Порядок задаёт весь
+журнал Effect: версии должны непрерывно совпадать с успешными переходами.
+
+`effect.Replay(identity, entries, committedVersion)` проходит через `New`,
+`BeginAttempt` и `Advance`. Неизвестное событие, неправильный typed Basis или
+binding, недопустимый переход/retry, нарушение версии, пропуск записи либо
+усечение при неизменной committed version дают ошибку и нулевой Effect.
+`Seed.Snapshot()` вычисляет ожидаемую проекцию через replay для setup;
+runtime `LoadAttempt` должен читать и replay реальные authoritative записи.
+Успешный `CommitAttempt` атомарно добавляет одну BeginAttempt запись вместе
+с новой проекцией/CAS version. Сохранённые Inputs и старые entries неизменяемы.
+`Run`, recovery и query recovery проверяют сохранность журнала при commit,
+отказе и последующих чтениях через независимый `InspectJournal`.
+
+Сценарии `exact-event-seeds/{reconciled-twice,waited-twice}` имеют одинаковые
+Effect projections; подмена одного журнала другим обнаруживается по точным
+Inputs даже при равных versions. Snapshot по-прежнему не определяет журнал,
+но factory больше не должна его сочинять. Mutex-модель replay журнал при load
+и commit и сохраняет его в общей памяти вместе с проекцией. Это не проверка
+DB-backed восстановления, append-only SQL constraints или WAL durability.
+Replay не аутентифицирует связно подменённый журнал, не проверяет подписи и
+не выводит authority из Basis metadata. Codec/canonical bytes, версия формата
+хранения, схема, DB роли и независимый audit integrity остаются отдельными gates.
+N-4 (чтение по ключу с истёкшим lease) сохраняется открытым до lease/clock
+контракта; этот срез не выбирает такое поведение.
+Предыдущие AP-01 и query recovery приняты
+[перепроверкой Claude](../../handoff/RECHECK-claude-application-store-2026-10-14.md).
+Новый diff и evidence — в
+[handoff event replay](../../handoff/HANDOFF-codex-effect-event-replay-2026-10-14.md).
 
 Отказ по **известному** gate в этих сценариях не должен менять записи.
 Потеря ответа после возможного commit — другой случай: ошибка не доказывает
@@ -86,7 +132,9 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
 перезаписываются. Compilation failure, data race и посторонний FAIL не считаются
 kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
 неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
-Статус этого среза — **unreviewed**; evidence и пределы приёмки зафиксированы
+Предыдущий контракт принят в заявленных модельных границах;
+event seeds/replay и Placement control N-3 приняты Claude; новый RP-01 diff
+**unreviewed**. Исторические evidence и пределы —
 в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
 
 ## Потеря ответа после proposal commit
@@ -144,7 +192,10 @@ python3 handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py --output
 Recovery runner использует Go overlays для 12 нарушений service/model;
 требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
-Статус **unreviewed**; [отдельный handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+Предыдущий recovery набор принят как спецификация модели; перевод factory на
+event seeds и journal checks принят Claude; добавление обязательного SetJournal
+в factory boundary **unreviewed**.
+[Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
 
 ## Чтение после перезапуска клиента
 
@@ -193,5 +244,15 @@ python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output
 
 Runner проверяет 12 нарушений query/runtime model через overlays: требуется
 named semantic FAIL, зелёная база, отсутствие data race и совпадение source
-hashes. Выходной каталог должен быть новым. Статус среза **unreviewed**;
-[handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
+Claude; перевод на event seeds/journal checks тоже принят в
+[ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
+Новое расширение factory для RP-01 **unreviewed**.
+[Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+
+Проверка нового replay и чувствительности journal oracles:
+
+```sh
+GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./internal/aprime/effect ./conformance/attemptstore
+python3 -I -B handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-event-replay-mutants-new
+```

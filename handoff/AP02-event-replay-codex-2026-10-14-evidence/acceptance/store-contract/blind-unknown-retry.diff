@@ -1,0 +1,12 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -121,7 +121,8 @@
+ 			}
+ 		}
+ 	}
+-	next, err := record.Effect.BeginAttempt(c.AttemptID)
++	fresh, _ := effect.New(record.Effect.Identity())
++	next, err := fresh.BeginAttempt(c.AttemptID)
+ 	if err != nil {
+ 		return err
+ 	}

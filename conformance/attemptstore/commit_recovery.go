@@ -40,7 +40,7 @@ type RecoveryFixture struct {
 // RecoveryFactory creates an isolated fixture with explicit fault support.
 // Each scenario receives its own records and cleanup. Unsupported fault points
 // must fail setup, not silently skip a required recovery case.
-type RecoveryFactory func(*testing.T, []app.AttemptSnapshot) RecoveryFixture
+type RecoveryFactory func(*testing.T, []Seed) RecoveryFixture
 
 // RunCommitRecovery tests proposal-commit ambiguity through AttemptService and
 // a fresh runtime store client. An error returns no proposal and triggers no
@@ -79,7 +79,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
 					}
 					neighbor := seed(t, 2)
 					var recovery RecoveryFixture
-					f, ctx := open(t, func(t *testing.T, records []app.AttemptSnapshot) Fixture {
+					f, ctx := open(t, func(t *testing.T, records []Seed) Fixture {
 						recovery = factory(t, records)
 						return recovery.Fixture
 					}, s, neighbor)
@@ -102,8 +102,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
 					}
 					want := s
 					if fault == LoseCommitResponse {
-						want.Effect, err = s.Effect.BeginAttempt("uncertain-proposal")
-						mustSetup(t, err)
+						want = beginHistory(t, s, "uncertain-proposal")
 					}
 					checkRecoveryRecords(t, ctx, f, want, neighbor)
 
@@ -126,7 +125,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
 					noRecoveryResult(t, got)
 					checkRecoveryRecords(t, recoveryCtx, f, want, neighbor)
 					loaded, err := reopened.LoadAttempt(recoveryCtx, s.Key)
-					if err != nil || !reflect.DeepEqual(want, loaded) {
+					if err != nil || !reflect.DeepEqual(want.AttemptSnapshot, loaded) {
 						t.Fatalf("fresh recovery load did not observe actual commit outcome: %v", err)
 					}
 					if fault == FailBeforeCommit {
@@ -135,8 +134,7 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
 						if err != nil || reopened.loads != 3 || reopened.commits != 1 {
 							t.Fatalf("explicit retry after unapplied commit did not succeed once: %v", err)
 						}
-						want.Effect, err = s.Effect.BeginAttempt("uncertain-proposal")
-						mustSetup(t, err)
+						want = beginHistory(t, s, "uncertain-proposal")
 						if !reflect.DeepEqual(want.Effect, got) {
 							t.Fatal("explicit retry lost history or gained authority")
 						}
@@ -155,14 +153,14 @@ func RunCommitRecovery(t *testing.T, factory RecoveryFactory) {
 							noRecoveryResult(t, got)
 						}
 						// Direct store callers must also reject the stale original command.
-						err = reopened.CommitAttempt(recoveryCtx, command(s, "uncertain-proposal"))
+						err = reopened.CommitAttempt(recoveryCtx, command(s.AttemptSnapshot, "uncertain-proposal"))
 						if !errors.Is(err, app.ErrConflict) {
 							t.Fatalf("replayed committed command was not a known conflict: %v", err)
 						}
 					}
 					checkRecoveryRecords(t, recoveryCtx, f, want, neighbor)
 					loaded, err = reopened.LoadAttempt(recoveryCtx, s.Key)
-					if err != nil || !reflect.DeepEqual(want, loaded) {
+					if err != nil || !reflect.DeepEqual(want.AttemptSnapshot, loaded) {
 						t.Fatalf("final recovery load lost history or immutable context: %v", err)
 					}
 				})
@@ -202,11 +200,12 @@ func noRecoveryResult(t *testing.T, got effect.Effect) {
 	}
 }
 
-func checkRecoveryRecords(t *testing.T, ctx context.Context, f Fixture, records ...app.AttemptSnapshot) {
+func checkRecoveryRecords(t *testing.T, ctx context.Context, f Fixture, records ...scenarioRecord) {
 	t.Helper()
 	for _, want := range records {
-		if !reflect.DeepEqual(want, inspect(t, ctx, f, want.Key)) {
+		if !reflect.DeepEqual(want.AttemptSnapshot, inspect(t, ctx, f, want.Key)) {
 			t.Fatalf("commit recovery changed stored outcome/history/context: %s", want.Key.Identity.EffectID)
 		}
+		checkJournal(t, ctx, f, want)
 	}
 }

@@ -7,15 +7,19 @@ import (
 
 	contracts "pipeline-tool/conformance/attemptstore"
 	app "pipeline-tool/internal/aprime/application"
+	"pipeline-tool/internal/aprime/effect"
 )
 
 // modelStore is a test-only reference for validating the conformance suite.
 // It checks commit gates independently of application.ProposeAttempt so omission
 // of a storage gate cannot be hidden by that service helper. The mutex models
 // one transaction; expired is an explicit assertion, not a real lease clock.
+// Load replays a separate in-memory journal; Inspect reads the stored projection
+// and InspectJournal reads detached entries. This is not durable event storage.
 type modelStore struct {
 	mu      sync.Mutex
 	records map[recordKey]app.AttemptSnapshot
+	journal map[recordKey][]effect.JournalEntry
 	expired map[recordKey]bool
 }
 
@@ -44,6 +48,11 @@ func (s *modelStore) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.A
 	if record.Key.Store != key.Store {
 		return app.AttemptSnapshot{}, app.ErrStoreIdentity
 	}
+	replayed, err := effect.Replay(record.Key.Identity, s.journal[slot(key)], record.Effect.Version())
+	if err != nil {
+		return app.AttemptSnapshot{}, err
+	}
+	record.Effect = replayed
 	if record.Key != key {
 		return app.AttemptSnapshot{}, app.ErrSnapshot
 	}
@@ -67,6 +76,11 @@ func (s *modelStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) err
 	if record.Key.Scope != c.Key.Scope || record.Key.Identity != c.Key.Identity {
 		return app.ErrSnapshot
 	}
+	replayed, err := effect.Replay(record.Key.Identity, s.journal[index], record.Effect.Version())
+	if err != nil {
+		return err
+	}
+	record.Effect = replayed
 	if record.Key.WorkerID != c.Key.WorkerID || record.Key.Epoch != c.Key.Epoch || s.expired[index] {
 		return app.ErrConflict
 	}
@@ -112,19 +126,51 @@ func (s *modelStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) err
 		return err
 	}
 	record.Effect = next
+	s.journal[index] = append(s.journal[index], effect.JournalEntry{
+		Kind: effect.BeginAttemptEntry, AttemptID: c.AttemptID, EffectVersion: next.Version()})
 	s.records[index] = record
 	return nil
 }
 
 // modelFixture gives the suite administrative hooks distinct from the runtime
 // port. All backing records are synthetic. No production adapter is installed.
-func modelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.Fixture {
+func modelFixture(t *testing.T, records []contracts.Seed) contracts.Fixture {
 	t.Helper()
-	s := &modelStore{records: make(map[recordKey]app.AttemptSnapshot), expired: make(map[recordKey]bool)}
-	for _, record := range records {
+	s := &modelStore{records: make(map[recordKey]app.AttemptSnapshot),
+		journal: make(map[recordKey][]effect.JournalEntry), expired: make(map[recordKey]bool)}
+	for _, seed := range records {
+		record, err := seed.Snapshot()
+		if err != nil {
+			t.Fatalf("model seed replay: %v", err)
+		}
 		s.records[slot(record.Key)] = record
+		s.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)
 	}
 	return contracts.Fixture{Store: s,
+		SetJournal: func(ctx context.Context, key app.AttemptKey, entries []effect.JournalEntry) error {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if _, ok := s.journal[slot(key)]; !ok {
+				return app.ErrSnapshot
+			}
+			s.journal[slot(key)] = append([]effect.JournalEntry(nil), entries...)
+			return nil
+		},
+		InspectJournal: func(ctx context.Context, key app.AttemptKey) ([]effect.JournalEntry, error) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			entries, ok := s.journal[slot(key)]
+			if !ok {
+				return nil, app.ErrSnapshot
+			}
+			return append([]effect.JournalEntry(nil), entries...), nil
+		},
 		Inspect: func(ctx context.Context, key app.AttemptKey) (app.AttemptSnapshot, error) {
 			s.mu.Lock()
 			defer s.mu.Unlock()

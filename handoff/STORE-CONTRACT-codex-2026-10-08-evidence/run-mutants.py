@@ -131,6 +131,11 @@ def main():
         for name, edits, case, diagnostic in MUTANTS:
             mutated = original
             for needle, replacement in edits:
+                # Replay now imports effect in the model itself. Older source
+                # versions still need this import; never add it twice.
+                effect_import = '\n\t"pipeline-tool/internal/aprime/effect"'
+                if replacement == needle + effect_import and effect_import in mutated:
+                    continue
                 if mutated.count(needle) != 1:
                     raise RuntimeError("mutation anchor is not unique: " + name)
                 mutated = mutated.replace(needle, replacement, 1)

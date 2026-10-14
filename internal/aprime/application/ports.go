@@ -117,10 +117,15 @@ type AttemptCommit struct {
 
 // AttemptStore is consumed by AttemptService and implemented by a driven adapter.
 // LoadAttempt reads a consistent snapshot without creating missing rows.
+// It reconstructs Effect through effect.Replay from exact ordered journal
+// entries and their committed version. Invalid history returns an error and a
+// zero snapshot; a projection cannot be used to invent missing lifecycle facts.
 // CommitAttempt must atomically recheck expected store identity, composite scope,
 // placement/intent/Plan relationship, active Operation, current authenticated
 // worker epoch and unexpired lease, both versions, retry eligibility and unique
 // AttemptID, then derive and persist exactly one Proposed attempt via Effect.
+// The BeginAttempt journal entry and resulting projection/version are committed
+// together; existing entries and original Advance Inputs are append-only.
 // It must preserve immutable Plan/content/history and never reserve budgets or
 // dispatch. Missing rows, failed gates, cancellation and conflicts fail closed.
 // Nil means a durable commit. Any error leaves its outcome unconfirmed to the

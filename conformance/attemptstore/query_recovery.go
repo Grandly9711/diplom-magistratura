@@ -63,8 +63,7 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
 						want := before
 						presence, recorded := app.AttemptNotRecorded, effect.AttemptSnapshot{}
 						if fault == LoseCommitResponse {
-							want.Effect, err = before.Effect.BeginAttempt("uncertain-proposal")
-							mustSetup(t, err)
+							want = beginHistory(t, before, "uncertain-proposal")
 							presence = app.AttemptRecorded
 							history := want.Effect.Attempts()
 							recorded = history[len(history)-1]
@@ -121,7 +120,7 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
 				checkQueryRead(t, ctx, query, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
 				checkQueryRead(t, ctx, query, want, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
 				queryCalls(t, calls, 3)
-				if !reflect.DeepEqual(old.Snapshot, before) {
+				if !reflect.DeepEqual(old.Snapshot, before.AttemptSnapshot) {
 					t.Fatal("later lifecycle change mutated a detached query snapshot")
 				}
 				// A second client must observe the lifecycle change as well.
@@ -169,10 +168,10 @@ func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
 	})
 }
 
-func openQueryRecovery(t *testing.T, factory RecoveryFactory, records ...app.AttemptSnapshot) (RecoveryFixture, context.Context) {
+func openQueryRecovery(t *testing.T, factory RecoveryFactory, records ...scenarioRecord) (RecoveryFixture, context.Context) {
 	t.Helper()
 	var recovery RecoveryFixture
-	_, ctx := open(t, func(t *testing.T, records []app.AttemptSnapshot) Fixture {
+	_, ctx := open(t, func(t *testing.T, records []Seed) Fixture {
 		recovery = factory(t, records)
 		return recovery.Fixture
 	}, records...)
@@ -195,14 +194,14 @@ func reopenQuery(t *testing.T, ctx context.Context, f RecoveryFixture, identity 
 	return query, calls
 }
 
-func checkQueryRead(t *testing.T, ctx context.Context, query *app.AttemptQueryService, snapshot app.AttemptSnapshot,
+func checkQueryRead(t *testing.T, ctx context.Context, query *app.AttemptQueryService, snapshot scenarioRecord,
 	id string, presence app.AttemptPresence, recorded effect.AttemptSnapshot) app.AttemptReadResult {
 	t.Helper()
 	got, err := query.ReadAttempt(ctx, snapshot.Key, id)
 	if err != nil {
 		t.Fatalf("query refused inspectable records: %v", err)
 	}
-	want := app.AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: presence, Attempt: recorded}
+	want := app.AttemptReadResult{Snapshot: snapshot.AttemptSnapshot, AttemptID: id, Presence: presence, Attempt: recorded}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("query lost stored presence/history/context: %s", id)
 	}

@@ -57,7 +57,7 @@ func (s *recoveryClient) CommitAttempt(ctx context.Context, c app.AttemptCommit)
 // recoveryModelFixture reopens a client over the same in-memory backing model.
 // Real adapters must provide their own fault points and reopen their real clients;
 // successful tests here establish neither persistence nor process recovery.
-func recoveryModelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.RecoveryFixture {
+func recoveryModelFixture(t *testing.T, records []contracts.Seed) contracts.RecoveryFixture {
 	t.Helper()
 	f := modelFixture(t, records)
 	backing, faults := f.Store, &recoveryFaults{}

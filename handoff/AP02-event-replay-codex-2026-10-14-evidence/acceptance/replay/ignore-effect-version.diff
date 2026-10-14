@@ -1,0 +1,11 @@
+--- internal/aprime/effect/replay.go
++++ internal/aprime/effect/replay.go (overlay)
+@@ -62,7 +62,7 @@
+ 			return Effect{}, fmt.Errorf("%w: entry %d: %w", ErrJournal, index, err)
+ 		}
+ 		latest := next.attempts[len(next.attempts)-1]
+-		if entry.EffectVersion != next.Version() || entry.AttemptVersion != latest.Version {
++		if entry.AttemptVersion != latest.Version {
+ 			return Effect{}, fmt.Errorf("%w: entry %d: version mismatch", ErrJournal, index)
+ 		}
+ 		current = next

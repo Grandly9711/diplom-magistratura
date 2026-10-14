@@ -1,0 +1,20 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -32,7 +32,7 @@
+ }
+ 
+ func slot(key app.AttemptKey) recordKey {
+-	return recordKey{scope: key.Scope, operation: key.Identity.OperationID, effect: key.Identity.EffectID}
++	return recordKey{scope: app.Scope{}, operation: key.Identity.OperationID, effect: key.Identity.EffectID}
+ }
+ 
+ func (s *modelStore) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.AttemptSnapshot, error) {
+@@ -73,7 +73,7 @@
+ 	if record.Key.Store != c.Key.Store {
+ 		return app.ErrStoreIdentity
+ 	}
+-	if record.Key.Scope != c.Key.Scope || record.Key.Identity != c.Key.Identity {
++	if record.Key.Identity != c.Key.Identity {
+ 		return app.ErrSnapshot
+ 	}
+ 	replayed, err := effect.Replay(record.Key.Identity, s.journal[index], record.Effect.Version())

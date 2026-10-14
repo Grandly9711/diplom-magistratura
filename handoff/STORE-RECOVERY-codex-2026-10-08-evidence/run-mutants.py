@@ -113,6 +113,11 @@ def main():
             original = (root / source).read_text()
             mutated = original
             for needle, replacement in edits:
+                # Keep historical mutants valid when replay already imports
+                # effect in the current model. Their semantic edits stay intact.
+                effect_import = '\n\t"pipeline-tool/internal/aprime/effect"'
+                if replacement == needle + effect_import and effect_import in mutated:
+                    continue
                 if mutated.count(needle) != 1:
                     raise RuntimeError("mutation anchor is not unique: " + name)
                 mutated = mutated.replace(needle, replacement, 1)

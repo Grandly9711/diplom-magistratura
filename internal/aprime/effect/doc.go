@@ -15,4 +15,9 @@
 // resolution and verification of that record, not just another metadata label.
 // Concurrent value snapshots can diverge; only an external transactional store
 // with CAS, scope/epoch checks, and atomic reservations can select one writer.
+//
+// Replay reconstructs an Effect from exact ordered BeginAttempt/Advance entries
+// through these same rules, checking the recorded and committed versions. A
+// snapshot does not determine basis-free event history. Replay checks structure;
+// authoritative storage and independently verified Basis records remain required.
 package effect
