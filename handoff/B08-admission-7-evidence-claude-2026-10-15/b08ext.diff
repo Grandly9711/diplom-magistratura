@@ -1,0 +1,392 @@
+diff --git a/conformance/b08ext/admission_test.go b/conformance/b08ext/admission_test.go
+index dcee237..7b281a6 100644
+--- a/conformance/b08ext/admission_test.go
++++ b/conformance/b08ext/admission_test.go
+@@ -15,10 +15,13 @@ import (
+ 	"encoding/pem"
+ 	"errors"
+ 	"fmt"
++	"io"
+ 	"math/big"
+ 	"net"
+ 	"net/http"
+ 	"net/http/httptest"
++	"net/url"
++	"os"
+ 	"reflect"
+ 	"sort"
+ 	"strconv"
+@@ -37,7 +40,8 @@ import (
+ // answers allowed:false; slice 4 adds A-07, a mutating policy that removes
+ // the UID/RV preconditions of the SSA Update; slice 5 adds A-13, a mutating
+ // webhook server that removes the same preconditions; slice 6 adds A-14, a
+-// chain of a reinvoked policy and a webhook.
++// chain of a reinvoked policy and a webhook; slice 7 adds A-15, what the audit
++// log shows of the A-07 policy and the A-13 webhook on a stand with audit.
+ //
+ // Each probe owns fresh namespaces and cluster-scoped admission objects whose
+ // selectors match only its namespace (label kubernetes.io/metadata.name), so
+@@ -80,7 +84,10 @@ const (
+ 	a14StripRV  = true   // mutant false: the safe A-14 policy keeps metadata.resourceVersion
+ 	a14GuardAll = false  // mutant true: the unsafe A-14 policy also removes the RV only when present
+ 	a14Marks    = true   // mutant false: the A-14 mutators add no markers, so the chain is unobservable
++	a15AuditID  = true   // mutant false: A-15 looks up audit events by an ID other than the answer's Audit-Id
++	a15Needle   = false  // mutant true: the A-15 policy trace search also looks for the policy's marker key, which the stored object carries
+ 	activateFor = 60 * time.Second
++	auditFor    = 30 * time.Second
+ )
+ 
+ func suffix(t *testing.T) string {
+@@ -2333,6 +2340,332 @@ func TestAdmissionA14MutatorChainReinvocation(t *testing.T) {
+ 		"(G-ADM 3 refuted); with an unconditional remove every Update was refused by the policy error, not by a precondition")
+ }
+ 
++// auditEvent is the part of one audit.k8s.io/v1 Event that A-15 reads; line
++// keeps the event as the API server wrote it, for the evidence log and the
++// search of mapTrace.
++type auditEvent struct {
++	ID             string            `json:"auditID"`
++	Stage          string            `json:"stage"`
++	Level          string            `json:"level"`
++	Annotations    map[string]string `json:"annotations"`
++	RequestObject  json.RawMessage   `json:"requestObject"` // an array for a JSON Patch request
++	ResponseStatus struct {
++		Code int `json:"code"`
++	} `json:"responseStatus"`
++	line string
++}
++
++// auditEvents returns the ResponseComplete audit event of each ID. A stand
++// started with B08_AUDIT=1 (scripts/b08-kind-stand.sh) has kube-apiserver
++// write its audit events to stdout, which this reads through the pod log API
++// of the same proxy, from since on. The log lags the answer, so it rereads
++// until every ID has its event: an ID without one after auditFor is NOT
++// EXERCISED, two ResponseComplete events of one ID fail the probe. It reads
++// only; a 4xx/5xx of the log API fails the probe.
++func (api *probeAPI) auditEvents(t *testing.T, since time.Time, ids ...string) map[string]auditEvent {
++	t.Helper()
++	pods := api.must(t, http.MethodGet, "/api/v1/namespaces/kube-system/pods?labelSelector="+url.QueryEscape("component=kube-apiserver"),
++		"", nil, http.StatusOK).object
++	items, _ := pods["items"].([]any)
++	if len(items) != 1 {
++		t.Fatalf("NOT EXERCISED: want one kube-apiserver pod, got %d", len(items))
++	}
++	pod, _ := items[0].(map[string]any)
++	path := "/api/v1/namespaces/kube-system/pods/" + str(t, metadata(t, pod), "name") +
++		"/log?container=kube-apiserver&sinceTime=" + url.QueryEscape(since.UTC().Format(time.RFC3339))
++	deadline := time.Now().Add(auditFor)
++	for {
++		found, err := api.readAudit(path, ids)
++		if err != nil {
++			t.Fatalf("audit log %s: %v", path, err)
++		}
++		var missing []string
++		for _, id := range ids {
++			if len(found[id]) > 1 {
++				t.Fatalf("audit ID %s has %d ResponseComplete events", id, len(found[id]))
++			}
++			if len(found[id]) == 0 {
++				missing = append(missing, id)
++			}
++		}
++		if len(missing) == 0 {
++			out := map[string]auditEvent{}
++			for _, id := range ids {
++				out[id] = found[id][0]
++			}
++			return out
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("NOT EXERCISED: no audit event for %v within %s (stand without B08_AUDIT=1?)", missing, auditFor)
++		}
++		time.Sleep(time.Second)
++	}
++}
++
++// readAudit is one read of the log at path: every ResponseComplete event
++// whose ID is in ids, so the caller sees duplicates. Other lines (klog,
++// events of other requests) are skipped.
++func (api *probeAPI) readAudit(path string, ids []string) (map[string][]auditEvent, error) {
++	resp, err := api.client.Get(api.endpoint + path)
++	if err != nil {
++		return nil, err
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, (64<<20)+1))
++	if err != nil || len(body) > 64<<20 || resp.StatusCode != http.StatusOK {
++		return nil, fmt.Errorf("unreadable, oversized or refused log (HTTP %d, %d bytes): %v", resp.StatusCode, len(body), err)
++	}
++	wanted := map[string]bool{}
++	for _, id := range ids {
++		wanted[id] = true
++	}
++	found := map[string][]auditEvent{}
++	for _, line := range strings.Split(string(body), "\n") {
++		if !strings.HasPrefix(line, `{"kind":"Event"`) {
++			continue
++		}
++		var ev auditEvent
++		if err := json.Unmarshal([]byte(line), &ev); err != nil {
++			return nil, fmt.Errorf("audit line %.120q: %v", line, err)
++		}
++		if ev.Stage == "ResponseComplete" && wanted[ev.ID] {
++			ev.line = line
++			found[ev.ID] = append(found[ev.ID], ev)
++		}
++	}
++	return found, nil
++}
++
++// webhookTrace checks the audit annotations the API server documents for a
++// mutating webhook on one event: mutation.webhook.admission.k8s.io/
++// round_0_index_N names config and hook with mutated:true, and
++// patch.webhook.admission.k8s.io/round_0_index_N (level Request and above)
++// carries its JSON Patch, which must remove metadata.resourceVersion. Any
++// other annotation outside authorization.k8s.io/ is an error.
++func webhookTrace(ev auditEvent, config, hook string) error {
++	var mutation, patch string
++	for key, value := range ev.Annotations {
++		switch {
++		case strings.HasPrefix(key, "authorization.k8s.io/"):
++		case strings.HasPrefix(key, "mutation.webhook.admission.k8s.io/round_0_index_") && mutation == "":
++			mutation = key
++		case strings.HasPrefix(key, "patch.webhook.admission.k8s.io/round_0_index_") && patch == "":
++			patch = key
++		default:
++			return fmt.Errorf("unexpected annotation %s=%s", key, value)
++		}
++	}
++	if mutation == "" || patch == "" || strings.TrimPrefix(mutation, "mutation.") != strings.TrimPrefix(patch, "patch.") {
++		return fmt.Errorf("no mutation and patch annotation of one webhook: %v", ev.Annotations)
++	}
++	var m struct {
++		Configuration string `json:"configuration"`
++		Webhook       string `json:"webhook"`
++		Mutated       bool   `json:"mutated"`
++	}
++	if err := json.Unmarshal([]byte(ev.Annotations[mutation]), &m); err != nil || m.Configuration != config || m.Webhook != hook || !m.Mutated {
++		return fmt.Errorf("%s=%s, want configuration %s, webhook %s, mutated (%v)", mutation, ev.Annotations[mutation], config, hook, err)
++	}
++	var p struct {
++		Configuration string           `json:"configuration"`
++		Webhook       string           `json:"webhook"`
++		PatchType     string           `json:"patchType"`
++		Patch         []map[string]any `json:"patch"`
++	}
++	if err := json.Unmarshal([]byte(ev.Annotations[patch]), &p); err != nil || p.Configuration != config || p.Webhook != hook || p.PatchType != "JSONPatch" {
++		return fmt.Errorf("%s=%s, want configuration %s, webhook %s, JSONPatch (%v)", patch, ev.Annotations[patch], config, hook, err)
++	}
++	for _, op := range p.Patch {
++		if op["op"] == "remove" && op["path"] == "/metadata/resourceVersion" {
++			return nil
++		}
++	}
++	return fmt.Errorf("%s lacks remove /metadata/resourceVersion: %s", patch, ev.Annotations[patch])
++}
++
++// mapTrace lists what one audit event shows of an admission policy: every
++// annotation outside authorization.k8s.io/ and every needle (the names of
++// the policy and its binding) found anywhere in the event as written.
++func mapTrace(ev auditEvent, needles ...string) []string {
++	var found []string
++	for key, value := range ev.Annotations {
++		if !strings.HasPrefix(key, "authorization.k8s.io/") {
++			found = append(found, key+"="+value)
++		}
++	}
++	for _, needle := range needles {
++		if strings.Contains(ev.line, needle) {
++			found = append(found, "text "+needle)
++		}
++	}
++	sort.Strings(found)
++	return found
++}
++
++// TestAdmissionA15AuditTraces is the research case A-15 of plan §2 (§3, §8
++// p.4): what the API server's audit log shows of a mutator on the exact K13
++// Update. It needs a stand started with B08_AUDIT=1 (APRIME_B08_AUDIT=true),
++// whose policy records Deployment writes at RequestResponse, and skips
++// otherwise. One namespace has the A-07 policy, one the A-13 webhook, both
++// removing the UID/RV preconditions, and one no mutator; each gets the fresh
++// and the stale-RV SSA Update, and each answer is tied to its audit event by
++// the Audit-Id header. Expected on kind v1.37.0: the webhook's event carries
++// the documented mutation and patch annotations, the patch with its remove of
++// metadata.resourceVersion, so the audit explains the written stale Update;
++// the policy's event carries no annotation outside authorization and never
++// names the policy or its binding, although the stored object proves the
++// policy mutated that very request: the stale RV in requestObject and HTTP 200
++// are all the audit shows. A policy trace fails the probe (the claim is
++// refuted); a missing event or mutation is NOT EXERCISED. The control
++// namespace refuses the stale Update by its precondition, without admission
++// annotations.
++func TestAdmissionA15AuditTraces(t *testing.T) {
++	api := controllersAPI(t)
++	if os.Getenv("APRIME_B08_AUDIT") != "true" {
++		t.Skip("A-15 NOT RUN: set APRIME_B08_AUDIT=true for a kind stand started with B08_AUDIT=1")
++	}
++	withMAP, withHook, control := api.namespace(t, nil), api.namespace(t, nil), api.namespace(t, nil)
++	const mapKey, hookKey, value = "b08.aprime.test/a15-map", "b08.aprime.test/a15-webhook", "stripped"
++	allowed := image("b")
++	type fixture struct {
++		name                string
++		tmpl, sent, current map[string]any
++	}
++	variants, namespaces := []string{"fresh", "stale_rv"}, []string{withMAP, withHook, control}
++	fixtures := map[string]map[string]fixture{}
++	// As in A-07, every fixture and every third-party write precede the
++	// mutators, so they mutate only the probe's own requests below.
++	for _, namespace := range namespaces {
++		fixtures[namespace] = map[string]fixture{}
++		for _, variant := range variants {
++			name := "a15-" + strings.ReplaceAll(variant, "_", "-")
++			path := deploymentPath(namespace, name)
++			tmpl := template(namespace, name, image("a"))
++			api.createK13(t, copyObject(t, tmpl))
++			sent := api.settled(t, path)
++			if variant == "stale_rv" {
++				api.must(t, http.MethodPatch, path, "application/json-patch+json", []map[string]any{
++					{"op": "test", "path": "/metadata/uid", "value": metadata(t, sent)["uid"]},
++					{"op": "add", "path": "/metadata/annotations/b08.example.test~1a15-advance", "value": "1"},
++				}, http.StatusOK)
++			}
++			current := api.settled(t, path)
++			if variant == "fresh" {
++				sent = current
++			}
++			fixtures[namespace][variant] = fixture{name: name, tmpl: tmpl, sent: sent, current: current}
++		}
++	}
++
++	sfx := suffix(t)
++	policy := "aprime-a15-" + sfx
++	api.admit(t, "mutatingadmissionpolicies", a07Policy(policy, withMAP, mapKey, value))
++	api.admit(t, "mutatingadmissionpolicybindings", mutatingBinding(policy, withMAP))
++	server := api.patchingServer(t, hookKey, value)
++	config, hook := "aprime-a15-hook-"+sfx, "a15-"+sfx+".b08.aprime.test"
++	api.admit(t, "mutatingwebhookconfigurations", mutatingWebhook(config, hook, withHook, server.url, server.caBundle))
++	keys := map[string]string{withMAP: mapKey, withHook: hookKey}
++	for _, namespace := range []string{withMAP, withHook} {
++		f, key := fixtures[namespace]["fresh"], keys[namespace]
++		api.await(t, "A-15 mutator in "+namespace+" mutates the Update", http.MethodPatch, applyPath(namespace, f.name), "application/apply-patch+yaml",
++			func() any { return updateBody(t, f.tmpl, f.current, allowed) },
++			func(r response) bool { return r.code == http.StatusOK && annotation(t, r.object, key) == value })
++	}
++	before := api.inventory(t, "before")
++	// written is the scope of a stored image change on the object current,
++	// as in A-07, with the mutator's marker where there is one.
++	written := func(namespace string, current map[string]any) map[string]any {
++		expected := expectedAfterUpdate(t, current, allowed)
++		if key, ok := keys[namespace]; ok {
++			expected = withAnnotation(t, expected, key, value)
++		}
++		return scope(t, withRevision(t, expected, current, 1))
++	}
++
++	needles := []string{policy, policy + "-binding"}
++	if a15Needle {
++		needles = append(needles, mapKey)
++	}
++	since := time.Now().Add(-10 * time.Second)
++	for _, variant := range variants {
++		for _, namespace := range namespaces {
++			f := fixtures[namespace][variant]
++			path := deploymentPath(namespace, f.name)
++			label := fmt.Sprintf("A-15 %s in %s", variant, namespace)
++			from := len(server.seen())
++			r := api.exchange(t, label, http.MethodPatch, applyPath(namespace, f.name), "application/apply-patch+yaml", updateBody(t, f.tmpl, f.sent, allowed))
++			after := api.settled(t, path)
++			raw(t, label+" snapshot after", after)
++			wrote := r.code >= 200 && r.code < 300
++			sentRV := fmt.Sprint(metadata(t, f.sent)["resourceVersion"])
++			t.Logf("%s: %s; sent RV %s, stored RV %v; Audit-Id %q; webhook calls %d", label, describe(r),
++				sentRV, metadata(t, after)["resourceVersion"], r.audit, server.realCalls(namespace, f.name, from))
++			if got := server.realCalls(namespace, f.name, from); (got > 0) != (namespace == withHook) {
++				t.Fatalf("%s: the webhook server saw %d real calls", label, got)
++			}
++			if r.audit == "" {
++				t.Fatalf("NOT EXERCISED: %s answer has no Audit-Id header", label)
++			}
++			id := r.audit
++			if !a15AuditID {
++				id = r.audit + "-other"
++			}
++			ev := api.auditEvents(t, since, id)[id]
++			t.Logf("RAW %s audit event %s", label, ev.line)
++			if ev.Level != "RequestResponse" {
++				t.Fatalf("NOT EXERCISED: %s audit level %q, want RequestResponse of the B08_AUDIT=1 policy", label, ev.Level)
++			}
++			var request struct {
++				Metadata struct {
++					ResourceVersion string `json:"resourceVersion"`
++				} `json:"metadata"`
++			}
++			if err := json.Unmarshal(ev.RequestObject, &request); err != nil || ev.ResponseStatus.Code != r.code || request.Metadata.ResourceVersion != sentRV {
++				t.Fatalf("%s: audit event HTTP %d with request RV %q (%v), answer HTTP %d with sent RV %s", label,
++					ev.ResponseStatus.Code, request.Metadata.ResourceVersion, err, r.code, sentRV)
++			}
++			switch namespace {
++			case withHook:
++				if err := webhookTrace(ev, config, hook); err != nil {
++					t.Fatalf("%s: webhook audit trace: %v", label, err)
++				}
++			case withMAP:
++				if found := mapTrace(ev, needles...); len(found) > 0 {
++					t.Fatalf("%s: the policy left an audit trace: %v", label, found)
++				}
++			default:
++				if found := mapTrace(ev); len(found) > 0 {
++					t.Fatalf("%s: admission annotations without a mutator: %v", label, found)
++				}
++			}
++			switch {
++			case namespace == control && variant != "fresh":
++				if wrote {
++					t.Fatalf("G-ADM 3 violated without a mutator: %s returned HTTP %d", label, r.code)
++				}
++				if err := preconditionRefusal(variant, r, fmt.Sprint(metadata(t, f.sent)["uid"])); err != nil {
++					t.Fatalf("FAIL wrong reason: %s: %v", label, err)
++				}
++				if !reflect.DeepEqual(scope(t, f.current), scope(t, after)) {
++					t.Fatalf("G-ADM 1 violated: refused %s changed protected fields", label)
++				}
++			case !wrote:
++				t.Fatalf("NOT EXERCISED: %s was not written (HTTP %d), so there is no mutated write to look for in the audit", label, r.code)
++			case !reflect.DeepEqual(written(namespace, f.current), scope(t, after)):
++				t.Fatalf("%s: stored more than app.image and the mutator's marker", label)
++			case namespace == withHook:
++				t.Logf("%s: written; the audit names the webhook and its patch with remove /metadata/resourceVersion", label)
++			case namespace == withMAP:
++				t.Logf("%s: written; the audit shows request RV %s and HTTP %d, nothing of the policy that removed the RV", label, sentRV, r.code)
++			}
++		}
++	}
++	raw(t, "A-15 webhook calls", server.seen())
++	api.sameInventory(t, before)
++	t.Log("A-15: the webhook's audit event names it and its patch removing the RV; the policy's event shows nothing of it, " +
++		"although the policy mutated the request and its stale RV was written")
++}
++
+ // TestAdmissionA08ProfileDriftBetweenSnapshots demonstrates the ADM-04
+ // boundary (plan §2, §4): a barrier creates the A-06 sidecar mutation after
+ // the first admission inventory, the K13 Update is written under it, and the
+diff --git a/conformance/b08ext/api_test.go b/conformance/b08ext/api_test.go
+index 39a0c71..ff72469 100644
+--- a/conformance/b08ext/api_test.go
++++ b/conformance/b08ext/api_test.go
+@@ -30,6 +30,7 @@ type response struct {
+ 	object  map[string]any
+ 	warning []string
+ 	raw     []byte
++	audit   string // Audit-Id header: the API server's audit event ID of this request (A-15)
+ }
+ 
+ // probeAPI sends bounded single requests through the operator's loopback
+@@ -106,6 +107,7 @@ func (api *probeAPI) send(method, path, contentType string, body any) (response,
+ 	}
+ 	out, err := decodeResponse(resp.StatusCode, raw)
+ 	out.warning = resp.Header.Values("Warning")
++	out.audit = resp.Header.Get("Audit-Id")
+ 	if err != nil {
+ 		// The code and raw body stay available to a caller that classifies an
+ 		// untyped answer (for example a proxy's 500 after a stream reset).

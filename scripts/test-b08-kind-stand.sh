@@ -78,12 +78,35 @@ name="$(<"$ok/cluster-name")"
 grep -qxF -- "$name" "$CLUSTERS" || fail "cluster not created"
 grep -q -- "--image kindest/node:v1.37.0@sha256:" "$CALLS" || fail "node image not pinned in create"
 grep -q -- "--kubeconfig $ok/kubeconfig" "$CALLS" || fail "kind did not get the stand kubeconfig"
+! grep -q -- "--config" "$CALLS" || fail "default stand passed a kind config"
+! grep -q "APRIME_B08_AUDIT" "$TEST_DIR/up.out" || fail "default stand announced audit"
+grep -qxF "audit: kind defaults (off)" "$ok/manifest.txt" || fail "manifest does not record audit off"
 stand "$ok" status > /dev/null || fail "status of running stand failed"
 echo "other-cluster" >> "$CLUSTERS"
 stand "$ok" down --purge > /dev/null || fail "down failed"
 [[ ! -e "$ok" ]] || fail "purge left the state directory"
 ! grep -qxF -- "$name" "$CLUSTERS" || fail "cluster not deleted"
 grep -qxF other-cluster "$CLUSTERS" || fail "down touched another cluster"
+
+# B08_AUDIT=1 passes the written kind config, which mounts the written policy
+# and sends audit to the apiserver's stdout; the manifest pins both files.
+audit="$TEST_DIR/audit"
+: > "$CALLS"
+B08_AUDIT=1 stand "$audit" up > "$TEST_DIR/audit-up.out" || fail "audit up failed"
+grep -q "APRIME_B08_CONTROLLERS=true APRIME_B08_AUDIT=true" "$TEST_DIR/audit-up.out" || fail "audit stand did not announce audit"
+grep -q -- "create cluster .* --config $audit/kind-config.yaml" "$CALLS" || fail "audit create did not pass the kind config"
+grep -qxF "  - hostPath: $audit/audit-policy.yaml" "$audit/kind-config.yaml" || fail "kind config does not mount the policy"
+grep -qF 'audit-log-path: "-"' "$audit/kind-config.yaml" || fail "kind config does not send audit to stdout"
+grep -qF 'resources: [{group: apps, resources: [deployments]}]' "$audit/audit-policy.yaml" || fail "policy does not select Deployments"
+for file in audit-policy.yaml kind-config.yaml; do
+  grep -qxF "sha256 $file: $(sha256sum "$audit/$file" | cut -d' ' -f1)" "$audit/manifest.txt" || fail "manifest does not pin $file"
+done
+stand "$audit" down --purge > /dev/null || fail "audit down failed"
+: > "$CALLS"
+B08_AUDIT=yes stand "$TEST_DIR/audit-yes" up 2> /dev/null && fail "B08_AUDIT=yes accepted"
+B08_AUDIT=1 stand "$TEST_DIR/audit dir" up 2> /dev/null && fail "audit stand accepted a path unsafe for YAML"
+! grep -q "create cluster" "$CALLS" || fail "audit refusal still created a cluster"
+[[ ! -e "$TEST_DIR/audit-yes" && ! -e "$TEST_DIR/audit dir" ]] || fail "audit refusal created stand state"
 
 # Docker/listing failure is not proof that a cluster is absent: down must keep
 # its recorded name and block purge, and up must refuse before creating state.

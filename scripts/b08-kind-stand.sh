@@ -23,12 +23,22 @@ set -euo pipefail
 # created, then exits non-zero. A busy proxy port, a missing tool, a cluster
 # name that already exists or a proxy that does not lead to this cluster are
 # refusals, not warnings.
+#
+# Audit (optional, exactly B08_AUDIT=1): the apiserver gets the fixed policy of
+# write_audit_config and writes audit events to its own stdout, so a probe reads
+# them through the pod log API of kube-apiserver with the same proxy and matches
+# them by the Audit-Id response header. The policy records only Deployment
+# writes of kubernetes-admin (the kind admin identity behind the proxy) at
+# RequestResponse; it is a probe instrument, not an audit profile of A′. The
+# stand does not check that events arrive: a probe that finds no event for its
+# request reports NOT EXERCISED. Any other value of B08_AUDIT is refused.
 
 STAND_DIR="${B08_STAND_DIR:-}"
 BIN_DIR="${B08_BIN_DIR:-}"
 PROXY_PORT="${B08_PROXY_PORT:-18002}"
 READY_TIMEOUT="${B08_READY_TIMEOUT:-300}"
 STOP_TIMEOUT="${B08_STOP_TIMEOUT:-10}"
+AUDIT="${B08_AUDIT:-}"
 NODE_IMAGE="${B08_NODE_IMAGE:-kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5}"
 MARKER=".b08-kind-stand"
 NAME_PREFIX="aprime-b08k-"
@@ -44,6 +54,7 @@ Environment:
   B08_NODE_IMAGE    kind node image pinned by digest (default kindest/node v1.37.0)
   B08_READY_TIMEOUT seconds to wait for the cluster and proxy (default 300)
   B08_STOP_TIMEOUT  seconds to wait after TERM and again after KILL (default 10)
+  B08_AUDIT         1: apiserver audit of Deployment writes to its stdout (default off)
 
 Tools are not downloaded. One way to obtain them:
   GOBIN=<dir> go install sigs.k8s.io/kind@v0.33.0
@@ -158,6 +169,48 @@ proxy_get() {
   curl --silent --show-error --fail --noproxy '*' --max-time 5 "http://127.0.0.1:$PROXY_PORT$1"
 }
 
+# write_audit_config writes the audit policy and the kind config that mounts
+# it into the node and passes it to kube-apiserver (--audit-log-path=- is the
+# apiserver's stdout). The stand directory path goes into YAML unquoted-safe
+# only, so cmd_up refuses other characters before calling this.
+write_audit_config() {
+  cat > "$STAND_DIR/audit-policy.yaml" <<'EOF' || return 1
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+omitManagedFields: true
+rules:
+- level: RequestResponse
+  users: ["kubernetes-admin"]
+  verbs: ["create", "update", "patch", "delete"]
+  resources: [{group: apps, resources: [deployments]}]
+- level: None
+EOF
+  cat > "$STAND_DIR/kind-config.yaml" <<EOF || return 1
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+  extraMounts:
+  - hostPath: $STAND_DIR/audit-policy.yaml
+    containerPath: /etc/kubernetes/b08-audit/policy.yaml
+    readOnly: true
+  kubeadmConfigPatches:
+  - |
+    kind: ClusterConfiguration
+    apiServer:
+      extraArgs:
+        audit-policy-file: /etc/kubernetes/b08-audit/policy.yaml
+        audit-log-path: "-"
+      extraVolumes:
+      - name: b08-audit
+        hostPath: /etc/kubernetes/b08-audit
+        mountPath: /etc/kubernetes/b08-audit
+        readOnly: true
+        pathType: DirectoryOrCreate
+EOF
+}
+
 json_uid() {
   grep -o '"uid": *"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)"$/\1/'
 }
@@ -170,6 +223,10 @@ cmd_up() {
     command -v "$tool" > /dev/null || die "missing tool $tool"
   done
   [[ "$NODE_IMAGE" == *@sha256:* ]] || die "B08_NODE_IMAGE must be pinned by digest"
+  [[ -z "$AUDIT" || "$AUDIT" == 1 ]] || die "B08_AUDIT must be unset or 1"
+  if [[ "$AUDIT" == 1 && ! "$STAND_DIR" =~ ^/[A-Za-z0-9._/+-]+$ ]]; then
+    die "B08_AUDIT=1 needs a stand directory path of [A-Za-z0-9._/+-] only"
+  fi
   port_busy "$PROXY_PORT" && die "127.0.0.1:$PROXY_PORT is already in use; refusing to attach to an unknown server"
 
   local name clusters
@@ -182,6 +239,11 @@ cmd_up() {
   touch "$STAND_DIR/$MARKER"
   printf '%s\n' "$name" > "$STAND_DIR/cluster-name"
   trap 'echo "b08-kind: up failed, removing what was started" >&2; stop_proxy || true; delete_cluster || true' EXIT
+  local create_args=(create cluster --name "$name" --image "$NODE_IMAGE" --kubeconfig "$STAND_DIR/kubeconfig")
+  if [[ "$AUDIT" == 1 ]]; then
+    write_audit_config || die "cannot write the audit config"
+    create_args+=(--config "$STAND_DIR/kind-config.yaml")
+  fi
 
   {
     echo "# B08 kind stand manifest"
@@ -197,10 +259,16 @@ cmd_up() {
     echo "version docker: $(docker version --format '{{.Server.Version}}' 2>&1 | head -n1)"
     echo "controllers: kind defaults (kube-controller-manager, scheduler, kubelet); no metrics-server"
     echo "admission/authorization: kind defaults; proxy uses the kind admin client certificate (not recorded here)"
+    if [[ "$AUDIT" == 1 ]]; then
+      echo "audit: kube-apiserver stdout (--audit-log-path=-); Deployment writes of kubernetes-admin at RequestResponse"
+      echo "sha256 audit-policy.yaml: $(sha256sum "$STAND_DIR/audit-policy.yaml" | cut -d' ' -f1)"
+      echo "sha256 kind-config.yaml: $(sha256sum "$STAND_DIR/kind-config.yaml" | cut -d' ' -f1)"
+    else
+      echo "audit: kind defaults (off)"
+    fi
   } > "$STAND_DIR/manifest.txt"
 
-  "$BIN_DIR/kind" create cluster --name "$name" --image "$NODE_IMAGE" \
-    --kubeconfig "$STAND_DIR/kubeconfig" --wait "${READY_TIMEOUT}s" > "$STAND_DIR/kind-create.log" 2>&1 \
+  "$BIN_DIR/kind" "${create_args[@]}" --wait "${READY_TIMEOUT}s" > "$STAND_DIR/kind-create.log" 2>&1 \
     || die "kind create cluster failed; see $STAND_DIR/kind-create.log"
 
   printf 'proxy: %q --kubeconfig %q proxy --address=127.0.0.1 --port=%q\n' \
@@ -231,7 +299,7 @@ cmd_up() {
 
   trap - EXIT
   echo "B08 kind stand is up: $STAND_DIR (manifest.txt)"
-  echo "APRIME_B08_ENDPOINT=http://127.0.0.1:$PROXY_PORT APRIME_B08_DISPOSABLE=true APRIME_B08_CONTROLLERS=true"
+  echo "APRIME_B08_ENDPOINT=http://127.0.0.1:$PROXY_PORT APRIME_B08_DISPOSABLE=true APRIME_B08_CONTROLLERS=true$([[ "$AUDIT" == 1 ]] && echo " APRIME_B08_AUDIT=true")"
 }
 
 cmd_status() {

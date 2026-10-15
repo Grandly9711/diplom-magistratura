@@ -1,0 +1,607 @@
+diff --git a/conformance/b08ext/admission_test.go b/conformance/b08ext/admission_test.go
+index dcee237..7b281a6 100644
+--- a/conformance/b08ext/admission_test.go
++++ b/conformance/b08ext/admission_test.go
+@@ -15,10 +15,13 @@ import (
+ 	"encoding/pem"
+ 	"errors"
+ 	"fmt"
++	"io"
+ 	"math/big"
+ 	"net"
+ 	"net/http"
+ 	"net/http/httptest"
++	"net/url"
++	"os"
+ 	"reflect"
+ 	"sort"
+ 	"strconv"
+@@ -37,7 +40,8 @@ import (
+ // answers allowed:false; slice 4 adds A-07, a mutating policy that removes
+ // the UID/RV preconditions of the SSA Update; slice 5 adds A-13, a mutating
+ // webhook server that removes the same preconditions; slice 6 adds A-14, a
+-// chain of a reinvoked policy and a webhook.
++// chain of a reinvoked policy and a webhook; slice 7 adds A-15, what the audit
++// log shows of the A-07 policy and the A-13 webhook on a stand with audit.
+ //
+ // Each probe owns fresh namespaces and cluster-scoped admission objects whose
+ // selectors match only its namespace (label kubernetes.io/metadata.name), so
+@@ -80,7 +84,10 @@ const (
+ 	a14StripRV  = true   // mutant false: the safe A-14 policy keeps metadata.resourceVersion
+ 	a14GuardAll = false  // mutant true: the unsafe A-14 policy also removes the RV only when present
+ 	a14Marks    = true   // mutant false: the A-14 mutators add no markers, so the chain is unobservable
++	a15AuditID  = true   // mutant false: A-15 looks up audit events by an ID other than the answer's Audit-Id
++	a15Needle   = false  // mutant true: the A-15 policy trace search also looks for the policy's marker key, which the stored object carries
+ 	activateFor = 60 * time.Second
++	auditFor    = 30 * time.Second
+ )
+ 
+ func suffix(t *testing.T) string {
+@@ -2333,6 +2340,332 @@ func TestAdmissionA14MutatorChainReinvocation(t *testing.T) {
+ 		"(G-ADM 3 refuted); with an unconditional remove every Update was refused by the policy error, not by a precondition")
+ }
+ 
++// auditEvent is the part of one audit.k8s.io/v1 Event that A-15 reads; line
++// keeps the event as the API server wrote it, for the evidence log and the
++// search of mapTrace.
++type auditEvent struct {
++	ID             string            `json:"auditID"`
++	Stage          string            `json:"stage"`
++	Level          string            `json:"level"`
++	Annotations    map[string]string `json:"annotations"`
++	RequestObject  json.RawMessage   `json:"requestObject"` // an array for a JSON Patch request
++	ResponseStatus struct {
++		Code int `json:"code"`
++	} `json:"responseStatus"`
++	line string
++}
++
++// auditEvents returns the ResponseComplete audit event of each ID. A stand
++// started with B08_AUDIT=1 (scripts/b08-kind-stand.sh) has kube-apiserver
++// write its audit events to stdout, which this reads through the pod log API
++// of the same proxy, from since on. The log lags the answer, so it rereads
++// until every ID has its event: an ID without one after auditFor is NOT
++// EXERCISED, two ResponseComplete events of one ID fail the probe. It reads
++// only; a 4xx/5xx of the log API fails the probe.
++func (api *probeAPI) auditEvents(t *testing.T, since time.Time, ids ...string) map[string]auditEvent {
++	t.Helper()
++	pods := api.must(t, http.MethodGet, "/api/v1/namespaces/kube-system/pods?labelSelector="+url.QueryEscape("component=kube-apiserver"),
++		"", nil, http.StatusOK).object
++	items, _ := pods["items"].([]any)
++	if len(items) != 1 {
++		t.Fatalf("NOT EXERCISED: want one kube-apiserver pod, got %d", len(items))
++	}
++	pod, _ := items[0].(map[string]any)
++	path := "/api/v1/namespaces/kube-system/pods/" + str(t, metadata(t, pod), "name") +
++		"/log?container=kube-apiserver&sinceTime=" + url.QueryEscape(since.UTC().Format(time.RFC3339))
++	deadline := time.Now().Add(auditFor)
++	for {
++		found, err := api.readAudit(path, ids)
++		if err != nil {
++			t.Fatalf("audit log %s: %v", path, err)
++		}
++		var missing []string
++		for _, id := range ids {
++			if len(found[id]) > 1 {
++				t.Fatalf("audit ID %s has %d ResponseComplete events", id, len(found[id]))
++			}
++			if len(found[id]) == 0 {
++				missing = append(missing, id)
++			}
++		}
++		if len(missing) == 0 {
++			out := map[string]auditEvent{}
++			for _, id := range ids {
++				out[id] = found[id][0]
++			}
++			return out
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("NOT EXERCISED: no audit event for %v within %s (stand without B08_AUDIT=1?)", missing, auditFor)
++		}
++		time.Sleep(time.Second)
++	}
++}
++
++// readAudit is one read of the log at path: every ResponseComplete event
++// whose ID is in ids, so the caller sees duplicates. Other lines (klog,
++// events of other requests) are skipped.
++func (api *probeAPI) readAudit(path string, ids []string) (map[string][]auditEvent, error) {
++	resp, err := api.client.Get(api.endpoint + path)
++	if err != nil {
++		return nil, err
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, (64<<20)+1))
++	if err != nil || len(body) > 64<<20 || resp.StatusCode != http.StatusOK {
++		return nil, fmt.Errorf("unreadable, oversized or refused log (HTTP %d, %d bytes): %v", resp.StatusCode, len(body), err)
++	}
++	wanted := map[string]bool{}
++	for _, id := range ids {
++		wanted[id] = true
++	}
++	found := map[string][]auditEvent{}
++	for _, line := range strings.Split(string(body), "\n") {
++		if !strings.HasPrefix(line, `{"kind":"Event"`) {
++			continue
++		}
++		var ev auditEvent
++		if err := json.Unmarshal([]byte(line), &ev); err != nil {
++			return nil, fmt.Errorf("audit line %.120q: %v", line, err)
++		}
++		if ev.Stage == "ResponseComplete" && wanted[ev.ID] {
++			ev.line = line
++			found[ev.ID] = append(found[ev.ID], ev)
++		}
++	}
++	return found, nil
++}
++
++// webhookTrace checks the audit annotations the API server documents for a
++// mutating webhook on one event: mutation.webhook.admission.k8s.io/
++// round_0_index_N names config and hook with mutated:true, and
++// patch.webhook.admission.k8s.io/round_0_index_N (level Request and above)
++// carries its JSON Patch, which must remove metadata.resourceVersion. Any
++// other annotation outside authorization.k8s.io/ is an error.
++func webhookTrace(ev auditEvent, config, hook string) error {
++	var mutation, patch string
++	for key, value := range ev.Annotations {
++		switch {
++		case strings.HasPrefix(key, "authorization.k8s.io/"):
++		case strings.HasPrefix(key, "mutation.webhook.admission.k8s.io/round_0_index_") && mutation == "":
++			mutation = key
++		case strings.HasPrefix(key, "patch.webhook.admission.k8s.io/round_0_index_") && patch == "":
++			patch = key
++		default:
++			return fmt.Errorf("unexpected annotation %s=%s", key, value)
++		}
++	}
++	if mutation == "" || patch == "" || strings.TrimPrefix(mutation, "mutation.") != strings.TrimPrefix(patch, "patch.") {
++		return fmt.Errorf("no mutation and patch annotation of one webhook: %v", ev.Annotations)
++	}
++	var m struct {
++		Configuration string `json:"configuration"`
++		Webhook       string `json:"webhook"`
++		Mutated       bool   `json:"mutated"`
++	}
++	if err := json.Unmarshal([]byte(ev.Annotations[mutation]), &m); err != nil || m.Configuration != config || m.Webhook != hook || !m.Mutated {
++		return fmt.Errorf("%s=%s, want configuration %s, webhook %s, mutated (%v)", mutation, ev.Annotations[mutation], config, hook, err)
++	}
++	var p struct {
++		Configuration string           `json:"configuration"`
++		Webhook       string           `json:"webhook"`
++		PatchType     string           `json:"patchType"`
++		Patch         []map[string]any `json:"patch"`
++	}
++	if err := json.Unmarshal([]byte(ev.Annotations[patch]), &p); err != nil || p.Configuration != config || p.Webhook != hook || p.PatchType != "JSONPatch" {
++		return fmt.Errorf("%s=%s, want configuration %s, webhook %s, JSONPatch (%v)", patch, ev.Annotations[patch], config, hook, err)
++	}
++	for _, op := range p.Patch {
++		if op["op"] == "remove" && op["path"] == "/metadata/resourceVersion" {
++			return nil
++		}
++	}
++	return fmt.Errorf("%s lacks remove /metadata/resourceVersion: %s", patch, ev.Annotations[patch])
++}
++
++// mapTrace lists what one audit event shows of an admission policy: every
++// annotation outside authorization.k8s.io/ and every needle (the names of
++// the policy and its binding) found anywhere in the event as written.
++func mapTrace(ev auditEvent, needles ...string) []string {
++	var found []string
++	for key, value := range ev.Annotations {
++		if !strings.HasPrefix(key, "authorization.k8s.io/") {
++			found = append(found, key+"="+value)
++		}
++	}
++	for _, needle := range needles {
++		if strings.Contains(ev.line, needle) {
++			found = append(found, "text "+needle)
++		}
++	}
++	sort.Strings(found)
++	return found
++}
++
++// TestAdmissionA15AuditTraces is the research case A-15 of plan §2 (§3, §8
++// p.4): what the API server's audit log shows of a mutator on the exact K13
++// Update. It needs a stand started with B08_AUDIT=1 (APRIME_B08_AUDIT=true),
++// whose policy records Deployment writes at RequestResponse, and skips
++// otherwise. One namespace has the A-07 policy, one the A-13 webhook, both
++// removing the UID/RV preconditions, and one no mutator; each gets the fresh
++// and the stale-RV SSA Update, and each answer is tied to its audit event by
++// the Audit-Id header. Expected on kind v1.37.0: the webhook's event carries
++// the documented mutation and patch annotations, the patch with its remove of
++// metadata.resourceVersion, so the audit explains the written stale Update;
++// the policy's event carries no annotation outside authorization and never
++// names the policy or its binding, although the stored object proves the
++// policy mutated that very request: the stale RV in requestObject and HTTP 200
++// are all the audit shows. A policy trace fails the probe (the claim is
++// refuted); a missing event or mutation is NOT EXERCISED. The control
++// namespace refuses the stale Update by its precondition, without admission
++// annotations.
++func TestAdmissionA15AuditTraces(t *testing.T) {
++	api := controllersAPI(t)
++	if os.Getenv("APRIME_B08_AUDIT") != "true" {
++		t.Skip("A-15 NOT RUN: set APRIME_B08_AUDIT=true for a kind stand started with B08_AUDIT=1")
++	}
++	withMAP, withHook, control := api.namespace(t, nil), api.namespace(t, nil), api.namespace(t, nil)
++	const mapKey, hookKey, value = "b08.aprime.test/a15-map", "b08.aprime.test/a15-webhook", "stripped"
++	allowed := image("b")
++	type fixture struct {
++		name                string
++		tmpl, sent, current map[string]any
++	}
++	variants, namespaces := []string{"fresh", "stale_rv"}, []string{withMAP, withHook, control}
++	fixtures := map[string]map[string]fixture{}
++	// As in A-07, every fixture and every third-party write precede the
++	// mutators, so they mutate only the probe's own requests below.
++	for _, namespace := range namespaces {
++		fixtures[namespace] = map[string]fixture{}
++		for _, variant := range variants {
++			name := "a15-" + strings.ReplaceAll(variant, "_", "-")
++			path := deploymentPath(namespace, name)
++			tmpl := template(namespace, name, image("a"))
++			api.createK13(t, copyObject(t, tmpl))
++			sent := api.settled(t, path)
++			if variant == "stale_rv" {
++				api.must(t, http.MethodPatch, path, "application/json-patch+json", []map[string]any{
++					{"op": "test", "path": "/metadata/uid", "value": metadata(t, sent)["uid"]},
++					{"op": "add", "path": "/metadata/annotations/b08.example.test~1a15-advance", "value": "1"},
++				}, http.StatusOK)
++			}
++			current := api.settled(t, path)
++			if variant == "fresh" {
++				sent = current
++			}
++			fixtures[namespace][variant] = fixture{name: name, tmpl: tmpl, sent: sent, current: current}
++		}
++	}
++
++	sfx := suffix(t)
++	policy := "aprime-a15-" + sfx
++	api.admit(t, "mutatingadmissionpolicies", a07Policy(policy, withMAP, mapKey, value))
++	api.admit(t, "mutatingadmissionpolicybindings", mutatingBinding(policy, withMAP))
++	server := api.patchingServer(t, hookKey, value)
++	config, hook := "aprime-a15-hook-"+sfx, "a15-"+sfx+".b08.aprime.test"
++	api.admit(t, "mutatingwebhookconfigurations", mutatingWebhook(config, hook, withHook, server.url, server.caBundle))
++	keys := map[string]string{withMAP: mapKey, withHook: hookKey}
++	for _, namespace := range []string{withMAP, withHook} {
++		f, key := fixtures[namespace]["fresh"], keys[namespace]
++		api.await(t, "A-15 mutator in "+namespace+" mutates the Update", http.MethodPatch, applyPath(namespace, f.name), "application/apply-patch+yaml",
++			func() any { return updateBody(t, f.tmpl, f.current, allowed) },
++			func(r response) bool { return r.code == http.StatusOK && annotation(t, r.object, key) == value })
++	}
++	before := api.inventory(t, "before")
++	// written is the scope of a stored image change on the object current,
++	// as in A-07, with the mutator's marker where there is one.
++	written := func(namespace string, current map[string]any) map[string]any {
++		expected := expectedAfterUpdate(t, current, allowed)
++		if key, ok := keys[namespace]; ok {
++			expected = withAnnotation(t, expected, key, value)
++		}
++		return scope(t, withRevision(t, expected, current, 1))
++	}
++
++	needles := []string{policy, policy + "-binding"}
++	if a15Needle {
++		needles = append(needles, mapKey)
++	}
++	since := time.Now().Add(-10 * time.Second)
++	for _, variant := range variants {
++		for _, namespace := range namespaces {
++			f := fixtures[namespace][variant]
++			path := deploymentPath(namespace, f.name)
++			label := fmt.Sprintf("A-15 %s in %s", variant, namespace)
++			from := len(server.seen())
++			r := api.exchange(t, label, http.MethodPatch, applyPath(namespace, f.name), "application/apply-patch+yaml", updateBody(t, f.tmpl, f.sent, allowed))
++			after := api.settled(t, path)
++			raw(t, label+" snapshot after", after)
++			wrote := r.code >= 200 && r.code < 300
++			sentRV := fmt.Sprint(metadata(t, f.sent)["resourceVersion"])
++			t.Logf("%s: %s; sent RV %s, stored RV %v; Audit-Id %q; webhook calls %d", label, describe(r),
++				sentRV, metadata(t, after)["resourceVersion"], r.audit, server.realCalls(namespace, f.name, from))
++			if got := server.realCalls(namespace, f.name, from); (got > 0) != (namespace == withHook) {
++				t.Fatalf("%s: the webhook server saw %d real calls", label, got)
++			}
++			if r.audit == "" {
++				t.Fatalf("NOT EXERCISED: %s answer has no Audit-Id header", label)
++			}
++			id := r.audit
++			if !a15AuditID {
++				id = r.audit + "-other"
++			}
++			ev := api.auditEvents(t, since, id)[id]
++			t.Logf("RAW %s audit event %s", label, ev.line)
++			if ev.Level != "RequestResponse" {
++				t.Fatalf("NOT EXERCISED: %s audit level %q, want RequestResponse of the B08_AUDIT=1 policy", label, ev.Level)
++			}
++			var request struct {
++				Metadata struct {
++					ResourceVersion string `json:"resourceVersion"`
++				} `json:"metadata"`
++			}
++			if err := json.Unmarshal(ev.RequestObject, &request); err != nil || ev.ResponseStatus.Code != r.code || request.Metadata.ResourceVersion != sentRV {
++				t.Fatalf("%s: audit event HTTP %d with request RV %q (%v), answer HTTP %d with sent RV %s", label,
++					ev.ResponseStatus.Code, request.Metadata.ResourceVersion, err, r.code, sentRV)
++			}
++			switch namespace {
++			case withHook:
++				if err := webhookTrace(ev, config, hook); err != nil {
++					t.Fatalf("%s: webhook audit trace: %v", label, err)
++				}
++			case withMAP:
++				if found := mapTrace(ev, needles...); len(found) > 0 {
++					t.Fatalf("%s: the policy left an audit trace: %v", label, found)
++				}
++			default:
++				if found := mapTrace(ev); len(found) > 0 {
++					t.Fatalf("%s: admission annotations without a mutator: %v", label, found)
++				}
++			}
++			switch {
++			case namespace == control && variant != "fresh":
++				if wrote {
++					t.Fatalf("G-ADM 3 violated without a mutator: %s returned HTTP %d", label, r.code)
++				}
++				if err := preconditionRefusal(variant, r, fmt.Sprint(metadata(t, f.sent)["uid"])); err != nil {
++					t.Fatalf("FAIL wrong reason: %s: %v", label, err)
++				}
++				if !reflect.DeepEqual(scope(t, f.current), scope(t, after)) {
++					t.Fatalf("G-ADM 1 violated: refused %s changed protected fields", label)
++				}
++			case !wrote:
++				t.Fatalf("NOT EXERCISED: %s was not written (HTTP %d), so there is no mutated write to look for in the audit", label, r.code)
++			case !reflect.DeepEqual(written(namespace, f.current), scope(t, after)):
++				t.Fatalf("%s: stored more than app.image and the mutator's marker", label)
++			case namespace == withHook:
++				t.Logf("%s: written; the audit names the webhook and its patch with remove /metadata/resourceVersion", label)
++			case namespace == withMAP:
++				t.Logf("%s: written; the audit shows request RV %s and HTTP %d, nothing of the policy that removed the RV", label, sentRV, r.code)
++			}
++		}
++	}
++	raw(t, "A-15 webhook calls", server.seen())
++	api.sameInventory(t, before)
++	t.Log("A-15: the webhook's audit event names it and its patch removing the RV; the policy's event shows nothing of it, " +
++		"although the policy mutated the request and its stale RV was written")
++}
++
+ // TestAdmissionA08ProfileDriftBetweenSnapshots demonstrates the ADM-04
+ // boundary (plan §2, §4): a barrier creates the A-06 sidecar mutation after
+ // the first admission inventory, the K13 Update is written under it, and the
+diff --git a/conformance/b08ext/api_test.go b/conformance/b08ext/api_test.go
+index 39a0c71..ff72469 100644
+--- a/conformance/b08ext/api_test.go
++++ b/conformance/b08ext/api_test.go
+@@ -30,6 +30,7 @@ type response struct {
+ 	object  map[string]any
+ 	warning []string
+ 	raw     []byte
++	audit   string // Audit-Id header: the API server's audit event ID of this request (A-15)
+ }
+ 
+ // probeAPI sends bounded single requests through the operator's loopback
+@@ -106,6 +107,7 @@ func (api *probeAPI) send(method, path, contentType string, body any) (response,
+ 	}
+ 	out, err := decodeResponse(resp.StatusCode, raw)
+ 	out.warning = resp.Header.Values("Warning")
++	out.audit = resp.Header.Get("Audit-Id")
+ 	if err != nil {
+ 		// The code and raw body stay available to a caller that classifies an
+ 		// untyped answer (for example a proxy's 500 after a stream reset).
+diff --git a/handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md b/handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md
+index 50de6b8..135758e 100644
+--- a/handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md
++++ b/handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md
+@@ -2,7 +2,7 @@
+ 
+ Дата: 02.10.2026. Автор и владелец: Claude. База `4f0bf70`. Задание: [TASK-claude-b08-admission-scope](TASK-claude-b08-admission-scope-2026-10-02.md).
+ 
+-Редакция 2 — 02.10.2026, ответ на ADM-01…05 и «Дополнительные границы» из [ревью Codex](REVIEW-codex-b08-admission-and-av4-2026-10-02.md). Редакция 1 имела SHA-256 `2ef4f445…`. Редакция 2.1 — 08.10.2026, только решение владельца по §5 п.1 (контракт ред. 5.4, К15). Редакция 2.2 — 14.10.2026, только строка A-12 в §2 и §8 п.5 ([WIP среза 3](WIP-claude-b08-admission-3-2026-10-14.md)). Редакция 2.3 — 14.10.2026, только строка A-07 в §2 и §8 п.3 ([WIP среза 4](WIP-claude-b08-admission-4-2026-10-14.md)). Редакция 2.4 — 14.10.2026, только строка A-13 в §2 и §8 п.5 ([WIP среза 5](WIP-claude-b08-admission-5-2026-10-14.md)). Редакция 2.5 — 15.10.2026, только решение владельца по §5 п.3 (контракт ред. 5.6, К16). Редакция 2.6 — 15.10.2026, только строка A-14 в §2 и §8 п.5 ([WIP среза 6](WIP-claude-b08-admission-6-2026-10-15.md)). Редакция 2.7 — 15.10.2026, только ссылки в §5 п.4 и §8 п.1 на [требования непрерывности профиля](ADMISSION-CONTINUITY-claude-2026-10-15.md) (кандидат, на ревью Codex). Редакция 2.8 — 15.10.2026, только решения владельца по §5 пп.1 и 4 (контракт ред. 5.7: правило проверки К15, К18, К19). Редакция 2.9 — 15.10.2026, только решение владельца по процедуре п.4 §5 (контракт ред. 5.8, К20).
++Редакция 2 — 02.10.2026, ответ на ADM-01…05 и «Дополнительные границы» из [ревью Codex](REVIEW-codex-b08-admission-and-av4-2026-10-02.md). Редакция 1 имела SHA-256 `2ef4f445…`. Редакция 2.1 — 08.10.2026, только решение владельца по §5 п.1 (контракт ред. 5.4, К15). Редакция 2.2 — 14.10.2026, только строка A-12 в §2 и §8 п.5 ([WIP среза 3](WIP-claude-b08-admission-3-2026-10-14.md)). Редакция 2.3 — 14.10.2026, только строка A-07 в §2 и §8 п.3 ([WIP среза 4](WIP-claude-b08-admission-4-2026-10-14.md)). Редакция 2.4 — 14.10.2026, только строка A-13 в §2 и §8 п.5 ([WIP среза 5](WIP-claude-b08-admission-5-2026-10-14.md)). Редакция 2.5 — 15.10.2026, только решение владельца по §5 п.3 (контракт ред. 5.6, К16). Редакция 2.6 — 15.10.2026, только строка A-14 в §2 и §8 п.5 ([WIP среза 6](WIP-claude-b08-admission-6-2026-10-15.md)). Редакция 2.7 — 15.10.2026, только ссылки в §5 п.4 и §8 п.1 на [требования непрерывности профиля](ADMISSION-CONTINUITY-claude-2026-10-15.md) (кандидат, на ревью Codex). Редакция 2.8 — 15.10.2026, только решения владельца по §5 пп.1 и 4 (контракт ред. 5.7: правило проверки К15, К18, К19). Редакция 2.9 — 15.10.2026, только решение владельца по процедуре п.4 §5 (контракт ред. 5.8, К20). Редакция 2.10 — 15.10.2026, только строка A-15 в §2, строка MAP в §3 и §8 п.4 ([WIP среза 7](WIP-claude-b08-admission-7-2026-10-15.md)).
+ 
+ Статус: **TARGET / тест-план. Все случаи ниже NOT RUN.** Код, стенд, ADR этим документом не меняются. B08 и B3 остаются открытыми. Версия — только Kubernetes v1.37.0 (kind v0.33.0, тот же node image по digest), матрица версий не расширяется.
+ 
+@@ -83,6 +83,7 @@ PSA — validating admission на Pod. Deployment она не меняет и в
+ | A-12 | U | **[ред. 2.2]** Validating webhook `Fail` с работающим сервером в процессе теста на адресе хоста в docker-сети стенда (как тарпит A-04), CA теста в `caBundle`. Решение только по `app.image`: X → `allowed:false` 403 с маркером; Z → `allowed:false` 409 `Conflict` с текстом RV-отказа; иначе `allowed:true` | X: отказ — решение webhook (префикс `admission webhook "<hook>" denied the request` и маркер), не сбой вызова; protected без изменений; сервер получил этот запрос (факт 2). Z при свежих UID/RV: 409 `Conflict` доходит до клиента, а `preconditionRefusal` обязан его отвергнуть — код и reason задаёт webhook | U на разрешённый digest проходит, меняется только `app.image`, сервер видел вызов | `a12Decides=false` → X записан; `a12Answers=false` → сбой вызова вместо решения; `preconditionRefusal` без проверки префикса → Z принят за `stale_rv` | wire + admission |
+ | A-13 | U | **[ред. 2.4] Ожидаемое опровержение.** Mutating webhook `Fail` на Deployment UPDATE (не `system:` пользователи), сервер в процессе теста, как у A-12. Ответ `allowed:true` с JSON Patch по `oldObject`: `remove /metadata/resourceVersion`, `replace /metadata/uid` ← UID `oldObject`, маркер-аннотация. Варианты и запросы — как у A-07 | Активация: маркер в ответе dry-run U, иначе **NOT EXERCISED**. Под webhook каждый stale SSA U даёт 2xx и записывает текущий объект + `app.image` + маркер, и сервер видел этот запрос (факт 2): **G-ADM п.3 опровергнута**, профиль неподдерживаемый, а конфигурация webhook не показывает, какие пути он меняет. Отказ хоть одного — NOT REFUTED. Stale JSON Patch `test` → 422 без записи, и сервер **не видел** запроса | Fresh U проходит с маркером; без webhook те же stale U отвергнуты по precondition (предикат A-09); тот же JSON Patch со свежими UID/RV проходит и доходит до сервера | `a13StripRV=false` → NOT REFUTED stale_rv, recreated; `a13CopyUID=false` → stale_uid, recreated; оба → все три; `a07JSONTest=false` → JSON Patch без `test` доходит до сервера; `a13Marks=false` → NOT EXERCISED | wire + admission |
+ | A-14 | U | **[ред. 2.6] Цепочка мутаторов с reinvocation.** MAP (`reinvocationPolicy: IfNeeded`, не `system:`) снимает RV, подставляет UID из `oldObject`, пишет маркер `after-webhook`/`before-webhook`; после неё mutating webhook (сервер в процессе теста) добавляет свой маркер. Namespace `safe`: снятие RV условное (`has(…) ? [remove] : []`); `unsafe`: безусловное; `control`: без мутаторов. SSA U: fresh, stale RV, чужой UID, пересозданная цель | Активация: в `safe` dry-run U даёт оба маркера и `after-webhook` (политика вызвана повторно), в `unsafe` — 403 с JSON Patch-ошибкой политики, иначе **NOT EXERCISED**. Webhook видит маркер политики и объект без RV (порядок: MAP раньше webhook). `safe`: каждый stale U записан (**G-ADM п.3 опровергнута и при reinvocation**); отказ — NOT REFUTED. `unsafe`: каждый U, включая fresh, отказывает 403 по ошибке политики, без записи; `preconditionRefusal` такой отказ не принимает | `control`: stale U отвергнуты по precondition, fresh записан, webhook не вызван | `a14Reinvoke=false` → NOT EXERCISED `safe`; `a14StripRV=false` → NOT REFUTED stale_rv, recreated; `a14GuardAll=true` → NOT EXERCISED `unsafe`; `preconditionRefusal` принимает любой Status → policy error принят за stale_rv; `a14Marks=false` → NOT EXERCISED | wire + admission |
++| A-15 | U | **[ред. 2.10] Audit-признаки MAP и webhook.** Стенд с audit (`B08_AUDIT=1`: запись Deployments от identity proxy, RequestResponse, stdout apiserver). Namespace с политикой A-07 (снимает RV, подставляет UID, пишет маркер), с webhook A-13 (то же) и `control`. SSA U: fresh и stale RV. Каждый ответ сопоставляется со своим событием audit по заголовку `Audit-Id` | Webhook: `mutation.webhook.admission.k8s.io/round_0_index_N` с его именами и `mutated:true` и `patch.webhook.admission.k8s.io/round_0_index_N` с patch, где есть `remove /metadata/resourceVersion`. MAP: в событии нет аннотаций, кроме `authorization.k8s.io/*`, и нет имени политики или binding, хотя маркер политики в записанном объекте доказывает мутацию этого запроса; видны только stale RV в `requestObject` и 200. След политики — **опровержение**; нет события или записи — NOT EXERCISED | `control`: stale U отвергнут по precondition, без admission-аннотаций; fresh записан; webhook вызывается только в своём namespace | `a15AuditID=false` → NOT EXERCISED (нет события); поиск следа ищет и ключ маркера → «след политики»; `a13StripRV=false` → patch-аннотация без `remove` | wire + admission + audit |
+ 
+ Для `missing` в A-09 учитывается create-capable SSA. Тело stale U с UID на отсутствующем имени должно быть отвергнуто, а не создать объект. Полное тело валидно, что подтверждено fresh control.
+ 
+@@ -93,7 +94,7 @@ PSA — validating admission на Pod. Deployment она не меняет и в
+ **Доказательство вызова** на matching fresh control:
+ 
+ - **VAP** — Warning от A-01 с именем политики на том же запросе; positive control — тот же запрос вне selector.
+-- **MAP** — наблюдаемая мутация в свежем GET плюс control без MAP. Audit-аннотации `mutation.webhook.admission.k8s.io/round_*_index_*` и `patch.webhook.admission.k8s.io/*` документированы для webhook; для MAP их нужно проверить live.
++- **MAP** — наблюдаемая мутация в свежем GET плюс control без MAP. Audit-аннотации `mutation.webhook.admission.k8s.io/round_*_index_*` и `patch.webhook.admission.k8s.io/*` документированы для webhook; для MAP их нужно проверить live. **[ред. 2.10, A-15]** На v1.37.0 MAP в audit своих аннотаций не оставляет и по имени не упоминается: в разведке — ни на уровне Metadata, ни Request, ни RequestResponse, при мутации, без изменения объекта, при снятии RV, при reinvocation; в приёмке — на RequestResponse. Имя политики появляется только в `responseStatus.message`, когда она отказывает. Доказательство вызова MAP остаётся прежним.
+ - **Webhook на недостижимом URL** — текст ошибки «failed calling webhook "<name>"» в Status; control с `Ignore`.
+ 
+ **[ред. 2] Стадии разделяются.** Возможны три разных факта:
+@@ -195,7 +196,7 @@ Oracle различает их по Status (`reason`, `message`, `details.causes
+ 1. **Стабильность admission** для всего late-set (§5 п.4): процедура изменения и её proof не определены. **[ред. 2.7]** Кандидаты: [процедура Codex](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md) и [требования AR-01…10](ADMISSION-CONTINUITY-claude-2026-10-15.md); не приняты.
+ 2. **H1** и поведение следующего Update после server-side мутации — только live.
+ 3. **A-07:** допустимость MAP JSONPatch для `metadata.resourceVersion`/`uid` и достижимость фазы. **[ред. 2.3]** Обе операции допустимы и достигают записи на kind v1.37.0: SSA preconditions из тела проверяются после mutating admission. `test` JSON Patch — до неё. Mutating webhook и MAP для системных пользователей не испытаны.
+-4. **Audit-признаки MAP** (§3).
++4. **Audit-признаки MAP** (§3). **[ред. 2.10]** Ответ — A-15: у MAP их нет, у webhook есть документированные `mutation`/`patch`. Поэтому audit как детектор после факта называет webhook и его patch, но не MAP; запись stale U под MAP в audit неотличима от записи без мутатора, кроме несовпадения RV запроса с текущим, которое из одного события не видно. Audit записей самих admission-объектов (A-08) не испытан.
+ 5. **Webhook-сервер:** `allowed:false` — A-12 (ред. 2.2). **[ред. 2.4]** Mutating webhook с JSON Patch — A-13: снимает те же preconditions, что MAP в A-07, а stale `test` JSON Patch отказывает до вызова webhook. **[ред. 2.6]** Порядок и reinvocation — A-14: MAP вызывается раньше webhook и повторно после его изменения; снятие preconditions в такой цепочке сохраняется, а безусловный `remove` RV на повторном вызове отказывает любой U по ошибке политики, не по precondition. Webhook для системных пользователей и порядок нескольких webhook в приёмке — по-прежнему отдельное расширение (два webhook наблюдались только в разведке среза 6).
+ 
+ ## 9. Следующий минимальный срез после согласования
+diff --git a/scripts/b08-kind-stand.sh b/scripts/b08-kind-stand.sh
+index 4fe8c8a..db95740 100755
+--- a/scripts/b08-kind-stand.sh
++++ b/scripts/b08-kind-stand.sh
+@@ -23,12 +23,22 @@ set -euo pipefail
+ # created, then exits non-zero. A busy proxy port, a missing tool, a cluster
+ # name that already exists or a proxy that does not lead to this cluster are
+ # refusals, not warnings.
++#
++# Audit (optional, exactly B08_AUDIT=1): the apiserver gets the fixed policy of
++# write_audit_config and writes audit events to its own stdout, so a probe reads
++# them through the pod log API of kube-apiserver with the same proxy and matches
++# them by the Audit-Id response header. The policy records only Deployment
++# writes of kubernetes-admin (the kind admin identity behind the proxy) at
++# RequestResponse; it is a probe instrument, not an audit profile of A′. The
++# stand does not check that events arrive: a probe that finds no event for its
++# request reports NOT EXERCISED. Any other value of B08_AUDIT is refused.
+ 
+ STAND_DIR="${B08_STAND_DIR:-}"
+ BIN_DIR="${B08_BIN_DIR:-}"
+ PROXY_PORT="${B08_PROXY_PORT:-18002}"
+ READY_TIMEOUT="${B08_READY_TIMEOUT:-300}"
+ STOP_TIMEOUT="${B08_STOP_TIMEOUT:-10}"
++AUDIT="${B08_AUDIT:-}"
+ NODE_IMAGE="${B08_NODE_IMAGE:-kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5}"
+ MARKER=".b08-kind-stand"
+ NAME_PREFIX="aprime-b08k-"
+@@ -44,6 +54,7 @@ Environment:
+   B08_NODE_IMAGE    kind node image pinned by digest (default kindest/node v1.37.0)
+   B08_READY_TIMEOUT seconds to wait for the cluster and proxy (default 300)
+   B08_STOP_TIMEOUT  seconds to wait after TERM and again after KILL (default 10)
++  B08_AUDIT         1: apiserver audit of Deployment writes to its stdout (default off)
+ 
+ Tools are not downloaded. One way to obtain them:
+   GOBIN=<dir> go install sigs.k8s.io/kind@v0.33.0
+@@ -158,6 +169,48 @@ proxy_get() {
+   curl --silent --show-error --fail --noproxy '*' --max-time 5 "http://127.0.0.1:$PROXY_PORT$1"
+ }
+ 
++# write_audit_config writes the audit policy and the kind config that mounts
++# it into the node and passes it to kube-apiserver (--audit-log-path=- is the
++# apiserver's stdout). The stand directory path goes into YAML unquoted-safe
++# only, so cmd_up refuses other characters before calling this.
++write_audit_config() {
++  cat > "$STAND_DIR/audit-policy.yaml" <<'EOF' || return 1
++apiVersion: audit.k8s.io/v1
++kind: Policy
++omitStages: ["RequestReceived"]
++omitManagedFields: true
++rules:
++- level: RequestResponse
++  users: ["kubernetes-admin"]
++  verbs: ["create", "update", "patch", "delete"]
++  resources: [{group: apps, resources: [deployments]}]
++- level: None
++EOF
++  cat > "$STAND_DIR/kind-config.yaml" <<EOF || return 1
++kind: Cluster
++apiVersion: kind.x-k8s.io/v1alpha4
++nodes:
++- role: control-plane
++  extraMounts:
++  - hostPath: $STAND_DIR/audit-policy.yaml
++    containerPath: /etc/kubernetes/b08-audit/policy.yaml
++    readOnly: true
++  kubeadmConfigPatches:
++  - |
++    kind: ClusterConfiguration
++    apiServer:
++      extraArgs:
++        audit-policy-file: /etc/kubernetes/b08-audit/policy.yaml
++        audit-log-path: "-"
++      extraVolumes:
++      - name: b08-audit
++        hostPath: /etc/kubernetes/b08-audit
++        mountPath: /etc/kubernetes/b08-audit
++        readOnly: true
++        pathType: DirectoryOrCreate
++EOF
++}
++
+ json_uid() {
+   grep -o '"uid": *"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)"$/\1/'
+ }
+@@ -170,6 +223,10 @@ cmd_up() {
+     command -v "$tool" > /dev/null || die "missing tool $tool"
+   done
+   [[ "$NODE_IMAGE" == *@sha256:* ]] || die "B08_NODE_IMAGE must be pinned by digest"
++  [[ -z "$AUDIT" || "$AUDIT" == 1 ]] || die "B08_AUDIT must be unset or 1"
++  if [[ "$AUDIT" == 1 && ! "$STAND_DIR" =~ ^/[A-Za-z0-9._/+-]+$ ]]; then
++    die "B08_AUDIT=1 needs a stand directory path of [A-Za-z0-9._/+-] only"
++  fi
+   port_busy "$PROXY_PORT" && die "127.0.0.1:$PROXY_PORT is already in use; refusing to attach to an unknown server"
+ 
+   local name clusters
+@@ -182,6 +239,11 @@ cmd_up() {
+   touch "$STAND_DIR/$MARKER"
+   printf '%s\n' "$name" > "$STAND_DIR/cluster-name"
+   trap 'echo "b08-kind: up failed, removing what was started" >&2; stop_proxy || true; delete_cluster || true' EXIT
++  local create_args=(create cluster --name "$name" --image "$NODE_IMAGE" --kubeconfig "$STAND_DIR/kubeconfig")
++  if [[ "$AUDIT" == 1 ]]; then
++    write_audit_config || die "cannot write the audit config"
++    create_args+=(--config "$STAND_DIR/kind-config.yaml")
++  fi
+ 
+   {
+     echo "# B08 kind stand manifest"
+@@ -197,10 +259,16 @@ cmd_up() {
+     echo "version docker: $(docker version --format '{{.Server.Version}}' 2>&1 | head -n1)"
+     echo "controllers: kind defaults (kube-controller-manager, scheduler, kubelet); no metrics-server"
+     echo "admission/authorization: kind defaults; proxy uses the kind admin client certificate (not recorded here)"
++    if [[ "$AUDIT" == 1 ]]; then
++      echo "audit: kube-apiserver stdout (--audit-log-path=-); Deployment writes of kubernetes-admin at RequestResponse"
++      echo "sha256 audit-policy.yaml: $(sha256sum "$STAND_DIR/audit-policy.yaml" | cut -d' ' -f1)"
++      echo "sha256 kind-config.yaml: $(sha256sum "$STAND_DIR/kind-config.yaml" | cut -d' ' -f1)"
++    else
++      echo "audit: kind defaults (off)"
++    fi
+   } > "$STAND_DIR/manifest.txt"
+ 
+-  "$BIN_DIR/kind" create cluster --name "$name" --image "$NODE_IMAGE" \
+-    --kubeconfig "$STAND_DIR/kubeconfig" --wait "${READY_TIMEOUT}s" > "$STAND_DIR/kind-create.log" 2>&1 \
++  "$BIN_DIR/kind" "${create_args[@]}" --wait "${READY_TIMEOUT}s" > "$STAND_DIR/kind-create.log" 2>&1 \
+     || die "kind create cluster failed; see $STAND_DIR/kind-create.log"
+ 
+   printf 'proxy: %q --kubeconfig %q proxy --address=127.0.0.1 --port=%q\n' \
+@@ -231,7 +299,7 @@ cmd_up() {
+ 
+   trap - EXIT
+   echo "B08 kind stand is up: $STAND_DIR (manifest.txt)"
+-  echo "APRIME_B08_ENDPOINT=http://127.0.0.1:$PROXY_PORT APRIME_B08_DISPOSABLE=true APRIME_B08_CONTROLLERS=true"
++  echo "APRIME_B08_ENDPOINT=http://127.0.0.1:$PROXY_PORT APRIME_B08_DISPOSABLE=true APRIME_B08_CONTROLLERS=true$([[ "$AUDIT" == 1 ]] && echo " APRIME_B08_AUDIT=true")"
+ }
+ 
+ cmd_status() {
+diff --git a/scripts/test-b08-kind-stand.sh b/scripts/test-b08-kind-stand.sh
+index 1b4629e..dffb83b 100755
+--- a/scripts/test-b08-kind-stand.sh
++++ b/scripts/test-b08-kind-stand.sh
+@@ -78,6 +78,9 @@ name="$(<"$ok/cluster-name")"
+ grep -qxF -- "$name" "$CLUSTERS" || fail "cluster not created"
+ grep -q -- "--image kindest/node:v1.37.0@sha256:" "$CALLS" || fail "node image not pinned in create"
+ grep -q -- "--kubeconfig $ok/kubeconfig" "$CALLS" || fail "kind did not get the stand kubeconfig"
++! grep -q -- "--config" "$CALLS" || fail "default stand passed a kind config"
++! grep -q "APRIME_B08_AUDIT" "$TEST_DIR/up.out" || fail "default stand announced audit"
++grep -qxF "audit: kind defaults (off)" "$ok/manifest.txt" || fail "manifest does not record audit off"
+ stand "$ok" status > /dev/null || fail "status of running stand failed"
+ echo "other-cluster" >> "$CLUSTERS"
+ stand "$ok" down --purge > /dev/null || fail "down failed"
+@@ -85,6 +88,26 @@ stand "$ok" down --purge > /dev/null || fail "down failed"
+ ! grep -qxF -- "$name" "$CLUSTERS" || fail "cluster not deleted"
+ grep -qxF other-cluster "$CLUSTERS" || fail "down touched another cluster"
+ 
++# B08_AUDIT=1 passes the written kind config, which mounts the written policy
++# and sends audit to the apiserver's stdout; the manifest pins both files.
++audit="$TEST_DIR/audit"
++: > "$CALLS"
++B08_AUDIT=1 stand "$audit" up > "$TEST_DIR/audit-up.out" || fail "audit up failed"
++grep -q "APRIME_B08_CONTROLLERS=true APRIME_B08_AUDIT=true" "$TEST_DIR/audit-up.out" || fail "audit stand did not announce audit"
++grep -q -- "create cluster .* --config $audit/kind-config.yaml" "$CALLS" || fail "audit create did not pass the kind config"
++grep -qxF "  - hostPath: $audit/audit-policy.yaml" "$audit/kind-config.yaml" || fail "kind config does not mount the policy"
++grep -qF 'audit-log-path: "-"' "$audit/kind-config.yaml" || fail "kind config does not send audit to stdout"
++grep -qF 'resources: [{group: apps, resources: [deployments]}]' "$audit/audit-policy.yaml" || fail "policy does not select Deployments"
++for file in audit-policy.yaml kind-config.yaml; do
++  grep -qxF "sha256 $file: $(sha256sum "$audit/$file" | cut -d' ' -f1)" "$audit/manifest.txt" || fail "manifest does not pin $file"
++done
++stand "$audit" down --purge > /dev/null || fail "audit down failed"
++: > "$CALLS"
++B08_AUDIT=yes stand "$TEST_DIR/audit-yes" up 2> /dev/null && fail "B08_AUDIT=yes accepted"
++B08_AUDIT=1 stand "$TEST_DIR/audit dir" up 2> /dev/null && fail "audit stand accepted a path unsafe for YAML"
++! grep -q "create cluster" "$CALLS" || fail "audit refusal still created a cluster"
++[[ ! -e "$TEST_DIR/audit-yes" && ! -e "$TEST_DIR/audit dir" ]] || fail "audit refusal created stand state"
++
+ # Docker/listing failure is not proof that a cluster is absent: down must keep
+ # its recorded name and block purge, and up must refuse before creating state.
+ unreachable="$TEST_DIR/unreachable"

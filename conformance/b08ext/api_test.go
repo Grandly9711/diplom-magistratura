@@ -30,6 +30,7 @@ type response struct {
 	object  map[string]any
 	warning []string
 	raw     []byte
+	audit   string // Audit-Id header: the API server's audit event ID of this request (A-15)
 }
 
 // probeAPI sends bounded single requests through the operator's loopback
@@ -106,6 +107,7 @@ func (api *probeAPI) send(method, path, contentType string, body any) (response,
 	}
 	out, err := decodeResponse(resp.StatusCode, raw)
 	out.warning = resp.Header.Values("Warning")
+	out.audit = resp.Header.Get("Audit-Id")
 	if err != nil {
 		// The code and raw body stay available to a caller that classifies an
 		// untyped answer (for example a proxy's 500 after a stream reset).

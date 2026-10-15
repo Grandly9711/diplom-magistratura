@@ -1,0 +1,68 @@
+HEAD 9129ace7a84f46bf5ff1dcafaee0b08676d491dc; go version go1.27.1 linux/amd64
+$ git status --short
+ M conformance/b08ext/admission_test.go
+ M conformance/b08ext/api_test.go
+ M handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md
+ M handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md
+ M handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md
+ M internal/aprime/application/doc.go
+ M scripts/b08-kind-stand.sh
+ M scripts/test-b08-kind-stand.sh
+?? conformance/dispatchgate/
+?? handoff/B08-ADMISSION-7-claude-2026-10-15.md
+?? handoff/B08-admission-7-evidence-claude-2026-10-15/
+?? handoff/DISPATCH-GATE-MODEL-codex-2026-10-15-evidence/
+?? handoff/HANDOFF-codex-dispatch-gate-model-2026-10-15.md
+?? handoff/REVIEW-claude-dispatch-gate-model-2026-10-15-evidence/
+?? handoff/REVIEW-claude-dispatch-gate-model-2026-10-15.md
+?? handoff/REVIEW-codex-contract510-2026-10-15.md
+?? handoff/WIP-claude-b08-admission-7-2026-10-15.md
+?? internal/aprime/application/gate_ports.go
+?? qodana.yaml
+$ sha256sum conformance/b08ext/admission_test.go conformance/b08ext/api_test.go scripts/b08-kind-stand.sh scripts/test-b08-kind-stand.sh
+e6eb21b66851f345dfce30eaf7be6d557680224734f5cd0e89741ff1543ccd15  conformance/b08ext/admission_test.go
+5f3fdf04afa0b4abf49250e170bd2419c2cac5f7eef3c1f95d29759012ce83eb  conformance/b08ext/api_test.go
+3e8337771197817503dd9674104f0c366e8f1bee295dfd658973f5f33483eb41  scripts/b08-kind-stand.sh
+0b78bcfa13bf39338ab0f94e99e4f06b842634aaeed7daeb4599854c68fa1d7b  scripts/test-b08-kind-stand.sh
+exit=0
+$ go build -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false -tags b08 ./...
+exit=0
+$ go test -buildvcs=false -count=1 ./...
+?   	pipeline-tool	[no test files]
+ok  	pipeline-tool/conformance/attemptstore	0.040s
+?   	pipeline-tool/conformance/b08ext	[no test files]
+ok  	pipeline-tool/conformance/dispatchgate	0.012s
+?   	pipeline-tool/conformance/kubernetes	[no test files]
+ok  	pipeline-tool/internal/analyzer	0.013s
+ok  	pipeline-tool/internal/aprime/application	0.013s
+ok  	pipeline-tool/internal/aprime/attempt	0.014s
+ok  	pipeline-tool/internal/aprime/effect	0.020s
+ok  	pipeline-tool/internal/aprime/plan	0.012s
+ok  	pipeline-tool/internal/aprime/target	0.009s
+ok  	pipeline-tool/internal/cli	0.029s
+?   	pipeline-tool/internal/domain	[no test files]
+ok  	pipeline-tool/internal/dora	0.005s
+ok  	pipeline-tool/internal/generator	0.665s
+ok  	pipeline-tool/internal/integration	0.320s
+ok  	pipeline-tool/internal/k8sruntime	0.004s
+ok  	pipeline-tool/internal/projectfs	0.007s
+exit=0
+$ go test -buildvcs=false -tags b08 -race -count=1 ./conformance/b08ext
+ok  	pipeline-tool/conformance/b08ext	1.149s
+exit=0
+$ bash scripts/test-b08-kind-stand.sh
+stopped proxy (pid 118503)
+stopped proxy (pid 118567)
+test-b08-kind-stand: PASS
+exit=0
+$ gofmt -l .
+exit=0
+$ git diff --check
+exit=0
+$ python3 -I -B handoff/B08-admission-7-evidence-claude-2026-10-15/anchors7.py 9129ace
+80 runner literals found in 9129ace:conformance/b08ext/admission_test.go: 50 unique (possible anchors), 30 repeated (diagnostics only); 0 anchors changed
+exit=0
