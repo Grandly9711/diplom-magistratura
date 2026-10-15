@@ -1,0 +1,11 @@
+--- DispatchGate.tla
++++ DispatchGate.tla (mutant)
+@@ -192,7 +192,7 @@
+ \* Certify needs BOTH complete late-set and external continuity. The output
+ \* certificate binds the new Drained version, not the input Draining version.
+ Certify(c) ==
+-    /\ gate[c].stage = "Draining" /\ AllComplete(c)
++    /\ gate[c].stage = "Draining"
+     /\ gate[c].basis = Binding(c, "Drain") /\ ~gate[c].incident
+     /\ gate' = [gate EXCEPT ![c].stage = "Drained", ![c].version = @ + 1,
+         ![c].certificate = gate[c].version + 1,

@@ -11,4 +11,6 @@
 // admission, CR lifecycle, proof verifier, Guard, budget reservation or dispatch.
 // Its read projections are not a persistent Operation FSM. Successful proposal
 // leaves the attempt Proposed, without an AuthorizedCommand or I/O permission.
+// Separate gate_ports.go declarations specify future dispatch/change adapters;
+// no service, composition root or runtime implementation consumes them yet.
 package application

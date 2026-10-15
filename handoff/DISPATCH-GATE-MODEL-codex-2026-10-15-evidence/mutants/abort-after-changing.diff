@@ -1,0 +1,11 @@
+--- conformance/dispatchgate/model_test.go
++++ conformance/dispatchgate/model_test.go (overlay)
+@@ -387,7 +387,7 @@
+ 		}
+ 	}
+ 	g := &c.records.Gate
+-	stage := g.Stage == app.GateQuiescing || g.Stage == app.GateDraining || g.Stage == app.GateDrained
++	stage := g.Stage == app.GateQuiescing || g.Stage == app.GateDraining || g.Stage == app.GateDrained || g.Stage == app.GateChanging
+ 	if !stage || g.IncidentRef != "" || in.ChangeID == "" || g.Closure.ChangeID != in.ChangeID ||
+ 		g.Generation != in.Expected || !slices.Contains(c.bases, abortAssumption{request: in, gate: *g, trust: c.trust}) ||
+ 		g.Generation.Version == math.MaxInt64 || g.Generation.AdmissionEpoch == math.MaxInt64 {

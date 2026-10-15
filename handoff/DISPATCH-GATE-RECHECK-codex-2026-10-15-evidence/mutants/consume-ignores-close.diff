@@ -1,0 +1,12 @@
+--- conformance/dispatchgate/model_test.go
++++ conformance/dispatchgate/model_test.go (overlay)
+@@ -285,8 +285,7 @@
+ 	marker := c.marker(in.Marker)
+ 	if marker == nil || marker.Use != app.DispatchUnused || in.InvocationID == "" ||
+ 		marker.Command.Key != in.Key || !c.live(in.Key) ||
+-		in.Generation != marker.Receipt.Generation || in.Generation != c.records.Gate.Generation ||
+-		c.records.Gate.Stage != app.GateOpen || c.records.Gate.UseLedgerVersion == math.MaxInt64 {
++		in.Generation != marker.Receipt.Generation ||  c.records.Gate.UseLedgerVersion == math.MaxInt64 {
+ 		return app.ErrGateConflict
+ 	}
+ 	after, fault := c.takeFault(FaultConsume)

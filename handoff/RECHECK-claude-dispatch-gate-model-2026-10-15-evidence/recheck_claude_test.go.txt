@@ -1,0 +1,47 @@
+package dispatchgate
+
+import (
+	"context"
+	"testing"
+
+	app "pipeline-tool/internal/aprime/application"
+)
+
+// GR-01 recheck: a write in another scope of the same cluster between the
+// drainer's decision and its call must not block refusal of a superseded marker.
+func TestRecheckGR01RefusalAfterUnrelatedScopeWrite(t *testing.T) {
+	ctx := context.Background()
+	f, s := open(t, modelFactory)
+	m := commit(t, f, s.Work[0])
+	must(t, f.ReplaceClaim(ctx, s.Work[0].Key, "replacement", s.Work[0].Key.Epoch+1))
+	commit(t, f, s.Work[1])
+	p, err := f.Drainer.RefuseUnusedDispatch(ctx, app.DispatchRefusal{Marker: m.Marker})
+	if err != nil || p.Marker != m.Marker || p.ProofRef == "" {
+		t.Fatalf("GR-01 still open: refusal after unrelated write: %+v %v", p, err)
+	}
+	got := records(t, f, s.Gate.Key)
+	if got.Markers[1].Use != app.DispatchUnused || p.UseLedgerVersion != got.Gate.UseLedgerVersion {
+		t.Fatalf("refusal touched the neighbor or misnumbered the ledger: %+v", got)
+	}
+	t.Logf("GR-01 closed: refusal passed at ledger %d, neighbor Unused", p.UseLedgerVersion)
+}
+
+// GR-02 recheck: neither the setup hook nor a corrupted projection reopens P0
+// after a committed Changing.
+func TestRecheckGR02NoAbortAfterChanging(t *testing.T) {
+	ctx := context.Background()
+	f, s := open(t, modelFactory)
+	closeGate(t, f, s.Gate)
+	must(t, f.AssumeStage(ctx, s.Gate.Key, app.GateDrained))
+	must(t, f.EnterChanging(ctx, s.Gate.Key, load(t, f, s.Gate.Key).Generation))
+	if err := f.AssumeStage(ctx, s.Gate.Key, app.GateDrained); err == nil {
+		t.Fatal("GR-02 still open: setup hook regressed Changing")
+	}
+	g := records(t, f, s.Gate.Key).Gate
+	g.Stage, g.Generation.Version = app.GateDrained, g.Generation.Version+1
+	must(t, f.SetGateProjection(ctx, g))
+	req, err := f.AssumeAbortBasis(ctx, s.Gate.Key)
+	must(t, err)
+	rejectAbort(t, f, req, "GR-02 still open: abort after committed Changing")
+	t.Log("GR-02 closed: hook refuses regression; abort refused after projection regression")
+}

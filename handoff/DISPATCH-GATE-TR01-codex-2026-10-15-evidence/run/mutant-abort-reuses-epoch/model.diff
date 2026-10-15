@@ -1,0 +1,11 @@
+--- DispatchGate.tla
++++ DispatchGate.tla (mutant)
+@@ -215,7 +215,7 @@
+     /\ gate[c].stage \in AbortStages /\ ~gate[c].incident /\ ~gate[c].changingEver
+     /\ gate[c].basis = Binding(c, "Abort")
+     /\ gate' = [gate EXCEPT ![c].stage = "Open", ![c].version = @ + 1,
+-        ![c].epoch = @ + 1, ![c].abortVersion = gate[c].version,
++        ![c].epoch = @, ![c].abortVersion = gate[c].version,
+         ![c].abortEpoch = gate[c].epoch,
+         ![c].unknownAtAbort = (\E a \in Attempts : ClusterOf[a] = c /\
+             marker[a].state = "UseAuthorized" /\ ~marker[a].complete),

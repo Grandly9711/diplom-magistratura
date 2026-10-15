@@ -1,0 +1,11 @@
+--- conformance/dispatchgate/model_test.go
++++ conformance/dispatchgate/model_test.go (overlay)
+@@ -433,7 +433,7 @@
+ 	for _, claim := range c.claims {
+ 		old := claim.key
+ 		old.WorkerID, old.Epoch = key.WorkerID, key.Epoch
+-		if old == key && claim.key.Epoch > key.Epoch {
++		if old == key && (claim.key.Epoch > key.Epoch || claim.expired) {
+ 			return true
+ 		}
+ 	}

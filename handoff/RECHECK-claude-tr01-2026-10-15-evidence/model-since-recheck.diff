@@ -1,0 +1,17 @@
+33a34
+>              claimAtSend |-> 0,
+99c100,101
+< \* It deliberately does not require Open: close cannot fence a prior PEP grant.
+---
+> \* Neither close nor claim supersession fences an already issued PEP grant.
+> \* claimAtSend is a history observation, never an authorization condition.
+104c106,107
+<         ![a].sendStage = gate[ClusterOf[a]].stage]
+---
+>         ![a].sendStage = gate[ClusterOf[a]].stage,
+>         ![a].claimAtSend = worker[a].claim]
+269a273
+>         /\ marker[a].claimAtSend \in 0..MaxClaimEpoch
+315a320,321
+> NoSendAfterSupersession == \A a \in Attempts : marker[a].sends > 0 =>
+>     marker[a].claimAtSend = marker[a].claim
