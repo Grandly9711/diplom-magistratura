@@ -27,8 +27,9 @@ set -euo pipefail
 # Audit (optional, exactly B08_AUDIT=1): the apiserver gets the fixed policy of
 # write_audit_config and writes audit events to its own stdout, so a probe reads
 # them through the pod log API of kube-apiserver with the same proxy and matches
-# them by the Audit-Id response header. The policy records only Deployment
-# writes of kubernetes-admin (the kind admin identity behind the proxy) at
+# them by the Audit-Id response header. The policy records Deployment writes
+# of kubernetes-admin (the kind admin identity behind the proxy) and every
+# write of the six admissionregistration.k8s.io kinds by any user, both at
 # RequestResponse; it is a probe instrument, not an audit profile of A′. The
 # stand does not check that events arrive: a probe that finds no event for its
 # request reports NOT EXERCISED. Any other value of B08_AUDIT is refused.
@@ -184,6 +185,11 @@ rules:
   users: ["kubernetes-admin"]
   verbs: ["create", "update", "patch", "delete"]
   resources: [{group: apps, resources: [deployments]}]
+- level: RequestResponse
+  verbs: ["create", "update", "patch", "delete", "deletecollection"]
+  resources:
+  - group: admissionregistration.k8s.io
+    resources: [mutatingadmissionpolicies, mutatingadmissionpolicybindings, mutatingwebhookconfigurations, validatingadmissionpolicies, validatingadmissionpolicybindings, validatingwebhookconfigurations]
 - level: None
 EOF
   cat > "$STAND_DIR/kind-config.yaml" <<EOF || return 1
@@ -260,7 +266,7 @@ cmd_up() {
     echo "controllers: kind defaults (kube-controller-manager, scheduler, kubelet); no metrics-server"
     echo "admission/authorization: kind defaults; proxy uses the kind admin client certificate (not recorded here)"
     if [[ "$AUDIT" == 1 ]]; then
-      echo "audit: kube-apiserver stdout (--audit-log-path=-); Deployment writes of kubernetes-admin at RequestResponse"
+      echo "audit: kube-apiserver stdout (--audit-log-path=-); Deployment writes of kubernetes-admin and admission-object writes at RequestResponse"
       echo "sha256 audit-policy.yaml: $(sha256sum "$STAND_DIR/audit-policy.yaml" | cut -d' ' -f1)"
       echo "sha256 kind-config.yaml: $(sha256sum "$STAND_DIR/kind-config.yaml" | cut -d' ' -f1)"
     else

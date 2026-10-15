@@ -1,0 +1,422 @@
+diff --git a/conformance/b08ext/admission_test.go b/conformance/b08ext/admission_test.go
+index 68d5701..5aa0707 100644
+--- a/conformance/b08ext/admission_test.go
++++ b/conformance/b08ext/admission_test.go
+@@ -41,7 +41,9 @@ import (
+ // the UID/RV preconditions of the SSA Update; slice 5 adds A-13, a mutating
+ // webhook server that removes the same preconditions; slice 6 adds A-14, a
+ // chain of a reinvoked policy and a webhook; slice 7 adds A-15, what the audit
+-// log shows of the A-07 policy and the A-13 webhook on a stand with audit.
++// log shows of the A-07 policy and the A-13 webhook on a stand with audit;
++// slice 8 adds A-16, the audit of admission-object writes against the A-08
++// trace and a deleted policy that still acts.
+ //
+ // Each probe owns fresh namespaces and cluster-scoped admission objects whose
+ // selectors match only its namespace (label kubernetes.io/metadata.name), so
+@@ -86,6 +88,8 @@ const (
+ 	a14Marks    = true   // mutant false: the A-14 mutators add no markers, so the chain is unobservable
+ 	a15AuditID  = true   // mutant false: A-15 looks up audit events by an ID other than the answer's Audit-Id
+ 	a15Needle   = false  // mutant true: the A-15 policy trace search also looks for the policy's marker key, which the stored object carries
++	a16Window   = true   // mutant false: A-16 waits until the deleted policy stops acting before the reverse Update
++	a16Trust    = false  // mutant true: A-16 accepts the snapshots and the admission audit as proof of an unmutated write
+ 	activateFor = 60 * time.Second
+ 	auditFor    = 30 * time.Second
+ )
+@@ -888,7 +892,15 @@ func mutatingBinding(policy, namespace string) map[string]any {
+ // cannot outlive its probe.
+ func (api *probeAPI) admit(t *testing.T, resource string, body map[string]any) map[string]any {
+ 	t.Helper()
+-	created := api.must(t, http.MethodPost, admissionAPI+resource, "application/json", body, http.StatusCreated).object
++	created, _ := api.admitAudit(t, resource, body)
++	return created
++}
++
++// admitAudit is admit that also returns the Audit-Id of the create (A-16).
++func (api *probeAPI) admitAudit(t *testing.T, resource string, body map[string]any) (map[string]any, string) {
++	t.Helper()
++	r := api.must(t, http.MethodPost, admissionAPI+resource, "application/json", body, http.StatusCreated)
++	created := r.object
+ 	m := metadata(t, created)
+ 	name, uid := str(t, m, "name"), str(t, m, "uid")
+ 	t.Logf("admission %s/%s UID=%s RV=%v", resource, name, uid, m["resourceVersion"])
+@@ -899,13 +911,19 @@ func (api *probeAPI) admit(t *testing.T, resource string, body map[string]any) m
+ 			t.Errorf("admission cleanup %s/%s failed: %v HTTP %d", resource, name, err, r.code)
+ 		}
+ 	})
+-	return created
++	return created, r.audit
+ }
+ 
+ // withdraw deletes an object made by admit before the probe ends, by UID
+ // precondition (the A-08 barrier); admit's cleanup then finds it gone (404).
+ // A refusal fails the test, so a policy cannot silently stay in place.
+ func (api *probeAPI) withdraw(t *testing.T, resource string, created map[string]any) {
++	t.Helper()
++	api.withdrawAudit(t, resource, created)
++}
++
++// withdrawAudit is withdraw that also returns the Audit-Id of the delete (A-16).
++func (api *probeAPI) withdrawAudit(t *testing.T, resource string, created map[string]any) string {
+ 	t.Helper()
+ 	m := metadata(t, created)
+ 	name, uid := str(t, m, "name"), str(t, m, "uid")
+@@ -914,6 +932,7 @@ func (api *probeAPI) withdraw(t *testing.T, resource string, created map[string]
+ 		t.Fatalf("withdraw %s/%s: HTTP %d", resource, name, r.code)
+ 	}
+ 	t.Logf("admission %s/%s UID=%s withdrawn", resource, name, uid)
++	return r.audit
+ }
+ 
+ // setWebhookFailurePolicy changes the failure policy of the single webhook of
+@@ -2347,12 +2366,21 @@ type auditEvent struct {
+ 	ID             string            `json:"auditID"`
+ 	Stage          string            `json:"stage"`
+ 	Level          string            `json:"level"`
++	Verb           string            `json:"verb"`
+ 	Annotations    map[string]string `json:"annotations"`
+ 	RequestObject  json.RawMessage   `json:"requestObject"` // an array for a JSON Patch request
++	ResponseObject json.RawMessage   `json:"responseObject"`
+ 	ResponseStatus struct {
+ 		Code int `json:"code"`
+ 	} `json:"responseStatus"`
+-	line string
++	ObjectRef struct {
++		APIGroup string `json:"apiGroup"`
++		Resource string `json:"resource"`
++		Name     string `json:"name"`
++	} `json:"objectRef"`
++	Received  time.Time `json:"requestReceivedTimestamp"` // the API server's clock (A-16)
++	Completed time.Time `json:"stageTimestamp"`
++	line      string
+ }
+ 
+ // auditEvents returns the ResponseComplete audit event of each ID. A stand
+@@ -2364,15 +2392,7 @@ type auditEvent struct {
+ // only; a 4xx/5xx of the log API fails the probe.
+ func (api *probeAPI) auditEvents(t *testing.T, since time.Time, ids ...string) map[string]auditEvent {
+ 	t.Helper()
+-	pods := api.must(t, http.MethodGet, "/api/v1/namespaces/kube-system/pods?labelSelector="+url.QueryEscape("component=kube-apiserver"),
+-		"", nil, http.StatusOK).object
+-	items, _ := pods["items"].([]any)
+-	if len(items) != 1 {
+-		t.Fatalf("NOT EXERCISED: want one kube-apiserver pod, got %d", len(items))
+-	}
+-	pod, _ := items[0].(map[string]any)
+-	path := "/api/v1/namespaces/kube-system/pods/" + str(t, metadata(t, pod), "name") +
+-		"/log?container=kube-apiserver&sinceTime=" + url.QueryEscape(since.UTC().Format(time.RFC3339))
++	path := api.auditLogPath(t, since)
+ 	deadline := time.Now().Add(auditFor)
+ 	for {
+ 		found, err := api.readAudit(path, ids)
+@@ -2402,10 +2422,39 @@ func (api *probeAPI) auditEvents(t *testing.T, since time.Time, ids ...string) m
+ 	}
+ }
+ 
++// auditLogPath is the pod log path of the single kube-apiserver from since on.
++func (api *probeAPI) auditLogPath(t *testing.T, since time.Time) string {
++	t.Helper()
++	pods := api.must(t, http.MethodGet, "/api/v1/namespaces/kube-system/pods?labelSelector="+url.QueryEscape("component=kube-apiserver"),
++		"", nil, http.StatusOK).object
++	items, _ := pods["items"].([]any)
++	if len(items) != 1 {
++		t.Fatalf("NOT EXERCISED: want one kube-apiserver pod, got %d", len(items))
++	}
++	pod, _ := items[0].(map[string]any)
++	return "/api/v1/namespaces/kube-system/pods/" + str(t, metadata(t, pod), "name") +
++		"/log?container=kube-apiserver&sinceTime=" + url.QueryEscape(since.UTC().Format(time.RFC3339))
++}
++
+ // readAudit is one read of the log at path: every ResponseComplete event
+-// whose ID is in ids, so the caller sees duplicates. Other lines (klog,
+-// events of other requests) are skipped.
++// whose ID is in ids, so the caller sees duplicates.
+ func (api *probeAPI) readAudit(path string, ids []string) (map[string][]auditEvent, error) {
++	wanted := map[string]bool{}
++	for _, id := range ids {
++		wanted[id] = true
++	}
++	events, err := api.readAuditWhere(path, func(ev auditEvent) bool { return wanted[ev.ID] })
++	found := map[string][]auditEvent{}
++	for _, ev := range events {
++		found[ev.ID] = append(found[ev.ID], ev)
++	}
++	return found, err
++}
++
++// readAuditWhere is one read of the log at path: every ResponseComplete event
++// that keep accepts, in log order. Other lines (klog, other stages) are
++// skipped; an unparsable event line is an error, not a skip.
++func (api *probeAPI) readAuditWhere(path string, keep func(auditEvent) bool) ([]auditEvent, error) {
+ 	resp, err := api.client.Get(api.endpoint + path)
+ 	if err != nil {
+ 		return nil, err
+@@ -2415,11 +2464,7 @@ func (api *probeAPI) readAudit(path string, ids []string) (map[string][]auditEve
+ 	if err != nil || len(body) > 64<<20 || resp.StatusCode != http.StatusOK {
+ 		return nil, fmt.Errorf("unreadable, oversized or refused log (HTTP %d, %d bytes): %v", resp.StatusCode, len(body), err)
+ 	}
+-	wanted := map[string]bool{}
+-	for _, id := range ids {
+-		wanted[id] = true
+-	}
+-	found := map[string][]auditEvent{}
++	var found []auditEvent
+ 	for _, line := range strings.Split(string(body), "\n") {
+ 		if !strings.HasPrefix(line, `{"kind":"Event"`) {
+ 			continue
+@@ -2428,9 +2473,9 @@ func (api *probeAPI) readAudit(path string, ids []string) (map[string][]auditEve
+ 		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+ 			return nil, fmt.Errorf("audit line %.120q: %v", line, err)
+ 		}
+-		if ev.Stage == "ResponseComplete" && wanted[ev.ID] {
++		if ev.Stage == "ResponseComplete" && keep(ev) {
+ 			ev.line = line
+-			found[ev.ID] = append(found[ev.ID], ev)
++			found = append(found, ev)
+ 		}
+ 	}
+ 	return found, nil
+@@ -2669,6 +2714,244 @@ func TestAdmissionA15AuditTraces(t *testing.T) {
+ 		"although the policy mutated the request and its stale RV was written")
+ }
+ 
++// a16Selector selects exactly the listed namespaces by their name label.
++func a16Selector(namespaces ...string) map[string]any {
++	values := make([]any, len(namespaces))
++	for i, namespace := range namespaces {
++		values[i] = namespace
++	}
++	return map[string]any{"matchExpressions": []any{map[string]any{
++		"key": "kubernetes.io/metadata.name", "operator": "In", "values": values,
++	}}}
++}
++
++// a16Policy is the A-16 MutatingAdmissionPolicy: annotationMutation's marker
++// key=value on Deployment UPDATE in namespaces, for users that are not
++// system: only, so a controller's write never carries the marker. The probe
++// proves the mutation of its own request by the marker in that answer.
++func a16Policy(name, key, value string, namespaces ...string) map[string]any {
++	body := annotationMutation(name, namespaces[0], key, value)
++	spec, _ := body["spec"].(map[string]any)
++	constraints, _ := spec["matchConstraints"].(map[string]any)
++	constraints["namespaceSelector"] = a16Selector(namespaces...)
++	spec["matchConditions"] = []any{map[string]any{
++		"name": "not-a-system-user", "expression": "!request.userInfo.username.startsWith('system:')",
++	}}
++	return body
++}
++
++// a16Binding binds policy to the same namespaces as a16Policy.
++func a16Binding(policy string, namespaces ...string) map[string]any {
++	body := mutatingBinding(policy, namespaces[0])
++	spec, _ := body["spec"].(map[string]any)
++	spec["matchResources"] = map[string]any{"namespaceSelector": a16Selector(namespaces...)}
++	return body
++}
++
++// responseRevision is the resourceVersion of the object in an audit event's
++// responseObject, the etcd revision of a create or update. A delete answers
++// with a Status, which has none.
++func responseRevision(ev auditEvent) (int64, bool) {
++	var object struct {
++		Metadata struct {
++			ResourceVersion string `json:"resourceVersion"`
++		} `json:"metadata"`
++	}
++	if json.Unmarshal(ev.ResponseObject, &object) != nil || object.Metadata.ResourceVersion == "" {
++		return 0, false
++	}
++	rv, err := strconv.ParseInt(object.Metadata.ResourceVersion, 10, 64)
++	return rv, err == nil
++}
++
++// admissionWrites returns the admission-object writes, by any user, that the
++// API server received in [from, to] by its own clock (stand policy of
++// B08_AUDIT=1). An unreadable log fails the probe.
++func (api *probeAPI) admissionWrites(t *testing.T, since, from, to time.Time) []auditEvent {
++	t.Helper()
++	events, err := api.readAuditWhere(api.auditLogPath(t, since), func(ev auditEvent) bool {
++		return ev.ObjectRef.APIGroup == "admissionregistration.k8s.io" && !ev.Received.Before(from) && !ev.Received.After(to)
++	})
++	if err != nil {
++		t.Fatalf("audit log: %v", err)
++	}
++	return events
++}
++
++// TestAdmissionA16AdmissionWriteAudit is the research case A-16 of plan §2
++// (§4, §8 p.4): can the audit of writes to admission objects stand in for the
++// inventory snapshots that A-08 showed blind? It needs the audit stand
++// (B08_AUDIT=1), whose policy also records every admissionregistration write,
++// and skips otherwise. Forward trace, as A-08: after the first snapshot a
++// policy and its binding are created, the K13 Update is written under them,
++// and both are deleted before the second snapshot. The audit brackets the
++// write: the creates carry etcd revisions below the Update's and the deletes
++// arrive after it completed. Reverse trace: an active policy and binding are
++// deleted (both answered 200), the snapshot no longer holds them, and the K13
++// Update sent at once is still mutated, because on kind v1.37.0 a deleted
++// policy keeps acting for about a second. The audit then places both deletes
++// before the Update and shows no admission write in between, yet the stored
++// object carries the policy's marker: neither the snapshots nor this audit
++// prove that the write was not mutated. A reverse Update that is not mutated
++// is NOT EXERCISED. A harness that accepts the snapshots and the audit as
++// proof is the meaningful mutant (a16Trust). The control namespace, written
++// once the policy no longer acts, is not mutated.
++func TestAdmissionA16AdmissionWriteAudit(t *testing.T) {
++	api := controllersAPI(t)
++	if os.Getenv("APRIME_B08_AUDIT") != "true" {
++		t.Skip("A-16 NOT RUN: set APRIME_B08_AUDIT=true for a kind stand started with B08_AUDIT=1")
++	}
++	drift, control := api.namespace(t, nil), api.namespace(t, nil)
++	const name, key = "a16", "b08.aprime.test/a16"
++	tmpls := map[string]map[string]any{}
++	for _, namespace := range []string{drift, control} {
++		tmpls[namespace] = template(namespace, name, image("a"))
++		api.createK13(t, copyObject(t, tmpls[namespace]))
++		api.settled(t, deploymentPath(namespace, name))
++	}
++	// body builds the K13 Update to img against the current object, so the
++	// preconditions are always fresh.
++	body := func(namespace, img string) func() any {
++		return func() any {
++			current := api.must(t, http.MethodGet, deploymentPath(namespace, name), "", nil, http.StatusOK).object
++			return updateBody(t, tmpls[namespace], current, img)
++		}
++	}
++	marked := func(value string) func(response) bool {
++		return func(r response) bool { return r.code == http.StatusOK && annotation(t, r.object, key) == value }
++	}
++	// A stable policy present in every snapshot, as in A-08, so each snapshot
++	// holds a non-empty profile; it always validates and never warns.
++	sfx := suffix(t)
++	stable := "aprime-a16s-" + sfx
++	stablePolicy := api.admit(t, "validatingadmissionpolicies", validatingPolicy(stable, drift, "true", "aprime A-16 stable profile", "UPDATE"))
++	stableBinding := api.admit(t, "validatingadmissionpolicybindings", validatingBinding(stable, drift, "Warn"))
++	snapshot := func(label string, absent ...map[string]any) string {
++		t.Helper()
++		inv := api.readInventory(t, label)
++		if err := inventoryGap(inv, []string{str(t, metadata(t, stablePolicy), "uid"), str(t, metadata(t, stableBinding), "uid")}); err != nil {
++			t.Fatalf("INCONCLUSIVE: the %s inventory is not a configuration snapshot: %v", label, err)
++		}
++		for _, object := range absent {
++			if inv.uids[str(t, metadata(t, object), "uid")] {
++				t.Fatalf("%s: the snapshot still holds %v", label, metadata(t, object)["name"])
++			}
++		}
++		return inv.digest
++	}
++	since := time.Now().Add(-10 * time.Second)
++
++	// Forward trace (A-08): the audit brackets the write.
++	before := snapshot("A-16 forward first")
++	forward := "aprime-a16f-" + sfx
++	policyF, createPF := api.admitAudit(t, "mutatingadmissionpolicies", a16Policy(forward, key, "forward", drift, control))
++	bindingF, createBF := api.admitAudit(t, "mutatingadmissionpolicybindings", a16Binding(forward, drift, control))
++	api.await(t, "A-16 forward policy active", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body(drift, image("b")), marked("forward"))
++	rf := api.exchange(t, "A-16 forward Update", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body(drift, image("b"))())
++	if !marked("forward")(rf) {
++		t.Fatalf("NOT EXERCISED: the forward Update was not mutated: %s", describe(rf))
++	}
++	deleteBF := api.withdrawAudit(t, "mutatingadmissionpolicybindings", bindingF)
++	deletePF := api.withdrawAudit(t, "mutatingadmissionpolicies", policyF)
++	if after := snapshot("A-16 forward second", policyF, bindingF); after != before {
++		t.Fatalf("INCONCLUSIVE: the forward inventory changed (%s -> %s)", before, after)
++	}
++	events := api.auditEvents(t, since, createPF, createBF, rf.audit, deleteBF, deletePF)
++	update := events[rf.audit]
++	updateRV, ok := responseRevision(update)
++	if !ok {
++		t.Fatalf("NOT EXERCISED: the forward Update's audit event carries no revision")
++	}
++	for _, id := range []string{createPF, createBF, deleteBF, deletePF} {
++		ev := events[id]
++		t.Logf("RAW A-16 forward admission audit event %s", ev.line)
++		if ev.ObjectRef.APIGroup != "admissionregistration.k8s.io" || ev.ResponseStatus.Code >= 300 {
++			t.Fatalf("NOT EXERCISED: event %s is not a successful admission-object write: %s %s/%s HTTP %d", id, ev.Verb, ev.ObjectRef.Resource, ev.ObjectRef.Name, ev.ResponseStatus.Code)
++		}
++	}
++	for _, id := range []string{createPF, createBF} {
++		if rv, ok := responseRevision(events[id]); !ok || rv >= updateRV {
++			t.Fatalf("forward: the create of %s carries revision %d (%v), not below the Update's %d", events[id].ObjectRef.Name, rv, ok, updateRV)
++		}
++	}
++	for _, id := range []string{deleteBF, deletePF} {
++		if !events[id].Received.After(update.Completed) {
++			t.Fatalf("forward: the delete of %s was received at %s, not after the Update completed at %s", events[id].ObjectRef.Name, events[id].Received, update.Completed)
++		}
++	}
++	t.Logf("A-16 forward: equal snapshots %s, yet the audit brackets the Update (revision %d) between the creates and the deletes of %s", before, updateRV, forward)
++
++	// Reverse trace: deleted, absent from the snapshots, still acting.
++	reverse := "aprime-a16r-" + sfx
++	policyR, createPR := api.admitAudit(t, "mutatingadmissionpolicies", a16Policy(reverse, key, "reverse", drift, control))
++	bindingR, createBR := api.admitAudit(t, "mutatingadmissionpolicybindings", a16Binding(reverse, drift, control))
++	api.await(t, "A-16 reverse policy active", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body(drift, image("c")), marked("reverse"))
++	deleteBR := api.withdrawAudit(t, "mutatingadmissionpolicybindings", bindingR)
++	deletePR := api.withdrawAudit(t, "mutatingadmissionpolicies", policyR)
++	gone := func(r response) bool { return r.code == http.StatusOK && annotation(t, r.object, key) == nil }
++	if !a16Window {
++		api.await(t, "A-16 deleted policy no longer acts", http.MethodPatch, applyPath(control, name), "application/apply-patch+yaml", body(control, image("b")), gone)
++	}
++	first := snapshot("A-16 reverse first", policyR, bindingR)
++	rr := api.exchange(t, "A-16 reverse Update", http.MethodPatch, applyPath(drift, name), "application/apply-patch+yaml", body(drift, image("c"))())
++	second := snapshot("A-16 reverse second", policyR, bindingR)
++	if rr.code != http.StatusOK {
++		t.Fatalf("reverse Update: %s", describe(rr))
++	}
++	if !marked("reverse")(rr) {
++		t.Fatalf("NOT EXERCISED: the deleted policy no longer mutated the reverse Update: %s", describe(rr))
++	}
++	stored := api.settled(t, deploymentPath(drift, name))
++	raw(t, "A-16 reverse stored object", stored)
++	if annotation(t, stored, key) != "reverse" {
++		t.Fatalf("the reverse Update was answered mutated, but the stored object carries %s=%v", key, annotation(t, stored, key))
++	}
++	events = api.auditEvents(t, since, createPR, createBR, deleteBR, deletePR, rr.audit)
++	update = events[rr.audit]
++	for _, id := range []string{createPR, createBR, deleteBR, deletePR} {
++		t.Logf("RAW A-16 reverse admission audit event %s", events[id].line)
++	}
++	t.Logf("RAW A-16 reverse Update audit event %s", update.line)
++	last := events[deletePR].Completed
++	for _, id := range []string{deleteBR, deletePR} {
++		if !events[id].Completed.Before(update.Received) {
++			t.Fatalf("INCONCLUSIVE: the audit does not place the delete of %s (%s) before the Update (%s)", events[id].ObjectRef.Name, events[id].Completed, update.Received)
++		}
++		if events[id].Completed.After(last) {
++			last = events[id].Completed
++		}
++	}
++	between := api.admissionWrites(t, since, last, update.Received)
++	if len(between) > 0 {
++		t.Fatalf("INCONCLUSIVE: %d admission writes between the last delete and the Update, first %s %s/%s", len(between), between[0].Verb, between[0].ObjectRef.Resource, between[0].ObjectRef.Name)
++	}
++	if first != second {
++		t.Fatalf("INCONCLUSIVE: the reverse inventory changed (%s -> %s)", first, second)
++	}
++	// A harness that reads equal snapshots without the policy, both deletes
++	// before the write and no admission write in between as proof of an
++	// unmutated write accepts the round (the meaningful mutant).
++	accepted := annotation(t, stored, key) == nil
++	if a16Trust {
++		accepted = first == second && len(between) == 0
++	}
++	if accepted {
++		t.Fatalf("A-16 detector accepted: snapshots %s and the admission audit were taken as proof although the stored Update carries %s=%v from a policy deleted %s before it",
++			first, key, annotation(t, stored, key), update.Received.Sub(last))
++	}
++	t.Logf("A-16 reverse: the policy's deletes completed %s before the Update was received, both snapshots (%s) lack it, no admission write in between, yet the Update was mutated",
++		update.Received.Sub(last), first)
++
++	// Control: once the deleted policy no longer acts, the Update is not mutated.
++	api.await(t, "A-16 deleted policy no longer acts", http.MethodPatch, applyPath(control, name), "application/apply-patch+yaml", body(control, image("b")), gone)
++	rc := api.exchange(t, "A-16 control Update", http.MethodPatch, applyPath(control, name), "application/apply-patch+yaml", body(control, image("b"))())
++	if !gone(rc) {
++		t.Fatalf("control Update after the policy stopped acting: %s", describe(rc))
++	}
++	t.Log("A-16: the admission audit brackets the A-08 trace, but a policy deleted before the snapshot still mutated the next Update; " +
++		"neither the snapshots nor the admission audit bound the profile that admission applied")
++}
++
+ // TestAdmissionA08ProfileDriftBetweenSnapshots demonstrates the ADM-04
+ // boundary (plan §2, §4): a barrier creates the A-06 sidecar mutation after
+ // the first admission inventory, the K13 Update is written under it, and the

@@ -98,6 +98,7 @@ grep -q -- "create cluster .* --config $audit/kind-config.yaml" "$CALLS" || fail
 grep -qxF "  - hostPath: $audit/audit-policy.yaml" "$audit/kind-config.yaml" || fail "kind config does not mount the policy"
 grep -qF 'audit-log-path: "-"' "$audit/kind-config.yaml" || fail "kind config does not send audit to stdout"
 grep -qF 'resources: [{group: apps, resources: [deployments]}]' "$audit/audit-policy.yaml" || fail "policy does not select Deployments"
+grep -qF 'resources: [mutatingadmissionpolicies, mutatingadmissionpolicybindings, mutatingwebhookconfigurations, validatingadmissionpolicies, validatingadmissionpolicybindings, validatingwebhookconfigurations]' "$audit/audit-policy.yaml" || fail "policy does not select admission-object writes"
 for file in audit-policy.yaml kind-config.yaml; do
   grep -qxF "sha256 $file: $(sha256sum "$audit/$file" | cut -d' ' -f1)" "$audit/manifest.txt" || fail "manifest does not pin $file"
 done

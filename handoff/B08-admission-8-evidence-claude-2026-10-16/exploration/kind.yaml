@@ -1,0 +1,21 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+  extraMounts:
+  - hostPath: <scratch>/a16x/audit-policy.yaml
+    containerPath: /etc/kubernetes/b08-audit/policy.yaml
+    readOnly: true
+  kubeadmConfigPatches:
+  - |
+    kind: ClusterConfiguration
+    apiServer:
+      extraArgs:
+        audit-policy-file: /etc/kubernetes/b08-audit/policy.yaml
+        audit-log-path: "-"
+      extraVolumes:
+      - name: b08-audit
+        hostPath: /etc/kubernetes/b08-audit
+        mountPath: /etc/kubernetes/b08-audit
+        readOnly: true
+        pathType: DirectoryOrCreate
