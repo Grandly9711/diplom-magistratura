@@ -1,0 +1,11 @@
+--- internal/aprime/application/finalization_queries.go
++++ current_operation_cas_required.go
+@@ -108,7 +108,7 @@
+ 	r, c := snapshot.Record, snapshot.Record.Command
+ 	if !reference(c.ID) || c.Gate != gate || c.Scope != key.Scope || c.Identity != key.Identity ||
+ 		c.AttemptID != id || !reference(c.VerificationRef) ||
+-		c.ExpectedOperationVersion < 0 || c.ExpectedOperationVersion > snapshot.Work.Operation.Version ||
++		c.ExpectedOperationVersion < 0 || c.ExpectedOperationVersion != snapshot.Work.Operation.Version ||
+ 		c.ExpectedEffectVersion < 0 || c.ExpectedEffectVersion == math.MaxInt64 ||
+ 		c.ExpectedAttemptVersion < 0 || c.ExpectedAttemptVersion == math.MaxInt64 ||
+ 		(c.ExpectedAttemptState != attempt.Verifying && c.ExpectedAttemptState != attempt.Reconciling) ||

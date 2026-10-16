@@ -1,0 +1,10 @@
+--- conformance/finalizationstore/model_test.go
++++ closed_gate_hides_history.go
+@@ -69,6 +69,7 @@
+ 	if err != nil || !reflect.DeepEqual(replayed, state.Snapshot.Work.Effect) {
+ 		return app.WitnessFinalizationSnapshot{}, effect.ErrJournal
+ 	}
++	if state.Snapshot.Gate.Stage != app.GateOpen { return app.WitnessFinalizationSnapshot{}, app.ErrConflict }
+ 	snapshot := cloneSnapshot(state.Snapshot)
+ 	if snapshot.Record.Command.AttemptID != id {
+ 		snapshot.Record = app.WitnessFinalizationRecord{}

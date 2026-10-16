@@ -1,0 +1,10 @@
+--- conformance/finalizationstore/model_test.go
++++ historical_actor_rewritten.go
+@@ -70,6 +70,7 @@
+ 		return app.WitnessFinalizationSnapshot{}, effect.ErrJournal
+ 	}
+ 	snapshot := cloneSnapshot(state.Snapshot)
++	if snapshot.Record.Command.ID != "" { snapshot.Record.WorkerID, snapshot.Record.Epoch = key.WorkerID, key.Epoch }
+ 	if snapshot.Record.Command.AttemptID != id {
+ 		snapshot.Record = app.WitnessFinalizationRecord{}
+ 	}

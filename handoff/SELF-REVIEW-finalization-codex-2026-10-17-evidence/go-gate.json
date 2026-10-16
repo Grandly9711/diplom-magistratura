@@ -1,0 +1,37 @@
+{
+  "accepted": true,
+  "go_version": "go version go1.27.1 linux/amd64",
+  "date": "2026-10-17",
+  "base": "aa38bd8",
+  "race_execution": "Outside sandbox for legacy httptest loopback listener; no live SQL/Kubernetes/TLC.",
+  "steps": [
+    {
+      "name": "build",
+      "command": "GOCACHE=/tmp/diplom-go-cache go build -buildvcs=false ./... > handoff/SELF-REVIEW-finalization-codex-2026-10-17-evidence/build.log 2>&1",
+      "exit_code": 0,
+      "log": "build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "vet",
+      "command": "GOCACHE=/tmp/diplom-go-cache go vet -buildvcs=false ./... > handoff/SELF-REVIEW-finalization-codex-2026-10-17-evidence/vet.log 2>&1",
+      "exit_code": 0,
+      "log": "vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "gofmt",
+      "command": "gofmt -l . > handoff/SELF-REVIEW-finalization-codex-2026-10-17-evidence/gofmt.log",
+      "exit_code": 0,
+      "log": "gofmt.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "race",
+      "command": "GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -json ./...",
+      "exit_code": 0,
+      "log": "go-test.jsonl",
+      "sha256": "0774f5a25dedd5cdd5476263e8bc8461431800bf54c95bdf3dd93ff38c5722c1"
+    }
+  ]
+}

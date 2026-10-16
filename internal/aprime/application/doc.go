@@ -11,6 +11,10 @@
 // admission, CR lifecycle, proof verifier, Guard, budget reservation or dispatch.
 // Its read projections are not a persistent Operation FSM. Successful proposal
 // leaves the attempt Proposed, without an AuthorizedCommand or I/O permission.
-// Separate gate_ports.go declarations specify future dispatch/change adapters;
-// no service, composition root or runtime implementation consumes them yet.
+// WitnessFinalizationQueryService separately inspects immutable completion
+// commands and full journals. It checks structural proof/check/transition
+// bindings, not signatures, and grants no write, release or dispatch authority.
+// Authentication, claim/lease rules and atomic storage remain adapter contracts.
+// Separate gate_ports.go interfaces specify future dispatch/change adapters;
+// no composition root or runtime dispatch/change implementation consumes them.
 package application
