@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/authority.sql
++++ mutant_no_operation_binding.sql
+@@ -189,7 +189,7 @@
+     JOIN read_core.coordination_scopes cs ON cs.domain_id = pl.domain_id AND cs.scope_id = pl.scope_id
+     JOIN read_core.physical_clusters pc ON pc.domain_id = pl.domain_id AND pc.cluster_id = pl.cluster_id
+     JOIN read_core.gates g ON g.domain_id = pc.domain_id AND g.cluster_id = pc.cluster_id
+-    JOIN read_core.operations op ON op.domain_id = pl.domain_id AND op.placement_id = pl.placement_id AND op.operation_id = p_operation
++    JOIN read_core.operations op ON op.domain_id = pl.domain_id AND op.placement_id = pl.placement_id
+     JOIN read_core.effects ef ON ef.domain_id = op.domain_id AND ef.placement_id = op.placement_id AND ef.operation_id = op.operation_id AND ef.effect_id = p_effect
+     JOIN read_core.plans pn ON pn.domain_id = ef.domain_id AND pn.placement_id = ef.placement_id AND pn.operation_id = ef.operation_id AND pn.plan_id = ef.plan_id
+    WHERE pr.role_oid = SESSION_USER::pg_catalog.regrole::oid AND pr.worker_id = p_worker

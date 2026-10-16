@@ -41,3 +41,17 @@ counters и сохранение raw journal при ошибках. В SQL/003/0
 не migration или выполненный SQL-тест. Один SELECT вокруг VOLATILE-функции
 не гарантирует общий snapshot внутренних reads. Полный writer/C5, real DB
 authentication/clock/atomic read и Go crypto по-прежнему отсутствуют.
+
+После коммита 4c829cb продолжил toy MVCC probe на PG 18.6: 3 ослабленных
+профиля дали ожидаемые semantic RED, 7 positive controls GREEN, четыре barriers
+подтверждены pg_blocking_pids, контейнер удалён.
+[Отчёт](HANDOFF-codex-read-snapshot-2026-10-17.md). Полные RSM/FZ и
+SQL factory к Go Run этим не закрывались; production SQL не менялся.
+
+Следующий срез — [scoped read authority](HANDOFF-codex-scoped-read-authority-2026-10-17.md),
+отдельный raw SQL prototype: run3 21 GREEN / 26 mutants / 1 RED, 624 SQL calls,
+STABLE SECURITY DEFINER + исходный LOGIN OID + scoped grant + full key/current
+claim. Истечение lease/closed work читаются без renewal, чужие scopes отказывают
+при одинаковом WorkerID. Qualified auth relations выдержали полноценную
+temp-table атаку; unqualified mutant получил чужой snapshot. Self-review и три
+frozen versions переданы; настоящего Go adapter/full Witness/FZ/C5 нет.

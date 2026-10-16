@@ -1,0 +1,93 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "snapshot_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "snapshot_writer"
+    ]
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "snapshot_reader"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "SELECT holder||'|'||epoch::text FROM read_probe.claim WHERE work_id=1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "old-worker|7"
+    ]
+  },
+  {
+    "role": "snapshot_writer",
+    "sql": "UPDATE read_probe.claim SET holder='new-worker',epoch=8 WHERE work_id=1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT holder||'|'||epoch::text FROM read_probe.claim WHERE work_id=1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "new-worker|8"
+    ]
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "COMMIT; BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "SELECT holder||'|'||epoch::text FROM read_probe.claim WHERE work_id=1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "new-worker|8"
+    ]
+  },
+  {
+    "role": "snapshot_reader",
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  }
+]

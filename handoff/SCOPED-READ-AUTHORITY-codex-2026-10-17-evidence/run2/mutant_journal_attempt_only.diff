@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/authority.sql
++++ mutant_journal_attempt_only.sql
+@@ -203,7 +203,7 @@
+   -- TEST-HOOK after_context: instrumentation is supplied only in test copies.
+   SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(j) ORDER BY j.seq), '[]'::jsonb) INTO history_value
+     FROM read_core.journal j WHERE j.domain_id = p_domain AND j.placement_id = p_placement
+-      AND j.operation_id = p_operation AND j.effect_id = p_effect;
++      AND j.operation_id = p_operation AND j.effect_id = p_effect AND j.attempt_id = p_attempt;
+   SELECT pg_catalog.to_jsonb(a) INTO attempt_value FROM read_core.attempts a
+     WHERE a.domain_id = p_domain AND a.placement_id = p_placement AND a.operation_id = p_operation
+       AND a.effect_id = p_effect AND a.attempt_id = p_attempt;

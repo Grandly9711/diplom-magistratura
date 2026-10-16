@@ -76,6 +76,10 @@ snapshot вызывающего запроса. Поэтому будущий SQ
 является приёмкой атомарности.
 [PostgreSQL 16: volatility](https://www.postgresql.org/docs/16/xfunc-volatility.html).
 
+17.10 проведена отдельная [toy-проба на PostgreSQL 18.6](HANDOFF-codex-read-snapshot-2026-10-17.md):
+RC split/VOLATILE дали гибрид, старый RR — stale claim; семь положительных
+случаев прошли. Это проверка snapshot mechanism, не приёмка scoped SQL read.
+
 Чтение не блокирует gate ради будущей отправки и не получает write permit.
 Возможна линейная точка read до конкурентного claim/close: возвращённое
 наблюдение сразу устаревает. Claim, завершившийся до начала нового Load,
@@ -102,6 +106,12 @@ COMMIT по одному NotRecorded. Повтор чтения — новый �
 Безопасность checksum/подписей и полная связь FK не выводятся из Go replay.
 
 ## 5. Будущие SQL-проверки — NOT RUN
+
+Обновление 17.10: [ограниченный raw SQL-прототип](HANDOFF-codex-scoped-read-authority-2026-10-17.md)
+проверил authority/composite key/claim и consistent read: 21 GREEN, 26 мутантов.
+RSM-01…04 покрыты в описанном prototype profile; полноценный store/Go adapter,
+crypto и междоменная registry policy этим не приняты. Матрица ниже остаётся
+требованием полной реализации; точные partial/NOT RUN статусы — в handoff.
 
 | ID | Фальсифицируемый сценарий |
 |---|---|

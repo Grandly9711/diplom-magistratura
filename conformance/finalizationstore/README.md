@@ -62,3 +62,11 @@ finalization writer, COMMIT fault injection или проверки crash durabi
 reads не доказывают transaction isolation PostgreSQL. Согласованно подделанный
 валидный journal требует внешних authenticity/integrity controls. FZ-01…20,
 общая production-схема, lock/FK map и реальное согласованное чтение остаются TARGET.
+
+Отдельная [проба PostgreSQL snapshot](postgresql/README.md) проверена на toy
+схеме PG 18.6: 3 ожидаемых semantic RED и 7 GREEN. Она исследует common snapshot
+и freshness, не подключает SQL factory к этому Run и не реализует read-адаптер.
+
+[SQL scoped authority](postgresql/AUTHORITY.md) проверена отдельно: 21 GREEN
+и 26/26 мутантов на raw metadata. Реальный Go adapter и проверка этого Run
+на PostgreSQL остаются следующим шагом.
