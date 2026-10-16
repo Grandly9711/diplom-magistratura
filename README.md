@@ -229,7 +229,3 @@ go build -o pipeline-tool .
 Дополнительные команды: `report-dora --input` собирает DORA-отчёт, `serve-dora --input` отдаёт метрики на `/metrics`.
 
 Кластер выбирается флагом `--kubernetes-runtime minikube|k3s|external` (по умолчанию `minikube`, либо переменная `KUBERNETES_RUNTIME`). Инструкции — в [MINIKUBE_JENKINS_SETUP.md](MINIKUBE_JENKINS_SETUP.md) и [K3S_IOT_SETUP.md](K3S_IOT_SETUP.md). Security-сканы kube-bench и kubescape включаются флагами `--kube-bench` и `--kubescape`; `--no-security` отключает security-проверки.
-
----
-
-Автор: Фокин А.В. Научный руководитель: Дубровина А.И.
