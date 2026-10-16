@@ -1,0 +1,12 @@
+--- migration.sql
++++ mutant.sql
+@@ -45,8 +45,7 @@
+                   NEW.dispatched_at, NEW.response_at, NEW.terminal_at)
+               IS DISTINCT FROM ROW(OLD.dispatch_status, OLD.observed_effect_status,
+                   OLD.state_version, OLD.dispatched_at, OLD.response_at, OLD.terminal_at) THEN
+-            RAISE EXCEPTION 'attempt projection changed without a transition'
+-                USING ERRCODE = '23514';
++            NULL;
+         END IF;
+         RETURN NEW;
+     END IF;

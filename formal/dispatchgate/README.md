@@ -5,7 +5,9 @@
 Исходная модель К20 независимо рассмотрена Claude: GR-01/02 закрыты
 [перепроверкой](../../handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md),
 TR-01 — [отдельной перепроверкой](../../handoff/RECHECK-claude-tr01-2026-10-15.md).
-**Расширение регистрации ждёт независимого review.** Runtime не подключён.
+**Расширение регистрации независимо рассмотрено Claude без блокирующих
+замечаний** ([review](../../handoff/REVIEW-claude-dispatch-gate-registration-tla-2026-10-16.md)),
+commit `555c056`; ограничение чувствительности TL-01 описано ниже. Runtime не подключён.
 
 `DispatchGate.tla` описывает атомарные store-переходы, process-local permit и
 физическую отправку. `CHECK_DEADLOCK FALSE` выбран явно: закрытый gate,
@@ -106,6 +108,15 @@ UNKNOWN старому UseAuthorized и отсутствие UNKNOWN в чужо
 23 мутанта включают 13 прежних и 10 новых: потерянные roster guards при
 marker/consume/refusal/certificate, auto-open, сохранение qualification,
 пропуск recheck/refusal/UNKNOWN и изменение markers другого кластера.
+
+**Граница чувствительности TL-01.** В модели нет повторного открытия после
+AnnounceGeneration/Incident: qualified в Prepare/CommitMarker/Consume и
+incarnation в CommitMarker/Consume и Refuse поглощаются проверкой Open.
+Три копии без этих guards в Registration исчерпывают те же 519 192 состояния
+без нарушения ([проверка Claude](../../handoff/REVIEW-claude-dispatch-gate-registration-tla-2026-10-16.md)).
+Поэтому их необходимость отдельно мутантами не подтверждена; roster guards
+различимы, так как лёгкая смена roster оставляет Open. При добавлении
+requalification понадобятся отдельные мутанты incarnation/qualified guards.
 
 10 reachability witnesses проверяются отдельно от PASS safety:
 пять прежних (late send, send после supersession, lost consume reply,

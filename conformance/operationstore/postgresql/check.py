@@ -413,12 +413,15 @@ def inv1_no_effect_proof(c):
 
 
 def inv1_no_effect_witness(c):
-    """(1) The other proof of failed_no_effect: Witness no-effect evidence with a valid check."""
-    a = c.attempt()
+    """(1) Witness NO_EFFECT must be checked and bound to this exact attempt."""
+    a, other = c.attempt(), c.attempt()
     c.walk(a, "reserved", "executing", "verifying")
     done = c.terminal(a, "failed_no_effect", "absence_proven")
     c.evidence(a, "no_effect_proven", check=None)
     c.writer.expect(done, "23514", "failed_no_effect requires", "unchecked no-effect evidence accepted")
+    c.evidence(other, "no_effect_proven")
+    c.writer.expect(done, "23514", "failed_no_effect requires", "another attempt's no-effect evidence accepted")
+    c.writer.expect(c.retry(a), "23514", "same-effect retry requires", "retry opened on another attempt's proof")
     c.evidence(a, "no_effect_proven")
     c.writer.accept(done, "witness no-effect evidence refused")
     c.writer.accept(c.retry(a), "retry after witness no-effect refused")
@@ -442,11 +445,13 @@ def inv2_succeeded_evidence(c):
 
 
 def inv2_absent_evidence(c):
-    """reconciled_absent needs Witness evidence of current absence."""
-    a = c.attempt()
+    """reconciled_absent needs valid current-absence evidence of this exact attempt."""
+    a, other = c.attempt(), c.attempt()
     c.walk(a, "reserved", "executing", "verifying")
     done = c.terminal(a, "reconciled_absent", "currently_absent")
     c.writer.expect(done, "23514", "reconciled_absent requires", "reconciled_absent without evidence accepted")
+    c.evidence(other, "currently_absent")
+    c.writer.expect(done, "23514", "reconciled_absent requires", "another attempt's absence evidence accepted")
     c.evidence(a, "currently_absent")
     c.writer.accept(done, "valid absence evidence refused")
 
@@ -473,6 +478,22 @@ def fsm_version_step(c):
     a = c.attempt()
     c.writer.expect(f"UPDATE pipeline_core.effect_attempts SET state = 'reserved' WHERE attempt_id = '{a['attempt']}';",
                     "23514", "must increment state_version", "transition without state_version increment accepted")
+
+
+def fsm_terminal_immutable(c):
+    """SAI-02: diagnostics may change before terminal state; terminal rows are frozen."""
+    a = c.attempt()
+    c.writer.accept(f"UPDATE pipeline_core.effect_attempts SET error_code='before-dispatch' "
+                    f"WHERE attempt_id='{a['attempt']}';", "nonterminal diagnostic update refused")
+    c.walk(a, "reserved", "executing", "verifying")
+    c.evidence(a, "matches")
+    c.writer.ok(c.terminal(a, "succeeded", "effect_observed"))
+    query = f"SELECT to_jsonb(a)::text FROM pipeline_core.effect_attempts a WHERE attempt_id='{a['attempt']}';"
+    before = c.admin.value(query)
+    c.writer.expect(f"UPDATE pipeline_core.effect_attempts SET error_code='after-success' "
+                    f"WHERE attempt_id='{a['attempt']}';", "23514", "projection changed without a transition",
+                    "terminal attempt mutated")
+    require(c.admin.value(query) == before, "refused terminal update changed row")
 
 
 def epoch_challenge(c):
@@ -543,6 +564,7 @@ CASES = [
     ("fsm_projection_frozen", fsm_projection_frozen, "dispatch marker erased without transition"),
     ("fsm_marker_kept", fsm_marker_kept, "dispatch marker withdrawn by transition"),
     ("fsm_version_step", fsm_version_step, "transition without state_version increment accepted"),
+    ("fsm_terminal_immutable", fsm_terminal_immutable, "terminal attempt mutated"),
     ("epoch_challenge", epoch_challenge, "previous-epoch challenge accepted"),
     ("requests_immutable", requests_immutable, "observation request mutated"),
     ("answer_journal", answer_journal, None),
@@ -575,6 +597,16 @@ MUTANTS = [
         "           AND false\n")]),
     ("proof_succeeded_free", "inv2_succeeded_evidence", "succeeded without valid evidence accepted", disable("succeeded requires")),
     ("proof_absent_free", "inv2_absent_evidence", "reconciled_absent without evidence accepted", disable("reconciled_absent requires")),
+    ("no_effect_other_attempt", "inv1_no_effect_witness", "another attempt's no-effect evidence accepted", [(
+        "WHERE r.attempt_id = NEW.attempt_id\n           AND ve.verdict = 'no_effect_proven'",
+        "WHERE true\n           AND ve.verdict = 'no_effect_proven'")]),
+    ("absent_other_attempt", "inv2_absent_evidence", "another attempt's absence evidence accepted", [(
+        "WHERE r.attempt_id = NEW.attempt_id\n           AND ve.verdict = 'currently_absent'",
+        "WHERE true\n           AND ve.verdict = 'currently_absent'")]),
+    ("terminal_row_mutable", "fsm_terminal_immutable", "terminal attempt mutated", [(
+        "IF OLD.state IN ('succeeded','failed_no_effect','reconciled_absent','denied',\n"
+        "                         'noop','cancelled','attention_required')\n           OR ROW(NEW.dispatch_status",
+        "IF ROW(NEW.dispatch_status")]),
     ("fsm_projection_free", "fsm_projection_frozen", "dispatch marker erased without transition", disable("attempt projection changed")),
     ("fsm_marker_free", "fsm_marker_kept", "dispatch marker withdrawn by transition", disable("dispatch marker cannot be withdrawn")),
     ("fsm_version_free", "fsm_version_step", "transition without state_version increment accepted", disable("attempt transition must increment")),

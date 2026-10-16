@@ -1,0 +1,13 @@
+--- migration.sql
++++ mutant.sql
+@@ -39,9 +39,7 @@
+     IF NEW.state = OLD.state THEN
+         -- Without a transition only updated_at and error_code may change;
+         -- a terminal attempt does not change at all.
+-        IF OLD.state IN ('succeeded','failed_no_effect','reconciled_absent','denied',
+-                         'noop','cancelled','attention_required')
+-           OR ROW(NEW.dispatch_status, NEW.observed_effect_status, NEW.state_version,
++        IF ROW(NEW.dispatch_status, NEW.observed_effect_status, NEW.state_version,
+                   NEW.dispatched_at, NEW.response_at, NEW.terminal_at)
+               IS DISTINCT FROM ROW(OLD.dispatch_status, OLD.observed_effect_status,
+                   OLD.state_version, OLD.dispatched_at, OLD.response_at, OLD.terminal_at) THEN
