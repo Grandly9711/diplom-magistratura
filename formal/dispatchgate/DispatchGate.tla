@@ -7,11 +7,12 @@ EXTENDS Naturals, FiniteSets, TLC
 \* Attempts name distinct physical requests with pre-existing Guard/reservation.
 \* There is no same-Effect retry, Operation FSM, proof verifier or route resolver.
 CONSTANTS Clusters, Attempts, ClusterOf, MaxClaimEpoch, MaxChanges,
-          MaxTrustEpoch, ContinuityKnown
+          MaxTrustEpoch, ContinuityKnown, MaxRosterVersion, MaxClusterGeneration
 
 ASSUME /\ Clusters # {} /\ Attempts # {}
        /\ ClusterOf \in [Attempts -> Clusters]
-       /\ MaxClaimEpoch >= 1 /\ MaxChanges >= 1 /\ MaxTrustEpoch >= 1
+       /\ MaxClaimEpoch >= 1 /\ MaxChanges >= 0 /\ MaxTrustEpoch >= 1
+       /\ MaxRosterVersion >= 1 /\ MaxClusterGeneration >= 1
        /\ ContinuityKnown \in BOOLEAN
 
 VARIABLES gate, command, marker, worker
@@ -19,20 +20,26 @@ vars == <<gate, command, marker, worker>>
 SingleCluster == [a \in Attempts |-> CHOOSE c \in Clusters : TRUE]
 SelfCluster == [a \in Attempts |-> a]
 
-Stages == {"Open", "Quiescing", "Draining", "Drained", "Changing", "Suspended"}
+Stages == {"Open", "Closed", "Quiescing", "Draining", "Drained", "Changing", "Suspended"}
 UseStates == {"Missing", "Unused", "UseAuthorized", "Refused"}
 ClosedStages == Stages \ {"Open"}
 AbortStages == {"Quiescing", "Draining", "Drained"}
 NoBasis == [purpose |-> "None", version |-> 0, epoch |-> 0,
-            ledger |-> 0, trust |-> 0, change |-> 0, barrier |-> 0]
+            ledger |-> 0, trust |-> 0, change |-> 0, barrier |-> 0,
+            roster |-> 0, incarnation |-> 0]
 NoMarker == [state |-> "Missing", number |-> 0, version |-> 0, epoch |-> 0,
              claim |-> 0, grants |-> 0, sends |-> 0, complete |-> FALSE,
              hold |-> FALSE, commitStage |-> "None", useStage |-> "None",
              commitVersion |-> 0, commitEpoch |-> 0, commitClaim |-> 0,
              commitLive |-> FALSE, useClaim |-> 0, useLive |-> FALSE,
              useVersion |-> 0, useEpoch |-> 0, sendStage |-> "None",
-             claimAtSend |-> 0,
+             claimAtSend |-> 0, roster |-> 0, incarnation |-> 0,
+             commitRoster |-> 0, commitIncarnation |-> 0,
+             useRoster |-> 0, useIncarnation |-> 0,
+             rosterAtSend |-> 0, incarnationAtSend |-> 0,
+             unknown |-> FALSE,
              responseLost |-> FALSE, refusalStage |-> "None",
+             refusalRoster |-> 0, refusalIncarnation |-> 0,
              refusedCurrent |-> FALSE]
 
 \* Init is explicit privileged qualification of P0 for test enrollment.
@@ -40,14 +47,18 @@ NoMarker == [state |-> "Missing", number |-> 0, version |-> 0, epoch |-> 0,
 Init ==
     /\ gate = [c \in Clusters |->
         [stage |-> "Open", version |-> 1, epoch |-> 1, changes |-> 0,
+         roster |-> 1, incarnation |-> 1, qualified |-> TRUE, recheck |-> FALSE,
          tail |-> 0, ledger |-> 0, cutoff |-> 0, barrier |-> 0,
          trust |-> 1, incident |-> FALSE, basis |-> NoBasis,
          certificate |-> 0, certificateTrust |-> 0,
+         certificateRoster |-> 0, certificateIncarnation |-> 0,
+         changeRoster |-> 0, changeIncarnation |-> 0,
          changeTrust |-> 0, abortFromStage |-> "None", changingEver |-> FALSE,
          abortAfterChanging |-> FALSE,
          abortVersion |-> 0, abortEpoch |-> 0, unknownAtAbort |-> FALSE]]
     /\ command = [a \in Attempts |->
-        [prepared |-> FALSE, version |-> 0, epoch |-> 0, claim |-> 0]]
+        [prepared |-> FALSE, version |-> 0, epoch |-> 0, claim |-> 0,
+         roster |-> 0, incarnation |-> 0]]
     /\ marker = [a \in Attempts |-> NoMarker]
     /\ worker = [a \in Attempts |-> [claim |-> 1, live |-> TRUE, permit |-> FALSE]]
 
@@ -56,9 +67,11 @@ Init ==
 Prepare(a) ==
     LET c == ClusterOf[a] IN
     /\ ~command[a].prepared /\ gate[c].stage = "Open" /\ worker[a].live
+    /\ gate[c].qualified
     /\ command' = [command EXCEPT ![a] =
         [prepared |-> TRUE, version |-> gate[c].version,
-         epoch |-> gate[c].epoch, claim |-> worker[a].claim]]
+         epoch |-> gate[c].epoch, claim |-> worker[a].claim,
+         roster |-> gate[c].roster, incarnation |-> gate[c].incarnation]]
     /\ UNCHANGED <<gate, marker, worker>>
 
 \* CommitMarker abstracts the atomic may_have_been_sent + initial use journal
@@ -69,12 +82,17 @@ CommitMarker(a) ==
     /\ gate[c].stage = "Open"
     /\ command[a].version = gate[c].version /\ command[a].epoch = gate[c].epoch
     /\ worker[a].live /\ command[a].claim = worker[a].claim
+    /\ gate[c].qualified
+    /\ command[a].roster = gate[c].roster
+    /\ command[a].incarnation = gate[c].incarnation
     /\ marker' = [marker EXCEPT ![a] = [NoMarker EXCEPT
         !.state = "Unused", !.number = gate[c].tail + 1,
         !.version = command[a].version, !.epoch = command[a].epoch,
         !.claim = command[a].claim, !.hold = TRUE,
         !.commitStage = gate[c].stage, !.commitVersion = gate[c].version,
         !.commitEpoch = gate[c].epoch, !.commitClaim = worker[a].claim,
+        !.roster = command[a].roster, !.incarnation = command[a].incarnation,
+        !.commitRoster = gate[c].roster, !.commitIncarnation = gate[c].incarnation,
         !.commitLive = worker[a].live]]
     /\ gate' = [gate EXCEPT ![c].tail = @ + 1, ![c].ledger = @ + 1]
     /\ UNCHANGED <<command, worker>>
@@ -87,24 +105,30 @@ Consume(a, reply) ==
     /\ gate[c].stage = "Open"
     /\ marker[a].version = gate[c].version /\ marker[a].epoch = gate[c].epoch
     /\ worker[a].live /\ marker[a].claim = worker[a].claim
+    /\ gate[c].qualified
+    /\ marker[a].roster = gate[c].roster
+    /\ marker[a].incarnation = gate[c].incarnation
     /\ marker' = [marker EXCEPT ![a].state = "UseAuthorized",
         ![a].grants = @ + 1, ![a].useStage = gate[c].stage,
         ![a].useVersion = gate[c].version, ![a].useEpoch = gate[c].epoch,
         ![a].useClaim = worker[a].claim, ![a].useLive = worker[a].live,
+        ![a].useRoster = gate[c].roster, ![a].useIncarnation = gate[c].incarnation,
         ![a].responseLost = ~reply]
     /\ worker' = [worker EXCEPT ![a].permit = reply]
     /\ gate' = [gate EXCEPT ![c].ledger = @ + 1]
     /\ UNCHANGED command
 
 \* Send is one trusted physical transport call consuming a fresh local permit.
-\* Neither close nor claim supersession fences an already issued PEP grant.
+\* Close, claim/roster change and a new incarnation do not fence an issued grant.
 \* claimAtSend is a history observation, never an authorization condition.
 \* Hidden HTTP retries/redirects are excluded and require separate runtime tests.
 Send(a) ==
     /\ worker[a].permit
     /\ marker' = [marker EXCEPT ![a].sends = @ + 1,
         ![a].sendStage = gate[ClusterOf[a]].stage,
-        ![a].claimAtSend = worker[a].claim]
+        ![a].claimAtSend = worker[a].claim,
+        ![a].rosterAtSend = gate[ClusterOf[a]].roster,
+        ![a].incarnationAtSend = gate[ClusterOf[a]].incarnation]
     /\ worker' = [worker EXCEPT ![a].permit = FALSE]
     /\ UNCHANGED <<gate, command>>
 
@@ -124,11 +148,15 @@ Refuse(a) ==
        \/ marker[a].version # gate[c].version
        \/ marker[a].epoch # gate[c].epoch
        \/ marker[a].claim < worker[a].claim
+       \/ marker[a].roster # gate[c].roster
+       \/ marker[a].incarnation # gate[c].incarnation
     /\ marker' = [marker EXCEPT ![a].state = "Refused", ![a].complete = TRUE,
         ![a].refusalStage = gate[c].stage,
+        ![a].refusalRoster = gate[c].roster, ![a].refusalIncarnation = gate[c].incarnation,
         ![a].refusedCurrent = (gate[c].stage = "Open" /\
             marker[a].version = gate[c].version /\ marker[a].epoch = gate[c].epoch /\
-            marker[a].claim = worker[a].claim)]
+            marker[a].claim = worker[a].claim /\
+            marker[a].roster = gate[c].roster /\ marker[a].incarnation = gate[c].incarnation)]
     /\ gate' = [gate EXCEPT ![c].ledger = @ + 1]
     /\ UNCHANGED <<command, worker>>
 
@@ -173,7 +201,8 @@ StartDrain(c) ==
 Binding(c, purpose) ==
     [purpose |-> purpose, version |-> gate[c].version, epoch |-> gate[c].epoch,
      ledger |-> gate[c].ledger, trust |-> gate[c].trust,
-     change |-> gate[c].changes, barrier |-> gate[c].barrier]
+     change |-> gate[c].changes, barrier |-> gate[c].barrier,
+     roster |-> gate[c].roster, incarnation |-> gate[c].incarnation]
 
 \* IssueBasis abstracts an independently established immutable proof, NEVER
 \* caller-supplied profile_unchanged. ContinuityKnown is an environmental premise
@@ -196,7 +225,9 @@ Certify(c) ==
     /\ gate[c].basis = Binding(c, "Drain") /\ ~gate[c].incident
     /\ gate' = [gate EXCEPT ![c].stage = "Drained", ![c].version = @ + 1,
         ![c].certificate = gate[c].version + 1,
-        ![c].certificateTrust = gate[c].trust]
+        ![c].certificateTrust = gate[c].trust,
+        ![c].certificateRoster = gate[c].roster,
+        ![c].certificateIncarnation = gate[c].incarnation]
     /\ UNCHANGED <<command, marker, worker>>
 
 \* BeginChanging consumes only the current Drained certificate. Platform
@@ -205,8 +236,11 @@ BeginChanging(c) ==
     /\ gate[c].stage = "Drained" /\ ~gate[c].incident
     /\ gate[c].certificate = gate[c].version
     /\ gate[c].certificateTrust = gate[c].trust
+    /\ gate[c].certificateRoster = gate[c].roster
+    /\ gate[c].certificateIncarnation = gate[c].incarnation
     /\ gate' = [gate EXCEPT ![c].stage = "Changing", ![c].version = @ + 1,
-        ![c].changeTrust = gate[c].trust, ![c].changingEver = TRUE]
+        ![c].changeTrust = gate[c].trust, ![c].changingEver = TRUE,
+        ![c].changeRoster = gate[c].roster, ![c].changeIncarnation = gate[c].incarnation]
     /\ UNCHANGED <<command, marker, worker>>
 
 \* Abort may reopen unchanged P0 before Changing with unfinished authorized
@@ -230,13 +264,46 @@ InvalidateTrust(c) ==
     /\ gate' = [gate EXCEPT ![c].trust = @ + 1]
     /\ UNCHANGED <<command, marker, worker>>
 
-\* Incident represents a detected loss of basis, preserving all late requests.
+\* Incident includes detected UID/TLS/incarnation mismatch (K22), preserving all
+\* late requests. Detection and authenticated platform authority are premises.
 \* Undetected profile drift and detector completeness are not proved here.
 Incident(c) ==
     /\ ~gate[c].incident
     /\ gate' = [gate EXCEPT ![c].incident = TRUE, ![c].stage = "Suspended",
-        ![c].version = @ + 1]
+        ![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = TRUE]
     /\ UNCHANGED <<command, marker, worker>>
+
+\* ChangeRoster is K23's platform-authorized light path: same apiserver instances
+\* and no restart are external premises. It shares the atomic parent boundary
+\* with consume. Proof bindings become stale; issued local permits survive.
+ChangeRoster(c) ==
+    /\ gate[c].roster < MaxRosterVersion /\ ~gate[c].incident
+    /\ gate' = [gate EXCEPT ![c].roster = @ + 1]
+    /\ UNCHANGED <<command, marker, worker>>
+
+\* AnnounceGeneration is K22's authenticated restoration/clone declaration.
+\* It closes the current gate without qualification/resume and invalidates all
+\* active bindings (recheck). Unused is refused atomically; UseAuthorized and
+\* historical physical completion remain, with a separate UNKNOWN classification.
+\* This is not detection of unannounced restore, permit revocation or completion.
+AnnounceGeneration(c) ==
+    /\ gate[c].incarnation < MaxClusterGeneration
+    /\ gate' = [gate EXCEPT ![c].incarnation = @ + 1,
+        ![c].stage = IF gate[c].incident THEN "Suspended" ELSE "Closed",
+        ![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = TRUE,
+        ![c].ledger = @ + Cardinality({a \in Attempts : ClusterOf[a] = c /\ marker[a].state = "Unused"}),
+        ![c].basis = NoBasis, ![c].certificate = 0, ![c].certificateTrust = 0]
+    /\ marker' = [a \in Attempts |->
+        IF ClusterOf[a] = c THEN
+            IF marker[a].state = "Unused" THEN
+                [marker[a] EXCEPT !.state = "Refused", !.complete = TRUE,
+                    !.refusalRoster = gate[c].roster, !.refusalIncarnation = gate[c].incarnation + 1,
+                    !.refusalStage = IF gate[c].incident THEN "Suspended" ELSE "Closed"]
+            ELSE IF marker[a].state = "UseAuthorized" THEN
+                [marker[a] EXCEPT !.unknown = TRUE]
+            ELSE marker[a]
+        ELSE marker[a]]
+    /\ UNCHANGED <<command, worker>>
 
 Next ==
     \/ \E a \in Attempts : Prepare(a) \/ CommitMarker(a) \/ Send(a) \/ Complete(a)
@@ -244,6 +311,7 @@ Next ==
          \/ (\E reply \in BOOLEAN : Consume(a, reply))
     \/ \E c \in Clusters : Close(c) \/ StartDrain(c) \/ Certify(c)
          \/ BeginChanging(c) \/ Abort(c) \/ InvalidateTrust(c) \/ Incident(c)
+         \/ ChangeRoster(c) \/ AnnounceGeneration(c)
          \/ (\E purpose \in {"Abort", "Drain"} : IssueBasis(c, purpose))
 
 Spec == Init /\ [][Next]_vars
@@ -261,7 +329,10 @@ TypeOK ==
     /\ DOMAIN gate = Clusters /\ DOMAIN command = Attempts
     /\ DOMAIN marker = Attempts /\ DOMAIN worker = Attempts
     /\ \A c \in Clusters :
-        /\ gate[c].stage \in Stages /\ gate[c].version \in 1..(6*MaxChanges+2)
+        /\ gate[c].stage \in Stages /\ gate[c].version \in 1..(6*MaxChanges+MaxClusterGeneration+1)
+        /\ gate[c].roster \in 1..MaxRosterVersion
+        /\ gate[c].incarnation \in 1..MaxClusterGeneration
+        /\ gate[c].qualified \in BOOLEAN /\ gate[c].recheck \in BOOLEAN
         /\ gate[c].epoch \in 1..(MaxChanges+1)
         /\ gate[c].changes \in 0..MaxChanges
         /\ gate[c].trust \in 1..MaxTrustEpoch /\ gate[c].incident \in BOOLEAN
@@ -271,6 +342,13 @@ TypeOK ==
         /\ marker[a].state \in UseStates /\ marker[a].grants \in 0..2
         /\ marker[a].sends \in 0..2 /\ marker[a].hold \in BOOLEAN
         /\ marker[a].claimAtSend \in 0..MaxClaimEpoch
+        /\ marker[a].roster \in 0..MaxRosterVersion
+        /\ marker[a].incarnation \in 0..MaxClusterGeneration
+        /\ marker[a].rosterAtSend \in 0..MaxRosterVersion
+        /\ marker[a].incarnationAtSend \in 0..MaxClusterGeneration
+        /\ marker[a].refusalRoster \in 0..MaxRosterVersion
+        /\ marker[a].refusalIncarnation \in 0..MaxClusterGeneration
+        /\ marker[a].unknown \in BOOLEAN
         /\ marker[a].complete \in BOOLEAN /\ worker[a].permit \in BOOLEAN
         /\ worker[a].live \in BOOLEAN /\ worker[a].claim \in 1..MaxClaimEpoch
 
@@ -302,7 +380,7 @@ CurrentClaimNotRefused == \A a \in Attempts : ~marker[a].refusedCurrent
 SupersededRefusalAvailable == \A a \in Attempts :
     (marker[a].state = "Unused" /\ marker[a].claim < worker[a].claim) => ENABLED Refuse(a)
 ClosureHasOwnRequest == \A c \in Clusters :
-    gate[c].stage \in ClosedStages => (gate[c].changes > 0 \/ gate[c].incident)
+    gate[c].stage \in ClosedStages => (gate[c].changes > 0 \/ gate[c].incident \/ gate[c].incarnation > 1)
 AbortOnlyBeforeChanging == \A c \in Clusters :
     gate[c].abortFromStage = "None" \/ gate[c].abortFromStage \in AbortStages
 ChangingUsesCurrentTrust == \A c \in Clusters :
@@ -312,6 +390,27 @@ NoChangeWithoutContinuity == ~ContinuityKnown =>
         gate[c].stage \notin {"Open", "Drained", "Changing"}
 NoAbortAfterChanging == \A c \in Clusters : ~gate[c].abortAfterChanging
 LostReplyHasNoPermit == \A a \in Attempts : marker[a].responseLost => ~worker[a].permit
+
+\* Registration checks inspect generations AT commit/consume/Changing, not the
+\* current roster after those events: a later change cannot revoke an issued use.
+CommitBindsRegistration == \A a \in Attempts : marker[a].number > 0 =>
+    marker[a].roster = marker[a].commitRoster /\ marker[a].incarnation = marker[a].commitIncarnation
+UseBindsRegistration == \A a \in Attempts : marker[a].grants > 0 =>
+    marker[a].roster = marker[a].useRoster /\ marker[a].incarnation = marker[a].useIncarnation
+InvalidatedRegistrationRefusalAvailable == \A a \in Attempts :
+    (marker[a].state = "Unused" /\ (marker[a].roster # gate[ClusterOf[a]].roster \/
+        marker[a].incarnation # gate[ClusterOf[a]].incarnation)) => ENABLED Refuse(a)
+ChangingBindsRegistration == \A c \in Clusters : gate[c].stage = "Changing" =>
+    gate[c].changeRoster = gate[c].certificateRoster /\
+    gate[c].changeIncarnation = gate[c].certificateIncarnation
+NewGenerationNeedsQualification == \A c \in Clusters : gate[c].incarnation > 1 =>
+    gate[c].stage \in {"Closed", "Suspended"} /\ ~gate[c].qualified /\ gate[c].recheck
+OldGenerationUnusedRetired == \A a \in Attempts :
+    (marker[a].number > 0 /\ marker[a].incarnation < gate[ClusterOf[a]].incarnation) => marker[a].state # "Unused"
+ConsumedGenerationUnknown == \A a \in Attempts :
+    (marker[a].grants > 0 /\ marker[a].incarnation < gate[ClusterOf[a]].incarnation) => marker[a].unknown
+UnknownRequiresNewGeneration == \A a \in Attempts : marker[a].unknown =>
+    marker[a].state = "UseAuthorized" /\ marker[a].incarnation < gate[ClusterOf[a]].incarnation
 
 \* Intentionally false reachability probes, checked separately from safety.
 \* Their counterexamples demonstrate reachable late I/O, lost replies and abort
@@ -324,4 +423,23 @@ NoAbortWithUnknown == \A c \in Clusters : ~gate[c].unknownAtAbort
 NoOpenFailoverRefusal == \A a \in Attempts :
     ~(marker[a].state = "Refused" /\ marker[a].refusalStage = "Open" /\
       marker[a].claim < worker[a].claim)
+NoSendAfterRoster == \A a \in Attempts : marker[a].sends > 0 =>
+    marker[a].rosterAtSend = marker[a].roster
+NoSendAfterGeneration == \A a \in Attempts : marker[a].sends > 0 =>
+    marker[a].incarnationAtSend = marker[a].incarnation
+NoOpenRosterRefusal == \A a \in Attempts :
+    ~(marker[a].state = "Refused" /\ marker[a].refusalStage = "Open" /\
+      marker[a].roster < marker[a].refusalRoster /\ marker[a].claim = worker[a].claim)
+NoMixedGenerationStates == \A c \in Clusters :
+    ~((\E a \in Attempts : ClusterOf[a] = c /\ marker[a].state = "Refused" /\
+        marker[a].incarnation < gate[c].incarnation /\ marker[a].refusalIncarnation = gate[c].incarnation) /\
+      (\E b \in Attempts : ClusterOf[b] = c /\ marker[b].state = "UseAuthorized" /\ marker[b].unknown))
+NoStaleRosterCertificate == \A c \in Clusters :
+    ~(gate[c].stage = "Drained" /\ gate[c].certificateRoster < gate[c].roster)
+\* Reverse-order probes for discrimination controls: changing registration AFTER
+\* a send remains reachable even when a control forbids changing with a permit.
+NoRosterAfterSend == \A a \in Attempts :
+    ~(marker[a].sends > 0 /\ marker[a].rosterAtSend < gate[ClusterOf[a]].roster)
+NoGenerationAfterSend == \A a \in Attempts :
+    ~(marker[a].sends > 0 /\ marker[a].incarnationAtSend < gate[ClusterOf[a]].incarnation)
 =============================================================================

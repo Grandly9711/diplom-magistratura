@@ -1,24 +1,23 @@
 # Ограниченная TLA+ модель dispatch gate
 
-Срез Codex от 15.10.2026: формализация части
-[спецификации gate/store](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md)
-и [Go-портов](../../internal/aprime/application/gate_ports.go).
-Исходный срез независимо рассмотрен Claude без блокирующих замечаний;
-[перепроверка](../../handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md)
-закрыла GR-01/02. Дополнение TR-01 ниже ожидает отдельной перепроверки.
-Runtime не подключён.
+Срез Codex, 16.10.2026: К20 и принятые К22/К23
+[спецификации gate/store](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md).
+Исходная модель К20 независимо рассмотрена Claude: GR-01/02 закрыты
+[перепроверкой](../../handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md),
+TR-01 — [отдельной перепроверкой](../../handoff/RECHECK-claude-tr01-2026-10-15.md).
+**Расширение регистрации ждёт независимого review.** Runtime не подключён.
 
-`DispatchGate.tla` описывает атомарные store-переходы, отдельное process-local
-разрешение и физическую отправку. `CHECK_DEADLOCK FALSE` выбран явно: закрытый
-gate, UNKNOWN без proof и исчерпанные конечные границы допускают остановку.
-Fairness и временные liveness properties не заданы. Это safety model checking
-конечных конфигураций, а не доказательство прогресса или неограниченной системы.
+`DispatchGate.tla` описывает атомарные store-переходы, process-local permit и
+физическую отправку. `CHECK_DEADLOCK FALSE` выбран явно: закрытый gate,
+UNKNOWN и исчерпанные конечные границы допускают остановку. Fairness и
+временных liveness properties нет. Это safety model checking конечных
+конфигураций, не доказательство прогресса или неограниченной системы.
 
 ## Воспроизведение
 
 Нужны Java и отдельно полученный официальный
 [tla2tools.jar v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4).
-Runner ничего не скачивает и отказывает при другом SHA-256:
+Runner ничего не скачивает и проверяет SHA-256:
 
 ```text
 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
@@ -30,109 +29,114 @@ python3 -I -B formal/dispatchgate/check.py \
   --output /tmp/aprime-dispatch-gate-tlc-new
 ```
 
-Выходной каталог должен отсутствовать. Проверено с OpenJDK `25.0.4.1` и
-TLC `2.19`, один worker, BFS, fingerprint polynomial 0, seed 1, heap 768 MB.
-На данном хосте встроенный RMI TLC требует запуска вне sandbox, запрещающего
-local sockets. Исходный jar хранится вне репозитория. Hash закрепляет конкретный
-скачанный инструмент; это не независимая аттестация поставщика.
+Output должен отсутствовать. OpenJDK `25.0.4.1`, TLC `2.19`, один worker,
+BFS, fingerprint polynomial 0, seed 1, heap 768 MB. В этом sandbox встроенный
+RMI TLC требует разрешения local sockets. Инструмент хранится вне репозитория;
+hash закрепляет инструмент, не является независимой аттестацией поставщика.
+Официальная [документация TLC](https://github.com/tlaplus/tlaplus/blob/master/general/docs/current-tools.md).
 
-Официальные источники: [запуск tools из CLI](https://github.com/tlaplus/tlaplus/blob/master/README.md),
-[опции и ограничения TLC](https://github.com/tlaplus/tlaplus/blob/master/general/docs/current-tools.md).
-Все effective `.tla`/`.cfg`, команды, source/config/log hashes, версии Java,
-число состояний, exit codes и контрпримеры сохраняются в output. Метаданные
-графа TLC находятся в отдельных временных каталогах и удаляются после case.
-TLC хранит fingerprints: в логах приведена оценка риска коллизий. Результат
-не является машинным доказательством эквивалентности Go, SQL и TLA+.
+Сначала 23 ослабленные копии должны нарушить свой named invariant (RED),
+затем 8 baseline исчерпывают очередь без нарушений (GREEN). После них идут
+10 отдельных reachability witnesses и 4 проверки различения порядка.
+Контрпример принимается только с exit 12, именем нужного инварианта и trace;
+parse/setup/Java error, другая причина, timeout и suspension не принимаются.
+Baseline/control-holds требуют exit 0 и пустую очередь. Проверяются hashes
+до/после и сон хоста по wall/monotonic каждого case и полного bundle.
 
-## Проверенные конфигурации
+Каждый case сохраняет effective `.tla`/`.cfg`, команду, hashes, лог и trace;
+метаданные TLC создаются в собственном временном каталоге и удаляются.
+TLC использует fingerprints, в логах есть оценка риска коллизий. Эквивалентность
+Go/SQL/TLA+ не доказана. `go test ./...` эту модель не запускает.
 
-Все пять запускают один набор **19 инвариантов**, без state/action constraints,
-симуляции или ограничения глубины. Границы заданы самими конечными константами
-и отключением действий после их исчерпания.
+## Конечные конфигурации
 
-| Конфигурация | Область | Различных состояний | Глубина |
-|---|---|---:|---:|
-| `DispatchGate.cfg` | 1 кластер, 2 разных физических запроса/scope, claim epochs 1…2, 1 change, trust epochs 1…2 | 1 465 584 | 23 |
-| `Isolation.cfg` | 2 кластера, по 1 запросу, один claim/trust epoch, 1 change на кластер | 921 600 | 27 |
-| `UnknownContinuity.cfg` | 1 запрос, неизвестная непрерывность; proof не выдаётся | 1 020 | 12 |
-| `TwoChanges.cfg` | 1 запрос, до 2 последовательных change, до 2 claim/trust epochs | 57 012 | 22 |
-| `CorruptProjection.cfg` | 1 запрос; отдельный privileged fault возвращает Changing-проекцию в Drained при сохранённой истории | 10 236 | 17 |
+Все восемь проверяют **27 инвариантов**, без state/action constraints,
+симуляции или ограничения глубины. Границы заданы конечными константами.
 
-Во всех baseline: exit 0, очередь исчерпана, сообщения об отсутствии нарушений.
-[Наблюдённый run после TR-01](../../handoff/DISPATCH-GATE-TR01-codex-2026-10-15-evidence/run/run.json).
-`claimAtSend` сохраняет current claim на момент Send как history/ghost field;
-он не участвует в допуске действий. Дополнительное различение историй увеличило
-число состояний; прежний run и его hashes сохранены отдельно.
+| Config | Область |
+|---|---|
+| `DispatchGate` | Прежний К20: 1 кластер, 2 физических запроса, claim/trust 1…2, 1 change |
+| `Isolation` | Прежний К20: 2 кластера, по 1 запросу, 1 change на кластер |
+| `UnknownContinuity` | Прежний К20: 1 запрос, continuity неизвестна, basis не выдаётся |
+| `TwoChanges` | Прежний К20: 1 запрос, 2 последовательных change |
+| `CorruptProjection` | Прежний К20: privileged regression Changing → Drained с retained history |
+| `Roster` | 1 кластер/запрос, roster 1…2, incarnation 1, claim/trust 1, 1 admission change |
+| `Registration` | 1 кластер/2 запроса, roster/incarnation 1…2, claim/trust 1, 1 admission change |
+| `RegistrationIsolation` | 2 кластера, по 1 запросу, roster/incarnation 1…2, admission changes отключены (`MaxChanges=0`) |
 
-## Связь переходов с реализацией
+В первых пяти новые версии ограничены единицей: регистрационные переходы
+отключены, прежний К20 проверяется повторно. Isolation новой регистрации
+не подменяет прежнюю проверку admission-паузы двух кластеров.
+Точные states/depth/timing — в
+[итоговом run](../../handoff/DISPATCH-GATE-REGISTRATION-TLA-codex-2026-10-16-evidence/run2/run.json).
+Старые принятые runs сохранены с их effective источниками.
 
-| TLA+ действие | Соответствие | Условие или граница |
-|---|---|---|
-| `Prepare` | Immutable generation в `DispatchCommit` | Guard, exact body/target/route и reservation уже проверены вне модели |
-| `CommitMarker` | `CommitDispatch`, DG-01/02/07/08 | Атомарные marker/use/hold/accounting предполагаются; SQL ещё нет |
-| `Consume` | `ConsumeDispatchUse`, DG-25 | Fresh use ровно один раз; lost reply не создаёт local permit |
-| `Send` | Будущий однократный PEP/transport | Уже выданный permit может дойти после close или смены claim; retry/redirect исключены предпосылкой |
-| `Restart` | Потеря только process-local permit | Durable use не сбрасывается; DB rollback/restore не моделируется |
-| `ReplaceClaim`, `Expire` | Claim gate, DG-07/28 | Epoch заменяет claim; expiry отдельно, trusted clock не реализован |
-| `Refuse` | `RefuseUnusedDispatch`, DG-26/28 и GR-01 | Только exact Unused; общий ledger назначает store, без caller CAS |
-| `Complete` | Будущий exact B09 completion proof | Независимая достаточность proof — предпосылка, receipt её не заменяет |
-| `Close`, `StartDrain` | `CloseForChange` и стадия Draining | Общий cutoff; stage version отличается от immutable barrier |
-| `IssueBasis` | Fixture `AssumeAbortBasis` и будущий verifier | Достаточная непрерывность задана средой; криптография и сбор proof не моделируются |
-| `Certify`, `BeginChanging` | Будущие certificate/interlock и fixture `EnterChanging` | Completion всего набора плюс continuity; output Drained version и trust binding |
-| `Abort` | `AbortChange`, DG-27, GR-02 | Новые поколения, сохранение hold/late-set; проверка retained Changing history |
-| `InvalidateTrust`, `Incident` | Proof invalidation и закрытие по К19 | Обнаружение incident дано событием; полнота detector не доказана |
-| `ProjectionRegression` | Fault hook `SetGateProjection` | Только corruption config, без стирания `changingEver` |
+## Переходы и границы
 
-## Инварианты и чувствительность
+| Действие | Смысл и проверяемое условие |
+|---|---|
+| `Prepare`, `CommitMarker` | Immutable command/marker связывают gate/admission/claim и roster/incarnation. Guard/target/route/reservation предполагаются внешне проверенными |
+| `Consume` | Unused → UseAuthorized ровно один раз при текущих версиях; lost reply не даёт local permit |
+| `Send`, `Restart` | Один trusted call расходует permit; restart теряет только local permit, use не сбрасывается |
+| `Refuse` | Unused после закрытия/инвалидации gate/roster/incarnation или вытеснения claim; expiry недостаточно; общий ledger без caller CAS |
+| `ChangeRoster` | Лёгкий путь К23 под общей атомарной границей: те же apiserver без перезапуска — предпосылка платформы. Старые команды/proofs stale, permit не отзывается |
+| `AnnounceGeneration` | К22: закрытый gate, qualified=false, bindings recheck; Unused → Refused, UseAuthorized сохраняется с отдельным unknown=true |
+| `Incident` | Удостоверенное обнаружение утраты основания, включая UID/TLS/incarnation mismatch; SuspendUntrusted, без автоматического reopen |
+| `Complete` | Достаточный exact B09 proof физического completion — внешняя предпосылка. UNKNOWN классификации при новой инкарнации сам не снимается |
+| `Close`, `StartDrain` | Общий closure cutoff и Draining; стадия отличается от immutable barrier |
+| `IssueBasis`, `Certify` | Внешняя непрерывность и полный completion; basis/certificate связывают roster/incarnation, trust и ledger |
+| `BeginChanging`, `Abort` | Текущий certificate либо отмена до Changing с достаточным неизменным P0; новые abort generations, retention hold/late-set/history |
+| `ReplaceClaim`, `Expire`, `InvalidateTrust` | Claim/lease/proof invalidation; не отзыв уже выданного permit |
+| `ProjectionRegression` | Только corruption config; regression не стирает changingEver |
 
-Проверяются типы/границы состояния, однократность use и физической отправки,
-отказ после выданного разрешения, Open/current generation/claim/lease при commit
-и consume, удержание hold, полнота closure cutoff, completion до Changing,
-запрет reopen при incident, новые поколения abort, отказ текущему claim,
-доступность refusal после supersession, собственный change для closure,
-допустимая стадия abort, trust certificate, запрет change при неизвестной
-непрерывности, неизгладимая история Changing и отсутствие permit при lost reply.
+Новая инкарнация не имеет действия requalification/resume: остаётся Closed
+либо Suspended при incident. Реальные bindings представлены одним recheck
+flag на cluster. Полный registry, authenticated roles, endpoint/TLS/UID,
+проверка платформенного объявления и необъявленный restore не моделируются.
 
-**`NoBlindRedispatch` здесь относится к одному физическому запросу/marker.**
-Новые Attempts того же Effect и их typed NO_EFFECT eligibility не моделируются.
-Полный thesis-инвариант same-Effect retry требует отдельного расширения.
+## Safety, чувствительность и свидетели
 
-Все **13/13** мутантов получили контрпример именно именованного инварианта:
-replay consume, повтор permit transport, permit при lost reply, consume после
-close, отказ после consume, потеря supersession, expiry как supersession,
-старый epoch abort, неполный drain, забытая история Changing, ранний cutoff,
-очистка hold и выдача basis при неизвестной непрерывности. Parse/setup error,
-другая ошибка, timeout и suspension не принимаются за semantic counterexample.
+19 прежних инвариантов дополнены восемью: current registration при commit/use,
+доступность отказа по roster-инвалидации, registration certificate при Changing,
+закрытие/утрата квалификации/recheck после объявления, отказ старому Unused,
+UNKNOWN старому UseAuthorized и отсутствие UNKNOWN в чужом кластере.
+Проверки commit/use смотрят версии **на момент выдачи**, не требуют совпадения
+с более поздней регистрацией: уже выданное разрешение остаётся late.
 
-Пять дополнительных проверок намеренно ложных инвариантов дают **свидетельства
-достижимости**, отдельно от мутантов и PASS safety:
+23 мутанта включают 13 прежних и 10 новых: потерянные roster guards при
+marker/consume/refusal/certificate, auto-open, сохранение qualification,
+пропуск recheck/refusal/UNKNOWN и изменение markers другого кластера.
 
-- `NoLateSend`: Prepare → Marker → Consume → Close → Send.
-- `NoSendAfterSupersession`: Prepare → Marker → Consume → ReplaceClaim → Send.
-  Сравнение claim при выдаче marker с `claimAtSend` исключает ложный свидетель
-  с обратным порядком Send → ReplaceClaim.
-- `NoLostConsumeReply`: Prepare → Marker → Consume с потерянным ответом.
-- `NoAbortWithUnknown`: Prepare → Marker → Consume → Close → Basis → Abort,
-  при незавершённом UseAuthorized.
-- `NoOpenFailoverRefusal`: Prepare → Marker → ReplaceClaim → Refuse при Open.
+10 reachability witnesses проверяются отдельно от PASS safety:
+пять прежних (late send, send после supersession, lost consume reply,
+abort с UNKNOWN, refusal при failover) и пять новых:
 
-Смена claim, как и close, не пресекает уже выданный process-local permit.
-DG-28 разрешает Refused только для Unused; UseAuthorized остаётся в late-set
-до достаточного completion proof, даже если отправка последует после failover.
+- `NoSendAfterRoster`: Prepare → Marker → Consume → ChangeRoster → Send.
+- `NoSendAfterGeneration`: Prepare → Marker → Consume → AnnounceGeneration → Send.
+- `NoOpenRosterRefusal`: marker прежней версии получает Refused при Open.
+- `NoMixedGenerationStates`: объявление отказывает одному Unused и оставляет
+  другой UseAuthorized с UNKNOWN; учитывается инкарнация на момент refusal.
+- `NoStaleRosterCertificate`: Drained certificate остаётся историей после
+  смены roster и не даёт нового разрешения Changing.
 
-## Предпосылки и оставшаяся работа
+`rosterAtSend`/`incarnationAtSend` и `refusalRoster`/`refusalIncarnation` —
+наблюдения истории, а не guards. Версия на момент refusal исключает ложное
+срабатывание на Refuse → ChangeRoster. Это отдельно проверено контрольной
+копией: отказ по старому roster в ней запрещён. Старый пробник давал ложный
+свидетель, исправленный исчерпывает очередь без нарушения.
 
-Store actions атомарны и используют полный trusted state. Authenticated roles,
-immutable Plan/body, scope membership, roster/TLS, криптография, clock, реальные
-budget/hold таблицы, backup rollback и PostgreSQL/WAL отсутствуют. `ClusterOf`
-задан trusted mapping; registry двух endpoint одного физического кластера не
-проверяется. `Complete`/`IssueBasis` — доверенные внешние события с exact
-bindings, без моделирования возможности выдать ложный подписанный proof.
+Ещё две контрольные копии запрещают ChangeRoster/AnnounceGeneration при
+наличии permit. В каждой поздняя отправка становится недостижима (exit 0),
+а Send → смена регистрации остаётся достижим (exit 12). Это четыре проверки
+различения порядка, **не** предлагаемое изменение протокола или отзыв permit.
 
-Operation lifecycle, same-Effect retry, Advisor, Witness protocol, Argo CD,
-обычный P1 resume и platform mutations остаются вне этого узкого среза.
-Независимое ревью исходного среза завершено; перепроверка дополнения TR-01 и
-SQL/PEP/API приёмка открыты; полные DG/AC/CT/B3 — NOT RUN.
-B3 не включён. Точные результаты и следующий шаг — в
-[исходном handoff](../../handoff/HANDOFF-codex-dispatch-gate-tla-2026-10-15.md) и
-[ответе TR-01](../../handoff/REVIEW-RESPONSE-codex-tr01-2026-10-15.md).
+`NoBlindRedispatch` относится к одному физическому запросу/marker. Same-Effect
+retry, Operation lifecycle, Advisor, Witness protocol, Argo CD, обычный P1
+resume, requalification, конкретные SQL locks/WAL/restore и transport retry
+не проверяются. Атомарность store actions и достаточность proof даны средой.
+
+[SQL К22/К23](../../sql/dispatchgate/README.md) независимо проверен Claude;
+формальная модель не расширяет область SQL/Go приёмки автоматически.
+Полные DG/AC/CT/B3 — NOT RUN, B3 выключен.
+Итоговый handoff нового среза —
+[здесь](../../handoff/HANDOFF-codex-dispatch-gate-registration-tla-2026-10-16.md).

@@ -1,0 +1,11 @@
+--- DispatchGate.tla
++++ DispatchGate.tla (mutant)
+@@ -287,7 +287,7 @@
+ AnnounceGeneration(c) ==
+     /\ gate[c].incarnation < MaxClusterGeneration
+     /\ gate' = [gate EXCEPT ![c].incarnation = @ + 1,
+-        ![c].stage = IF gate[c].incident THEN "Suspended" ELSE "Closed",
++        ![c].stage = "Open",
+         ![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = TRUE,
+         ![c].ledger = @ + Cardinality({a \in Attempts : ClusterOf[a] = c /\ marker[a].state = "Unused"}),
+         ![c].basis = NoBasis, ![c].certificate = 0, ![c].certificateTrust = 0]

@@ -16,7 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOOL_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 TOOL_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
-BASELINES = ["DispatchGate", "Isolation", "UnknownContinuity", "TwoChanges", "CorruptProjection"]
+BASELINES = ["DispatchGate", "Isolation", "UnknownContinuity", "TwoChanges", "CorruptProjection",
+             "Roster", "Registration", "RegistrationIsolation"]
 # Each mutant is checked against its named invariant. No syntax/setup failure,
 # Java exception, timeout or different violated invariant counts as a kill.
 MUTANTS = [
@@ -52,9 +53,45 @@ MUTANTS = [
          '/\\ marker\' = [a \\in Attempts |-> [marker[a] EXCEPT !.hold = FALSE]]\n    /\\ UNCHANGED <<command, worker>>\n\n\\* InvalidateTrust')]),
     ("unknown-continuity-issues-proof", "NoChangeWithoutContinuity", "UnknownContinuity", [
         (' /\\ ContinuityKnown\n', '\n')]),
+    ("marker-ignores-prepared-roster", "CommitBindsRegistration", "Roster", [
+        ('    /\\ command[a].roster = gate[c].roster\n', '')]),
+    ("consume-ignores-roster", "UseBindsRegistration", "Roster", [
+        ('    /\\ marker[a].roster = gate[c].roster\n', '')]),
+    ("refusal-forgets-roster", "InvalidatedRegistrationRefusalAvailable", "Roster", [
+        ('       \\/ marker[a].roster # gate[c].roster\n', '')]),
+    ("changing-accepts-stale-roster-certificate", "ChangingBindsRegistration", "Roster", [
+        ('    /\\ gate[c].certificateRoster = gate[c].roster\n', '')]),
+    ("generation-reopens", "NewGenerationNeedsQualification", "Registration", [
+        ('![c].stage = IF gate[c].incident THEN "Suspended" ELSE "Closed",',
+         '![c].stage = "Open",')]),
+    ("generation-keeps-qualification", "NewGenerationNeedsQualification", "Registration", [
+        ('![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = TRUE,\n        ![c].ledger',
+         '![c].version = @ + 1, ![c].qualified = TRUE, ![c].recheck = TRUE,\n        ![c].ledger')]),
+    ("generation-skips-binding-recheck", "NewGenerationNeedsQualification", "Registration", [
+        ('![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = TRUE,\n        ![c].ledger',
+         '![c].version = @ + 1, ![c].qualified = FALSE, ![c].recheck = FALSE,\n        ![c].ledger')]),
+    ("generation-keeps-unused", "OldGenerationUnusedRetired", "Registration", [
+        ('IF marker[a].state = "Unused" THEN', 'IF FALSE THEN')]),
+    ("generation-forgets-unknown", "ConsumedGenerationUnknown", "Registration", [
+        ('[marker[a] EXCEPT !.unknown = TRUE]', '[marker[a] EXCEPT !.unknown = FALSE]')]),
+    ("generation-affects-other-cluster", "UnknownRequiresNewGeneration", "RegistrationIsolation", [
+        ('IF ClusterOf[a] = c THEN', 'IF TRUE THEN')]),
 ]
-WITNESSES = ["NoLateSend", "NoSendAfterSupersession", "NoLostConsumeReply",
-             "NoAbortWithUnknown", "NoOpenFailoverRefusal"]
+WITNESSES = [(name, "DispatchGate") for name in ["NoLateSend", "NoSendAfterSupersession", "NoLostConsumeReply",
+             "NoAbortWithUnknown", "NoOpenFailoverRefusal"]]
+WITNESSES += [("NoSendAfterRoster", "Roster"), ("NoSendAfterGeneration", "Registration"),
+              ("NoOpenRosterRefusal", "Roster"), ("NoMixedGenerationStates", "Registration"),
+              ("NoStaleRosterCertificate", "Roster")]
+# Controls restrict only effective model copies, never the protocol. The late
+# send witness must disappear, while Send -> registration change stays reachable.
+CONTROLS = [
+    ("roster-order", "Roster", "NoSendAfterRoster", "NoRosterAfterSend", [
+        ('    /\\ gate[c].roster < MaxRosterVersion /\\ ~gate[c].incident\n',
+         '    /\\ gate[c].roster < MaxRosterVersion /\\ ~gate[c].incident\n    /\\ ~(\\E a \\in Attempts : ClusterOf[a] = c /\\ worker[a].permit)\n')]),
+    ("generation-order", "Registration", "NoSendAfterGeneration", "NoGenerationAfterSend", [
+        ('    /\\ gate[c].incarnation < MaxClusterGeneration\n',
+         '    /\\ gate[c].incarnation < MaxClusterGeneration\n    /\\ ~(\\E a \\in Attempts : ClusterOf[a] = c /\\ worker[a].permit)\n')]),
+]
 
 
 def digest(path):
@@ -96,7 +133,7 @@ def run_case(jar, out, name, model, config, expected, timeout):
     suspended = abs(elapsed - wall_elapsed) > 60
     trace = "Error: The behavior up to this point is:" in output and "State 1:" in output
     if expected:
-        accepted = code not in {0, None} and f"Error: Invariant {expected} is violated." in output and trace
+        accepted = code == 12 and f"Error: Invariant {expected} is violated." in output and trace
         accepted = accepted and "unexpected exception" not in output and "Parsing or semantic analysis failed" not in output
     else:
         accepted = code == 0 and "Model checking completed. No error has been found." in output
@@ -129,15 +166,12 @@ def main():
     before = sources()
     model = (HERE / "DispatchGate.tla").read_text()
     configs = {name: (HERE / (name + ".cfg")).read_text() for name in BASELINES}
+    run_wall, run_mono = time.time(), time.monotonic()
     report = {"accepted": False, "tool_url": TOOL_URL, "tool_sha256": TOOL_SHA256,
+              "started_at": datetime.datetime.fromtimestamp(run_wall, datetime.timezone.utc).isoformat(),
               "java_version": subprocess.run(["java", "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout,
-              "sources_before": before, "baselines": [], "mutants": [], "witnesses": []}
+              "sources_before": before, "baselines": [], "mutants": [], "witnesses": [], "controls": []}
     try:
-        for name in BASELINES:
-            record = run_case(jar, out, "baseline-" + name, model, configs[name], None, args.timeout)
-            report["baselines"].append(record)
-            if not record["accepted"]:
-                raise RuntimeError("baseline failed: " + name)
         for name, invariant, config_name, edits in MUTANTS:
             changed = model
             for needle, replacement in edits:
@@ -151,18 +185,52 @@ def main():
             report["mutants"].append(record)
             if not record["accepted"]:
                 raise RuntimeError("Named semantic counterexample missing: " + name)
-        for invariant in WITNESSES:
-            config = configs["DispatchGate"].replace("Attempts = {requestA, requestB}", "Attempts = {requestA}")
+        for name in BASELINES:
+            record = run_case(jar, out, "baseline-" + name, model, configs[name], None, args.timeout)
+            report["baselines"].append(record)
+            if not record["accepted"]:
+                raise RuntimeError("baseline failed: " + name)
+        for invariant, config_name in WITNESSES:
+            config = configs[config_name]
+            if invariant != "NoMixedGenerationStates":
+                config = config.replace("Attempts = {requestA, requestB}", "Attempts = {requestA}")
             record = run_case(jar, out, "witness-" + invariant, model,
                               config.replace("CHECK_DEADLOCK", "    " + invariant + "\nCHECK_DEADLOCK"), invariant, args.timeout)
             report["witnesses"].append(record)
             if not record["accepted"]:
                 raise RuntimeError("Reachability witness missing: " + invariant)
+        for name, config_name, late_probe, reverse_probe, edits in CONTROLS:
+            changed = model
+            for needle, replacement in edits:
+                if changed.count(needle) != 1:
+                    raise RuntimeError("Control anchor not unique: " + name)
+                changed = changed.replace(needle, replacement, 1)
+            config = configs[config_name].replace("Attempts = {requestA, requestB}", "Attempts = {requestA}")
+            for suffix, probe, expected in [("holds", late_probe, None), ("reverse", reverse_probe, reverse_probe)]:
+                case_name = "control-" + name + "-" + suffix
+                record = run_case(jar, out, case_name, changed,
+                                  config.replace("CHECK_DEADLOCK", "    " + probe + "\nCHECK_DEADLOCK"),
+                                  expected, args.timeout)
+                (out / case_name / "model.diff").write_text("".join(difflib.unified_diff(
+                    model.splitlines(True), changed.splitlines(True), fromfile="DispatchGate.tla", tofile="DispatchGate.tla (control)")))
+                report["controls"].append(record)
+                if not record["accepted"]:
+                    raise RuntimeError("Reachability discrimination failed: " + case_name)
         report["sources_after"] = sources()
         if report["sources_after"] != before:
             raise RuntimeError("Formal sources changed during model checking")
+        if abs((time.time()-run_wall) - (time.monotonic()-run_mono)) > 60:
+            raise RuntimeError("Host suspension during the complete TLC bundle")
         report["accepted"] = True
+    except Exception as exc:
+        report["failure_type"] = type(exc).__name__
+        report["failure"] = str(exc)
+        raise
     finally:
+        report["sources_after"] = sources()
+        report["wall_seconds"] = time.time()-run_wall
+        report["monotonic_seconds"] = time.monotonic()-run_mono
+        report["host_suspended"] = abs(report["wall_seconds"]-report["monotonic_seconds"]) > 60
         (out / "run.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

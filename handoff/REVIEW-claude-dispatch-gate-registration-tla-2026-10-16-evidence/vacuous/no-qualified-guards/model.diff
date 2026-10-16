@@ -1,0 +1,26 @@
+--- formal/dispatchgate/DispatchGate.tla	2026-10-16 15:07:09.884339553 +0300
++++ /tmp/claude-1000/-home-user-code-university-magistr-diplom/12c52616-9fa7-42e3-81bd-5ad7cbaa5455/scratchpad/vacuous/no-qualified-guards/DispatchGate.tla	2026-10-16 17:41:23.692127861 +0300
+@@ -67,7 +67,6 @@
+ Prepare(a) ==
+     LET c == ClusterOf[a] IN
+     /\ ~command[a].prepared /\ gate[c].stage = "Open" /\ worker[a].live
+-    /\ gate[c].qualified
+     /\ command' = [command EXCEPT ![a] =
+         [prepared |-> TRUE, version |-> gate[c].version,
+          epoch |-> gate[c].epoch, claim |-> worker[a].claim,
+@@ -82,7 +81,6 @@
+     /\ gate[c].stage = "Open"
+     /\ command[a].version = gate[c].version /\ command[a].epoch = gate[c].epoch
+     /\ worker[a].live /\ command[a].claim = worker[a].claim
+-    /\ gate[c].qualified
+     /\ command[a].roster = gate[c].roster
+     /\ command[a].incarnation = gate[c].incarnation
+     /\ marker' = [marker EXCEPT ![a] = [NoMarker EXCEPT
+@@ -105,7 +103,6 @@
+     /\ gate[c].stage = "Open"
+     /\ marker[a].version = gate[c].version /\ marker[a].epoch = gate[c].epoch
+     /\ worker[a].live /\ marker[a].claim = worker[a].claim
+-    /\ gate[c].qualified
+     /\ marker[a].roster = gate[c].roster
+     /\ marker[a].incarnation = gate[c].incarnation
+     /\ marker' = [marker EXCEPT ![a].state = "UseAuthorized",
