@@ -630,7 +630,8 @@ BEGIN
     IF coalesce(p_observation->>'mismatch','') NOT IN ('uid','tls','generation') OR g.gate_version=9223372036854775807 THEN
         RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='invalid mismatch observation';
     END IF;
-    receipt := jsonb_build_object('stage','suspended_untrusted','gate_version',g.gate_version+1,'incident_ref',p_request);
+    receipt := jsonb_build_object('stage','suspended_untrusted','gate_version',g.gate_version+1,
+      'incident_ref',coalesce(g.incident_ref,p_request),'request_id',p_request);
     INSERT INTO aprime_gate.cluster_events VALUES (p_store,p_cluster,p_request,'incident',session_user,p_observation,receipt);
     UPDATE aprime_gate.gates SET stage='suspended_untrusted',gate_version=g.gate_version+1,
       incident_ref=coalesce(incident_ref,p_request),qualification_ref=NULL WHERE store_uuid=p_store AND cluster_id=p_cluster;
@@ -638,7 +639,7 @@ BEGIN
     RETURN receipt;
 END $$;
 COMMENT ON FUNCTION aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) IS
-'Platform detector records UID/TLS/incarnation mismatch and suspends the current gate under the parent lock, without stale caller gate CAS discarding the incident. No network detector is implemented here. Preserves holds/use/history, clears qualification and flags scopes for recheck; no ordinary resume exists.';
+'Platform detector records UID/TLS/incarnation mismatch and suspends the current gate under the parent lock, without stale caller gate CAS discarding the incident. Receipt names the active incident at this transition and separately its observation request_id; replay is historical. No network detector is implemented here. Preserves holds/use/history, clears qualification and flags scopes for recheck; no ordinary resume exists.';
 
 CREATE FUNCTION aprime_gate_api.announce_generation(
     p_store uuid,p_schema integer,p_canonical integer,p_cluster uuid,p_request text,

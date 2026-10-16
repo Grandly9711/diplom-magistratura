@@ -3,13 +3,17 @@
 Срез Codex, 16.10.2026. SQL-код выполняет ограниченную часть
 [gate/store ред. 5](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md):
 общий cluster parent, marker/consume/refusal, checkpoint закрытия и переходы
-roster/incarnation по К22/К23. Новый срез ожидает независимого review Claude.
+roster/incarnation по К22/К23. Срез 38/20 независимо рассмотрен и воспроизведён
+[Claude](../../handoff/REVIEW-claude-dispatch-gate-roster-sql-2026-10-16.md),
+блокирующих замечаний нет, commit `0e9b83d`. Исправления SR-02…05 ниже
+ожидают отдельной перепроверки. По SR-01 решение К24 уже записано владельцем
+в контракте 5.13; отдельная роль приостановки ещё не реализована.
 Это **исполняемый conformance kernel с привилегированными fixtures**.
 Он не является новой принятой базой operation store, migration для существующей
 БД или реализацией Go `DispatchStore`/`GateChangeStore`. CLI его не подключает.
 Утраченная SQL v1 не использована. Исходный срез рассмотрен Claude без blockers.
 Ответ на SG-01/02 описан в [перепроверке Codex](../../handoff/REVIEW-RESPONSE-codex-sql-sg01-sg02-2026-10-16.md);
-их короткая независимая перепроверка остаётся открытой.
+SG-01/02 закрыты независимой перепроверкой в review выше.
 
 ## Договор и authority
 
@@ -30,6 +34,15 @@ DEFINER означает owner, поэтому для identity он не исп�
 WorkerID в аргументе и SET ROLE не заменяют `session_user`. Platform имеет
 отдельный purpose и cluster authority, без EXECUTE marker. Runtime не получает
 owner, DDL или прямой DML в state/history/authority таблицах.
+
+SR-01: в kernel одна платформенная capability group выполняет close/refuse/
+suspend/roster/generation. К24 в [контракте 5.13](../../handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md)
+задаёт отдельную runtime роль только для suspend_untrusted с типизированным
+наблюдением, без права reopen/roster/membership и без CAS по gate_version.
+Эта роль и проверка полного типизированного наблюдения ещё не реализованы;
+текущие platform права runtime A′ не выдаются. Detector, локальный PEP-отказ
+и durable pending storage отсутствуют. К24 — следующий отдельный срез;
+результаты 42/26 ниже его реализацией не являются.
 
 Physical cluster — UUID операторской регистрации, общий FK-родитель scope.
 Unique `(store, domain, cluster UUID, namespace, deployment)` не зависит от
@@ -73,6 +86,12 @@ Plan/body/target/route snapshot. Caller не передаёт новое тел�
 создаётся. Replay marker также требует текущий authenticated claim key.
 Истёкший lease не запрещает это историческое чтение, но запрещает новый marker.
 
+Receipt `suspend_untrusted` разделяет `incident_ref` — active incident на момент
+этого committed перехода — и `request_id` новой observation. Второе observation
+не заменяет действующий incident; оно получает собственную строку журнала и
+новую gate_version. Exact replay возвращает сохранённый исторический receipt,
+для текущего состояния требуется authoritative read.
+
 **Marker и его receipt не дают I/O.** Consume проверяет сохранённые
 roster_version/cluster_generation под тем же gate lock, затем current claim,
 lease, полную историю use, immutable preparation и hold. Свежий успех может
@@ -107,7 +126,7 @@ release и включение B3 также отсутствуют.
 | `PGA02` | Неполная/несогласованная use history, повреждённый preparation/hold snapshot либо попытка изменить append-only history |
 | `PGA03` | LOGIN не имеет authenticated worker/scope или platform/cluster authority |
 | `42501` | Отказ самих PostgreSQL grants: прямой DML/DDL/чужой EXECUTE/смена роли |
-| `55P03` | Close не дождался lock: закрытие не подтверждено, caller решает дальнейшие действия |
+| `55P03` | Платформенный API не дождался lock: переход не подтверждён; для suspend действует обязательное сохранение и повтор observation ниже |
 | прочие, включая `57014`, `40P01`, `40001`, connection failure | Самостоятельные DB errors; не преобразуются в grant и не проглатываются/retry |
 
 Будущее отображение первых трёх кодов — соответственно `ErrGateConflict`,
@@ -138,6 +157,24 @@ statement_timeout=15s, production adapter обязан задать свой п�
 LOGIN defaults также USERSET и защищают от зависания честного клиента,
 не от произвольного SQL, выключающего настройки. Общего SLO или fencing
 внешнего запроса эти ограничения не дают.
+
+Все platform API могут получить 55P03 из-за LOGIN lock_timeout, включая
+refuse/change_roster/suspend/announce; только close дополнительно закрепляет
+предел на функции. Ошибка не подтверждает запись события или закрытие gate.
+Для **suspend_untrusted** caller обязан надёжно сохранить pending observation
+с исходными request_id/payload и повторять её после временного отказа до
+подтверждённого COMMIT/receipt. При перезапуске pending не должен теряться.
+Пока подтверждения нет, detector прекращает собственные новые защищённые
+действия и не сообщает, что все workers остановлены. Authority/payload errors
+требуют исправления причины; timeout не разрешает отбросить observation.
+Идемпотентность exact request защищает такой повтор, включая неясный исход
+COMMIT. Consume/replay и повтор физического HTTP остаются под прежним договором
+однократного свежего разрешения. Уже выданный permit остаётся late.
+
+Runtime detector/adapter и pending queue здесь не реализованы. Тест
+`suspend_timeout_retry` явно сохраняет observation в fixture, получает 55P03
+без incident, освобождает блокировку, повторяет exact запрос, затем проверяет
+historical replay и сохранённый UseAuthorized. Он не доказывает durable queue.
 
 SECURITY DEFINER функции имеют `search_path=pg_catalog,pg_temp`; имена state
 объектов полностью квалифицированы. PUBLIC EXECUTE отозван в той же migration
@@ -173,7 +210,7 @@ host mounts. Каждый вариант получает отдельную dat
 защита аутентификации production**. Cleanup удаляет только свой контейнер с
 его volumes, сохраняет командные протоколы и PostgreSQL log.
 
-Сначала двадцать ослабленных вариантов должны нарушить конкретный oracle (RED),
+Сначала двадцать шесть ослабленных вариантов должны нарушить конкретный oracle (RED),
 затем неизменённое ядро проходит baseline (GREEN). Migration/setup failure,
 клиентский timeout и чужая причина отказа не принимаются за mutant kill.
 Runtime-сессии управляют BEGIN/COMMIT сами. Тестовый observer подтверждает
@@ -194,10 +231,18 @@ roster CAS/immutable preparation, три вида mismatch после close, с�
 incident, потеря use history, commit-profile rollback и fault после уже
 записанного Refused с полным откатом поколения/квалификации/UNKNOWN.
 
+После SR-02…05: **42 сценария, 26 мутантов**. Добавлены post-call off для
+roster/incident/generation/refusal, отдельный authenticated platform LOGIN
+только другого кластера (PGA03 на всех пяти API), suspend timeout → явный
+exact retry/replay и второе observation с сохранённым active incident.
+Шесть новых мутантов удаляют cluster commit guard, четыре scope checks
+и возвращают в receipt ID observation вместо active incident.
+
 Точные результаты и область приёмки — в
 [исходном handoff](../../handoff/HANDOFF-codex-dispatch-gate-sql-2026-10-16.md) и
 [ответе SG-01/02](../../handoff/REVIEW-RESPONSE-codex-sql-sg01-sg02-2026-10-16.md) и
 [срезе К22/К23](../../handoff/HANDOFF-codex-dispatch-gate-roster-2026-10-16.md).
+Текущая правка — [ответ SR-02…05](../../handoff/REVIEW-RESPONSE-codex-sql-sr02-sr05-2026-10-16.md).
 Обычный `go test ./...` этот Python/PostgreSQL набор не запускает.
 
 ## Следующая работа

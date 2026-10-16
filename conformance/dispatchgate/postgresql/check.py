@@ -192,14 +192,16 @@ class Stand:
 CREATE ROLE gate_worker_a LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE gate_worker_b LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE gate_platform LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE gate_platform_other LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE gate_unmapped LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE gate_outsider LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT aprime_gate_executor TO gate_worker_a, gate_worker_b, gate_unmapped;
-GRANT aprime_gate_platform TO gate_platform;
+GRANT aprime_gate_platform TO gate_platform, gate_platform_other;
 ALTER ROLE gate_worker_a SET idle_in_transaction_session_timeout='5s';
 ALTER ROLE gate_worker_b SET idle_in_transaction_session_timeout='5s';
 ALTER ROLE gate_unmapped SET idle_in_transaction_session_timeout='5s';
 ALTER ROLE gate_platform SET lock_timeout='2s';
+ALTER ROLE gate_platform_other SET lock_timeout='2s';
 """)
 
     def database(self, name, source):
@@ -211,7 +213,7 @@ ALTER ROLE gate_platform SET lock_timeout='2s';
 INSERT INTO aprime_gate.store_identity VALUES ('{STORE}', 1, 1);
 INSERT INTO aprime_gate.principals VALUES
  ('gate_worker_a','executor','worker-a'), ('gate_worker_b','executor','worker-b'),
- ('gate_platform','platform',NULL);
+ ('gate_platform','platform',NULL), ('gate_platform_other','platform',NULL);
 """)
 
     def down(self):
@@ -914,6 +916,101 @@ def consume_close(c, close_first):
         require(latest_state(use_records(c), marker) == "use_authorized", "close lost late permission")
 
 
+def suspend_sql(c, request="incident-1", mismatch_kind="tls"):
+    return gate_call(c, "suspend_untrusted", request,
+                     json.dumps({"mismatch": mismatch_kind, "evidence": "synthetic-platform-observation"}))
+
+
+def platform_commit_profiles(c):
+    """SR-02: post-call off rolls back each platform transition, not only marker."""
+    platform = c.connect("gate_platform")
+    for name, statement in [("roster", roster_sql(c)), ("incident", suspend_sql(c)),
+                            ("generation", generation_sql(c))]:
+        before = c.snapshot(), use_records(c)
+        platform.ok("BEGIN;")
+        platform.value(statement)
+        platform.ok("SET LOCAL synchronous_commit=off;")
+        platform.expect("COMMIT;", "PGA01", "platform post-call commit profile escaped guard")
+        require((c.snapshot(), use_records(c)) == before, "platform commit profile failure left changes")
+        c.observations.append({"api": name, "post_call_commit": "PGA01", "rolled_back": True})
+    worker = c.connect("gate_worker_a")
+    marker = worker.value(c.marker())
+    platform.value(c.close_sql())
+    before = c.snapshot(), use_records(c)
+    platform.ok("BEGIN;")
+    platform.value(refusal_sql(c, marker))
+    platform.ok("SET LOCAL synchronous_commit=off;")
+    platform.expect("COMMIT;", "PGA01", "refusal post-call commit profile escaped guard")
+    require((c.snapshot(), use_records(c)) == before, "refusal commit profile failure left proof")
+    c.observations.append({"api": "refusal", "post_call_commit": "PGA01", "rolled_back": True})
+
+
+def platform_foreign_cluster(c):
+    """SR-03: a real enrolled platform LOGIN for B cannot mutate cluster A."""
+    target = c.cluster
+    neighbor = str(uuid.uuid5(uuid.NAMESPACE_URL, c.database + "/foreign-platform-neighbor"))
+    c.seed(neighbor)
+    c.admin.ok(f"INSERT INTO aprime_gate.platform_clusters VALUES ('gate_platform_other','{STORE}','{neighbor}');")
+    other, platform, worker = c.connect("gate_platform_other"), c.connect("gate_platform"), c.connect("gate_worker_a")
+    c.cluster = neighbor
+    other.value(roster_sql(c))
+    other.value(c.close_sql())
+    c.cluster = target
+    marker = worker.value(c.marker())
+    before = c.snapshot(), use_records(c)
+    for statement in [c.close_sql(), roster_sql(c), generation_sql(c), suspend_sql(c)]:
+        other.expect(statement, "PGA03", "foreign platform scope escaped cluster authorization")
+    require((c.snapshot(), use_records(c)) == before, "foreign platform changed target cluster")
+    platform.value(c.close_sql())
+    before = c.snapshot(), use_records(c)
+    other.expect(refusal_sql(c, marker), "PGA03", "foreign platform scope escaped cluster authorization")
+    require((c.snapshot(), use_records(c)) == before, "foreign drainer changed marker permission")
+    c.observations.append({"foreign_login": "gate_platform_other", "allowed_cluster": neighbor,
+                           "denied_cluster": target, "denied_apis": 5, "sqlstate": "PGA03"})
+
+
+def suspend_timeout_retry(c):
+    """SR-04: 55P03 does not close; retained exact observation is retried explicitly."""
+    worker, platform = c.connect("gate_worker_a"), c.connect("gate_platform")
+    marker = worker.value(c.marker())
+    pending = suspend_sql(c)
+    worker.ok("BEGIN;")
+    worker.value(consume_sql(c, marker))
+    platform.start(pending)
+    c.blocked(platform, worker)
+    state, rows = platform.finish()
+    require(state == "55P03", f"suspend lock timeout not exercised: {state}: {rows}")
+    require(c.snapshot()["gate"]["stage"] == "open" and c.snapshot()["gate"]["incident_ref"] is None
+            and use_records(c)["cluster_events"] == [], "timeout reported a committed incident")
+    worker.ok("COMMIT;")
+    receipt = platform.value(pending)
+    before = c.snapshot(), use_records(c)
+    require(receipt["incident_ref"] == "incident-1" and receipt["request_id"] == "incident-1"
+            and before[0]["gate"]["stage"] == "suspended_untrusted", "explicit suspend retry did not close")
+    require(platform.value(pending) == receipt and (c.snapshot(), use_records(c)) == before,
+            "suspend retry after receipt duplicated the incident")
+    require(latest_state(before[1], marker) == "use_authorized", "suspend retry revoked prior permission")
+    c.observations.append({"first_sqlstate": "55P03", "retry_sqlstate": "00000",
+                           "request_id": "incident-1", "events": 1, "late_use_retained": True})
+
+
+def second_incident_receipt(c):
+    """SR-05: new observation has its own ID and retains the existing active incident."""
+    platform = c.connect("gate_platform")
+    first = platform.value(suspend_sql(c, "incident-1", "uid"))
+    second_sql = suspend_sql(c, "incident-2", "tls")
+    second = platform.value(second_sql)
+    snapshot, records = c.snapshot(), use_records(c)
+    require(second["incident_ref"] == snapshot["gate"]["incident_ref"] == first["incident_ref"] == "incident-1",
+            "second incident receipt names a different active incident")
+    require(second["request_id"] == "incident-2" and len(records["cluster_events"]) == 2
+            and second["gate_version"] == first["gate_version"]+1 == snapshot["gate"]["gate_version"],
+            "second observation identity/history missing from receipt")
+    require(platform.value(second_sql) == second and (c.snapshot(), use_records(c)) == (snapshot, records),
+            "second observation replay changed history")
+    c.observations.append({"active_incident": "incident-1", "second_request": "incident-2", "events": 2})
+
+
 CASES = [("sql01_marker_first", marker_first), ("sql02_close_first", close_first),
          ("rollback_marker", rollback), ("atomic_hold_fault", hold_fault), ("sql06_roles", roles),
          ("sql06_forged_worker", forged_worker), ("immutable_inputs", stale_inputs),
@@ -935,6 +1032,10 @@ CASES += [("dg29_roster_first", roster_first), ("dg29_consume_first", consume_fi
           ("consume_commit_profile", consume_profile), ("consume_fresh_lease", consume_fresh_lease),
           ("consume_after_close", lambda c: consume_close(c, True)),
           ("close_after_consume", lambda c: consume_close(c, False))]
+CASES += [("platform_commit_profiles", platform_commit_profiles),
+          ("platform_foreign_cluster", platform_foreign_cluster),
+          ("suspend_timeout_retry", suspend_timeout_retry),
+          ("second_incident_receipt", second_incident_receipt)]
 
 MUTANTS = [
     ("marker_no_parent_read_lock", "sql02_close_first", "marker committed under closed gate", [
@@ -980,6 +1081,18 @@ MUTANTS = [
         ("SET stage='suspended_untrusted',gate_version=g.gate_version+1,", "SET gate_version=g.gate_version+1,")]),
     ("consume_transaction_start_lease", "consume_fresh_lease", "consume used transaction-start lease clock", [
         ("claim.lease_until <= clock_timestamp()", "claim.lease_until <= transaction_timestamp()")]),
+    ("omit_cluster_commit_guard", "platform_commit_profiles", "platform post-call commit profile escaped guard", [
+        ("CREATE CONSTRAINT TRIGGER cluster_commit_profile AFTER INSERT ON aprime_gate.cluster_events\n    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION aprime_gate.require_commit_profile();", "")]),
+    ("roster_ignores_platform_cluster", "platform_foreign_cluster", "foreign platform scope escaped cluster authorization", [
+        ("PERFORM aprime_gate.require_platform(p_store,p_cluster);\n    payload := jsonb_build_object('expected_roster'", "payload := jsonb_build_object('expected_roster'")]),
+    ("generation_ignores_platform_cluster", "platform_foreign_cluster", "foreign platform scope escaped cluster authorization", [
+        ("PERFORM aprime_gate.require_platform(p_store,p_cluster);\n    payload := jsonb_build_object('expected'", "payload := jsonb_build_object('expected'")]),
+    ("incident_ignores_platform_cluster", "platform_foreign_cluster", "foreign platform scope escaped cluster authorization", [
+        ("PERFORM aprime_gate.require_platform(p_store,p_cluster);\n    SELECT * INTO prior FROM aprime_gate.cluster_events", "SELECT * INTO prior FROM aprime_gate.cluster_events")]),
+    ("refusal_ignores_platform_cluster", "platform_foreign_cluster", "foreign platform scope escaped cluster authorization", [
+        ("PERFORM aprime_gate.require_platform(p_store,p_cluster);\n    SELECT * INTO m FROM aprime_gate.markers", "SELECT * INTO m FROM aprime_gate.markers")]),
+    ("second_incident_receipt_uses_observation", "second_incident_receipt", "second incident receipt names a different active incident", [
+        ("'incident_ref',coalesce(g.incident_ref,p_request),'request_id',p_request", "'incident_ref',p_request,'request_id',p_request")]),
 ]
 
 

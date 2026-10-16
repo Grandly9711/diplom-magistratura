@@ -1,0 +1,11 @@
+--- baseline.sql
++++ mutant.sql
+@@ -535,7 +535,7 @@
+     IF g.stage<>'open' OR g.incident_ref IS NOT NULL OR g.qualification_ref IS NULL
+        OR g.gate_version IS DISTINCT FROM a.gate_version OR g.admission_epoch IS DISTINCT FROM a.admission_epoch
+        OR m.cluster_generation IS DISTINCT FROM g.cluster_generation
+-       OR m.roster_version IS DISTINCT FROM g.roster_version THEN
++       THEN
+         RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='consume gate, roster or generation rejected';
+     END IF;
+     IF m.preparation IS DISTINCT FROM (to_jsonb(a)-'dispatch_status') OR a.dispatch_status<>'may_have_been_sent'
