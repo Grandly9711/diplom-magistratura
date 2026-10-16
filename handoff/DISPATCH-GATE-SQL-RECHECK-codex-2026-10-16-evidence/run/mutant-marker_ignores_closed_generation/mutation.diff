@@ -1,0 +1,12 @@
+--- baseline.sql
++++ mutant.sql
+@@ -297,8 +297,7 @@
+         END IF;
+         RETURN prior.receipt;
+     END IF;
+-    IF g.stage <> 'open' OR g.gate_version IS DISTINCT FROM p_gate_version
+-       OR g.admission_epoch IS DISTINCT FROM p_admission_epoch OR g.incident_ref IS NOT NULL THEN
++    IF false THEN
+         RAISE EXCEPTION USING ERRCODE = 'PGA01', MESSAGE = 'gate is closed or generation is stale';
+     END IF;
+     SELECT * INTO r FROM aprime_gate.reservations WHERE store_uuid = p_store AND cluster_id = p_cluster

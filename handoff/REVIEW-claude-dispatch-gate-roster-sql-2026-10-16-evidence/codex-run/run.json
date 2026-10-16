@@ -1,0 +1,804 @@
+{
+  "accepted": true,
+  "started_at": "2026-10-16T11:51:49.485324+00:00",
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "container": "aprime-sql-gate-22a7952aab4c4ed3",
+  "sources_before": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "664bb376a7ac76fb6b0e5b419d22ab5c29756d394ff06236fa764e89a15d2bad",
+    "conformance/dispatchgate/postgresql/check.py": "1a4f73eb018e0286adf5ad3b3d0874f15dffdefb85c8713ac1dc7add08e1d716"
+  },
+  "mutants": [
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"f5bb34fb-2426-4d0c-b71a-5658ba4f2c0d\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 205,
+          "blocker": 198,
+          "wait": "Lock",
+          "blockers": [
+            198
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6363444490016263,
+      "mutant": "marker_no_parent_read_lock",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql01_marker_first",
+      "accepted": false,
+      "oracle_failure": "closure omitted the committed marker/use checkpoint",
+      "observed_lock_barriers": [
+        {
+          "waiter": 255,
+          "blocker": 247,
+          "wait": "Lock",
+          "blockers": [
+            247
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6858543659982388,
+      "mutant": "close_omits_cutoff",
+      "diagnostic": "closure omitted the committed marker/use checkpoint",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"e6f4fbf6-0570-4af9-9f62-85d134ec5b7d\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 304,
+          "blocker": 297,
+          "wait": "Lock",
+          "blockers": [
+            297
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6932551889985916,
+      "mutant": "marker_ignores_closed_generation",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql06_forged_worker",
+      "accepted": false,
+      "oracle_failure": "caller impersonated another worker: expected PGA03, got 00000: ['{\"number\": 1, \"marker_id\": \"d5dcd054-789f-48ca-b7c0-b4a43ed36240\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5085516340004688,
+      "mutant": "dto_worker_is_identity",
+      "diagnostic": "caller impersonated another worker",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "fresh_lease_after_wait",
+      "accepted": false,
+      "oracle_failure": "transaction-start clock accepted expired lease: 00000: ['{\"number\": 1, \"marker_id\": \"acdd6725-2b9f-4017-8e3e-0458d4233091\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 396,
+          "blocker": 389,
+          "wait": "Lock",
+          "blockers": [
+            389
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7685037500014005,
+      "mutant": "lease_uses_transaction_start",
+      "diagnostic": "transaction-start clock accepted expired lease",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql06_roles",
+      "accepted": false,
+      "oracle_failure": "runtime direct DML allowed: expected 42501, got 00000: []",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 1.0197310319999815,
+      "mutant": "runtime_direct_dml",
+      "diagnostic": "runtime direct DML allowed",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql01_marker_first",
+      "accepted": false,
+      "oracle_failure": "atomic marker/initial journal/hold/projection missing",
+      "observed_lock_barriers": [
+        {
+          "waiter": 508,
+          "blocker": 501,
+          "wait": "Lock",
+          "blockers": [
+            501
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6962790090001363,
+      "mutant": "omit_initial_use_journal",
+      "diagnostic": "atomic marker/initial journal/hold/projection missing",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sg01_marker_commit_profile",
+      "accepted": false,
+      "oracle_failure": "post-call marker commit profile escaped deferred guard: expected PGA01, got 00000: []",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.46392565200221725,
+      "mutant": "omit_marker_commit_guard",
+      "diagnostic": "post-call marker commit profile escaped deferred guard",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sg01_closure_commit_profile",
+      "accepted": false,
+      "oracle_failure": "post-call closure commit profile escaped deferred guard: expected PGA01, got 00000: []",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.46133129200097756,
+      "mutant": "omit_closure_commit_guard",
+      "diagnostic": "post-call closure commit profile escaped deferred guard",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql07c_close_timeout_idle_executor",
+      "accepted": false,
+      "oracle_failure": "close ignored its bounded lock wait: 00000: ['{\"stage\": \"quiescing\", \"change_id\": \"change-1\", \"marker_tail\": 0, \"gate_version\": 2, \"admission_epoch\": 1, \"barrier_version\": 2, \"scope_set_version\": 2, \"use_ledger_version\": 0}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 641,
+          "blocker": 634,
+          "wait": "Lock",
+          "blockers": [
+            634
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 5.677706862999912,
+      "mutant": "close_unbounded_lock_wait",
+      "diagnostic": "close ignored its bounded lock wait",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg29_roster_first",
+      "accepted": false,
+      "oracle_failure": "roster change did not reject stale consume: 00000: ['{\"state\": \"use_authorized\", \"marker_id\": \"829dc8fd-569b-4eb6-ba83-f4ab5e81a8c7\", \"proof_ref\": null, \"invocation_id\": \"invocation-1\", \"use_ledger_version\": 2}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 684,
+          "blocker": 691,
+          "wait": "Lock",
+          "blockers": [
+            691
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7227023769992229,
+      "mutant": "consume_without_roster_version",
+      "diagnostic": "roster change did not reject stale consume",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg29_roster_first",
+      "accepted": false,
+      "oracle_failure": "roster change did not reject stale consume: 00000: ['{\"state\": \"use_authorized\", \"marker_id\": \"1ac118c0-b126-48dd-bbbc-4db6d8ed6787\", \"proof_ref\": null, \"invocation_id\": \"invocation-1\", \"use_ledger_version\": 2}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 733,
+          "blocker": 740,
+          "wait": "Lock",
+          "blockers": [
+            740
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.727578056998027,
+      "mutant": "consume_detached_parent",
+      "diagnostic": "roster change did not reject stale consume",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "roster_immutable_bindings",
+      "accepted": false,
+      "oracle_failure": "stale roster preparation created a new marker: expected PGA01, got 00000: ['{\"number\": 2, \"marker_id\": \"7fc3780e-f442-405d-84e0-88fb1bcf7d5d\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.737376924000273,
+      "mutant": "marker_ignores_roster_preparation",
+      "diagnostic": "stale roster preparation created a new marker",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg30_generation_transition",
+      "accepted": false,
+      "oracle_failure": "new generation reopened the gate",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7954304590020911,
+      "mutant": "generation_reopens",
+      "diagnostic": "new generation reopened the gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg30_generation_transition",
+      "accepted": false,
+      "oracle_failure": "new generation retained qualification",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.753559957996913,
+      "mutant": "generation_keeps_qualification",
+      "diagnostic": "new generation retained qualification",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg30_generation_transition",
+      "accepted": false,
+      "oracle_failure": "new generation failed to refuse unused marker",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7093905479996465,
+      "mutant": "generation_omits_refusal",
+      "diagnostic": "new generation failed to refuse unused marker",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "dg30_generation_transition",
+      "accepted": false,
+      "oracle_failure": "new generation lost UNKNOWN classification work",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6832147730019642,
+      "mutant": "generation_omits_unknown",
+      "diagnostic": "new generation lost UNKNOWN classification work",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "consume_once",
+      "accepted": false,
+      "oracle_failure": "consume replay issued a second permission: 00000: ['{\"state\": \"use_authorized\"}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 1035,
+          "blocker": 1028,
+          "wait": "Lock",
+          "blockers": [
+            1028
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6995430139977543,
+      "mutant": "consume_returns_old_permit",
+      "diagnostic": "consume replay issued a second permission",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "mismatch_tls",
+      "accepted": false,
+      "oracle_failure": "mismatch failed to suspend current gate",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6788469549974252,
+      "mutant": "mismatch_not_suspended",
+      "diagnostic": "mismatch failed to suspend current gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "consume_fresh_lease",
+      "accepted": false,
+      "oracle_failure": "consume used transaction-start lease clock: 00000: ['{\"state\": \"use_authorized\", \"marker_id\": \"70c40b97-ee91-4dbc-b5cc-f6a3a9146dc4\", \"proof_ref\": null, \"invocation_id\": \"invocation-1\", \"use_ledger_version\": 2}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 1127,
+          "blocker": 1134,
+          "wait": "Lock",
+          "blockers": [
+            1134
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7137637659980101,
+      "mutant": "consume_transaction_start_lease",
+      "diagnostic": "consume used transaction-start lease clock",
+      "built": true,
+      "killed": true
+    }
+  ],
+  "baselines": [
+    {
+      "name": "sql01_marker_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1184,
+          "blocker": 1176,
+          "wait": "Lock",
+          "blockers": [
+            1176
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6722212909990049
+    },
+    {
+      "name": "sql02_close_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1212,
+          "blocker": 1205,
+          "wait": "Lock",
+          "blockers": [
+            1205
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6577822580002248
+    },
+    {
+      "name": "rollback_marker",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1240,
+          "blocker": 1233,
+          "wait": "Lock",
+          "blockers": [
+            1233
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6297616100018786
+    },
+    {
+      "name": "atomic_hold_fault",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.49004649899870856
+    },
+    {
+      "name": "sql06_roles",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 1.0259174960010569
+    },
+    {
+      "name": "sql06_forged_worker",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5444999629980884
+    },
+    {
+      "name": "immutable_inputs",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6882360710005742
+    },
+    {
+      "name": "historical_replay",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7056621270021424
+    },
+    {
+      "name": "fresh_lease_after_wait",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1410,
+          "blocker": 1403,
+          "wait": "Lock",
+          "blockers": [
+            1403
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7226711009971041
+    },
+    {
+      "name": "sql07_parent_before_claim",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1439,
+          "blocker": 1432,
+          "wait": "Lock",
+          "blockers": [
+            1432
+          ]
+        },
+        {
+          "waiter": 1446,
+          "blocker": 1439,
+          "wait": "Lock",
+          "blockers": [
+            1439
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.8459087410010397
+    },
+    {
+      "name": "sql07_cancel",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1474,
+          "blocker": 1467,
+          "wait": "Lock",
+          "blockers": [
+            1467
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6550857910006016
+    },
+    {
+      "name": "independent_cluster",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.8751822689991968
+    },
+    {
+      "name": "transaction_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5214577400001872
+    },
+    {
+      "name": "shared_cluster_scopes",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1559,
+          "blocker": 1552,
+          "wait": "Lock",
+          "blockers": [
+            1552
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.8945545220012718
+    },
+    {
+      "name": "disconnect_before_commit",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1594,
+          "blocker": 1587,
+          "wait": "Lock",
+          "blockers": [
+            1587
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7048631910001859
+    },
+    {
+      "name": "history_and_search_path",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7342887689992494
+    },
+    {
+      "name": "confirmed_close_reconnect",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7223332979992847
+    },
+    {
+      "name": "sg01_marker_commit_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.508204391997424
+    },
+    {
+      "name": "sg01_closure_commit_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5101981960033299
+    },
+    {
+      "name": "sg01_early_constraint_bypass",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "event": "deferred_guard_bypass",
+          "commit_sqlstate": "00000",
+          "synchronous_commit_before_commit": "off",
+          "markers": 1
+        }
+      ],
+      "seconds": 0.5464275289996294
+    },
+    {
+      "name": "sql07c_close_timeout_idle_executor",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1742,
+          "blocker": 1735,
+          "wait": "Lock",
+          "blockers": [
+            1735
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "event": "idle_executor_terminated",
+          "pid": 1735,
+          "close_sqlstate": "55P03",
+          "close_wait_seconds": 2.005471837001096,
+          "until_termination_seconds": 5.010540923001827,
+          "executor_idle_timeout": "5s",
+          "close_lock_timeout": "2s"
+        }
+      ],
+      "seconds": 5.648299873999349
+    },
+    {
+      "name": "dg29_roster_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1765,
+          "blocker": 1772,
+          "wait": "Lock",
+          "blockers": [
+            1772
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7095177449991752
+    },
+    {
+      "name": "dg29_consume_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1801,
+          "blocker": 1794,
+          "wait": "Lock",
+          "blockers": [
+            1794
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7462940900004469
+    },
+    {
+      "name": "roster_immutable_bindings",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7345657109981403
+    },
+    {
+      "name": "consume_once",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1857,
+          "blocker": 1850,
+          "wait": "Lock",
+          "blockers": [
+            1850
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 1.0290766159996565
+    },
+    {
+      "name": "consume_authority",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 1.149468796000292
+    },
+    {
+      "name": "dg30_generation_transition",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.8617376919974049
+    },
+    {
+      "name": "dg30_generation_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1956,
+          "blocker": 1963,
+          "wait": "Lock",
+          "blockers": [
+            1963
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7672440909991565
+    },
+    {
+      "name": "dg30_consume_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1991,
+          "blocker": 1984,
+          "wait": "Lock",
+          "blockers": [
+            1984
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.7986305570011609
+    },
+    {
+      "name": "mismatch_uid",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.8003090860001976
+    },
+    {
+      "name": "mismatch_tls",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7829267689994595
+    },
+    {
+      "name": "mismatch_generation",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7308142040019447
+    },
+    {
+      "name": "generation_atomic_fault",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6467569829983404
+    },
+    {
+      "name": "consume_corrupt_history",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5276913870002318
+    },
+    {
+      "name": "consume_commit_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4529939189997094
+    },
+    {
+      "name": "consume_fresh_lease",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 2168,
+          "blocker": 2175,
+          "wait": "Lock",
+          "blockers": [
+            2175
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.592610692998278
+    },
+    {
+      "name": "consume_after_close",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 2196,
+          "blocker": 2203,
+          "wait": "Lock",
+          "blockers": [
+            2203
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6251876189999166
+    },
+    {
+      "name": "close_after_consume",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 2231,
+          "blocker": 2224,
+          "wait": "Lock",
+          "blockers": [
+            2224
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.602430066002853
+    }
+  ],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n",
+  "image_id": "sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627",
+  "image_repo_digests": [
+    "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+  ],
+  "cleanup": true,
+  "sources_after": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "664bb376a7ac76fb6b0e5b419d22ab5c29756d394ff06236fa764e89a15d2bad",
+    "conformance/dispatchgate/postgresql/check.py": "1a4f73eb018e0286adf5ad3b3d0874f15dffdefb85c8713ac1dc7add08e1d716"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 67.27176523208618,
+  "monotonic_seconds": 67.27174296500016,
+  "host_suspended": false
+}

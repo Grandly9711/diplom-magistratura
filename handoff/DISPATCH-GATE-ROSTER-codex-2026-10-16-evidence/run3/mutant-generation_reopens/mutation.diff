@@ -1,0 +1,11 @@
+--- baseline.sql
++++ mutant.sql
+@@ -670,7 +670,7 @@
+     receipt:=jsonb_build_object('cluster_generation',p_new,'needs_qualification',true,
+       'refused',unused_count,'unknown',authorized_count,'use_ledger_version',g.use_ledger_version+unused_count);
+     INSERT INTO aprime_gate.cluster_events VALUES (p_store,p_cluster,p_request,'generation',session_user,payload,receipt);
+-    UPDATE aprime_gate.gates SET stage=CASE WHEN incident_ref IS NULL THEN 'closed' ELSE 'suspended_untrusted' END,
++    UPDATE aprime_gate.gates SET stage='open',
+       gate_version=g.gate_version+1,cluster_generation=p_new,qualification_ref=NULL WHERE store_uuid=p_store AND cluster_id=p_cluster;
+     UPDATE aprime_gate.scopes SET needs_recheck=true WHERE store_uuid=p_store AND cluster_id=p_cluster;
+     FOR m IN SELECT * FROM aprime_gate.markers WHERE store_uuid=p_store AND cluster_id=p_cluster ORDER BY number LOOP

@@ -10,6 +10,10 @@
 [ревью модели Claude](REVIEW-claude-dispatch-gate-model-2026-10-15.md):
 отказ marker без caller CAS общего ledger и проверка истории Changing при abort.
 Ред. 3 рассмотрена без блокирующих замечаний; исправления ред. 4 ждут перепроверки.
+Редакция 5 — 16.10.2026, принятые владельцем К22/К23 контракта 5.12:
+roster/incarnation bindings, смена roster против consume (DG-29/RG-T13),
+incident и объявленное новое поколение (DG-30/RG-T14). Ред. 4 и Go/TLA+
+независимо перепроверены Claude; новое расширение ждёт отдельного review.
 **TARGET / спецификация для повторного независимого ревью перед реализацией.**
 Приняты [ADR gate](ADR-2026-10-15-ADMISSION-CHANGE-GATE.md) и К20
 [контракта ред. 5.9](DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md).
@@ -22,7 +26,7 @@
 Он уточняет store-границу принятого
 [протокола ред. 5](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md),
 не заменяет AR-01…10 и не принимает фактическое основание непрерывности.
-**Полная приёмка DG-01…28, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
+**Полная приёмка DG-01…30, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
 Частичное модельное покрытие учитывается [отдельно](HANDOFF-codex-dispatch-gate-model-2026-10-15.md).
 
 ## 1. Где заканчивается существующий код
@@ -58,11 +62,10 @@ UID, прочитанный с неизвестного API endpoint.
 привязка дают отказ. Изменение roster требует принятой проверки профиля;
 старый route binding нельзя молча перенести на новый endpoint/кластер.
 
-До отдельной правки владельцем контракта `target.clusterIdentity` в ред. 5.9
-остаётся endpoint-зависимым assertion. В проекте store он разрешается через
-удостоверенную регистрацию в PhysicalClusterID и проверяется вместе с exact
-route/TLS binding; его нельзя непосредственно использовать первичным ключом
-gate. Это предложение уточнения DGR-03, а не внесённая Codex правка контракта.
+Контракт 5.10–5.12 закрепляет эту физическую identity, а RG-02 задаёт
+неизменяемую каноническую строку. Она разрешается через удостоверенную
+регистрацию в PhysicalClusterID и проверяется вместе с exact route/TLS binding;
+сама строка caller не создаёт регистрацию или gate.
 
 Gate является общим родителем всех ControlDomain/Placement/Coordination
 этого кластера. Это cluster-scoped запись в общем authoritative store,
@@ -103,13 +106,16 @@ Coordination также берут этот lock и изменяют `scope_set_
 | `admission_epoch` | Идентифицирует принятый жизненный цикл эффективного профиля. Новый Open получает новый epoch даже при возврате к прежнему содержимому. Совпадение inventory не возвращает прежнее разрешение. |
 | `change_id` и `closed_barrier_version` | Связывают одну плановую процедуру с исходным переходом в Quiescing. Версия этого барьера неизменна при последующих стадиях; текущий `gate_version` продолжает расти. |
 | `scope_set_version` | Версия authoritative набора связанных областей, а не список от caller. Изменение состава инвалидирует подготовленный manifest/certificate и требует повторной проверки полноты. Активация новой области во время паузы запрещена; инертная запись метаданных не даёт права dispatch. |
+| `roster_version` | Монотонный CAS удостоверенного roster физического кластера. Подготовка, marker, manifest/certificate связывают exact версию; смена под тем же gate lock инвалидирует прежние bindings. Это часть существующего основания «поколение инвалидировано», без нового вида refusal. |
+| `cluster_generation` | Инкарнация, объявленная платформой по К22, отдельно от admission/claim/roster generations. UID/TLS — обязательные проверки, но не источник поколения. Новое поколение закрывает gate, требует новой квалификации и перепроверки всех активных привязок. |
 | `marker_tail` | Транзакционный номер последнего committed marker данного кластера. Выдаётся под общим gate lock и сохраняется вместе с marker. Это не sequence, timestamp или `MAX` из старого snapshot. При rollback номер не становится подтверждённым marker. |
-| `DispatchMarker` | Неизменяемая запись exact физического запроса: store/cluster/scope, Operation/Effect/Attempt, worker/claim epoch, Plan/command/body/target/route bindings, Guard/reservation refs и их версии, gate version/admission epoch, marker number. Caller не подменяет эти связи новым body. |
+| `DispatchMarker` | Неизменяемая запись exact физического запроса: store/cluster/scope, Operation/Effect/Attempt, worker/claim epoch, Plan/command/body/target/route bindings, Guard/reservation refs и их версии, gate version/admission epoch, roster_version/cluster_generation, marker number. Caller не подменяет эти связи новым body. |
 | `DispatchUse` | Отдельная проекция и append-only use journal для exact marker: `Unused → UseAuthorized` либо `Unused → Refused`. Обратных переходов нет. Marker/body и первоначальный `may_have_been_sent` не переписываются. Отсутствующий/повреждённый журнал не считается Unused. |
 | `use_ledger_version` | Монотонная версия use journal кластера; consume/refusal и эта версия коммитятся под общим gate lock. Manifest/certificate проверяют её наряду с marker cutoff, scope и proof версиями. |
 | `NeverAuthorizedProof` | Store-производное основание для marker с окончательным Refused, полным журналом и ни одним выданным UseAuthorized. Связывает marker/command/scope/generations и event/version отказа. Доказывает неотправку только при обязательном одноразовом PEP/transport без обходных writers; не доказывает результат других запросов или непрерывность профиля. |
 | `ChangeJournal` | Append-only история переходов, payload bindings, actor/proof refs и результатов. Успешный переход и проекция gate коммитятся вместе. Повтор запроса не создаёт второй переход. |
 | `Incident` | Удостоверенное наблюдение утраты основания с консервативным интервалом и областью. Имеет собственную историю; не переписывает verdict Attempt. Непрояснённый incident запрещает обычный resume. |
+| `GenerationRecheck` | Append-only задание классификации после объявленного нового поколения для уже потреблённого marker: UNKNOWN при сохранённом UseAuthorized, marker, hold и прежних свидетельствах/verdicts. Это не отмена permit и не новый Attempt verdict, полученный из одного сообщения платформы. |
 
 Все версии проверяются на диапазон/переполнение; невозможность выдать новое
 поколение означает отказ, а не обнуление. `WorkerID/Epoch` из `AttemptKey`
@@ -206,6 +212,8 @@ gate. Все читающие разрешение операции исполь
    exact target/route, Guard и reservation, artifact/release/trust/clock gates,
    допустимый hold и профиль. Gate дополняет их, не заменяет. Отказ до marker
    не выдумывает перехода FSM и не оставляет частичных reservation/hold изменений.
+   Проверить и сохранить текущие roster_version и cluster_generation из
+   исходной подготовки; подстановка новой версии в старую команду запрещена.
 4. Вывести `DispatchCommitted`, записать один marker с DispatchUse=Unused,
    начальный use event и следующий `marker_tail`,
    связанный dispatch journal/projection и требуемый hold/budget transition
@@ -251,6 +259,9 @@ profile epochs, terminal/released Attempt и прежних holder. Исключ
    locks в порядке §5. Проверяет exact authenticated key, полную историю use,
    authoritative Open, exact gate/admission generations, актуальные claim/lease,
    marker/command/target/route и остальные обязательные use-site основания.
+   В этой же критической секции сравнить **сохранённые в marker**
+   roster_version и cluster_generation с текущим gate/регистрацией.
+   Предварительное чтение версии вне lock недостаточно.
 2. Разрешение возможно только из **Unused**. В той же транзакции сохраняются
    `Unused → UseAuthorized`, exact invocation/marker bindings, use event и новая
    use_ledger_version. Только после подтверждённого commit свежий положительный
@@ -271,7 +282,9 @@ profile epochs, terminal/released Attempt и прежних holder. Исключ
 закрыто/инвалидировано **либо claim marker вытеснен более новым по протоколу
 claim**, а marker всё ещё Unused. Вытеснение проверяется под тем же parent и
 claim lock, что consume: пропавшая строка claim, expiry, слово нового worker или
-ошибка чтения не считаются достаточными. При Open и всё ещё текущем claim
+ошибка чтения не считаются достаточными. Инвалидированное поколение включает
+несовпадение roster_version или cluster_generation. При Open, всех прежних
+актуальных поколениях и текущем claim
 такой отказ запрещён. Поэтому после close или failover не нужно
 ждать возвращения каждого worker: coordinator может окончательно заблокировать
 его неиспользованные markers. Событие, use state, proof и use_ledger_version
@@ -333,6 +346,51 @@ Trusted transport обязан использовать свежий резул�
 могут продолжаться при закрытом gate по своим полномочиям. Они не создают
 разрешения marker/B3 release. Incident сохраняет существующие hold; certificate
 сам не освобождает их и не переписывает terminal verdict.
+
+### К23: смена roster против consume
+
+Платформенный принципал, отдельный от всех рабочих ролей, удостоверяет те же
+экземпляры apiserver и отсутствие перезапуска по RG-06. Только при этом
+лёгкий путь меняет полный roster с CAS по прежней roster_version под общим
+gate lock, атомарно повышая версию и записывая actor/basis/digest в журнал.
+Связанные manifest/certificate прежней версии неприменимы, в том числе в
+Draining. Новый маршрут не подставляется в старый marker или выданный permit.
+При смене backend/перезапуске либо отсутствии доказательств — К20/К19.
+
+- Roster первым: consume после ожидания видит новую версию и отказывает;
+  отдельный drainer оформляет старый Unused как Refused по существующему
+  основанию инвалидированного поколения. До этого он также не потребляется.
+- Consume первым: смена roster ждёт его COMMIT. UseAuthorized остаётся
+  потенциально поздним; Refused для него запрещён. Старый маршрут по RG-05
+  нельзя отдать другой регистрации до завершения late-set.
+
+Смена roster не обязана закрывать Open при выполненных условиях лёгкого пути.
+Свежая работа требует новой подготовки/Guard/route bindings. SQL conformance
+хранит утверждение доверенной платформы; запись basis не реализует сетевой
+verifier тождества backend, TLS или непрерывности.
+
+### К22: mismatch и объявленное новое поколение
+
+Несовпадение UID kube-system, TLS или поколения с регистрацией поступает
+через уполномоченного detector/coordinator в `SuspendUntrusted`. Под тем же
+parent lock сохраняется incident и закрывается **текущий** gate; старый
+snapshot detector не отбрасывает свидетельство по устаревшему CAS. Нет
+тихой перерегистрации, автоматического resume или признания старой readiness.
+
+Объявленное платформой новое поколение — отдельная операция с CAS по старой
+инкарнации. Атомарно сохраняются объявление и закрытый gate, повышаются
+cluster_generation и gate_version, снимается применимость прежней квалификации,
+все активные привязки кластера помечаются для перепроверки. Существующий
+incident сохраняется; новая инкарнация сама его не разрешает.
+
+Каждый Unused старой инкарнации получает Refused с полным journal/proof,
+каждый потреблённый — UNKNOWN на классификацию, **с сохранением UseAuthorized**,
+marker, hold, reservation и исторических свидетельств/verdicts. Уже выданный
+permit физически не отзывается и остаётся в late-set. Объявление не даёт
+completion proof, не освобождает адрес по RG-05 и не разрешает повтор команды.
+Новая квалификация и recovery остаются отдельными процедурами; их отсутствие
+оставляет gate закрытым. Пересоздание требует нового UUID регистрации.
+Необъявленное восстановление etcd первый профиль не обнаруживает.
 
 ## 7. Стадии certificate и защита от replay
 
@@ -497,6 +555,13 @@ receipt не восстанавливается startup-путём как пра
 | DG-26 | Close первым блокирует Unused, worker не возвращается; drainer сохраняет Refused/proof. Отдельно consume первым, затем close и запрос Refused; fault/неполная история/подмена proof. | В первом случае typed NeverAuthorizedProof допускает completion этой записи без ответа API, при непрерывности и полном наборе Drained достижим. Во втором UseAuthorized остаётся late, Refused запрещён. Ошибка/чужой proof не считаются неотправкой; marker/hold/verdict не стираются. Мутант требует ответ API для непотреблённого marker либо разрешает Refused после consume. | Model/port + PostgreSQL + будущий B09 verifier, DGR-02 |
 | DG-27 | Abort из Quiescing/Draining/Drained при неизменном P0 и одном UseAuthorized UNKNOWN; отдельно гонка Abort/Changing, stale change ID/CAS, incident, разрыв непрерывности, старые команды после отмены. | Допустимая отмена открывает только P0 с новыми gate/admission generations, без completion всех UNKNOWN и без снятия hold/очистки late-set; новый dispatch проходит остальные gates. Abort первым инвалидирует cert/permit, Changing первым запрещает Abort. Все отрицательные варианты отказывают, старые команды не оживают. Мутант требует полный drain для отмены, открывает после Changing/incident либо очищает UNKNOWN/hold. | Model/port + PostgreSQL + verifier/interlock, DGR-02 |
 | DG-28 | Gate Open, marker Unused; claim вытесняется holder/epoch+1 до consume. Обе очередности consume/failover; новый epoch того же holder; отдельно текущий живой или просто истёкший claim. | После вытеснения drainer со своими полномочиями сохраняет Refused/NeverAuthorizedProof без несвязанного close. Старый holder не потребляет marker. Если consume первым, UseAuthorized остаётся late, отказ невозможен. Expiry без вытеснения не даёт такого основания. Hold/marker/verdict сохраняются. Мутант запрещает отказ после failover либо считает expiry вытеснением. | Model/port + PostgreSQL claim/consume/refusal race, DGR-05 |
+
+Дополнительные сценарии по решениям К22/К23:
+
+| ID | Трасса | Oracle / намеренная поломка | Требуемый слой |
+|---|---|---|---|
+| DG-29 / RG-T13 | Лёгкая смена roster против consume одного marker: обе управляемые очередности под gate lock; отдельно replay/CAS и marker из старой подготовки. | Смена первой: consume отвергнут по marker.roster_version, Unused получает Refused как инвалидированное поколение. Consume первым: UseAuthorized остаётся late, смена не отзывает permit и не позволяет Refused. Старые manifest/certificate неприменимы. Мутант убирает lock или проверку версии. | PostgreSQL sessions/barriers; полный route verifier отдельно |
+| DG-30 / RG-T14 | UID/TLS/поколение не совпало; отдельно платформа объявляет новую инкарнацию с Unused и UseAuthorized; обе очередности объявления/consume, fault и replay. | Mismatch → SuspendUntrusted без обычного reopen. Новая инкарнация → закрытый gate и новая квалификация, активные bindings на перепроверку, Unused → Refused, потреблённые → UNKNOWN classification при сохранённом UseAuthorized/hold/history. Старые permit не отзываются. Мутант открывает gate, оставляет квалификацию, теряет отказ/UNKNOWN или переписывает consumed. | PostgreSQL + будущие detector/registration/classifier/requalification |
 
 Evidence каждой строки: source hashes, версия слоя/БД, точные роли/session
 и barrier trace, before/after gate/claim/Operation/Effect/hold/budget/journal,

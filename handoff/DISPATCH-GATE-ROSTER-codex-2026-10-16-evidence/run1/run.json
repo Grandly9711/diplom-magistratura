@@ -1,0 +1,106 @@
+{
+  "accepted": false,
+  "started_at": "2026-10-15T22:50:08.336252+00:00",
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "container": "aprime-sql-gate-9dac33139e5340d0",
+  "sources_before": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "ffa3bab725296218f5ac05b825ea094448b1036c742f20e7bac8ad89068dc25b",
+    "conformance/dispatchgate/postgresql/check.py": "39061ecf1787ab2760411f4ce0e87d4b78d2134f9362b3c2fcd95b094ffd3c53"
+  },
+  "mutants": [
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"2876149c-661c-4712-b984-16196be171e5\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 198,
+          "blocker": 191,
+          "wait": "Lock",
+          "blockers": [
+            191
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.45912820499870577,
+      "mutant": "marker_no_parent_read_lock",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql01_marker_first",
+      "accepted": false,
+      "oracle_failure": "closure omitted the committed marker/use checkpoint",
+      "observed_lock_barriers": [
+        {
+          "waiter": 247,
+          "blocker": 240,
+          "wait": "Lock",
+          "blockers": [
+            240
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.4773049249997712,
+      "mutant": "close_omits_cutoff",
+      "diagnostic": "closure omitted the committed marker/use checkpoint",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"37949ee4-12ad-4cda-ba76-2154e7e8533b\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 296,
+          "blocker": 289,
+          "wait": "Lock",
+          "blockers": [
+            289
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.4465252940026403,
+      "mutant": "marker_ignores_closed_generation",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql06_forged_worker",
+      "accepted": false,
+      "oracle_failure": "caller impersonated another worker: expected PGA03, got 00000: ['{\"number\": 1, \"marker_id\": \"595e714f-286d-4d3c-b7c8-651be573dcea\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.3603959780011792,
+      "mutant": "dto_worker_is_identity",
+      "diagnostic": "caller impersonated another worker",
+      "built": true,
+      "killed": true
+    }
+  ],
+  "baselines": [],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n",
+  "image_id": "sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627",
+  "image_repo_digests": [
+    "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+  ],
+  "failure_type": "SetupFailure",
+  "failure": "ambiguous mutant anchor: lease_uses_transaction_start",
+  "cleanup": true,
+  "sources_after": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "ffa3bab725296218f5ac05b825ea094448b1036c742f20e7bac8ad89068dc25b",
+    "conformance/dispatchgate/postgresql/check.py": "39061ecf1787ab2760411f4ce0e87d4b78d2134f9362b3c2fcd95b094ffd3c53"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 5.517365217208862,
+  "monotonic_seconds": 5.517359823999868,
+  "host_suspended": false
+}

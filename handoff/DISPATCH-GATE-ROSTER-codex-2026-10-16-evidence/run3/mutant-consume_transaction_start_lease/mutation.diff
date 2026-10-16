@@ -1,0 +1,11 @@
+--- baseline.sql
++++ mutant.sql
+@@ -529,7 +529,7 @@
+     SELECT * INTO claim FROM aprime_gate.claims WHERE store_uuid=p_store AND cluster_id=p_cluster
+       AND domain_id=a.domain_id AND placement_id=a.placement_id AND coordination_id=a.coordination_id FOR UPDATE;
+     IF NOT FOUND OR claim.worker_id IS DISTINCT FROM worker OR claim.epoch IS DISTINCT FROM a.claim_epoch
+-       OR claim.lease_until <= clock_timestamp() THEN
++       OR claim.lease_until <= transaction_timestamp() THEN
+         RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='consume current claim or lease rejected';
+     END IF;
+     IF g.stage<>'open' OR g.incident_ref IS NOT NULL OR g.qualification_ref IS NULL

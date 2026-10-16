@@ -64,3 +64,9 @@ Use journal хранится и проверяется отдельно от п�
 Только свежий подтверждённый `ConsumeDispatchUse == nil` может сразу передать
 управление одному вызову доверенного transport; реализация transport отсутствует.
 Close не отзывает выданное разрешение, а Abort не очищает UNKNOWN/hold.
+
+Расширение К22/К23 (roster/incarnation) проверяется отдельным
+[PostgreSQL kernel](../../sql/dispatchgate/README.md): DG-29/RG-T13 и
+DG-30/RG-T14 с реальными sessions/barriers. Прежняя Go reference model и
+TLA+ относятся к исходному К20-срезу; roster/incarnation здесь не моделируются.
+SQL-сценарии не расширяют автоматически их область доказательства.
