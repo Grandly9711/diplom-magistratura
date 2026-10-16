@@ -1,0 +1,13 @@
+--- migration.sql
++++ mutant.sql
+@@ -147,9 +147,7 @@
+      WHERE ea.attempt_id = p_attempt_id;
+     -- 002 has already inserted the journal row, so this FK is immediate and
+     -- works even when the caller used SET CONSTRAINTS ALL IMMEDIATE.
+-    INSERT INTO pipeline_audit.witness_finalizations(
+-        attempt_id, verification_id, signature_check_id, from_state, from_version, final_state, state_version)
+-    VALUES (p_attempt_id, p_verification_id, selected_check, a.state, a.state_version, derived_state, a.state_version + 1);
++    NULL;
+     RETURN QUERY SELECT 'applied'::TEXT, derived_state, a.state_version + 1, p_verification_id;
+ END;
+ $$;

@@ -1,0 +1,307 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-16 18:54:27.605 UTC [78] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-16 18:54:27.608 UTC [78] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-16 18:54:27.617 UTC [84] LOG:  database system was shut down at 2026-10-16 18:54:27 UTC
+2026-10-16 18:54:27.621 UTC [78] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down...2026-10-16 18:54:27.709 UTC [78] LOG:  received fast shutdown request
+.2026-10-16 18:54:27.713 UTC [78] LOG:  aborting any active transactions
+2026-10-16 18:54:27.715 UTC [78] LOG:  background worker "logical replication launcher" (PID 87) exited with exit code 1
+2026-10-16 18:54:27.715 UTC [82] LOG:  shutting down
+2026-10-16 18:54:27.717 UTC [82] LOG:  checkpoint starting: shutdown immediate
+2026-10-16 18:54:27.731 UTC [82] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.004 s, sync=0.002 s, total=0.016 s; sync files=2, longest=0.002 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-16 18:54:27.741 UTC [78] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-16 18:54:27.833 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-16 18:54:27.834 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-16 18:54:27.834 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-16 18:54:27.838 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-16 18:54:27.844 UTC [111] LOG:  database system was shut down at 2026-10-16 18:54:27 UTC
+2026-10-16 18:54:27.849 UTC [1] LOG:  database system is ready to accept connections
+2026-10-16 18:54:51.141 UTC [1408] ERROR:  illegal attempt transition succeeded -> reconciled_absent
+2026-10-16 18:54:51.141 UTC [1408] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 46 at RAISE
+	SQL statement "UPDATE pipeline_core.effect_attempts ea
+	       SET state = derived_state, state_version = a.state_version + 1,
+	           observed_effect_status = CASE derived_state WHEN 'succeeded' THEN 'effect_observed' ELSE 'currently_absent' END,
+	           terminal_at = clock_timestamp(), updated_at = clock_timestamp()
+	     WHERE ea.attempt_id = p_attempt_id"
+	PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 77 at SQL statement
+2026-10-16 18:54:51.141 UTC [1408] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('7c1daed9-b12d-41e0-9a9d-ebae7deff9c7','verifying',3,'aaf15e10-c349-4b4f-9cc7-57aa0b9482ca');
+2026-10-16 18:54:51.142 UTC [1394] WARNING:  there is no transaction in progress
+2026-10-16 18:55:01.930 UTC [1984] ERROR:  Witness finalization API required
+2026-10-16 18:55:01.930 UTC [1984] CONTEXT:  PL/pgSQL function pipeline_core.require_witness_finalize_api() line 6 at RAISE
+2026-10-16 18:55:01.930 UTC [1984] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'succeeded', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'effect_observed', terminal_at = clock_timestamp() WHERE attempt_id = '00a8e007-406b-4243-ad9a-94ea9840dfc6';
+2026-10-16 18:55:02.560 UTC [2020] ERROR:  Witness finalization API required
+2026-10-16 18:55:02.560 UTC [2020] CONTEXT:  PL/pgSQL function pipeline_core.require_witness_finalize_api() line 6 at RAISE
+2026-10-16 18:55:02.560 UTC [2020] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reconciled_absent', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'currently_absent', terminal_at = clock_timestamp() WHERE attempt_id = '6fcf2996-6f86-48d7-accc-d1005bb5e1d1';
+2026-10-16 18:55:03.246 UTC [2055] ERROR:  attempt projection changed without a transition
+2026-10-16 18:55:03.246 UTC [2055] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 30 at RAISE
+2026-10-16 18:55:03.246 UTC [2055] STATEMENT:  UPDATE pipeline_core.effect_attempts SET error_code='late-diagnostic' WHERE attempt_id='e49a8a19-e3a0-4091-94c3-8e64629af3fb';
+2026-10-16 18:55:03.890 UTC [2090] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-16 18:55:03.890 UTC [2090] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+2026-10-16 18:55:03.890 UTC [2090] STATEMENT:  INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at) VALUES ('33c01cd6-9882-4739-92ae-66f94314853f', '311d06ea-4b1a-479d-876d-247095865db1', 2, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed', 'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());
+2026-10-16 18:55:05.124 UTC [2168] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:05.124 UTC [2168] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:05.124 UTC [2168] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('26df4950-79cb-4485-8f55-0fe36cfef421','verifying',3,'8fc08040-5332-45dc-9252-b14639ab6091');
+2026-10-16 18:55:05.135 UTC [2168] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:05.135 UTC [2168] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:05.135 UTC [2168] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('26df4950-79cb-4485-8f55-0fe36cfef421','verifying',3,'fc655f21-f160-4f8d-a8c7-c65cf91303f8');
+2026-10-16 18:55:05.148 UTC [2168] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:05.148 UTC [2168] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:05.148 UTC [2168] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('26df4950-79cb-4485-8f55-0fe36cfef421','verifying',3,'0800926b-5ef7-4f3c-b757-4ac2737662b0');
+2026-10-16 18:55:05.785 UTC [2205] ERROR:  Witness proof is not bound to this Attempt
+2026-10-16 18:55:05.785 UTC [2205] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 52 at RAISE
+2026-10-16 18:55:05.785 UTC [2205] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('19e17d29-42b6-4dd7-beb0-db7780cf3b23','verifying',3,'1bc2cd58-22bf-4c08-95c4-fec95aff16cf');
+2026-10-16 18:55:08.411 UTC [2353] ERROR:  new row for relation "attempt_transitions" violates check constraint "finalize_test_fault"
+2026-10-16 18:55:08.411 UTC [2353] DETAIL:  Failing row contains (aec23987-868e-4bc9-9dac-624cb79abff9, 4, verifying, succeeded, state_changed, projection_changed, 1, 2026-10-16 18:55:08.406874+00).
+2026-10-16 18:55:08.411 UTC [2353] CONTEXT:  SQL statement "INSERT INTO pipeline_audit.attempt_transitions(
+	        attempt_id, seq, from_state, to_state, event_code, reason_code, actor_epoch, at_time)
+	    VALUES (NEW.attempt_id, NEW.state_version, OLD.state, NEW.state,
+	            'state_changed', 'projection_changed', NEW.executor_epoch, statement_timestamp())"
+	PL/pgSQL function pipeline_audit.record_attempt_transition() line 25 at SQL statement
+	SQL statement "UPDATE pipeline_core.effect_attempts ea
+	       SET state = derived_state, state_version = a.state_version + 1,
+	           observed_effect_status = CASE derived_state WHEN 'succeeded' THEN 'effect_observed' ELSE 'currently_absent' END,
+	           terminal_at = clock_timestamp(), updated_at = clock_timestamp()
+	     WHERE ea.attempt_id = p_attempt_id"
+	PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 77 at SQL statement
+2026-10-16 18:55:08.411 UTC [2353] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('aec23987-868e-4bc9-9dac-624cb79abff9','verifying',3,'5f87cba2-ba52-4895-9a65-bfb940a6500f');
+2026-10-16 18:55:08.418 UTC [2353] ERROR:  new row for relation "witness_finalizations" violates check constraint "finalize_test_fault"
+2026-10-16 18:55:08.418 UTC [2353] DETAIL:  Failing row contains (aec23987-868e-4bc9-9dac-624cb79abff9, witness_evidence, 5f87cba2-ba52-4895-9a65-bfb940a6500f, 1, verifying, 3, succeeded, 4, 2026-10-16 18:55:08.416352+00).
+2026-10-16 18:55:08.418 UTC [2353] CONTEXT:  SQL statement "INSERT INTO pipeline_audit.witness_finalizations(
+	        attempt_id, verification_id, signature_check_id, from_state, from_version, final_state, state_version)
+	    VALUES (p_attempt_id, p_verification_id, selected_check, a.state, a.state_version, derived_state, a.state_version + 1)"
+	PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 84 at SQL statement
+2026-10-16 18:55:08.418 UTC [2353] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('aec23987-868e-4bc9-9dac-624cb79abff9','verifying',3,'5f87cba2-ba52-4895-9a65-bfb940a6500f');
+2026-10-16 18:55:09.064 UTC [2389] WARNING:  there is no transaction in progress
+2026-10-16 18:55:09.681 UTC [2417] ERROR:  permission denied for function finalize_witness_attempt
+2026-10-16 18:55:09.681 UTC [2417] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('7af761ba-207b-48cb-89af-ee1b1b0eb096','verifying',3,'2ff98b14-a601-47a1-9d5c-29f60925bf50');
+2026-10-16 18:55:09.682 UTC [2432] ERROR:  permission denied for function finalize_witness_attempt
+2026-10-16 18:55:09.682 UTC [2432] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('7af761ba-207b-48cb-89af-ee1b1b0eb096','verifying',3,'2ff98b14-a601-47a1-9d5c-29f60925bf50');
+2026-10-16 18:55:09.688 UTC [2417] ERROR:  permission denied for table witness_finalizations
+2026-10-16 18:55:09.688 UTC [2417] STATEMENT:  INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;
+2026-10-16 18:55:09.689 UTC [2417] ERROR:  permission denied for table witness_finalizations
+2026-10-16 18:55:09.689 UTC [2417] STATEMENT:  UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;
+2026-10-16 18:55:09.689 UTC [2417] ERROR:  permission denied for table witness_finalizations
+2026-10-16 18:55:09.689 UTC [2417] STATEMENT:  DELETE FROM pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.690 UTC [2417] ERROR:  permission denied for table witness_finalizations
+2026-10-16 18:55:09.690 UTC [2417] STATEMENT:  TRUNCATE pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.690 UTC [2425] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:09.690 UTC [2425] STATEMENT:  INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;
+2026-10-16 18:55:09.690 UTC [2425] ERROR:  permission denied for schema pipeline_audit at character 8
+2026-10-16 18:55:09.690 UTC [2425] STATEMENT:  UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;
+2026-10-16 18:55:09.691 UTC [2425] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:09.691 UTC [2425] STATEMENT:  DELETE FROM pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.691 UTC [2425] ERROR:  permission denied for schema pipeline_audit
+2026-10-16 18:55:09.691 UTC [2425] STATEMENT:  TRUNCATE pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.691 UTC [2432] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:09.691 UTC [2432] STATEMENT:  INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;
+2026-10-16 18:55:09.692 UTC [2432] ERROR:  permission denied for schema pipeline_audit at character 8
+2026-10-16 18:55:09.692 UTC [2432] STATEMENT:  UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;
+2026-10-16 18:55:09.692 UTC [2432] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:09.692 UTC [2432] STATEMENT:  DELETE FROM pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.692 UTC [2432] ERROR:  permission denied for schema pipeline_audit
+2026-10-16 18:55:09.692 UTC [2432] STATEMENT:  TRUNCATE pipeline_audit.witness_finalizations;
+2026-10-16 18:55:09.693 UTC [2410] ERROR:  pipeline_audit.witness_finalizations is append-only
+2026-10-16 18:55:09.693 UTC [2410] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:09.693 UTC [2410] STATEMENT:  UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;
+2026-10-16 18:55:09.694 UTC [2410] ERROR:  pipeline_audit.witness_finalizations is append-only
+2026-10-16 18:55:09.694 UTC [2410] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:09.694 UTC [2410] STATEMENT:  DELETE FROM pipeline_audit.witness_finalizations;
+2026-10-16 18:55:10.322 UTC [2460] ERROR:  non-null Attempt, state, bounded version and proof required
+2026-10-16 18:55:10.322 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 12 at RAISE
+2026-10-16 18:55:10.322 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d',NULL,3,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:10.323 UTC [2460] ERROR:  non-null Attempt, state, bounded version and proof required
+2026-10-16 18:55:10.323 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 12 at RAISE
+2026-10-16 18:55:10.323 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d','verifying',NULL,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:10.323 UTC [2460] ERROR:  non-null Attempt, state, bounded version and proof required
+2026-10-16 18:55:10.323 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 12 at RAISE
+2026-10-16 18:55:10.323 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d','verifying',-1,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:10.324 UTC [2460] ERROR:  non-null Attempt, state, bounded version and proof required
+2026-10-16 18:55:10.324 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 12 at RAISE
+2026-10-16 18:55:10.324 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d','verifying',9223372036854775807,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:10.325 UTC [2460] ERROR:  Witness finalization requires READ COMMITTED
+2026-10-16 18:55:10.325 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 15 at RAISE
+2026-10-16 18:55:10.325 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d','verifying',3,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:10.326 UTC [2460] ERROR:  Witness finalization requires READ COMMITTED
+2026-10-16 18:55:10.326 UTC [2460] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 15 at RAISE
+2026-10-16 18:55:10.326 UTC [2460] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('34abb39f-628d-4d07-bb36-a6604d569f5d','verifying',3,'81178628-a713-4f53-bd87-9eb3a9b59535');
+2026-10-16 18:55:11.002 UTC [2495] ERROR:  Witness proof does not derive a supported final verdict
+2026-10-16 18:55:11.002 UTC [2495] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 74 at RAISE
+2026-10-16 18:55:11.002 UTC [2495] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('d6eee32c-f51f-4ee0-ae87-388990dfeeb8','verifying',3,'a1794b6b-d3a8-4c88-8c27-9acfa5cadb0f');
+2026-10-16 18:55:11.016 UTC [2495] ERROR:  Attempt is not ready for Witness finalization
+2026-10-16 18:55:11.016 UTC [2495] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 42 at RAISE
+2026-10-16 18:55:11.016 UTC [2495] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('dd8d920e-90b6-4213-843a-f374e0ad4eaf','proposed',0,'e892ea5c-b3d0-49d4-90e4-1f0030df8e50');
+2026-10-16 18:55:11.793 UTC [2531] WARNING:  there is no transaction in progress
+2026-10-16 18:55:12.591 UTC [2573] WARNING:  there is no transaction in progress
+2026-10-16 18:55:13.346 UTC [2615] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:13.346 UTC [2615] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:13.346 UTC [2615] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('c3c14847-c30e-4642-946b-ec4de2144cd5','verifying',3,'b5b56237-177e-433f-b4e2-cd48c28a1302');
+2026-10-16 18:55:13.348 UTC [2629] WARNING:  there is no transaction in progress
+2026-10-16 18:55:14.129 UTC [2659] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:14.129 UTC [2659] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:14.129 UTC [2659] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('05690188-2674-45da-a215-98c20abe8e6c','verifying',3,'aa92f69e-4a03-40c5-b4bb-14d27ed69d78');
+2026-10-16 18:55:14.131 UTC [2673] WARNING:  there is no transaction in progress
+2026-10-16 18:55:14.910 UTC [2701] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:14.910 UTC [2701] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:14.910 UTC [2701] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('640a55ff-dfff-431b-9f9b-163f5d696e8d','verifying',3,'c59af1f8-708d-466d-b7ac-fcacd6ed9cb7');
+2026-10-16 18:55:14.913 UTC [2715] WARNING:  there is no transaction in progress
+2026-10-16 18:55:15.733 UTC [2744] ERROR:  Witness proof has no current valid signature check
+2026-10-16 18:55:15.733 UTC [2744] CONTEXT:  PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 66 at RAISE
+2026-10-16 18:55:15.733 UTC [2744] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('cd9b3a68-7539-4290-92a8-6f9a87226e0b','verifying',3,'617e86cf-fcea-4c1d-b47c-e02f105d45ef');
+2026-10-16 18:55:15.736 UTC [2758] WARNING:  there is no transaction in progress
+2026-10-16 18:55:16.496 UTC [2786] WARNING:  there is no transaction in progress
+2026-10-16 18:55:17.969 UTC [2864] ERROR:  illegal attempt transition proposed -> failed_no_effect
+2026-10-16 18:55:17.969 UTC [2864] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 46 at RAISE
+2026-10-16 18:55:17.969 UTC [2864] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'failed_no_effect', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'absence_proven', terminal_at = clock_timestamp() WHERE attempt_id = '943592eb-d8ea-417b-b740-8045b4ee41ca';
+2026-10-16 18:55:17.970 UTC [2864] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-16 18:55:17.970 UTC [2864] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+2026-10-16 18:55:17.970 UTC [2864] STATEMENT:  INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at) VALUES ('81b96462-8393-4577-b073-8cb43ecdaf44', 'f150e84a-7302-47a4-92dc-fdc6cfb35d55', 2, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed', 'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());
+2026-10-16 18:55:18.563 UTC [2899] ERROR:  attempt must start as proposed and not dispatched
+2026-10-16 18:55:18.563 UTC [2899] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 8 at RAISE
+2026-10-16 18:55:18.563 UTC [2899] STATEMENT:  INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at, terminal_at) VALUES ('0f869305-66aa-4803-85f1-ee5d155e8047', '4a50e956-ebbf-449c-a8d3-3e2990bc6b4e', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'failed_no_effect', 'not_committed', 'absence_proven', clock_timestamp(), clock_timestamp(), clock_timestamp());
+2026-10-16 18:55:18.564 UTC [2899] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-16 18:55:18.564 UTC [2899] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+2026-10-16 18:55:18.564 UTC [2899] STATEMENT:  INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at) VALUES ('ed469849-8205-429f-a073-9c3d80f61735', '4a50e956-ebbf-449c-a8d3-3e2990bc6b4e', 2, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed', 'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());
+2026-10-16 18:55:19.190 UTC [2935] ERROR:  failed_no_effect requires an absence-proven receipt or witness no-effect evidence of this attempt
+2026-10-16 18:55:19.190 UTC [2935] CONTEXT:  PL/pgSQL function pipeline_core.require_attempt_verdict_proof() line 37 at RAISE
+2026-10-16 18:55:19.190 UTC [2935] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'failed_no_effect', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'absence_proven', terminal_at = clock_timestamp() WHERE attempt_id = '6450be42-c728-4058-b56f-db17ce31f773';
+2026-10-16 18:55:19.827 UTC [2972] ERROR:  failed_no_effect requires an absence-proven receipt or witness no-effect evidence of this attempt
+2026-10-16 18:55:19.827 UTC [2972] CONTEXT:  PL/pgSQL function pipeline_core.require_attempt_verdict_proof() line 37 at RAISE
+2026-10-16 18:55:19.827 UTC [2972] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'failed_no_effect', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'absence_proven', terminal_at = clock_timestamp() WHERE attempt_id = 'ae677e14-4afb-442f-ac5a-cd0f69e8026f';
+2026-10-16 18:55:19.839 UTC [2972] ERROR:  failed_no_effect requires an absence-proven receipt or witness no-effect evidence of this attempt
+2026-10-16 18:55:19.839 UTC [2972] CONTEXT:  PL/pgSQL function pipeline_core.require_attempt_verdict_proof() line 37 at RAISE
+2026-10-16 18:55:19.839 UTC [2972] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'failed_no_effect', state_version = state_version + 1, updated_at = clock_timestamp(), observed_effect_status = 'absence_proven', terminal_at = clock_timestamp() WHERE attempt_id = 'ae677e14-4afb-442f-ac5a-cd0f69e8026f';
+2026-10-16 18:55:19.839 UTC [2972] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-16 18:55:19.839 UTC [2972] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+2026-10-16 18:55:19.839 UTC [2972] STATEMENT:  INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at) VALUES ('256d53d4-d149-423c-824e-767d606e8d70', 'd58f3884-e8b3-4568-bf59-bdbbff47e506', 2, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed', 'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());
+2026-10-16 18:55:20.465 UTC [3007] ERROR:  attempt projection changed without a transition
+2026-10-16 18:55:20.465 UTC [3007] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 30 at RAISE
+2026-10-16 18:55:20.465 UTC [3007] STATEMENT:  UPDATE pipeline_core.effect_attempts SET dispatch_status = 'not_committed', dispatched_at = NULL WHERE attempt_id = 'b0a346d3-3e84-4a0f-b41d-bb99329c54f8';
+2026-10-16 18:55:21.101 UTC [3042] ERROR:  dispatch marker cannot be withdrawn or rewritten
+2026-10-16 18:55:21.101 UTC [3042] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 58 at RAISE
+2026-10-16 18:55:21.101 UTC [3042] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reconciling', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'not_committed', dispatched_at = NULL WHERE attempt_id = 'eb191c0d-c931-4aec-91ec-e68974b367bf';
+2026-10-16 18:55:21.700 UTC [3078] ERROR:  attempt transition must increment state_version by one
+2026-10-16 18:55:21.700 UTC [3078] CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 50 at RAISE
+2026-10-16 18:55:21.700 UTC [3078] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reserved' WHERE attempt_id = 'ec55030a-22ce-420f-b16f-9bec132fe13c';
+2026-10-16 18:55:22.310 UTC [3127] ERROR:  observation request was issued in a previous trust epoch
+2026-10-16 18:55:22.310 UTC [3127] CONTEXT:  PL/pgSQL function pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone) line 40 at RAISE
+2026-10-16 18:55:22.310 UTC [3127] STATEMENT:  SELECT pipeline_api.submit_evidence('385a1052-c2a2-4e1c-bff4-a9ec106181d2','8a721ef6-57c7-41d5-8fa0-8a502b3e6657','e9142b6f-8cc4-4838-b1c0-97b622c15018','c26c6d4e09c847a58ac4e74d092bb467a79091939f7640f58bde14958f8f26b0','00000000-0000-0000-0000-000000000701','336b6c90-2115-484a-bb8c-423c5df217bb','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','b82a7c56-d1e4-497b-88fc-9a137bb0cbd9','content-c9e4b85515904e79a59d84638fb9da23','sig-385a1052-c2a2-4e1c-bff4-a9ec106181d2','test://sig-385a1052-c2a2-4e1c-bff4-a9ec106181d2', clock_timestamp());
+2026-10-16 18:55:22.933 UTC [3141] ERROR:  pipeline_audit.observation_requests is append-only
+2026-10-16 18:55:22.933 UTC [3141] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:22.933 UTC [3141] STATEMENT:  UPDATE pipeline_audit.observation_requests SET expires_at = expires_at + interval '1 hour' WHERE observation_request_id = 'ec4994de-f154-44b3-b0b0-8ea33f259aa9';
+2026-10-16 18:55:22.934 UTC [3141] ERROR:  pipeline_audit.observation_requests is append-only
+2026-10-16 18:55:22.934 UTC [3141] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:22.934 UTC [3141] STATEMENT:  DELETE FROM pipeline_audit.observation_requests WHERE observation_request_id = 'ec4994de-f154-44b3-b0b0-8ea33f259aa9';
+2026-10-16 18:55:23.584 UTC [3198] ERROR:  observation request already answered or expired
+2026-10-16 18:55:23.584 UTC [3198] CONTEXT:  PL/pgSQL function pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone) line 29 at RAISE
+2026-10-16 18:55:23.584 UTC [3198] STATEMENT:  SELECT pipeline_api.submit_evidence('330550f0-58f7-45eb-9c6c-4a5ca8cee00d','6360653f-d15b-4e51-869c-79277b7e6ee2','00000000-0000-0000-0000-00000000c0c1','edda1cb6900240f19802d38b037dde8b7f703eb63d744f99a3bc83c98c73224d','00000000-0000-0000-0000-000000000701','eb1892d9-3beb-443f-b4ab-6a55c65a9b29','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','cc5d25ba-80fd-406a-aa9b-dfdc28862da2','content-4c1b76a41b7b4d779fee68096ca0fffb','sig-330550f0-58f7-45eb-9c6c-4a5ca8cee00d','test://sig-330550f0-58f7-45eb-9c6c-4a5ca8cee00d', clock_timestamp());
+2026-10-16 18:55:25.504 UTC [3233] ERROR:  challenge window expired
+2026-10-16 18:55:25.504 UTC [3233] CONTEXT:  PL/pgSQL function pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone) line 36 at RAISE
+2026-10-16 18:55:25.504 UTC [3233] STATEMENT:  SELECT pipeline_api.submit_evidence('ea2eac00-1d55-4fac-8ad1-ad2f97548719','7c952a54-b7b3-4a15-936c-515cf5530137','00000000-0000-0000-0000-00000000c0c1','9d8a8a65ab7f4dd1953ef83f6fae59140df3aca8f0d64ee1837a4782c825b23d','00000000-0000-0000-0000-000000000701','d5938210-a605-4b82-b87d-7232e4281814','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','ca6731c3-86b1-4b06-8922-7aaf114acf3a','content-f241a3fea3c840b7ad21d4a4050ea3bd','sig-ea2eac00-1d55-4fac-8ad1-ad2f97548719','test://sig-ea2eac00-1d55-4fac-8ad1-ad2f97548719', clock_timestamp());
+2026-10-16 18:55:26.134 UTC [3255] ERROR:  permission denied for table observation_request_answers
+2026-10-16 18:55:26.134 UTC [3255] STATEMENT:  INSERT INTO pipeline_audit.observation_request_answers VALUES ('2b0aa446-8648-448a-afe4-0888fd1f0b7c', 'c968def2-cd6f-4737-ac42-95fcea3f787b', clock_timestamp());
+2026-10-16 18:55:26.134 UTC [3262] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:26.134 UTC [3262] STATEMENT:  INSERT INTO pipeline_audit.observation_request_answers VALUES ('d6e2a477-46f7-4ce8-ba55-36cabb1357bd', 'd2e7d635-d4f3-4a14-bf9c-4aad8720cf61', clock_timestamp());
+2026-10-16 18:55:26.135 UTC [3269] ERROR:  permission denied for schema pipeline_audit at character 13
+2026-10-16 18:55:26.135 UTC [3269] STATEMENT:  INSERT INTO pipeline_audit.observation_request_answers VALUES ('5a4ca75a-aa42-4336-ae4f-d688df3492b3', '550f8842-d39d-4445-908b-2042076f418c', clock_timestamp());
+2026-10-16 18:55:26.136 UTC [3255] ERROR:  permission denied for table observation_requests
+2026-10-16 18:55:26.136 UTC [3255] STATEMENT:  UPDATE pipeline_audit.observation_requests SET nonce = nonce;
+2026-10-16 18:55:28.053 UTC [3361] ERROR:  permission denied for table attempt_transitions
+2026-10-16 18:55:28.053 UTC [3361] STATEMENT:  INSERT INTO pipeline_audit.attempt_transitions (attempt_id,seq,from_state,to_state,event_code,reason_code,actor_epoch,at_time) SELECT attempt_id,1,'proposed','reserved','forged','test',executor_epoch,clock_timestamp() FROM pipeline_core.effect_attempts WHERE attempt_id='2e96f21e-ecbb-4827-b576-349effe234c2';
+2026-10-16 18:55:28.696 UTC [3396] ERROR:  new row for relation "attempt_transitions" violates check constraint "journal_test_fault"
+2026-10-16 18:55:28.696 UTC [3396] DETAIL:  Failing row contains (a36dd134-957d-4bb8-834e-227e70f7706a, 1, proposed, reserved, state_changed, projection_changed, 1, 2026-10-16 18:55:28.692236+00).
+2026-10-16 18:55:28.696 UTC [3396] CONTEXT:  SQL statement "INSERT INTO pipeline_audit.attempt_transitions(
+	        attempt_id, seq, from_state, to_state, event_code, reason_code, actor_epoch, at_time)
+	    VALUES (NEW.attempt_id, NEW.state_version, OLD.state, NEW.state,
+	            'state_changed', 'projection_changed', NEW.executor_epoch, statement_timestamp())"
+	PL/pgSQL function pipeline_audit.record_attempt_transition() line 25 at SQL statement
+2026-10-16 18:55:28.696 UTC [3396] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = 'a36dd134-957d-4bb8-834e-227e70f7706a';
+2026-10-16 18:55:29.960 UTC [3467] ERROR:  attempt journal predecessor mismatch
+2026-10-16 18:55:29.960 UTC [3467] CONTEXT:  PL/pgSQL function pipeline_audit.record_attempt_transition() line 22 at RAISE
+2026-10-16 18:55:29.960 UTC [3467] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = 'afeb1cd9-71a9-4ebf-81f7-0f9253c411a8';
+2026-10-16 18:55:30.573 UTC [3502] ERROR:  attempt journal predecessor mismatch
+2026-10-16 18:55:30.573 UTC [3502] CONTEXT:  PL/pgSQL function pipeline_audit.record_attempt_transition() line 22 at RAISE
+2026-10-16 18:55:30.573 UTC [3502] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = '112b4842-43c3-4067-848b-f5f41d55d335';
+2026-10-16 18:55:31.229 UTC [3538] ERROR:  attempt journal predecessor mismatch
+2026-10-16 18:55:31.229 UTC [3538] CONTEXT:  PL/pgSQL function pipeline_audit.record_attempt_transition() line 22 at RAISE
+2026-10-16 18:55:31.229 UTC [3538] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = '88075720-7ac8-4f50-8234-4e739c64a2f4';
+2026-10-16 18:55:31.930 UTC [3573] ERROR:  attempt journal predecessor mismatch
+2026-10-16 18:55:31.930 UTC [3573] CONTEXT:  PL/pgSQL function pipeline_audit.record_attempt_transition() line 22 at RAISE
+2026-10-16 18:55:31.930 UTC [3573] STATEMENT:  UPDATE pipeline_core.effect_attempts SET state = 'reconciling', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = '0bc86b77-d534-408d-bf53-f28180b5d3ae';
+2026-10-16 18:55:33.213 UTC [3644] WARNING:  there is no transaction in progress
+2026-10-16 18:55:33.858 UTC [3679] ERROR:  new row for relation "attempt_transitions" violates check constraint "multirow_test_fault"
+2026-10-16 18:55:33.858 UTC [3679] DETAIL:  Failing row contains (7114bfdd-1c9c-4ff8-b746-33173f615288, 1, proposed, reserved, state_changed, projection_changed, 1, 2026-10-16 18:55:33.852808+00).
+2026-10-16 18:55:33.858 UTC [3679] CONTEXT:  SQL statement "INSERT INTO pipeline_audit.attempt_transitions(
+	        attempt_id, seq, from_state, to_state, event_code, reason_code, actor_epoch, at_time)
+	    VALUES (NEW.attempt_id, NEW.state_version, OLD.state, NEW.state,
+	            'state_changed', 'projection_changed', NEW.executor_epoch, statement_timestamp())"
+	PL/pgSQL function pipeline_audit.record_attempt_transition() line 25 at SQL statement
+2026-10-16 18:55:33.858 UTC [3679] STATEMENT:  WITH first AS (UPDATE pipeline_core.effect_attempts SET state='reserved', state_version=state_version+1 WHERE attempt_id='09f3e85f-9e1f-4c6b-814a-8521702cb012' RETURNING attempt_id), second AS (UPDATE pipeline_core.effect_attempts SET state='reserved', state_version=state_version+1 WHERE attempt_id='7114bfdd-1c9c-4ff8-b746-33173f615288' AND (SELECT count(*) FROM first)=1 RETURNING attempt_id) SELECT count(*) FROM second;
+2026-10-16 18:55:34.629 UTC [3715] WARNING:  there is no transaction in progress
+2026-10-16 18:55:34.629 UTC [3736] WARNING:  there is no transaction in progress
+2026-10-16 18:55:35.383 UTC [3758] WARNING:  there is no transaction in progress
+2026-10-16 18:55:35.383 UTC [3779] WARNING:  there is no transaction in progress
+2026-10-16 18:55:36.124 UTC [3821] WARNING:  there is no transaction in progress
+2026-10-16 18:55:36.745 UTC [3842] FATAL:  terminating connection due to administrator command
+2026-10-16 18:55:37.638 UTC [3885] ERROR:  permission denied for table attempt_transitions
+2026-10-16 18:55:37.638 UTC [3885] STATEMENT:  UPDATE pipeline_audit.attempt_transitions SET reason_code='forged' WHERE attempt_id='a73148fa-7332-48fb-9eea-6b0c9456a610';
+2026-10-16 18:55:37.638 UTC [3885] ERROR:  permission denied for table attempt_transitions
+2026-10-16 18:55:37.638 UTC [3885] STATEMENT:  DELETE FROM pipeline_audit.attempt_transitions WHERE attempt_id='a73148fa-7332-48fb-9eea-6b0c9456a610';
+2026-10-16 18:55:37.639 UTC [3885] ERROR:  permission denied for table attempt_transitions
+2026-10-16 18:55:37.639 UTC [3885] STATEMENT:  TRUNCATE pipeline_audit.attempt_transitions;
+2026-10-16 18:55:37.639 UTC [3878] ERROR:  pipeline_audit.attempt_transitions is append-only
+2026-10-16 18:55:37.639 UTC [3878] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:37.639 UTC [3878] STATEMENT:  UPDATE pipeline_audit.attempt_transitions SET reason_code='forged' WHERE attempt_id='a73148fa-7332-48fb-9eea-6b0c9456a610';
+2026-10-16 18:55:37.640 UTC [3878] ERROR:  pipeline_audit.attempt_transitions is append-only
+2026-10-16 18:55:37.640 UTC [3878] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-10-16 18:55:37.640 UTC [3878] STATEMENT:  DELETE FROM pipeline_audit.attempt_transitions WHERE attempt_id='a73148fa-7332-48fb-9eea-6b0c9456a610';
+2026-10-16 18:55:37.640 UTC [3885] ERROR:  permission denied for function record_attempt_transition
+2026-10-16 18:55:37.640 UTC [3885] STATEMENT:  SELECT pipeline_audit.record_attempt_transition();

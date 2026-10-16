@@ -68,6 +68,65 @@ savepoint, сбой журнала в операторе с двумя Attempts 
 до COMMIT. Это авторское саморевью Codex; независимая перепроверка не заявляется.
 [Отчёт и ограничения](../../handoff/HANDOFF-codex-attempt-journal-2026-10-16.md).
 
+## 003: выбранный Witness proof, CAS и повтор завершения
+
+Дополнение Codex: [`003_witness_finalize.sql`](003_witness_finalize.sql)
+ставится после `001`/`002`, до первого Attempt. Установка на непустую таблицу
+отвергается `23514` без оставшихся DDL/ACL. API доступен только Controller:
+
+```sql
+SELECT * FROM pipeline_api.finalize_witness_attempt(
+    :attempt_id, :expected_state, :expected_version, :verification_id
+);
+```
+
+Caller передаёт конкретный `verification_id`; final state не передаёт.
+`matches/verified/observed/present` даёт `succeeded`, `currently_absent/absent`
+— `reconciled_absent`. Proof должен относиться к этому Attempt и иметь текущую
+записанную valid-проверку. Другая valid-запись той же попытки не легитимизирует
+выбранный unchecked/unverifiable/invalid proof или proof другого Attempt.
+Проверка остаётся metadata gate из исторического пакета, не криптографией.
+
+| result | Значение |
+|---|---|
+| `applied` | Проекция, переход журнала и выбранный proof записаны в текущей транзакции; caller ещё обязан завершить COMMIT |
+| `replayed` | Те же исходные expected state/version и proof уже завершили Attempt; возвращён сохранённый исторический результат |
+| `conflict` | Не совпали ожидания или уже сохранён другой proof/ожидания; изменений нет |
+| `not_found` | Attempt отсутствует; изменений нет |
+
+`witness_finalizations` неизменно связывает Attempt, его переход журнала,
+`verification_id` и конкретный `signature_check_id`. Сначала UPDATE создаёт
+переход через `002`, затем пишется proof с немедленным FK; `SET CONSTRAINTS
+ALL IMMEDIATE` допустим. Ошибка любого шага откатывает все три компонента.
+Runtime не может писать таблицу напрямую. Прямой writer-переход в эти два
+терминальных состояния закрыт; новый API работает от `pipeline_owner`.
+Owner/superuser остаются вне этой границы.
+
+API поддерживает только **READ COMMITTED**, другие isolation levels отвергает
+`22023`. Он блокирует Attempt FOR UPDATE, выбранное evidence FOR UPDATE и
+строки trust_state, store_metadata, witness_keys FOR SHARE до COMMIT. Это
+согласуется с существующими блокировками записи signature check и изменениями
+trust metadata: после ожидания проверка выполняется на актуальных данных.
+Независимые finalizers разделяют shared locks. Timeout/ошибка требуют завершить
+транзакцию и восстановить её результат; приложение должно задавать ограниченные
+lock/statement/idle-in-transaction timeouts. Промышленный профиль LOGIN этим
+conformance-срезом не устанавливается.
+
+**Replay не является новым разрешением:** после revoke API по точным прежним
+аргументам возвращает факт состоявшегося завершения. Новые мутации и внешняя
+аттестация требуют своих текущих проверок. Проверено отбрасывание ответа
+приложением после autocommit и повтор тех же аргументов; потери сетевого пакета
+COMMIT и crash PostgreSQL не моделировались.
+
+Приёмка: **2 ожидаемых RED, 14/14 mutants, 23/23 GREEN, 31/31 регрессий**:
+12 совместимых сценариев `001`, 17 сценариев журнала и два исторических SQL
+набора. Три старых сценария с прямым writer-success/absence заменены явными
+API-проверками proof, binding и terminal immutability. Есть **7 серверных
+lock barriers** новых гонок: два порядка finalizers; изменение key/bundle/
+epoch/invalid-check перед завершением; завершение перед revoke. Смена epoch
+— привилегированная fixture, не новый SecurityOperator API.
+[Отчёт и evidence](../../handoff/HANDOFF-codex-witness-finalize-2026-10-16.md).
+
 ## Воспроизведение
 
 Нужны Python 3 и Docker. Образ — тот же закреплённый digest PostgreSQL 18.6, что у [SQL-ядра gate](../dispatchgate/README.md); runner его не скачивает.
@@ -83,6 +142,21 @@ python3 -I -B conformance/operationstore/postgresql/check.py --output <новы�
 python3 -I -B conformance/operationstore/postgresql/journal.py --output <новый каталог>
 python3 -I -B handoff/ATTEMPT-JOURNAL-codex-2026-10-16-evidence/audit.py
 ```
+
+Для `001` + `002` + `003`, в новом каталоге:
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/finalize.py --output <новый каталог>
+python3 -I -B handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/audit.py
+```
+
+`finalize.py` использует тот же изолированный стенд, ставит три миграции
+перед фикстурами и снимает точные inputs. Его RED на `002` показывает прямые
+writer-success/absence. Установка/ACL/NULL UUID дополнительно проверены
+[`probe.py`](../../handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/probe.py)
+в отдельном контейнере. Этот скрипт использует новый фиксированный каталог
+`probe` рядом с собой и отказывает, если каталог уже существует; сохранённые
+результаты не перезаписывает.
 
 `journal.py` переиспользует стенд и сценарии `check.py`, устанавливает миграции
 перед фикстурами и сохраняет точные снимки всех SQL/Python inputs. Его четыре
@@ -106,5 +180,7 @@ Runner `check.py` создаёт свой контейнер без сети и 
 - В `001` связь с `attempt_transitions` отсутствует; `002` закрывает state/state_version, но не полный replay всех полей Attempt, типизированных причин и доказательств.
 - В `002` проверены два исхода одной гонки CAS под READ COMMITTED и независимые Attempts. CAS остаётся за вызывающим; полный набор гонок FSM, store/scope/lease контракта и других isolation levels не покрыт.
 - Завершение backend до COMMIT проверено; crash PostgreSQL/хоста, WAL durability и потеря ответа на COMMIT не проверены.
+- `003` реализует только два Witness verdicts. API остальных исходов, scope/store/lease авторизация, полный replay полей и промышленная миграция остаются TARGET. Набор гонок `003` ограничен перечисленными порядками, не всеми комбинациями изменений доверия.
+- Отказ `003` откатывает SQL-оператор; отдельного durable журнала отказов/security incidents здесь нет.
 - `reconciled_absent` в этом профиле всегда требует Witness; ненаблюдённого варианта нет.
 - TRUNCATE новых и прежних журналов закрыт только правами, как в 12.09: триггеры построчные.

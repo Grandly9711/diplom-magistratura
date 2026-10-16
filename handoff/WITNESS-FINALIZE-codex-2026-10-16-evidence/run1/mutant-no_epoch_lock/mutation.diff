@@ -1,0 +1,10 @@
+--- migration.sql
++++ mutant.sql
+@@ -119,7 +119,6 @@
+     END IF;
+     -- These shared row locks allow independent finalizers but serialize trust
+     -- changes through their existing UPDATE/FOR UPDATE operations until COMMIT.
+-    PERFORM 1 FROM pipeline_security.trust_state WHERE singleton_id FOR SHARE;
+     PERFORM 1 FROM pipeline_core.store_metadata WHERE singleton_id FOR SHARE;
+     PERFORM 1 FROM pipeline_security.witness_keys WHERE witness_key_id = ve.witness_key_id FOR SHARE;
+     SELECT c.check_id INTO selected_check FROM pipeline_audit.evidence_signature_checks c
