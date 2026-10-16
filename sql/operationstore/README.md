@@ -127,6 +127,27 @@ epoch/invalid-check перед завершением; завершение пе
 — привилегированная fixture, не новый SecurityOperator API.
 [Отчёт и evidence](../../handoff/HANDOFF-codex-witness-finalize-2026-10-16.md).
 
+### Дополнение: rollback доверия, concurrent replay и check binding
+
+После `fac189d` отдельный loader [`finalize_recovery.py`](../../conformance/operationstore/postgresql/finalize_recovery.py)
+добавляет к исходному профилю семь сценариев и два мутанта. SQL и прежние
+runners не меняет. Его приёмка: **2 RED, 16/16 mutants, 30/30 GREEN,
+31/31 регрессий**, все прежние случаи сохранены.
+
+Добавлены четыре pending trust-change ROLLBACK, два конкурентных identical
+вызова (COMMIT → replayed, ROLLBACK → applied), и проверка выбранного
+signature_check_id при другой действительной проверке другого Attempt.
+У новых сценариев шесть дополнительных серверных lock barriers. Два новых
+мутанта демонстрируют неверный replay result и сохранение чужого check
+при корректном terminal state; не утверждается, что они проходили весь
+прежний набор. [Handoff](../../handoff/HANDOFF-codex-finalize-recovery-2026-10-16.md).
+
+Отдельная [спецификация нового store](../../handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md)
+различает stable command, current access key и historical read, связывает
+Operation/Effect/Attempt CAS, scope/lease и common gate. Это TARGET без новых
+портов, runtime или принятой схемы. Расширенный исторический прогон не
+проверяет её матрицу FZ-01…20.
+
 ## Воспроизведение
 
 Нужны Python 3 и Docker. Образ — тот же закреплённый digest PostgreSQL 18.6, что у [SQL-ядра gate](../dispatchgate/README.md); runner его не скачивает.
@@ -148,6 +169,13 @@ python3 -I -B handoff/ATTEMPT-JOURNAL-codex-2026-10-16-evidence/audit.py
 ```sh
 python3 -I -B conformance/operationstore/postgresql/finalize.py --output <новый каталог>
 python3 -I -B handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/audit.py
+```
+
+Расширенный recovery-профиль, в новом каталоге:
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/finalize_recovery.py --output <новый каталог>
+python3 -I -B handoff/WITNESS-FINALIZE-RECOVERY-codex-2026-10-16-evidence/audit.py
 ```
 
 `finalize.py` использует тот же изолированный стенд, ставит три миграции

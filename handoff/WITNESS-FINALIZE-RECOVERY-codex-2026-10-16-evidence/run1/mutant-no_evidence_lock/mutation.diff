@@ -1,0 +1,11 @@
+--- migration.sql
++++ mutant.sql
+@@ -113,7 +113,7 @@
+     SELECT ev.* INTO ve FROM pipeline_audit.verification_evidence ev
+       JOIN pipeline_audit.observation_requests r USING (observation_request_id)
+      WHERE ev.verification_id = p_verification_id AND r.attempt_id = p_attempt_id
+-     FOR UPDATE OF ev;
++     ;
+     IF NOT FOUND THEN
+         RAISE EXCEPTION 'Witness proof is not bound to this Attempt' USING ERRCODE = '23514';
+     END IF;

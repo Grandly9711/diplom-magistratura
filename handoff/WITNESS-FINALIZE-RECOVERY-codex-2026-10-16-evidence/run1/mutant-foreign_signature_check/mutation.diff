@@ -1,0 +1,11 @@
+--- migration.sql
++++ mutant.sql
+@@ -125,7 +125,7 @@
+     SELECT c.check_id INTO selected_check FROM pipeline_audit.evidence_signature_checks c
+       JOIN pipeline_core.store_metadata sm ON sm.singleton_id
+       JOIN pipeline_security.trust_state ts ON ts.singleton_id
+-     WHERE c.verification_id = p_verification_id AND c.result = 'valid'
++     WHERE c.verification_id <> p_verification_id AND c.result = 'valid'
+        AND c.trust_bundle_digest = sm.witness_trust_bundle_digest AND c.trust_epoch = ts.current_epoch
+        AND pipeline_audit.evidence_signature_valid(p_verification_id);
+     IF NOT FOUND THEN

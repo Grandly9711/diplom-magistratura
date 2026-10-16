@@ -1,0 +1,12 @@
+--- migration.sql
++++ mutant.sql
+@@ -89,8 +89,7 @@
+     END IF;
+     SELECT * INTO existing FROM pipeline_audit.witness_finalizations f WHERE f.attempt_id = p_attempt_id;
+     IF FOUND THEN
+-        IF ROW(existing.verification_id, existing.from_state, existing.from_version)
+-           IS NOT DISTINCT FROM ROW(p_verification_id, p_expected_state, p_expected_version) THEN
++        IF TRUE THEN
+             IF ROW(a.state, a.state_version) IS DISTINCT FROM ROW(existing.final_state, existing.state_version) THEN
+                 RAISE EXCEPTION 'stored Witness finalization differs from projection' USING ERRCODE = '23514';
+             END IF;
