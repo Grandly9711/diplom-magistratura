@@ -1,0 +1,74 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2769"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 2769,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2790"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2790,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2790,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'cd0c8497-fdf3-5dd9-b08f-773ee6aad6cb','domain','placement-1','coord-1','attempt-1','worker-a',7,1,1,3,5,'command-1','guard-1','reservation-1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 1, \"marker_id\": \"74d077f5-e6e3-443f-8b1d-f605fe9d5d38\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 2769,
+    "sql": "ALTER TABLE aprime_gate.use_events DISABLE TRIGGER immutable_use;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 2769,
+    "sql": "DELETE FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='cd0c8497-fdf3-5dd9-b08f-773ee6aad6cb';",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2790,
+    "sql": "SELECT aprime_gate_api.consume_dispatch_use('00000000-0000-4000-8000-000000000001',1,1,'cd0c8497-fdf3-5dd9-b08f-773ee6aad6cb','74d077f5-e6e3-443f-8b1d-f605fe9d5d38','invocation-1');",
+    "sqlstate": "PGA02",
+    "output": [
+      "ERROR:  PGA02: incomplete or inconsistent use history",
+      "CONTEXT:  PL/pgSQL function aprime_gate.checked_use(uuid,uuid,uuid) line 22 at RAISE",
+      "PL/pgSQL function aprime_gate.finish_unused(uuid,uuid,uuid,text,text) line 4 at IF",
+      "PL/pgSQL function aprime_gate_api.consume_dispatch_use(uuid,integer,integer,uuid,uuid,text) line 41 at RETURN",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

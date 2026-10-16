@@ -1,0 +1,181 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "1558"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "1579"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_suspender"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"open\", \"cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 0, \"profile_ref\": \"P0\", \"gate_version\": 1, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 0}, \"held\": 0, \"uses\": 0, \"holds\": 0, \"markers\": 0, \"closures\": 0, \"dispatched\": 0}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 0, \"unknown\": [], \"cluster_events\": []}"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'ec918037-ff4a-5e6a-be82-c982d66416a6','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"open\", \"cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 0, \"profile_ref\": \"P0\", \"gate_version\": 1, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 0}, \"held\": 0, \"uses\": 0, \"holds\": 0, \"markers\": 0, \"closures\": 0, \"dispatched\": 0}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 0, \"unknown\": [], \"cluster_events\": []}"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "ROLLBACK;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"open\", \"cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 0, \"profile_ref\": \"P0\", \"gate_version\": 1, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 0}, \"held\": 0, \"uses\": 0, \"holds\": 0, \"markers\": 0, \"closures\": 0, \"dispatched\": 0}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 0, \"unknown\": [], \"cluster_events\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "ALTER TABLE aprime_gate.scopes ADD CONSTRAINT injected_suspend_fault CHECK (NOT needs_recheck) NOT VALID;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'ec918037-ff4a-5e6a-be82-c982d66416a6','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "23514",
+    "output": [
+      "ERROR:  23514: new row for relation \"scopes\" violates check constraint \"injected_suspend_fault\"",
+      "DETAIL:  Failing row contains (00000000-0000-4000-8000-000000000001, ec918037-ff4a-5e6a-be82-c982d66416a6, domain, placement-1, coord-1, ns, app-1, t).",
+      "CONTEXT:  SQL statement \"UPDATE aprime_gate.scopes SET needs_recheck=true WHERE store_uuid=p_store AND cluster_id=p_cluster\"",
+      "PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 23 at SQL statement",
+      "SCHEMA NAME:  aprime_gate",
+      "TABLE NAME:  scopes",
+      "CONSTRAINT NAME:  injected_suspend_fault",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"open\", \"cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 0, \"profile_ref\": \"P0\", \"gate_version\": 1, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 0}, \"held\": 0, \"uses\": 0, \"holds\": 0, \"markers\": 0, \"closures\": 0, \"dispatched\": 0}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 0, \"unknown\": [], \"cluster_events\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "ALTER TABLE aprime_gate.scopes DROP CONSTRAINT injected_suspend_fault;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1579,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'ec918037-ff4a-5e6a-be82-c982d66416a6','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1558,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='ec918037-ff4a-5e6a-be82-c982d66416a6'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 2, \"unknown\": [], \"cluster_events\": [{\"kind\": \"incident\", \"actor\": \"gate_suspender\", \"payload\": {\"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"incarnation\": 1, \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"kube_system_uid\": \"synthetic-uid-A\"}, \"mismatch\": \"tls\", \"observed\": {\"error\": null, \"incarnation\": 1, \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"kube_system_uid\": \"synthetic-uid-A\"}, \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"schema_version\": 1, \"physical_cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"gate_version_observed\": 1}, \"receipt\": {\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}, \"cluster_id\": \"ec918037-ff4a-5e6a-be82-c982d66416a6\", \"request_id\": \"incident-1\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\"}]}"
+    ]
+  }
+]

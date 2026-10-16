@@ -14,6 +14,9 @@
 roster/incarnation bindings, смена roster против consume (DG-29/RG-T13),
 incident и объявленное новое поколение (DG-30/RG-T14). Ред. 4 и Go/TLA+
 независимо перепроверены Claude; новое расширение ждёт отдельного review.
+Редакция 6 — 16.10.2026, К24 контракта 5.13: отдельная suspend-only роль,
+типизированное observation, запрет stale gate CAS, DG-31. SQL-часть К22/К23
+независимо принята Claude (`0e9b83d`); К24 ждёт отдельного review.
 **TARGET / спецификация для повторного независимого ревью перед реализацией.**
 Приняты [ADR gate](ADR-2026-10-15-ADMISSION-CHANGE-GATE.md) и К20
 [контракта ред. 5.9](DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md).
@@ -26,7 +29,7 @@ incident и объявленное новое поколение (DG-30/RG-T14).
 Он уточняет store-границу принятого
 [протокола ред. 5](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md),
 не заменяет AR-01…10 и не принимает фактическое основание непрерывности.
-**Полная приёмка DG-01…30, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
+**Полная приёмка DG-01…31, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
 Частичное модельное покрытие учитывается [отдельно](HANDOFF-codex-dispatch-gate-model-2026-10-15.md).
 
 ## 1. Где заканчивается существующий код
@@ -143,7 +146,7 @@ Membership, incident, B3 release и обычные advance/resume пока не 
 | `ConsumeDispatchUse` | PEP в транзакции под gate/marker locks повторяет authoritative use-site проверки и ровно один раз переводит Unused в UseAuthorized. Только свежий положительный результат подтверждённого consume передаёт управление одному вызову transport. Повтор, включая тот же request ID, restart и потерю ответа, не выдаёт разрешение снова. |
 | `RefuseUnusedDispatch` | Уполномоченный coordinator/drainer окончательно блокирует exact Unused marker после закрытия/инвалидации его поколения **либо вытеснения его claim текущим более новым epoch** и сохраняет NeverAuthorizedProof. Истечение lease само по себе не является вытеснением. Executor не может своим сообщением обратить UseAuthorized в Refused. Процедура не требует живого lease исчезнувшего worker и не присваивает coordinator его полномочия. |
 | `CommitB3Release` | Будущий release use-case использует собственные принятые proof/hold/CAS правила и дополнительно проверяет актуальный Open под тем же gate lock. Пока B3 выключен, операция недоступна. Gate не является достаточным основанием release. |
-| `SuspendUntrusted` | Уполномоченный detector/coordinator сохраняет incident и закрывает текущий gate атомарно. Старый snapshot detector не является поводом отбросить ещё не разобранное свидетельство: проверяется его cluster/интервал и связь с текущей историей, при неопределённости текущая работа остаётся закрытой. |
+| `SuspendUntrusted` | К24: отдельный authenticated suspend-only principal компонента A′ сохраняет типизированное mismatch observation и закрывает текущий gate атомарно. У него нет прав на roster, membership, dispatch, Abort/Resume или qualification. Старый snapshot не теряет observation по CAS gate version; данные actor в DTO не дают полномочий. |
 | `ChangeMembership` | Авторизованный registration/lifecycle use-case под общим parent lock разрешает exact physical cluster, меняет membership и scope_set_version вместе. Активация требует текущего Open/generation и readiness; в паузе разрешены только инертные записи без права I/O. |
 | `AbortChange` | Уполномоченный coordinator отменяет exact change до выдачи platform change permit, при подтверждённом неизменном P0 и без incident. По текущему CAS возвращает Open(P0) с новыми gate/admission generations, сохраняя late-set/hold. Completion всех поздних запросов для такой отмены не требуется (§7). |
 | `AdvanceChange` / `Resume` | Только coordinator обычной процедуры, при надлежащих платформенных полномочиях и независимо проверенных основаниях, совершает exact CAS по текущей стадии/change/версиям. Не публичный `SetOpen(bool)` и не обход SuspendedUntrusted. Пока verifier и readiness не реализованы, runtime-пути resume нет. |
@@ -392,6 +395,40 @@ completion proof, не освобождает адрес по RG-05 и не ра
 оставляет gate закрытым. Пересоздание требует нового UUID регистрации.
 Необъявленное восстановление etcd первый профиль не обнаруживает.
 
+### К24: отдельное право приостановки
+
+Компонент, заметивший UID/TLS/incarnation mismatch, отказывает собственному
+новому защищённому I/O **до** подтверждения SQL suspend. Отдельный LOGIN
+с purpose suspender имеет ровно один API EXECUTE и exact store/cluster grant.
+Ни group membership, ни actor/WorkerID из payload не заменяют SESSION_USER
+и регистрацию полномочия. Purpose platform не даёт suspend; platform сохраняет
+процедуры обслуживания К20/К23, но suspend-only principal не открывает gate.
+Совмещение registrar/drainer внутри platform этим срезом не разрешается заново.
+
+Вход: версия observation, PhysicalClusterID, credential-free endpoint,
+ожидаемые и наблюдённые UID kube-system/SPKI/incarnation, время и ссылка на
+сессию. В SQL observation-v1 — структурно проверяемый JSON, не флаг mismatch.
+Значения, недоступные при TLS failure, явно null с непустым описанием ошибки;
+это неопределённость, а не выдуманный UID. Ожидаемые поля — прежний удостоверенный
+snapshot caller. SQL-ядро не реализует registry/TLS verifier и не подтверждает
+правдивость report; злонамеренный detector может вызвать DoS, принятый К24.
+
+Под общим exclusive parent lock сохраняются observation/actor/receipt и
+SuspendedUntrusted, повышается gate_version, снимается квалификация и ставится
+recheck. Admission/roster/incarnation, marker/use/hold не переписываются.
+Gate-version CAS, age cutoff или сверка старого snapshot с текущим поколением
+не могут отбросить mismatch. Timestamp хранится как наблюдение caller;
+доказанной clock freshness нет. Повтор exact request возвращает исторический
+receipt, новое observation добавляет incident и сохраняет первый active ref.
+
+55P03/неясный COMMIT не означают, что cluster-wide gate уже закрыт. Caller
+надёжно хранит exact pending request/payload и повторяет до confirmed receipt;
+его собственный PEP уже отказал. Никакой replay consume или физического
+Kubernetes I/O такой повтор не разрешает. При consume первым прежний permit
+остаётся late; suspend первым запрещает новый consume. Recovery открывает gate
+только по отдельным platform qualification правилам; такого API здесь нет.
+Полные detector/PEP/durable queue остаются TARGET.
+
 ## 7. Стадии certificate и защита от replay
 
 `gate_version` меняется между стадиями. Нельзя потребовать равенства одной
@@ -562,6 +599,7 @@ receipt не восстанавливается startup-путём как пра
 |---|---|---|---|
 | DG-29 / RG-T13 | Лёгкая смена roster против consume одного marker: обе управляемые очередности под gate lock; отдельно replay/CAS и marker из старой подготовки. | Смена первой: consume отвергнут по marker.roster_version, Unused получает Refused как инвалидированное поколение. Consume первым: UseAuthorized остаётся late, смена не отзывает permit и не позволяет Refused. Старые manifest/certificate неприменимы. Мутант убирает lock или проверку версии. | PostgreSQL sessions/barriers; полный route verifier отдельно |
 | DG-30 / RG-T14 | UID/TLS/поколение не совпало; отдельно платформа объявляет новую инкарнацию с Unused и UseAuthorized; обе очередности объявления/consume, fault и replay. | Mismatch → SuspendUntrusted без обычного reopen. Новая инкарнация → закрытый gate и новая квалификация, активные bindings на перепроверку, Unused → Refused, потреблённые → UNKNOWN classification при сохранённом UseAuthorized/hold/history. Старые permit не отзываются. Мутант открывает gate, оставляет квалификацию, теряет отказ/UNKNOWN или переписывает consumed. | PostgreSQL + будущие detector/registration/classifier/requalification |
+| DG-31 / К24 | Отдельный suspend-only LOGIN, другой cluster и group-only principal; malformed/bare observation; старый snapshot после close/roster/generation; parent wait, consume в обеих очередностях, rollback/55P03/retry. | Единственный API suspend и exact cluster authority; observation обязателен; no gate CAS; свежая версия читается после lock; suspend первым запрещает consume, consume первым остаётся late; rollback не оставляет incident. Мутанты дают лишний EXECUTE, снимают purpose/scope/observation/lock или теряют stage/qualification/recheck. | Additive SQL kernel; detector, PEP и durable pending queue отдельно |
 
 Evidence каждой строки: source hashes, версия слоя/БД, точные роли/session
 и barrier trace, before/after gate/claim/Operation/Effect/hold/budget/journal,

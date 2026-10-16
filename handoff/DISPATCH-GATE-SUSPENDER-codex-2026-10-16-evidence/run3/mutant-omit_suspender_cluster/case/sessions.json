@@ -1,0 +1,95 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "389"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 389,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 389,
+    "sql": "INSERT INTO aprime_gate.suspender_clusters VALUES ('gate_suspender_other','00000000-0000-4000-8000-000000000001','6ffa5d1f-a467-575a-86ec-672fd212cd65');",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "424"
+    ]
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": 424,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_suspender_other"
+    ]
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": 424,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'6ffa5d1f-a467-575a-86ec-672fd212cd65','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"6ffa5d1f-a467-575a-86ec-672fd212cd65\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 389,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"open\", \"cluster_id\": \"4a5ebba0-4d99-5523-b487-f83933d5aec1\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 0, \"profile_ref\": \"P0\", \"gate_version\": 1, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 0}, \"held\": 0, \"uses\": 0, \"holds\": 0, \"markers\": 0, \"closures\": 0, \"dispatched\": 0}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 389,
+    "sql": "SELECT jsonb_build_object(\n 'events',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY ledger_version),'[]') FROM aprime_gate.use_events u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'markers',(SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY number),'[]') FROM aprime_gate.markers m WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'unknown',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY request_id,marker_id),'[]') FROM aprime_gate.unknown_outcomes u WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'),\n 'recheck',(SELECT count(*) FROM aprime_gate.scopes WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1' AND needs_recheck),\n 'cluster_events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY request_id),'[]') FROM aprime_gate.cluster_events e WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='4a5ebba0-4d99-5523-b487-f83933d5aec1'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"events\": [], \"markers\": [], \"recheck\": 0, \"unknown\": [], \"cluster_events\": []}"
+    ]
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": 424,
+    "sql": "SET aprime_gate.login='gate_suspender';",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": 424,
+    "sql": "SET ROLE aprime_gate_suspender;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_suspender_other",
+    "pid": 424,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'4a5ebba0-4d99-5523-b487-f83933d5aec1','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"4a5ebba0-4d99-5523-b487-f83933d5aec1\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}"
+    ]
+  }
+]

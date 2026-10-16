@@ -1,0 +1,12 @@
+--- baseline.sql
++++ mutant.sql
+@@ -104,7 +104,8 @@
+     SELECT * INTO g FROM aprime_gate.gates WHERE store_uuid=p_store AND cluster_id=p_cluster FOR UPDATE;
+     IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='unknown gate'; END IF;
+     PERFORM aprime_gate.require_suspender(p_store,p_cluster);
+-    IF NOT aprime_gate.valid_mismatch_observation(p_cluster,p_observation)
++    IF (p_observation->>'gate_version_observed')::bigint IS DISTINCT FROM g.gate_version
++       OR NOT aprime_gate.valid_mismatch_observation(p_cluster,p_observation)
+        OR p_request IS NULL OR btrim(p_request)='' THEN
+         RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='invalid typed mismatch observation';
+     END IF;

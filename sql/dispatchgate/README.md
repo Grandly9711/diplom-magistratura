@@ -6,8 +6,11 @@
 roster/incarnation по К22/К23. Срез 38/20 независимо рассмотрен и воспроизведён
 [Claude](../../handoff/REVIEW-claude-dispatch-gate-roster-sql-2026-10-16.md),
 блокирующих замечаний нет, commit `0e9b83d`. Исправления SR-02…05 ниже
-ожидают отдельной перепроверки. По SR-01 решение К24 уже записано владельцем
-в контракте 5.13; отдельная роль приостановки ещё не реализована.
+независимо перепроверены Claude (42/26), commit `a378206`. По SR-01 отдельная
+роль приостановки добавлена кандидатом К24: [миграция 002 и её приёмка](README-SUSPENDER.md).
+Ниже описан базовый `001_gate.sql`; после 002 право suspend получает отдельная
+роль, а platform его теряет. К24 проверен саморевью Codex по поручению владельца;
+независимое review Claude этим не подменяется.
 Это **исполняемый conformance kernel с привилегированными fixtures**.
 Он не является новой принятой базой operation store, migration для существующей
 БД или реализацией Go `DispatchStore`/`GateChangeStore`. CLI его не подключает.
@@ -39,10 +42,11 @@ SR-01: в kernel одна платформенная capability group выпол
 suspend/roster/generation. К24 в [контракте 5.13](../../handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md)
 задаёт отдельную runtime роль только для suspend_untrusted с типизированным
 наблюдением, без права reopen/roster/membership и без CAS по gate_version.
-Эта роль и проверка полного типизированного наблюдения ещё не реализованы;
-текущие platform права runtime A′ не выдаются. Detector, локальный PEP-отказ
-и durable pending storage отсутствуют. К24 — следующий отдельный срез;
-результаты 42/26 ниже его реализацией не являются.
+В базовом 001 этой роли и проверки полного наблюдения нет; additive
+[002_suspender.sql](002_suspender.sql) вводит их отдельно. Текущие platform
+права runtime A′ не выдаются. Detector, локальный PEP-отказ и durable pending
+storage отсутствуют. Результаты 42/26 ниже относятся к 001; для К24 есть
+отдельный runner 13 новых/14 мутантов/35 совместимых регрессий.
 
 Physical cluster — UUID операторской регистрации, общий FK-родитель scope.
 Unique `(store, domain, cluster UUID, namespace, deployment)` не зависит от

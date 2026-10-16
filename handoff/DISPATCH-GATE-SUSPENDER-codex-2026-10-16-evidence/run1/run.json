@@ -1,0 +1,383 @@
+{
+  "accepted": false,
+  "started_at": "2026-10-16T14:43:11.283909+00:00",
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "container": "aprime-sql-gate-99f3c18786644b7e",
+  "sources_before": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "b706ae8fbdff73d8f9bbd2027c60a56314953d7c624a6822c8b7c223ead3f465",
+    "conformance/dispatchgate/postgresql/check.py": "0aa01118b86373518fdf2bb90fced2080350dc8d39e8698bc28a402c9d13f150",
+    "sql/dispatchgate/roles_suspender.sql": "2ea63ae368284cb6cf5b18740857321618ca3631b346d56985dca93fc5932d75",
+    "sql/dispatchgate/002_suspender.sql": "d80ad276444875fbd6114ca20176938f1a8de66ecf864cec356aa3ccd18c7684",
+    "conformance/dispatchgate/postgresql/check_suspender.py": "c7430be3e61f59b49852fbb5c10b845f843c17f4e108c280fde37d01edf4b56e"
+  },
+  "mutants": [
+    {
+      "name": "k24_roles",
+      "accepted": false,
+      "oracle_failure": "suspender has excess API EXECUTE",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6798071800003527,
+      "mutant": "excess_api_grant",
+      "diagnostic": "suspender has excess API EXECUTE",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_roles",
+      "accepted": false,
+      "oracle_failure": "non-suspender retains suspend EXECUTE: expected 42501, got PGA03: ['ERROR:  PGA03: suspender identity or cluster denied', 'CONTEXT:  PL/pgSQL function aprime_gate.require_suspender(uuid,uuid) line 6 at RAISE', 'SQL statement \"SELECT aprime_gate.require_suspender(p_store,p_cluster)\"', 'PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 7 at PERFORM', 'LOCATION:  exec_stmt_raise, pl_exec.c:3909']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.7378478210002868,
+      "mutant": "platform_retains_suspend",
+      "diagnostic": "non-suspender retains suspend EXECUTE",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_authority",
+      "accepted": false,
+      "oracle_failure": "foreign suspender escaped cluster authority: expected PGA03, got 00000: ['{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6652203929997995,
+      "mutant": "omit_suspender_cluster",
+      "diagnostic": "foreign suspender escaped cluster authority",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_authority",
+      "accepted": false,
+      "oracle_failure": "wrong purpose acquired suspend authority: expected PGA03, got 00000: ['{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.8860249039998962,
+      "mutant": "omit_suspender_purpose",
+      "diagnostic": "wrong purpose acquired suspend authority",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_bad_observations",
+      "accepted": false,
+      "oracle_failure": "malformed observation acquired suspend authority: expected PGA01, got 00000: ['{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.42816776800009393,
+      "mutant": "omit_typed_observation",
+      "diagnostic": "malformed observation acquired suspend authority",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_bad_observations",
+      "accepted": false,
+      "oracle_failure": "malformed observation acquired suspend authority: expected PGA01, got 00000: ['{\"stage\": \"suspended_untrusted\", \"request_id\": \"incident-1\", \"gate_version\": 2, \"incident_ref\": \"incident-1\"}']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4426455849998092,
+      "mutant": "omit_observation_target",
+      "diagnostic": "malformed observation acquired suspend authority",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_stale_snapshot",
+      "accepted": false,
+      "oracle_failure": "stale detector snapshot discarded: PGA01: ['ERROR:  PGA01: invalid typed mismatch observation', 'CONTEXT:  PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 11 at RAISE', 'LOCATION:  exec_stmt_raise, pl_exec.c:3909']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5533383090005373,
+      "mutant": "stale_gate_cas",
+      "diagnostic": "stale detector snapshot discarded",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_close_wait_refresh",
+      "accepted": false,
+      "oracle_failure": "suspend overwrote gate version read before parent wait",
+      "observed_lock_barriers": [
+        {
+          "waiter": 781,
+          "blocker": 774,
+          "wait": "Lock",
+          "blockers": [
+            774
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.5608660509997208,
+      "mutant": "detached_parent_read",
+      "diagnostic": "suspend overwrote gate version read before parent wait",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_valid_kinds",
+      "accepted": false,
+      "oracle_failure": "typed mismatch left gate open",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4294666400001006,
+      "mutant": "omit_suspended_stage",
+      "diagnostic": "typed mismatch left gate open",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_valid_kinds",
+      "accepted": false,
+      "oracle_failure": "suspend retained qualification",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4239548269997613,
+      "mutant": "retain_qualification",
+      "diagnostic": "suspend retained qualification",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_valid_kinds",
+      "accepted": false,
+      "oracle_failure": "suspend omitted scope recheck",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4408896779996212,
+      "mutant": "omit_recheck",
+      "diagnostic": "suspend omitted scope recheck",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_receipt_replay",
+      "accepted": false,
+      "oracle_failure": "second incident receipt lost active incident",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.5527889819995835,
+      "mutant": "receipt_uses_observation",
+      "diagnostic": "second incident receipt lost active incident",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "k24_commit_profile",
+      "accepted": false,
+      "oracle_failure": "suspend post-call commit profile escaped guard: expected PGA01, got 00000: []",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.43666383499930816,
+      "mutant": "omit_deferred_profile",
+      "diagnostic": "suspend post-call commit profile escaped guard",
+      "built": true,
+      "killed": true
+    }
+  ],
+  "baselines": [
+    {
+      "name": "k24_roles",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "executable_api": [
+            "suspend_untrusted"
+          ],
+          "non_suspend_apis_denied": 6,
+          "platform_suspend": "42501"
+        }
+      ],
+      "seconds": 0.767244749999918
+    },
+    {
+      "name": "k24_authority",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "allowed_cluster": "008c1e70-0fd3-5bce-8983-04eb50742fe7",
+          "denied_cluster": "3e9825fa-d5bd-547f-a63c-92c037aa6db5",
+          "foreign_and_unmapped_and_purpose": "PGA03"
+        }
+      ],
+      "seconds": 0.9820209310000791
+    },
+    {
+      "name": "k24_bad_observations",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "malformed_json_cases": 44,
+          "sql_null_denied": true
+        }
+      ],
+      "seconds": 0.49446177699974214
+    },
+    {
+      "name": "k24_valid_kinds",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "mismatch_kinds": [
+            "uid",
+            "tls",
+            "generation"
+          ],
+          "events": 3,
+          "active_incident": "incident-1"
+        }
+      ],
+      "seconds": 0.44282691100033844
+    },
+    {
+      "name": "k24_tls_unavailable",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4376030659996104
+    },
+    {
+      "name": "k24_stale_snapshot",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [
+        {
+          "observation_gate_version": 1,
+          "current_before": 3,
+          "current_after": 4
+        }
+      ],
+      "seconds": 0.5569889240005068
+    },
+    {
+      "name": "k24_close_wait_refresh",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1407,
+          "blocker": 1400,
+          "wait": "Lock",
+          "blockers": [
+            1400
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.5939940749995003
+    },
+    {
+      "name": "k24_suspend_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1435,
+          "blocker": 1442,
+          "wait": "Lock",
+          "blockers": [
+            1442
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6573865129994374
+    },
+    {
+      "name": "k24_consume_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1484,
+          "blocker": 1477,
+          "wait": "Lock",
+          "blockers": [
+            1477
+          ]
+        }
+      ],
+      "observations": [],
+      "seconds": 0.6629613450004399
+    },
+    {
+      "name": "k24_timeout_retry",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 1526,
+          "blocker": 1519,
+          "wait": "Lock",
+          "blockers": [
+            1519
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "first_sqlstate": "55P03",
+          "retry_sqlstate": "00000",
+          "events": 1,
+          "pending": "exact observation retained in fixture"
+        }
+      ],
+      "seconds": 2.572135890000027
+    },
+    {
+      "name": "k24_commit_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4415407739998045
+    },
+    {
+      "name": "k24_atomic_fault",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.4532936609994067
+    },
+    {
+      "name": "k24_receipt_replay",
+      "accepted": false,
+      "oracle_failure": "unexpected SQL failure: expected 00000, got 23514: ['ERROR:  23514: new row for relation \"scopes\" violates check constraint \"injected_suspend_fault\"', 'DETAIL:  Failing row contains (00000000-0000-4000-8000-000000000001, a5c40063-42ad-5303-8abe-529ed3aef7d8, domain, placement-1, coord-1, ns, app-1, t).', 'CONTEXT:  SQL statement \"UPDATE aprime_gate.scopes SET needs_recheck=true WHERE store_uuid=p_store AND cluster_id=p_cluster\"', 'PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 23 at SQL statement', 'SCHEMA NAME:  aprime_gate', 'TABLE NAME:  scopes', 'CONSTRAINT NAME:  injected_suspend_fault', 'LOCATION:  ExecConstraints, execMain.c:2076']",
+      "observed_lock_barriers": [],
+      "observations": [],
+      "seconds": 0.6523188970004412
+    }
+  ],
+  "regression": [],
+  "superseded_legacy_cases": [
+    "mismatch_generation",
+    "mismatch_tls",
+    "mismatch_uid",
+    "platform_commit_profiles",
+    "platform_foreign_cluster",
+    "second_incident_receipt",
+    "suspend_timeout_retry"
+  ],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n",
+  "image_id": "sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627",
+  "image_repo_digests": [
+    "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+  ],
+  "failure_type": "OracleFailure",
+  "failure": "baseline failed: k24_receipt_replay",
+  "cleanup": true,
+  "sources_after": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "b706ae8fbdff73d8f9bbd2027c60a56314953d7c624a6822c8b7c223ead3f465",
+    "conformance/dispatchgate/postgresql/check.py": "0aa01118b86373518fdf2bb90fced2080350dc8d39e8698bc28a402c9d13f150",
+    "sql/dispatchgate/roles_suspender.sql": "2ea63ae368284cb6cf5b18740857321618ca3631b346d56985dca93fc5932d75",
+    "sql/dispatchgate/002_suspender.sql": "d80ad276444875fbd6114ca20176938f1a8de66ecf864cec356aa3ccd18c7684",
+    "conformance/dispatchgate/postgresql/check_suspender.py": "c7430be3e61f59b49852fbb5c10b845f843c17f4e108c280fde37d01edf4b56e"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 27.99102520942688,
+  "monotonic_seconds": 27.991025257999354,
+  "host_suspended": false
+}
