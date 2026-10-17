@@ -1,15 +1,16 @@
 # Чтение сохранённого результата Witness-финализации
 
 **AS-IS:** reusable `Run(t, Factory)` для `application.WitnessFinalizationReader`.
-Единственная подключённая factory — mutex-модель в `model_test.go`.
-PostgreSQL-адаптер отсутствует. Пакет не добавляет writer, runtime wiring,
+Подключены mutex-модель в `model_test.go` и отдельная
+[PostgreSQL factory](../finalizationpg/README.md): 10 групп / 57 PASS events
+через реальные pgx LOGIN с `-race`. Пакет не добавляет writer, runtime wiring,
 криптографию, регистрацию кластера или освобождение удержаний по C5.
 
 ```sh
 GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/finalizationstore
 ```
 
-Импорт пакета не запускает проверки и не создаёт данные. Будущий adapter test
+Импорт пакета не запускает проверки и не создаёт данные. Каждый adapter test
 должен явно вызвать `Run(t, realFactory)`. Factory создаёт изолированные записи
 и cleanup через `testing.T`, получает точные входы журнала и ссылки на исходные
 proof/check. Синтетические ссылки не являются проверенными подписями: реальная
@@ -68,10 +69,16 @@ reads не доказывают transaction isolation PostgreSQL. Согласо
 и freshness, не подключает SQL factory к этому Run и не реализует read-адаптер.
 
 [SQL scoped authority](postgresql/AUTHORITY.md) проверена отдельно: 21 GREEN
-и 26/26 мутантов на raw metadata. Реальный Go adapter и проверка этого Run
-на PostgreSQL остаются следующим шагом.
+и 26/26 мутантов на raw metadata. Продолжение с настоящим Go driver описано ниже.
 
 [Go read codec](../../internal/adapters/postgresql/finalizationcodec/README.md)
 проверен отдельно: 16 документов через PostgreSQL JSONB и 14/14 мутантов.
 Он восстанавливает private Plan/Effect и exact journal, но ещё не подключён к
 scoped relational API или этому Run. Это следующий шаг к настоящему read adapter.
+
+[SQL projection](../readprojection/README.md) теперь отдельно собирает codec v1
+из scoped records: run3 — 7 GREEN groups, 14/14 mutants и реальный LOGIN.
+Go codec/query проверяют полученные файлы. Следующий
+[Go DB reader](../../internal/adapters/postgresql/finalizationreader/README.md)
+уже подключает unchanged Run к PostgreSQL через отдельный driver module;
+полные FZ/C5 этим не принимаются.

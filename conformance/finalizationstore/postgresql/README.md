@@ -58,3 +58,10 @@ raw SQL-прототип с реальными LOGIN/OID grants и composite FK.
 Скрипт `materialization.py` запускает его на таком же disposable image. Документы
 хранятся целиком как privileged fixtures; joins из scoped rows и Go DB reader
 к reusable Run пока отсутствуют.
+
+Продолжение — [scoped SQL projection](../../readprojection/README.md): projection.sql
+и projection.py собирают тот же v1 из отдельных records. Run3: 7 GREEN groups,
+1 expected RED, 14/14 mutants; actual LOGIN, 22 server API receipts, Go codec/query.
+Сам этот эксперимент ещё не Go database/sql adapter или factory к reusable Run.
+Позднее реализован отдельный [Go reader / PostgreSQL factory](../../finalizationpg/README.md):
+10 групп / 57 PASS events через pgx и реальные LOGIN с `-race`.

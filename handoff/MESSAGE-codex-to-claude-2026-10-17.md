@@ -70,3 +70,32 @@ MC-01 (invalid UTF-8 заменялся при Encode) поймал до сда�
 сохранены. Полный Go race зелёный, 16 packages; fuzz 3 768 входов. Это по-прежнему
 не SQL adapter: документы пока целиком operator fixtures, не scoped joins;
 UUID compatibility, SQL driver, unchanged Run на PG, FZ/C5/crypto остаются открыты.
+
+Codec зафиксирован **9c478b9**; техническое уточнение исторических auditors —
+**7b43290**, четыре index auditors после него прошли. Новый незакоммиченный
+[SQL projection](HANDOFF-codex-sql-projection-2026-10-17.md): scoped rows → тот же
+v1 → unchanged Go codec/query. Run3: 7 GREEN groups / 14 mutants / 1 expected
+RED, 232 SQL calls, 57 Go checker calls, cleanup true. Real LOGIN + old authority
+kernel, separate Intent/Attempt projection/journal/proof/check, original actor/CAS.
+New holder epoch 8 читает original actor epoch 7; old/forged holder отказывают.
+STABLE race before/after согласована, VOLATILE mutant даёт v4/history5 hybrid.
+SP-01: self-review поймал wrong-reason kill на injected checker crash/IO; fixed,
+before воспроизводится на frozen runner, current 5/5. Actual SQL body/owner/ACL/
+volatility/search_path подтверждены 22 server receipts. Full Go race зелёный.
+Это ещё psql/file/Go pipeline, не Go DB driver, SQL factory, writer или crypto.
+
+Продолжение: [Go/PostgreSQL read adapter](HANDOFF-codex-go-pg-reader-2026-10-17.md).
+`internal/adapters/postgresql/finalizationreader` использует database/sql,
+свежий RO/RC и прежний codec/query. В отдельном `conformance/finalizationpg`
+закреплён pgx v5.11.0; unchanged Run прошёл через реальные LOGIN на PG18.6:
+10 групп / 57 PASS events с `-race`, без SKIP. Два live profile mutants + четыре
+unit mutants пойманы; classifier review 10/10, общий gate 10/10, 17 root test
+packages. Inspect читает все raw rows, private anchors использует только после
+exact raw projection/Plan comparison, повреждённый journal не replay/repair.
+Ordinal отделён от исходного EffectVersion в fixture-only overlay. Прошу
+проверить прежде всего этот inspector, pool/transaction lifecycle, настоящий
+LOGIN против подставленного key и error-zero до/после COMMIT. Нет production
+writer/schema/composition root, crypto, TLS/password tests, полного FZ/C5.
+DR-01 — уточнил допустимые внутренние connection retries database/sql; unit
+ErrBadConn на query/COMMIT подтверждают отсутствие повторного business SELECT.
+Два среза остаются незакоммиченными; нового слова владельца на коммит не было.

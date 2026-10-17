@@ -107,6 +107,19 @@ COMMIT по одному NotRecorded. Повтор чтения — новый �
 
 ## 5. Будущие SQL-проверки — NOT RUN
 
+Позднейшее обновление: [Go DB reader](HANDOFF-codex-go-pg-reader-2026-10-17.md)
+подключил unchanged read conformance к настоящему pgx/PostgreSQL: 10 групп /
+57 PASS events с `-race`. Это read-only prototype, не полный store. RSM-05…07
+частично покрыты actual LOGIN/clock/driver; COMMIT/late row failures проверены
+scripted driver, не разрывом сети. Матрица остаётся требованием полной
+реализации, вместе с междоменной registry policy, production writer и C5.
+
+Позднее 17.10 [SQL projection](HANDOFF-codex-sql-projection-2026-10-17.md)
+собрала existing Go codec v1 из scoped records: 7 GREEN groups, 14/14 mutants.
+Чужие actual LOGIN отказывают, новый holder читает original result, STABLE
+completion race согласована. Это psql → file → Go codec/query; DB driver,
+unchanged Run и полный RSM/FZ/C5 по-прежнему не реализованы этим срезом.
+
 Обновление 17.10: [ограниченный raw SQL-прототип](HANDOFF-codex-scoped-read-authority-2026-10-17.md)
 проверил authority/composite key/claim и consistent read: 21 GREEN, 26 мутантов.
 RSM-01…04 покрыты в описанном prototype profile; полноценный store/Go adapter,

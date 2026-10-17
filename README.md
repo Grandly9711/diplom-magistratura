@@ -13,7 +13,7 @@ A′ — разрабатываемый модуль для Argo CD, котор�
 > - SQL-правила приёма свидетельств и завершения попытки на исторической тестовой схеме;
 > - исполнимая модель, ограниченная TLA+-модель и отдельное SQL-ядро механизма однократного разрешения на отправку.
 >
-> Процессы модуля, адаптер PostgreSQL для Go-ядра и связь с Argo CD спроектированы, но **ещё не реализованы**. Полного сквозного подтверждения развёртывания нет. Подробно — в разделе [Состояние](#состояние).
+> Реализован первый read-адаптер Go → PostgreSQL для истории Witness-финализации на отдельной экспериментальной схеме. Полного адаптера хранилища, процессов модуля и связи с Argo CD **ещё нет**. Подробно — в разделе [Состояние](#состояние).
 
 ## Проблема
 
@@ -107,7 +107,8 @@ proposed → reserved → executing → verifying → succeeded
 | `internal/aprime/plan`, `internal/aprime/target` | план развёртывания и целевой объект |
 | `internal/aprime/application` | сценарии и порты: `AttemptStore`, чтение попыток и Witness-финализации, порты механизма разрешений в `gate_ports.go` |
 | `conformance/attemptstore` | повторно используемые тесты поведения хранилища попыток; текущий адаптер — модель в памяти |
-| `conformance/finalizationstore` | тесты read port Witness-финализации; текущая factory — модель, SQL-адаптера нет |
+| `conformance/finalizationstore`, `conformance/finalizationpg` | общий read conformance Witness-финализации; модель и настоящая PostgreSQL factory в отдельном Go-модуле |
+| `internal/adapters/postgresql` | codec read-документа и read-only `database/sql` адаптер; production writer отсутствует |
 | `conformance/dispatchgate` | тесты и исполнимая модель механизма однократного разрешения на отправку |
 | `formal/dispatchgate` | ограниченная TLA+-модель, проверки TLC и мутанты |
 | `sql/dispatchgate` | отдельное SQL-ядро gate, roster/incarnation и роль приостановки К24 |
@@ -121,7 +122,7 @@ proposed → reserved → executing → verifying → succeeded
 
 ## Быстрый старт
 
-Нужен Go версии из [go.mod](go.mod). Go-ядро использует стандартную библиотеку; внешних Go-зависимостей сейчас нет.
+Нужен Go версии из [go.mod](go.mod). Корневой модуль использует стандартную библиотеку. Отдельный PostgreSQL conformance-модуль закрепляет pgx в собственном go.mod.
 
 ```sh
 go test -buildvcs=false -race -count=1 ./...
@@ -147,6 +148,7 @@ SQL-прогоны требуют Python 3, Docker и заранее получ�
 docker pull postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
 python3 -I -B conformance/operationstore/postgresql/finalize_recovery.py --output /tmp/aprime-finalize-recovery-new
 python3 -I -B conformance/dispatchgate/postgresql/check_suspender.py --output /tmp/aprime-gate-suspender-new
+python3 -I -B conformance/finalizationpg/run.py --output /tmp/aprime-read-pg-new
 ```
 
 Выходные каталоги должны отсутствовать. Каждый runner создаёт и удаляет собственный одноразовый контейнер без сети и опубликованных портов, не использует пользовательскую БД. Подробности: [Attempt/Witness SQL](sql/operationstore/README.md), [gate SQL](sql/dispatchgate/README.md), [К24](sql/dispatchgate/README-SUSPENDER.md), [TLC](formal/dispatchgate/README.md).
@@ -164,8 +166,8 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 | Автомат попытки (Go) | ✅ реализовано | 8 top-level тестов, включая сверку с диаграммой |
 | Эффект и правило повтора (Go) | ✅ реализовано | 17 top-level тестов, включая восстановление журнала |
 | Прикладной слой и тесты хранилища попыток | ✅ реализовано; хранилище проверено на модели в памяти | 29 top-level тестов приложения и три набора conformance с подслучаями проходят с `-race`; PostgreSQL-адаптер отсутствует |
-| Чтение Witness-финализации (Go) | 🟡 реализован отдельный сервис, проверен на фикстурах | 11 групп тестов, 18 отрицательных контролей: полный журнал, выбранный proof/check, исторический command/actor и хронология claim, нулевой результат при ошибке; [self-review и исправления](handoff/RECHECK-codex-finalization-self-2026-10-17.md). Авторизация и атомарное чтение БД остаются контрактом будущего адаптера |
-| Контракт read-адаптера Witness-финализации | 🟡 повторно используемый набор проверен на модели в памяти | 10 групп, 17 отрицательных контролей: текущий claim, синтетический principal, expiry без renew, закрытый gate, reopen, read errors, полный журнал нескольких Attempts и копирование; [self-review и исправления](handoff/RECHECK-codex-finalization-self-2026-10-17.md). Реальные credentials, clock и согласованное чтение SQL не проверялись |
+| Чтение Witness-финализации (Go) | 🟡 сервис и read-only PostgreSQL адаптер | Полный журнал, исторический actor, proof/check metadata и нулевой результат при ошибке; [новый срез](handoff/HANDOFF-codex-go-pg-reader-2026-10-17.md). Подпись этим не проверяется |
+| Контракт read-адаптера Witness-финализации | 🟡 один набор прошёл на модели и настоящем PostgreSQL | 10 групп / 57 PASS events с `-race` через реальные LOGIN; [factory и ограничения](conformance/finalizationpg/README.md). Два live и четыре unit мутанта обнаружены; транспорт — local trust, без TLS |
 | Приём свидетельств, доверие и привязки (исторический SQL) | ✅ проверено на снимке 12.09 | 11 + 22 SQL-теста, три мутанта; это проверки метаданных, без Ed25519 verifier |
 | Dispatch gate: модель на Go | 🟡 исполнимая спецификация | 19/19 мутантов; GR-01/02 закрыты [перепроверкой Claude](handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md). Полная приёмка gate не проводилась |
 | Dispatch gate: ограниченная TLA+-модель К20/К22/К23 | 🟡 проверена в конечных конфигурациях | 8 базовых конфигураций, 23 мутанта, 10 проверок достижимости и 4 проверки порядка; [ревью Claude](handoff/REVIEW-claude-dispatch-gate-registration-tla-2026-10-16.md), ограничение TL-01 описано в README модели |
@@ -175,7 +177,7 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 | Завершение по свидетельству (`003`, `fac189d`) и recovery-профиль | 🟡 реализовано, независимое ревью `003` начато | расширенный профиль: 2 ожидаемых RED, 16 мутантов, 30 GREEN и 31 регрессия; [отчёт автора](handoff/HANDOFF-codex-finalize-recovery-2026-10-16.md). Recovery-дополнение в текущий объём ревью Claude не входит |
 | Роль приостановки gate, К24 (`cc170b2`) | 🟡 реализовано, независимое ревью начато | 13 новых сценариев, 14 мутантов и 35 совместимых регрессий; [отчёт автора](handoff/HANDOFF-codex-dispatch-gate-suspender-2026-10-16.md) |
 | Новая базовая схема с областями, эпохами и CAS | ⬜ проектируется | SQL-стенды пока раздельны; [граница финализации нового store](handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md) — TARGET, FZ-01…20 не запускались |
-| Адаптер PostgreSQL для Go-ядра | ⬜ спроектировано | — |
+| Полный адаптер PostgreSQL для Go-ядра | ⬜ TARGET; реализовано только чтение Witness-финализации | Запись AttemptStore, gate и runtime wiring ещё отсутствуют |
 | Процессы Controller, Executor, Witness; подпись Ed25519 в Go | ⬜ спроектировано | — |
 | CRD `SecureWorkload`, связь с Argo CD, Lua health | ⬜ спроектировано в контракте | — |
 | Аттестация результата (in-toto/DSSE) | ⬜ спроектировано в ADR | — |

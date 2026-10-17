@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/projection.sql
++++ mutant_current_operation_cas.sql
+@@ -134,7 +134,7 @@
+    WHERE j.domain_id=p_domain AND j.placement_id=p_placement AND j.operation_id=p_operation AND j.effect_id=p_effect;
+   SELECT pg_catalog.jsonb_build_object(
+     'Command',pg_catalog.jsonb_build_object('ID',c.completion_id,'Gate',doc->'gate'->'Key','Scope',doc->'key'->'Scope',
+-      'Identity',doc->'effect'->'Identity','AttemptID',c.attempt_id,'ExpectedOperationVersion',c.expected_operation_version,
++      'Identity',doc->'effect'->'Identity','AttemptID',c.attempt_id,'ExpectedOperationVersion',(doc->'operation'->>'Version')::bigint,
+       'ExpectedEffectVersion',c.expected_effect_version,'ExpectedAttemptVersion',c.expected_attempt_version,
+       'ExpectedAttemptState',c.expected_attempt_state,'VerificationRef',c.verification_id),
+     'Outcome',pg_catalog.jsonb_build_object('Kind',v.kind,'Reference',v.verification_id,

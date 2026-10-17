@@ -65,7 +65,9 @@ Go tests обходятся без PostgreSQL; runner явно передаёт 
 directories, тот же Go test сравнивает SQL output с независимо построенными
 domain proposals. Отсутствие переменной не объявляется SQL PASS.
 
-Следующий шаг — строить этот документ из scoped relational rows в одном
-разрешённом SQL snapshot, затем подключить реальный Go reader к unchanged
-`conformance/finalizationstore.Run`. Full FZ/C5, registration и crypto остаются
-непроверенными этим срезом.
+Отдельный [SQL projection experiment](../../../../conformance/readprojection/README.md)
+уже строит этот формат из scoped records и передаёт его этому codec/query:
+7 GREEN groups, 14/14 mutants. Продолжение — настоящий
+[Go DB reader](../finalizationreader/README.md) и unchanged
+`conformance/finalizationstore.Run` через pgx: 10 групп / 57 PASS events.
+Full FZ/C5, registration и crypto этим не проверены.
