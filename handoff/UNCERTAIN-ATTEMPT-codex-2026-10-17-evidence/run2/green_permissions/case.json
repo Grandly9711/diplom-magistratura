@@ -1,0 +1,210 @@
+{
+  "result": {
+    "name": "green_permissions",
+    "case": "permissions",
+    "accepted": true,
+    "expected_oracle_failure": null,
+    "sql_sha256": "1675d5dc06e4a7765f6e7d2c75503f95374ef7f9e228cf8977e760cdafbd9d5b",
+    "receipts": [
+      {
+        "hash": "33e2af0230e7ebfbcdc2cbf42b6f090a497ce8430f99762d694aeb0260f5e8d6",
+        "name": "lock_uncertainty_context",
+        "owner": "read_kernel_owner",
+        "config": [
+          "search_path=pg_catalog, pg_temp"
+        ],
+        "definer": true,
+        "volatility": "v",
+        "public_execute": false,
+        "runtime_execute": false
+      },
+      {
+        "hash": "147d33560d093cf08337bba371c99cec442d20a63f0733fcd5a6eee333aa3808",
+        "name": "record_dispatch_uncertainty",
+        "owner": "read_kernel_owner",
+        "config": [
+          "search_path=pg_catalog, pg_temp"
+        ],
+        "definer": true,
+        "volatility": "v",
+        "public_execute": false,
+        "runtime_execute": true
+      }
+    ],
+    "verifications": [],
+    "barriers": []
+  },
+  "sql": [
+    {
+      "role": "postgres",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "postgres"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "postgres"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT jsonb_object_agg(rolname,oid) FROM pg_roles WHERE rolname LIKE 'uncertain_%';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "{\"uncertain_create\": \"16790\", \"uncertain_update\": \"16796\", \"uncertain_foreign\": \"16802\", \"uncertain_sibling\": \"16793\", \"uncertain_isolated\": \"16799\", \"uncertain_no_grant\": \"16805\", \"uncertain_readonly\": \"16808\", \"uncertain_recovery\": \"16810\", \"uncertainty_writer\": \"16782\"}"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT jsonb_agg(jsonb_build_object('name',p.proname,'hash',encode(sha256(convert_to(p.prosrc,'UTF8')),'hex'),'owner',p.proowner::regrole::text,'definer',p.prosecdef,'volatility',p.provolatile,'config',p.proconfig,'public_execute',EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE'),'runtime_execute',has_function_privilege('uncertainty_writer',p.oid,'EXECUTE')) ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='write_api' AND p.proname IN ('lock_uncertainty_context','record_dispatch_uncertainty');",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "[{\"hash\": \"33e2af0230e7ebfbcdc2cbf42b6f090a497ce8430f99762d694aeb0260f5e8d6\", \"name\": \"lock_uncertainty_context\", \"owner\": \"read_kernel_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"volatility\": \"v\", \"public_execute\": false, \"runtime_execute\": false}, {\"hash\": \"147d33560d093cf08337bba371c99cec442d20a63f0733fcd5a6eee333aa3808\", \"name\": \"record_dispatch_uncertainty\", \"owner\": \"read_kernel_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"volatility\": \"v\", \"public_execute\": false, \"runtime_execute\": true}]"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT clock_timestamp();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "2026-10-17 17:26:48.070306+00"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "uncertain_create"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "BEGIN READ WRITE ISOLATION LEVEL READ COMMITTED; SET LOCAL synchronous_commit=on; SET LOCAL lock_timeout='4s';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "SELECT * FROM read_core.attempts;",
+      "sqlstate": "42501",
+      "error": "permission denied for schema read_core",
+      "output": [
+        "ERROR:  42501: permission denied for schema read_core",
+        "LINE 1: SELECT * FROM read_core.attempts;",
+        "                      ^",
+        "LOCATION:  aclcheck_error, aclchk.c:2793"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "ROLLBACK;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT clock_timestamp();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "2026-10-17 17:26:48.19178+00"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "BEGIN READ WRITE ISOLATION LEVEL READ COMMITTED; SET LOCAL synchronous_commit=on; SET LOCAL lock_timeout='4s';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "UPDATE read_core.attempts SET state='failed_no_effect';",
+      "sqlstate": "42501",
+      "error": "permission denied for schema read_core",
+      "output": [
+        "ERROR:  42501: permission denied for schema read_core",
+        "LINE 1: UPDATE read_core.attempts SET state='failed_no_effect';",
+        "               ^",
+        "LOCATION:  aclcheck_error, aclchk.c:2793"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "ROLLBACK;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT clock_timestamp();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "2026-10-17 17:26:48.194376+00"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "BEGIN READ WRITE ISOLATION LEVEL READ COMMITTED; SET LOCAL synchronous_commit=on; SET LOCAL lock_timeout='4s';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "SET ROLE read_kernel_owner;",
+      "sqlstate": "42501",
+      "error": "permission denied to set role \"read_kernel_owner\"",
+      "output": [
+        "ERROR:  42501: permission denied to set role \"read_kernel_owner\"",
+        "LOCATION:  call_string_check_hook, guc.c:6936"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "ROLLBACK;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT clock_timestamp();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "2026-10-17 17:26:48.19666+00"
+      ]
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "BEGIN READ WRITE ISOLATION LEVEL READ COMMITTED; SET LOCAL synchronous_commit=on; SET LOCAL lock_timeout='4s';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "uncertain_create",
+      "sql": "ROLLBACK;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    }
+  ]
+}
