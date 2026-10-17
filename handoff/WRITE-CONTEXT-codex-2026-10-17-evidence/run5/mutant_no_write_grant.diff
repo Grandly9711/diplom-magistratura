@@ -1,0 +1,17 @@
+--- kernel.sql
++++ mutant_no_write_grant
+@@ -28,14 +28,12 @@
+ SET search_path=pg_catalog,pg_temp AS $$
+ BEGIN
+   PERFORM 1 FROM read_security.principals pr
+-    JOIN read_security.write_scope_grants acl ON acl.role_oid=pr.role_oid
+     JOIN read_core.control_domains d ON d.domain_id=p_domain
+     JOIN read_core.placements pl ON pl.domain_id=d.domain_id AND pl.placement_id=p_placement AND pl.scope_id=p_scope
+     JOIN read_core.physical_clusters pc ON pc.domain_id=pl.domain_id AND pc.cluster_id=pl.cluster_id
+     JOIN read_core.effects ef ON ef.domain_id=pl.domain_id AND ef.placement_id=pl.placement_id
+       AND ef.operation_id=p_operation AND ef.effect_id=p_effect AND ef.plan_id=p_plan
+    WHERE pr.role_oid=SESSION_USER::pg_catalog.regrole::oid AND pr.worker_id=p_worker
+-     AND acl.domain_id=p_domain AND acl.placement_id=p_placement AND acl.scope_id=p_scope
+      AND d.store_uuid=p_store AND d.schema_version=p_schema AND d.canonicalization_version=p_canonicalization
+      AND pc.cluster_id=p_cluster;
+   IF NOT FOUND THEN

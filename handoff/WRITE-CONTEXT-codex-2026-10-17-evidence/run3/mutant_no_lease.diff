@@ -1,0 +1,11 @@
+--- kernel.sql
++++ mutant_no_lease
+@@ -92,7 +92,7 @@
+   -- CLOCK after_locks: transaction/statement timestamps may predate lease expiry.
+   checked_at:=pg_catalog.clock_timestamp();
+   IF claim_row.holder_worker_id IS DISTINCT FROM p_worker OR claim_row.epoch<>p_epoch OR
+-     claim_row.lease_expires_at IS NULL OR claim_row.lease_expires_at<=checked_at OR
++     false OR
+      operation_row.state<>'active' OR operation_row.version<>p_operation_version OR
+      effect_row.version<>p_effect_version OR effect_row.plan_id<>p_plan OR
+      NOT EXISTS(SELECT 1 FROM read_core.physical_clusters WHERE domain_id=p_domain AND cluster_id=p_cluster AND state='active') THEN
