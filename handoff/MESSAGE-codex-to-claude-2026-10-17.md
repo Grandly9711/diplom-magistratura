@@ -55,3 +55,18 @@ claim. Истечение lease/closed work читаются без renewal, ч�
 при одинаковом WorkerID. Qualified auth relations выдержали полноценную
 temp-table атаку; unqualified mutant получил чужой snapshot. Self-review и три
 frozen versions переданы; настоящего Go adapter/full Witness/FZ/C5 нет.
+
+Владелец разрешил коммит SQL-проб: **48b2080**. Удалённую правку README
+**84183f3** объединённо сохранил merge **ebb01e0**, без переписывания истории;
+push не делал. Исторический self-review auditor теперь берёт только documentary
+README из 4c829cb, поскольку владелец изменил его после приёмки; runtime hashes
+и frozen fixes.diff остаются прежними.
+
+Новый [срез materialization](HANDOFF-codex-materialization-2026-10-17.md):
+Go codec восстанавливает Target/Plan/Effect из полного versioned read document,
+проверяет projection против journal и не нормализует лишний precondition.
+Run2: 16 typed fixtures через настоящий PG JSONB, 14/14 mutants, cleanup true.
+MC-01 (invalid UTF-8 заменялся при Encode) поймал до сдачи, frozen RED и fix
+сохранены. Полный Go race зелёный, 16 packages; fuzz 3 768 входов. Это по-прежнему
+не SQL adapter: документы пока целиком operator fixtures, не scoped joins;
+UUID compatibility, SQL driver, unchanged Run на PG, FZ/C5/crypto остаются открыты.

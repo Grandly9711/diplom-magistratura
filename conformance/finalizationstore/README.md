@@ -70,3 +70,8 @@ reads не доказывают transaction isolation PostgreSQL. Согласо
 [SQL scoped authority](postgresql/AUTHORITY.md) проверена отдельно: 21 GREEN
 и 26/26 мутантов на raw metadata. Реальный Go adapter и проверка этого Run
 на PostgreSQL остаются следующим шагом.
+
+[Go read codec](../../internal/adapters/postgresql/finalizationcodec/README.md)
+проверен отдельно: 16 документов через PostgreSQL JSONB и 14/14 мутантов.
+Он восстанавливает private Plan/Effect и exact journal, но ещё не подключён к
+scoped relational API или этому Run. Это следующий шаг к настоящему read adapter.

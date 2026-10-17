@@ -1,0 +1,10 @@
+--- internal/adapters/postgresql/finalizationcodec/strict.go
++++ case_fold.go
+@@ -63,6 +63,7 @@
+ 			}
+ 			name, ok := key.(string)
+ 			field, exists := fields[name]
++			if !exists { for n, t := range fields { if strings.EqualFold(n, name) { name, field, exists = n, t, true; break } } }
+ 			if !ok || !exists || seen[name] {
+ 				return fmt.Errorf("unknown or duplicate field")
+ 			}

@@ -52,3 +52,9 @@ snapshots, Docker lifecycle/cleanup. Он не запускает Docker; для
 Продолжение: [scoped read authority](AUTHORITY.md) — отдельный исполнимый
 raw SQL-прототип с реальными LOGIN/OID grants и composite FK. Run3: 21 GREEN,
 26/26 мутантов; это ещё не SQL factory к Go Run и не полный authoritative store.
+
+Следующий отдельный [Go codec experiment](../../../handoff/HANDOFF-codex-materialization-2026-10-17.md):
+16 typed documents прошли JSONB → domain materialization, 14/14 mutants.
+Скрипт `materialization.py` запускает его на таком же disposable image. Документы
+хранятся целиком как privileged fixtures; joins из scoped rows и Go DB reader
+к reusable Run пока отсутствуют.
