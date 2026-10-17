@@ -1,0 +1,11 @@
+--- writer.sql
++++ mutant_no_effect_increment
+@@ -90,7 +90,7 @@
+   END IF;
+   INSERT INTO read_core.attempts(domain_id,placement_id,operation_id,effect_id,attempt_id,version,state,number,dispatch,guard_basis,reservation_ref,command_basis,receipt_basis,outcome_basis)
+     VALUES(p_domain,p_placement,p_operation,p_effect,p_attempt,0,'proposed',1,'not_committed',zero_basis,'',zero_basis,zero_basis,zero_basis);
+-  UPDATE read_core.effects SET version=version+1 WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect AND version=0;
++  UPDATE read_core.effects SET version=version WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect AND version=0;
+   IF NOT FOUND THEN RAISE EXCEPTION 'initial attempt conflict' USING ERRCODE='PIA03'; END IF;
+   INSERT INTO read_core.journal(domain_id,placement_id,operation_id,effect_id,attempt_id,seq,payload,kind,attempt_version,input_value)
+     VALUES(p_domain,p_placement,p_operation,p_effect,p_attempt,1,

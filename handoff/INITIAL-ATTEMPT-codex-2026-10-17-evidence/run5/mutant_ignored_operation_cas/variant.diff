@@ -1,0 +1,20 @@
+--- writer.sql
++++ mutant_ignored_operation_cas
+@@ -70,7 +70,7 @@
+   IF p_attempt IS NULL OR p_effect_version IS DISTINCT FROM 0 THEN
+     RAISE EXCEPTION 'initial attempt profile rejected' USING ERRCODE='PIA01';
+   END IF;
+-  locked:=write_api.lock_attempt_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version);
++  locked:=write_api.lock_attempt_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,10,p_effect_version);
+   SELECT pn.payload,op.accepted_intent INTO STRICT content,intent
+     FROM read_core.plans pn JOIN read_core.operations op USING(domain_id,placement_id,operation_id)
+    WHERE pn.domain_id=p_domain AND pn.placement_id=p_placement AND pn.operation_id=p_operation AND pn.plan_id=p_plan
+@@ -98,7 +98,7 @@
+       'begin_attempt',0,jsonb_build_object('Event','','Basis',zero_basis,'ReservationRef',''));
+   -- Unique-index/FK/trigger waits can occur AFTER the initial lease check.
+   -- Repeat the protected checks after the last DML; an expiry rolls it ALL back.
+-  PERFORM write_api.lock_attempt_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,1);
++  PERFORM write_api.lock_attempt_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,10,1);
+ EXCEPTION WHEN no_data_found THEN
+   RAISE EXCEPTION 'initial attempt stored context rejected' USING ERRCODE='PIA02';
+ WHEN unique_violation THEN

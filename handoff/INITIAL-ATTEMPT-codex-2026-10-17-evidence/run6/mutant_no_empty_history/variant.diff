@@ -1,0 +1,13 @@
+--- writer.sql
++++ mutant_no_empty_history
+@@ -84,10 +84,6 @@
+       AND pc.cluster_identity=target_value->>'ClusterIdentity' AND pl.namespace=target_value->>'Namespace' AND pl.deployment=target_value->>'Name') THEN
+     RAISE EXCEPTION 'initial attempt stored context rejected' USING ERRCODE='PIA02';
+   END IF;
+-  IF EXISTS(SELECT 1 FROM read_core.attempts WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect) OR
+-     EXISTS(SELECT 1 FROM read_core.journal WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect) THEN
+-    RAISE EXCEPTION 'initial attempt history is not empty' USING ERRCODE='PIA03';
+-  END IF;
+   INSERT INTO read_core.attempts(domain_id,placement_id,operation_id,effect_id,attempt_id,version,state,number,dispatch,guard_basis,reservation_ref,command_basis,receipt_basis,outcome_basis)
+     VALUES(p_domain,p_placement,p_operation,p_effect,p_attempt,0,'proposed',1,'not_committed',zero_basis,'',zero_basis,zero_basis,zero_basis);
+   UPDATE read_core.effects SET version=version+1 WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect AND version=0;
