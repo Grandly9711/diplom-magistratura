@@ -160,7 +160,10 @@ def main():
         assert commands[-1]["output"].strip() == container
         summaries.append({"run":folder,"green":green_count,"mutants":mutant_count,"red":1,"statements":statement_count,
                           "barriers":barriers,"seconds":run["monotonic_seconds"],"cleanup":True,"run_sha256":sha(directory/"run.json")})
-    assert subprocess.run(["git","diff","--exit-code","4c829cb","--","internal","sql","conformance/operationstore/postgresql/check.py"],cwd=ROOT,capture_output=True).returncode == 0
+    # This was a no-Go/no-production-SQL slice at its accepted revision. Pin
+    # that historical claim; later unrelated adapters must not invalidate it.
+    # Current executable inputs still have to match every recorded SHA above.
+    assert subprocess.run(["git","diff","--exit-code","4c829cb","48b2080","--","internal","sql","conformance/operationstore/postgresql/check.py"],cwd=ROOT,capture_output=True).returncode == 0
     assert not list(HERE.rglob("*.go"))
     ignored = subprocess.check_output(["git","ls-files","--others","--ignored","--exclude-standard","--",str(HERE.relative_to(ROOT))],cwd=ROOT,text=True)
     assert not [p for p in ignored.splitlines() if "__pycache__" not in p]

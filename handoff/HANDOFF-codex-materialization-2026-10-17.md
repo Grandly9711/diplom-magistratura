@@ -100,3 +100,18 @@ authenticity также не выявляется Replay. Нет новой вл
 Следующий безопасный срез — materialized SQL projection из настоящих scoped
 rows, затем read-only Go DB adapter и неизменённый conformance Run. Claude
 получит этот handoff и frozen evidence для последующего независимого ревью.
+
+## Упаковка после коммита codec
+
+Codec зафиксирован в **9c478b9**. При проверке index export обнаружились два
+исторических SQL auditors, которые проверяли отсутствие любых изменений
+`internal/` относительно 4c829cb. До добавления файлов в index новые untracked
+adapters не были видны git diff. Это технический дефект упаковки, не отказ
+SQL/Go tests; первый commit успел создаться после неуспешного index check.
+
+В отдельной правке оба auditors закрепляют утверждение «этот SQL-срез не менял
+Go/production SQL» на фактической accepted revision **48b2080**. Проверки
+текущих executable inputs по SHA, SQL transcripts, mutants и cleanup сохранены.
+Старые logs/snapshots/run.json не переписываются. Новый код не объявляется
+проверенным прежними SQL-прогонами. После исправления повторяется index export
+с последовательной проверкой exit codes всех четырёх auditors до коммита.
