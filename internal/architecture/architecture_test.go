@@ -148,14 +148,13 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		return deny()
 	}
 	if (layer == "domain" || layer == "application") && !isTest {
-		first, _, _ := strings.Cut(dependency, "/")
-		if strings.Contains(first, ".") || dependency == "C" {
+		// ARC-01: stdlib also contains filesystem, logging, randomness and
+		// dynamic-loading entry points. New core dependencies require review.
+		switch dependency {
+		case "context", "errors", "fmt", "math", "regexp", "slices", "strings", "time":
+			return nil
+		default:
 			return deny()
-		}
-		for _, prefix := range []string{"database/sql", "net", "os", "syscall", "unsafe", "crypto/ed25519", "crypto/tls"} {
-			if within(dependency, prefix) {
-				return deny()
-			}
 		}
 	}
 	return nil

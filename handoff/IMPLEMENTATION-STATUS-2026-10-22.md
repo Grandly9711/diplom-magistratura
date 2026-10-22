@@ -53,16 +53,17 @@ GO-PG-READER, WRITE-CONTEXT и INITIAL-ATTEMPT требуют отсутству
 Контракт и команды — в [отчёте](HANDOFF-codex-historical-evidence-2026-10-22.md).
 
 Получено независимое ревью `c04e7ed`: Go/govulncheck/оба PG jobs GREEN на чистом
-снимке, 10 import mutants обнаружены. ARC-01 (P3): blacklist stdlib допускает
-ряд I/O imports; исправление владельцем ещё требуется. SQL review
+снимке, 10 import mutants обнаружены. ARC-01 (P3) исправлен владельцем:
+stdlib allowlist, RED/GREEN регрессия, 12/12 реальных import mutations обнаружены;
+[перепроверка автора](RECHECK-codex-arc01-2026-10-22.md). Независимый recheck открыт. SQL review
 завершено в `3d6d6ce`: [отчёт](REVIEW-claude-journal-finalize-k24-2026-10-22.md).
 FW-01/FW-02 (P1) подтверждены reviewer: старое evidence до отправки и evidence
 другого ресурса завершают попытку, включая разрешение retry через failed_no_effect.
 До исправления утверждение «результат доказан именно для этой отправки и цели»
 для `001/003` ограничено. FW-03/FW-04 — открытые решения по digest/freshness;
-ARC-01 пока требует исправления владельцем. Новые gate GREEN не закрывают эти P1.
+Новые gate GREEN не закрывают эти P1.
 
 Ближайшие обязательные шаги: независимое ревью последней реализации;
-исправление ARC-01; небольшой перенос uncertainty после освобождения review scope;
+согласованное закрытие FW-01/FW-02 в выбранном proof API; затем небольшой перенос uncertainty;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.
