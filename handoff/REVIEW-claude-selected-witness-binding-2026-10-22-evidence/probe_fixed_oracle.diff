@@ -1,0 +1,27 @@
+--- snap/tree/handoff/SELECTED-WITNESS-BINDING-codex-2026-10-22-evidence/probe.py	2026-10-22 16:03:53.959610319 +0300
++++ probe-fixed/probe.py	2026-10-22 16:17:37.762036861 +0300
+@@ -29,7 +29,7 @@
+     base, finalize = selected.base, selected.finalize
+     out.mkdir(parents=True, exist_ok=False)
+     stand = finalize.Stand(out)
+-    extra = {str(Path(__file__).resolve()): base.digest(Path(__file__).resolve()),
++    extra = {
+              "conformance/operationstore/postgresql/finalize_recovery.py": base.digest(root / "conformance/operationstore/postgresql/finalize_recovery.py")}
+     before = {**selected.sources(), **extra}
+     report = {"accepted": False, "image": base.IMAGE, "sources_before": before, "cases": []}
+@@ -43,7 +43,14 @@
+         snapshot = finalize.snapshot(c, attempt) if attempt else None
+         expected = selected.receipt(stand, c.database, finalize.MIGRATION.read_text())
+         diagnostic = "requires empty attempts" if existing else "requires 004"
+-        c.admin.expect(source, "23514", diagnostic, "unsupported installation accepted")
++        # Claude review copy: the last statement of the full script is COMMIT of an
++        # aborted transaction (00000), so check the full transcript and the guard prefix.
++        state, lines = c.admin.call(source)
++        base.require(any("23514" in l and diagnostic in l for l in lines), "unsupported installation accepted (full script)")
++        base.require(not any(l.startswith("COMMIT") for l in lines), "aborted install reported COMMIT")
++        c.admin.ok("ROLLBACK;")
++        prefix = source[:source.index("$$;\n") + 4]
++        c.admin.expect(prefix, "23514", diagnostic, "unsupported installation accepted")
+         c.admin.ok("ROLLBACK;")
+         base.require(selected.receipt(stand, c.database, finalize.MIGRATION.read_text()) == expected,
+                      "rejected installation changed API/grants")

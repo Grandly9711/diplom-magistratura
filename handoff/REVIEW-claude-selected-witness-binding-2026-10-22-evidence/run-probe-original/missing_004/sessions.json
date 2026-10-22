@@ -1,0 +1,59 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "-- Selected-proof counterpart of 004 for FW-01/FW-02 in the historical profile.\n-- Fixture operator installs 001/002/003/004/005 before any runtime activity or\n-- Attempt creation. Existing migrations and historical evidence stay unchanged.\n-- This is not an online production upgrade or a freshness/digest policy.\nBEGIN;\nLOCK TABLE pipeline_core.effect_attempts IN ACCESS EXCLUSIVE MODE;\nDO $$\nBEGIN\n    IF to_regprocedure('pipeline_audit.witness_evidence_bound(uuid,uuid)') IS NULL THEN\n        RAISE EXCEPTION 'selected Witness binding requires 004'\n            USING ERRCODE = '23514';\n    END IF;\n    IF EXISTS (SELECT 1 FROM pipeline_core.effect_attempts) THEN\n        RAISE EXCEPTION 'selected Witness binding installation requires empty attempts'\n            USING ERRCODE = '23514';\n    END IF;\nEND;\n$$;\n\nCREATE OR REPLACE FUNCTION pipeline_api.finalize_witness_attempt(\n    p_attempt_id UUID, p_expected_state TEXT, p_expected_version BIGINT, p_verification_id UUID\n)\nRETURNS TABLE(result TEXT, final_state TEXT, version BIGINT, proof_id UUID)\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = pg_catalog, pg_temp\nAS $$\nDECLARE\n    a pipeline_core.effect_attempts%ROWTYPE;\n    existing pipeline_audit.witness_finalizations%ROWTYPE;\n    ve pipeline_audit.verification_evidence%ROWTYPE;\n    selected_check BIGINT;\n    derived_state TEXT;\nBEGIN\n    IF p_attempt_id IS NULL OR p_verification_id IS NULL OR p_expected_state IS NULL\n       OR p_expected_version IS NULL OR p_expected_version < 0\n       OR p_expected_version = 9223372036854775807 THEN\n        RAISE EXCEPTION 'non-null Attempt, state, bounded version and proof required' USING ERRCODE = '22023';\n    END IF;\n    IF current_setting('transaction_isolation') <> 'read committed' THEN\n        RAISE EXCEPTION 'Witness finalization requires READ COMMITTED' USING ERRCODE = '22023';\n    END IF;\n\n    SELECT * INTO a FROM pipeline_core.effect_attempts ea\n     WHERE ea.attempt_id = p_attempt_id FOR UPDATE;\n    IF NOT FOUND THEN\n        RETURN QUERY SELECT 'not_found'::TEXT, NULL::TEXT, NULL::BIGINT, NULL::UUID;\n        RETURN;\n    END IF;\n    SELECT * INTO existing FROM pipeline_audit.witness_finalizations f WHERE f.attempt_id = p_attempt_id;\n    IF FOUND THEN\n        IF ROW(existing.verification_id, existing.from_state, existing.from_version)\n           IS NOT DISTINCT FROM ROW(p_verification_id, p_expected_state, p_expected_version) THEN\n            IF ROW(a.state, a.state_version) IS DISTINCT FROM ROW(existing.final_state, existing.state_version) THEN\n                RAISE EXCEPTION 'stored Witness finalization differs from projection' USING ERRCODE = '23514';\n            END IF;\n            RETURN QUERY SELECT 'replayed'::TEXT, existing.final_state, existing.state_version, existing.verification_id;\n        ELSE\n            RETURN QUERY SELECT 'conflict'::TEXT, a.state, a.state_version, NULL::UUID;\n        END IF;\n        RETURN;\n    END IF;\n    IF a.state IS DISTINCT FROM p_expected_state OR a.state_version IS DISTINCT FROM p_expected_version THEN\n        RETURN QUERY SELECT 'conflict'::TEXT, a.state, a.state_version, NULL::UUID;\n        RETURN;\n    END IF;\n    IF a.state NOT IN ('verifying','reconciling') THEN\n        RAISE EXCEPTION 'Attempt is not ready for Witness finalization' USING ERRCODE = '23514';\n    END IF;\n\n    -- record_evidence_signature_check holds FOR SHARE on this exact evidence.\n    -- FOR UPDATE serializes a new invalid check with selecting the valid one.\n    SELECT ev.* INTO ve FROM pipeline_audit.verification_evidence ev\n      JOIN pipeline_audit.observation_requests r USING (observation_request_id)\n     WHERE ev.verification_id = p_verification_id AND r.attempt_id = p_attempt_id\n     FOR UPDATE OF ev;\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'Witness proof is not bound to this Attempt' USING ERRCODE = '23514';\n    END IF;\n    -- R2 accepts any suitable proof of this verdict. The API must bind the\n    -- caller-selected proof itself, even when another suitable proof exists.\n    IF NOT pipeline_audit.witness_evidence_bound(p_attempt_id, p_verification_id) THEN\n        RAISE EXCEPTION 'selected Witness evidence is not bound to target and outcome phase'\n            USING ERRCODE = '23514';\n    END IF;\n    -- These shared row locks allow independent finalizers but serialize trust\n    -- changes through their existing UPDATE/FOR UPDATE operations until COMMIT.\n    PERFORM 1 FROM pipeline_security.trust_state WHERE singleton_id FOR SHARE;\n    PERFORM 1 FROM pipeline_core.store_metadata WHERE singleton_id FOR SHARE;\n    PERFORM 1 FROM pipeline_security.witness_keys WHERE witness_key_id = ve.witness_key_id FOR SHARE;\n    SELECT c.check_id INTO selected_check FROM pipeline_audit.evidence_signature_checks c\n      JOIN pipeline_core.store_metadata sm ON sm.singleton_id\n      JOIN pipeline_security.trust_state ts ON ts.singleton_id\n     WHERE c.verification_id = p_verification_id AND c.result = 'valid'\n       AND c.trust_bundle_digest = sm.witness_trust_bundle_digest AND c.trust_epoch = ts.current_epoch\n       AND pipeline_audit.evidence_signature_valid(p_verification_id);\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'Witness proof has no current valid signature check' USING ERRCODE = '23514';\n    END IF;\n    IF ve.verdict = 'matches' AND ve.desired_state_status = 'verified'\n       AND ve.effect_history_status = 'observed' AND ve.resource_presence = 'present' THEN\n        derived_state := 'succeeded';\n    ELSIF ve.verdict = 'currently_absent' AND ve.resource_presence = 'absent' THEN\n        derived_state := 'reconciled_absent';\n    ELSE\n        RAISE EXCEPTION 'Witness proof does not derive a supported final verdict' USING ERRCODE = '23514';\n    END IF;\n\n    UPDATE pipeline_core.effect_attempts ea\n       SET state = derived_state, state_version = a.state_version + 1,\n           observed_effect_status = CASE derived_state WHEN 'succeeded' THEN 'effect_observed' ELSE 'currently_absent' END,\n           terminal_at = clock_timestamp(), updated_at = clock_timestamp()\n     WHERE ea.attempt_id = p_attempt_id;\n    -- 002 has already inserted the journal row, so this FK is immediate and\n    -- works even when the caller used SET CONSTRAINTS ALL IMMEDIATE.\n    INSERT INTO pipeline_audit.witness_finalizations(\n        attempt_id, verification_id, signature_check_id, from_state, from_version, final_state, state_version)\n    VALUES (p_attempt_id, p_verification_id, selected_check, a.state, a.state_version, derived_state, a.state_version + 1);\n    RETURN QUERY SELECT 'applied'::TEXT, derived_state, a.state_version + 1, p_verification_id;\nEND;\n$$;\nALTER FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) OWNER TO pipeline_owner;\nREVOKE ALL ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) FROM PUBLIC;\nGRANT EXECUTE ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) TO pipeline_controller;\nCOMMENT ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) IS\n'Controller-only conformance API under READ COMMITTED. Lock exact Attempt, compare state/version, require the selected evidence to satisfy the private 004 target/post-outcome binding, and derive succeeded/current absence from its current valid recorded check; store immutable proof and journal link atomically. Returns applied/replayed/conflict/not_found. Exact replay returns historical completion without reauthorizing the evidence; different expectations/proof never rewrite it. Evidence/trust row locks last until caller COMMIT; rollback or any error removes state, journal and proof together. Caller sets bounded lock/statement timeouts; 55P03/40001/40P01 and lost COMMIT replies require transaction recovery, never blind Effect retry. Recorded valid is not cryptography; external attestation/use-site validation, scope/lease/store identity and the other verdict APIs remain outside this slice.';\n\nCOMMIT;\n",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "ERROR:  23514: selected Witness binding requires 004",
+      "CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909",
+      "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+      "LOCATION:  exec_simple_query, postgres.c:1136",
+      "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+      "LOCATION:  exec_simple_query, postgres.c:1136",
+      "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+      "LOCATION:  exec_simple_query, postgres.c:1136",
+      "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+      "LOCATION:  exec_simple_query, postgres.c:1136",
+      "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+      "LOCATION:  exec_simple_query, postgres.c:1136"
+    ]
+  }
+]
