@@ -1,0 +1,299 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('ecc57f59-7d65-47e8-81ac-294bca1952df', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-ecc57f59-7d65-47e8-81ac-294bca1952df', 'v1', 'fp-ecc57f59-7d65-47e8-81ac-294bca1952df', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('8496a660-b395-4958-9e97-c6184b455ffc', 'ecc57f59-7d65-47e8-81ac-294bca1952df', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('75aa0583-ff19-4792-97e9-45960109d906', '8496a660-b395-4958-9e97-c6184b455ffc', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-75aa0583-ff19-4792-97e9-45960109d906', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = '8496a660-b395-4958-9e97-c6184b455ffc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'executing', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'may_have_been_sent', dispatched_at = clock_timestamp() WHERE attempt_id = '8496a660-b395-4958-9e97-c6184b455ffc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'verifying', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'response_received', response_at = clock_timestamp() WHERE attempt_id = '8496a660-b395-4958-9e97-c6184b455ffc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('0fa84ae3-331b-4887-87eb-a314961221b3', '8496a660-b395-4958-9e97-c6184b455ffc', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "cc1d4dbc15a04332b6a6f25e5248f1093a40ab03856648eca191a9e77e1224f1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('13c98087-7a79-4a8e-840c-a03446f926ec', 'target_snapshot', 'v1', 'content-4c14525720384c748d6b5c8889dd75c9', 'test://13c98087-7a79-4a8e-840c-a03446f926ec');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('b03bf190-420a-4686-a634-8ddc3c308f0e','0fa84ae3-331b-4887-87eb-a314961221b3','00000000-0000-0000-0000-00000000c0c1','cc1d4dbc15a04332b6a6f25e5248f1093a40ab03856648eca191a9e77e1224f1','00000000-0000-0000-0000-000000000701','8496a660-b395-4958-9e97-c6184b455ffc','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','13c98087-7a79-4a8e-840c-a03446f926ec','content-4c14525720384c748d6b5c8889dd75c9','sig-b03bf190-420a-4686-a634-8ddc3c308f0e','test://sig-b03bf190-420a-4686-a634-8ddc3c308f0e', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 00:50:06.005453+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('b03bf190-420a-4686-a634-8ddc3c308f0e', 'ed25519/dsse-v1', 'canon-v1', 'content-4c14525720384c748d6b5c8889dd75c9', 'witness-pub-c1', 'valid', NULL, 'build-v1', 'bundle-v1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 00:50:06.012045+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT verification_id FROM pipeline_audit.verification_evidence WHERE observation_request_id='0fa84ae3-331b-4887-87eb-a314961221b3';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "b03bf190-420a-4686-a634-8ddc3c308f0e"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('8496a660-b395-4958-9e97-c6184b455ffc','verifying',3,'b03bf190-420a-4686-a634-8ddc3c308f0e');",
+    "sqlstate": "42501",
+    "error": "permission denied for function finalize_witness_attempt",
+    "output": [
+      "ERROR:  42501: permission denied for function finalize_witness_attempt",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('8496a660-b395-4958-9e97-c6184b455ffc','verifying',3,'b03bf190-420a-4686-a634-8ddc3c308f0e');",
+    "sqlstate": "42501",
+    "error": "permission denied for function finalize_witness_attempt",
+    "output": [
+      "ERROR:  42501: permission denied for function finalize_witness_attempt",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('8496a660-b395-4958-9e97-c6184b455ffc','verifying',3,'b03bf190-420a-4686-a634-8ddc3c308f0e');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "applied|succeeded|4|b03bf190-420a-4686-a634-8ddc3c308f0e"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;",
+    "sqlstate": "42501",
+    "error": "permission denied for table witness_finalizations",
+    "output": [
+      "ERROR:  42501: permission denied for table witness_finalizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;",
+    "sqlstate": "42501",
+    "error": "permission denied for table witness_finalizations",
+    "output": [
+      "ERROR:  42501: permission denied for table witness_finalizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "DELETE FROM pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for table witness_finalizations",
+    "output": [
+      "ERROR:  42501: permission denied for table witness_finalizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "TRUNCATE pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for table witness_finalizations",
+    "output": [
+      "ERROR:  42501: permission denied for table witness_finalizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: INSERT INTO pipeline_audit.witness_finalizations DEFAULT VAL...",
+      "                    ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: UPDATE pipeline_audit.witness_finalizations SET proof_kind=p...",
+      "               ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "DELETE FROM pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: DELETE FROM pipeline_audit.witness_finalizations;",
+      "                    ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "TRUNCATE pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "INSERT INTO pipeline_audit.witness_finalizations DEFAULT VALUES;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: INSERT INTO pipeline_audit.witness_finalizations DEFAULT VAL...",
+      "                    ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: UPDATE pipeline_audit.witness_finalizations SET proof_kind=p...",
+      "               ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "DELETE FROM pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LINE 1: DELETE FROM pipeline_audit.witness_finalizations;",
+      "                    ^",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "TRUNCATE pipeline_audit.witness_finalizations;",
+    "sqlstate": "42501",
+    "error": "permission denied for schema pipeline_audit",
+    "output": [
+      "ERROR:  42501: permission denied for schema pipeline_audit",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "UPDATE pipeline_audit.witness_finalizations SET proof_kind=proof_kind;",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.witness_finalizations is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.witness_finalizations is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "DELETE FROM pipeline_audit.witness_finalizations;",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.witness_finalizations is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.witness_finalizations is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

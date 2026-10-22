@@ -1,0 +1,70 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('e952e370-3d03-4746-8660-fa6e462c5331', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-e952e370-3d03-4746-8660-fa6e462c5331', 'v1', 'fp-e952e370-3d03-4746-8660-fa6e462c5331', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,dispatch_status,observed_effect_status,created_at,updated_at) SELECT '68a4dbcb-adf9-49bc-9f51-0302b83329a4','e952e370-3d03-4746-8660-fa6e462c5331',1,current_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp() FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT executor_epoch FROM pipeline_core.effect_attempts WHERE attempt_id='68a4dbcb-adf9-49bc-9f51-0302b83329a4';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT seq, coalesce(from_state, '<null>'), to_state, actor_epoch FROM pipeline_audit.attempt_transitions WHERE attempt_id='68a4dbcb-adf9-49bc-9f51-0302b83329a4' ORDER BY seq;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0|<null>|proposed|1"
+    ]
+  }
+]

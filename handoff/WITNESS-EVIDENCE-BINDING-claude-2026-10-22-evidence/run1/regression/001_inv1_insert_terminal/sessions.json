@@ -1,0 +1,67 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('b0403a42-5814-4363-a0de-67d739601239', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-b0403a42-5814-4363-a0de-67d739601239', 'v1', 'fp-b0403a42-5814-4363-a0de-67d739601239', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at, terminal_at) VALUES ('d5a6a9f3-07d2-4cdf-89a7-b5b31470fe79', 'b0403a42-5814-4363-a0de-67d739601239', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'failed_no_effect', 'not_committed', 'absence_proven', clock_timestamp(), clock_timestamp(), clock_timestamp());",
+    "sqlstate": "23514",
+    "error": "attempt must start as proposed and not dispatched",
+    "output": [
+      "ERROR:  23514: attempt must start as proposed and not dispatched",
+      "CONTEXT:  PL/pgSQL function pipeline_core.enforce_attempt_fsm() line 8 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "INSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state, dispatch_status, observed_effect_status, created_at, updated_at) VALUES ('c6f16573-acf6-46b4-9103-a39429bc7aeb', 'b0403a42-5814-4363-a0de-67d739601239', 2, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed', 'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());",
+    "sqlstate": "23514",
+    "error": "same-effect retry requires authoritative no-effect proof",
+    "output": [
+      "ERROR:  23514: same-effect retry requires authoritative no-effect proof",
+      "CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

@@ -202,6 +202,38 @@ Runner `check.py` создаёт свой контейнер без сети и 
 3. **GREEN.** Все сценарии проходят на неизменённой миграции, включая положительные пути к `succeeded`, `reconciled_absent`, `failed_no_effect` и повтору после NO_EFFECT.
 4. **Регрессия.** Тесты 22.09 и 28.09 проходят после миграции.
 
+## 004: evidence этого target и после dispatch
+
+Срез Claude, 22.10.2026, закрывает FW-01/FW-02
+[независимого ревью](../../handoff/REVIEW-claude-journal-finalize-k24-2026-10-22.md)
+для триггера R2 из `001`. [`004_witness_evidence_binding.sql`](004_witness_evidence_binding.sql)
+ставится после `001`/`002`/`003`; существующие строки не переписываются,
+DDL выполняется под блокировкой `SHARE ROW EXCLUSIVE` таблицы Attempts.
+
+Приватный предикат `pipeline_audit.witness_evidence_bound(attempt, verification)`
+истинен, только если evidence отвечает на challenge этой попытки, наблюдает
+`resource_id` её Effect, а challenge выдан **строго позже** первого перехода
+журнала `executing → verifying/indeterminate`. Время журнала ставит триггер `002`;
+`dispatched_at` от writer не используется. R2 требует предикат во всех трёх
+Witness-ветках. Ветка receipt для `failed_no_effect` не изменилась.
+
+Закрыто: Witness-ответ, полученный до отправки или во время неё, а также ответ о
+другом Deployment больше не закрывает попытку как `failed_no_effect`, не открывает
+retry того же Effect и не даёт `003` вывести `succeeded`/`reconciled_absent`.
+
+Остаётся открытым для владельца `003`: R2 проверяет наличие **любого**
+привязанного proof, поэтому при втором привязанном proof того же verdict
+`finalize_witness_attempt` сохраняет выбранный непривязанный proof
+(информационный сценарий `selected_gap`). Исправление — вызвать предикат
+для выбранного `p_verification_id`. Не решены FW-03 (связь `expected_digest`
+с Effect) и FW-04 (свежесть/последний ответ). Предполагается монотонные часы БД.
+Отправленный запрос после таймаута indeterminate SQL не различает: нужен fencing
+Executor.
+
+Runner `binding.py` проверяет: RED на `001–003` (6 сценариев), 5 мутантов,
+GREEN (9), регрессию всех сценариев `001`/`002`/`003` и тестов 22.09/28.09.
+[Отчёт](../../handoff/HANDOFF-claude-witness-evidence-binding-2026-10-22.md).
+
 ## Границы
 
 - Receipt пишет сам `pipeline_writer`, поэтому R2 для `failed_no_effect` ловит процесс, пропустивший доказательство, а не злонамеренного writer. `evidence_signature_valid` — записанная Controller проверка, а не криптография в БД (I31).
