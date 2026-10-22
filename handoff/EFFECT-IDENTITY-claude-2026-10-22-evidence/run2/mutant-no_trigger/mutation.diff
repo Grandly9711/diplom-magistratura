@@ -1,0 +1,11 @@
+--- 006.sql
++++ no_trigger.sql
+@@ -47,8 +47,5 @@
+ REVOKE ALL ON FUNCTION pipeline_core.reject_effect_identity_change() FROM PUBLIC;
+ COMMENT ON FUNCTION pipeline_core.reject_effect_identity_change() IS
+ 'Every UPDATE of pipeline_core.effects, by any role including the owner and superuser: only state, state_version and updated_at may change; target (resource_id, effect_type, plan/operation), digests, fingerprint, marker and expected_* stay as inserted. Rejection is SQLSTATE 23514 with the changed column names in DETAIL and rolls back the caller statement. Protects the premise of witness_evidence_bound (004/005). Does not constrain Effect state transitions, INSERT, or an operator who drops or disables the trigger.';
+-CREATE TRIGGER effect_identity_immutable
+-    BEFORE UPDATE ON pipeline_core.effects
+-    FOR EACH ROW EXECUTE FUNCTION pipeline_core.reject_effect_identity_change();
+ 
+ COMMIT;

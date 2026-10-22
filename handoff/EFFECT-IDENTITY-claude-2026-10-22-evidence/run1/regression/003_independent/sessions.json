@@ -1,0 +1,251 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('ba173a1f-e356-44ab-86da-02e2e0ec2438', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-ba173a1f-e356-44ab-86da-02e2e0ec2438', 'v1', 'fp-ba173a1f-e356-44ab-86da-02e2e0ec2438', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('78fde8c3-37fd-4512-8592-50f8da03e54d', 'ba173a1f-e356-44ab-86da-02e2e0ec2438', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('bf41f14b-301b-41f0-a430-37312c32dde8', '78fde8c3-37fd-4512-8592-50f8da03e54d', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-bf41f14b-301b-41f0-a430-37312c32dde8', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = '78fde8c3-37fd-4512-8592-50f8da03e54d';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'executing', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'may_have_been_sent', dispatched_at = clock_timestamp() WHERE attempt_id = '78fde8c3-37fd-4512-8592-50f8da03e54d';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'verifying', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'response_received', response_at = clock_timestamp() WHERE attempt_id = '78fde8c3-37fd-4512-8592-50f8da03e54d';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('90debfeb-3ee1-4a33-8791-e6880ca32291', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 102, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-90debfeb-3ee1-4a33-8791-e6880ca32291', 'v1', 'fp-90debfeb-3ee1-4a33-8791-e6880ca32291', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('b853490b-ed68-4dd1-9d5c-04df39b450ff', '90debfeb-3ee1-4a33-8791-e6880ca32291', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('b17b0c8a-82fe-41df-81b4-7138d70a98a9', 'b853490b-ed68-4dd1-9d5c-04df39b450ff', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-b17b0c8a-82fe-41df-81b4-7138d70a98a9', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'reserved', state_version = state_version + 1, updated_at = clock_timestamp() WHERE attempt_id = 'b853490b-ed68-4dd1-9d5c-04df39b450ff';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'executing', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'may_have_been_sent', dispatched_at = clock_timestamp() WHERE attempt_id = 'b853490b-ed68-4dd1-9d5c-04df39b450ff';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effect_attempts SET state = 'verifying', state_version = state_version + 1, updated_at = clock_timestamp(), dispatch_status = 'response_received', response_at = clock_timestamp() WHERE attempt_id = 'b853490b-ed68-4dd1-9d5c-04df39b450ff';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('9d30185c-fcea-429d-9482-560be6424a35', '78fde8c3-37fd-4512-8592-50f8da03e54d', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "fc4fca92fbc7481c91157013fd53a77d964c7ef823964c5194ebf8225edacbc5"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('1d758db0-8c79-4551-90c3-ca0592490888', 'target_snapshot', 'v1', 'content-e8ecfc65d3e54623afbe6073a7666ecf', 'test://1d758db0-8c79-4551-90c3-ca0592490888');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('4c393204-ffbb-4305-8880-0440e9f1aaee','9d30185c-fcea-429d-9482-560be6424a35','00000000-0000-0000-0000-00000000c0c1','fc4fca92fbc7481c91157013fd53a77d964c7ef823964c5194ebf8225edacbc5','00000000-0000-0000-0000-000000000701','78fde8c3-37fd-4512-8592-50f8da03e54d','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','1d758db0-8c79-4551-90c3-ca0592490888','content-e8ecfc65d3e54623afbe6073a7666ecf','sig-4c393204-ffbb-4305-8880-0440e9f1aaee','test://sig-4c393204-ffbb-4305-8880-0440e9f1aaee', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 13:35:27.034338+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('4c393204-ffbb-4305-8880-0440e9f1aaee', 'ed25519/dsse-v1', 'canon-v1', 'content-e8ecfc65d3e54623afbe6073a7666ecf', 'witness-pub-c1', 'valid', NULL, 'build-v1', 'bundle-v1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 13:35:27.040396+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT verification_id FROM pipeline_audit.verification_evidence WHERE observation_request_id='9d30185c-fcea-429d-9482-560be6424a35';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "4c393204-ffbb-4305-8880-0440e9f1aaee"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('dd20e772-adfb-410e-9ddc-1d3a1c6e0d27', 'b853490b-ed68-4dd1-9d5c-04df39b450ff', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "214c1dc234d645598b5c6ca09e7b54f97be19ba54db443bdbf853985d02deed7"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('063fafb0-a590-4666-ad22-f07adc5b932d', 'target_snapshot', 'v1', 'content-8baf3f58e33c4887a06aa92db0348dc9', 'test://063fafb0-a590-4666-ad22-f07adc5b932d');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('a23ba22d-3f74-40be-832f-bc0eed466d9d','dd20e772-adfb-410e-9ddc-1d3a1c6e0d27','00000000-0000-0000-0000-00000000c0c1','214c1dc234d645598b5c6ca09e7b54f97be19ba54db443bdbf853985d02deed7','00000000-0000-0000-0000-000000000701','b853490b-ed68-4dd1-9d5c-04df39b450ff','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','063fafb0-a590-4666-ad22-f07adc5b932d','content-8baf3f58e33c4887a06aa92db0348dc9','sig-a23ba22d-3f74-40be-832f-bc0eed466d9d','test://sig-a23ba22d-3f74-40be-832f-bc0eed466d9d', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 13:35:27.04512+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('a23ba22d-3f74-40be-832f-bc0eed466d9d', 'ed25519/dsse-v1', 'canon-v1', 'content-8baf3f58e33c4887a06aa92db0348dc9', 'witness-pub-c1', 'valid', NULL, 'build-v1', 'bundle-v1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 13:35:27.046146+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT verification_id FROM pipeline_audit.verification_evidence WHERE observation_request_id='dd20e772-adfb-410e-9ddc-1d3a1c6e0d27';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "a23ba22d-3f74-40be-832f-bc0eed466d9d"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('78fde8c3-37fd-4512-8592-50f8da03e54d','verifying',3,'4c393204-ffbb-4305-8880-0440e9f1aaee');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "applied|succeeded|4|4c393204-ffbb-4305-8880-0440e9f1aaee"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('b853490b-ed68-4dd1-9d5c-04df39b450ff','verifying',3,'a23ba22d-3f74-40be-832f-bc0eed466d9d');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "applied|succeeded|4|a23ba22d-3f74-40be-832f-bc0eed466d9d"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT f.proof_kind,f.verification_id,c.verification_id,f.final_state,f.state_version,t.to_state FROM pipeline_audit.witness_finalizations f JOIN pipeline_audit.evidence_signature_checks c ON c.check_id=f.signature_check_id JOIN pipeline_audit.attempt_transitions t ON t.attempt_id=f.attempt_id AND t.seq=f.state_version WHERE f.attempt_id='b853490b-ed68-4dd1-9d5c-04df39b450ff';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "witness_evidence|a23ba22d-3f74-40be-832f-bc0eed466d9d|a23ba22d-3f74-40be-832f-bc0eed466d9d|succeeded|4|succeeded"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT attempt_id FROM pipeline_audit.witness_finalizations WHERE attempt_id='78fde8c3-37fd-4512-8592-50f8da03e54d';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "ROLLBACK;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  }
+]
