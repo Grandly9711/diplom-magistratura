@@ -2,6 +2,14 @@
 
 The `internal` tree holds the Go implementation of `pipeline-tool`.
 
+It also contains the A′ prototype. Follow
+`../handoff/ADR-2026-10-22-PACKAGE-LAYOUT.md` for the accepted dependency rules
+and `../handoff/IMPLEMENTATION-STATUS-2026-10-22.md` for current capabilities.
+`aprime` is domain/application, `adapters/postgresql` is infrastructure,
+`usecases/uncertainty` is an existing application service awaiting a bounded
+move, and `architecture` checks imports with the root Go suite. The package
+roles below describe legacy; legacy and A′ must not import each other.
+
 ## Package Roles
 
 - `cli`: command parsing, flag defaults, path validation, console output.

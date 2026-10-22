@@ -4,14 +4,22 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: go.mod
+          check-latest: true
+          cache: false
       - name: build
         run: go build ./...
       - name: vet
@@ -19,4 +27,35 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - name: test
-        run: go test ./... -count=1
+        run: go test -race -count=1 ./...
+      - name: install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+      - name: vulnerabilities
+        run: govulncheck ./...
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [uncertainpg, uncertaintyflowpg]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: download pinned driver
+        working-directory: conformance/${{ matrix.suite }}
+        env:
+          GOMODCACHE: /tmp/aprime-pg-modcache
+          GOPATH: /tmp/aprime-pg-gopath
+        run: go mod download
+      - name: pull pinned PostgreSQL
+        run: docker pull postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
+      - name: live contract
+        run: python3 -I -B conformance/${{ matrix.suite }}/run.py --output /tmp/aprime-ci-${{ matrix.suite }}
