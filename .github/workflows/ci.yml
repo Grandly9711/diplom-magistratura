@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: go.mod
@@ -28,6 +29,10 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: test
         run: go test -race -count=1 ./...
+      - name: historical verifier tests
+        run: python3 -I -B scripts/test-historical-evidence.py
+      - name: historical protocol evidence
+        run: python3 -I -B scripts/check-historical-evidence.py --output /tmp/aprime-ci-history
       - name: install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
       - name: vulnerabilities
@@ -39,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [uncertainpg, uncertaintyflowpg]
+        suite: [attemptpg, finalizationpg, initialpg, uncertainpg, uncertaintyflowpg]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

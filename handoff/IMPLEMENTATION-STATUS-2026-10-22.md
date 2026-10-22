@@ -1,9 +1,8 @@
 **Текущее состояние A′ — 22.10.2026**
 
-База реализации: `45512a8`. Этот документ учитывает narrow write adapters,
-которых ещё нет в старом описании README. README и ряд комментариев закреплены
-историческими auditors; их обновление выполняется вместе с разделением
-исторической проверки и проверки текущего дерева, без переписывания evidence.
+База runtime: `45512a8`; первый архитектурный/CI срез — `c04e7ed`.
+README актуализирован благодаря отдельной проверке исторического Git-снимка;
+старые packets и их assertions не переписаны.
 
 | Область | AS-IS и граница TESTED |
 |---|---|
@@ -39,14 +38,31 @@ actionlint v1.7.12 проверил изменённый workflow: exit 0. SHA A
 с официальными tags checkout v4.3.1 и setup-go v5.5.0 через git ls-remote.
 GitHub-hosted запуск нового workflow пока NOT RUN.
 
-Общий gate `conformance/uncertaintyflowpg/verify.py` — **14/17**, exit 1:
+Исторический результат `conformance/uncertaintyflowpg/verify.py` на `c04e7ed` — **14/17**, exit 1:
 GO-PG-READER, WRITE-CONTEXT и INITIAL-ATTEMPT требуют отсутствующий локальный
 `qodana.yaml`, который не входит в `45512a8`. Это открытый дефект старой
 воспроизводимости (OW-05), не новая ошибка Go/PG и не зелёная приёмка.
 Старые packets не исправлялись; полная историческая перепроверка не заявляется.
-Claude начал read-only review 002/003/К24 и последних writes; результат ожидается.
+Новый текущий gate — `scripts/check-aprime.py`; первый профиль с двумя PG modules
+прошёл 13/13. PG-матрица CI и live opt-in расширены до всех пяти modules;
+изолированный кандидат этого среза прошёл 16/16, включая все пять live baselines
+с успешной очисткой. GitHub-hosted CI, SQL-runners и TLA+ этим не проверены.
+Исторический протокольный профиль отдельно проверил 14 307 файлов и
+13/13 auditors на pinned Git tree. Полные исходные утверждения о двух локальных
+файлах остаются `not_reproduced`; `full_original_audits_reproduced=false`.
+Контракт и команды — в [отчёте](HANDOFF-codex-historical-evidence-2026-10-22.md).
+
+Получено независимое ревью `c04e7ed`: Go/govulncheck/оба PG jobs GREEN на чистом
+снимке, 10 import mutants обнаружены. ARC-01 (P3): blacklist stdlib допускает
+ряд I/O imports; исправление владельцем ещё требуется. SQL review
+завершено в `3d6d6ce`: [отчёт](REVIEW-claude-journal-finalize-k24-2026-10-22.md).
+FW-01/FW-02 (P1) подтверждены reviewer: старое evidence до отправки и evidence
+другого ресурса завершают попытку, включая разрешение retry через failed_no_effect.
+До исправления утверждение «результат доказан именно для этой отправки и цели»
+для `001/003` ограничено. FW-03/FW-04 — открытые решения по digest/freshness;
+ARC-01 пока требует исправления владельцем. Новые gate GREEN не закрывают эти P1.
 
 Ближайшие обязательные шаги: независимое ревью последней реализации;
-forward-compatible проверка исторических evidence; небольшой перенос uncertainty;
+исправление ARC-01; небольшой перенос uncertainty после освобождения review scope;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.

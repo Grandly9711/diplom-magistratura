@@ -2,6 +2,13 @@
 
 This directory contains Bash helpers used for local validation and minikube/Jenkins workflows.
 
+It also contains Python 3.12+ A′ gates. `check-aprime.py` checks current Go
+sources and delegates to `check-historical-evidence.py` for revision-pinned
+stored protocol evidence. `test-historical-evidence.py` tests that verifier's
+integrity policy. These scripts never rewrite old packets or claim a fresh
+runtime/independent review from stored logs. Docker is used only by the existing
+owned runners when `--live-postgres` is supplied to the current gate.
+
 ## Scripts
 
 - `check-pipeline-on-project.sh`: builds/uses `pipeline-tool`, generates pipelines for a target project, optionally runs smoke checks, and can deploy/check minikube services.

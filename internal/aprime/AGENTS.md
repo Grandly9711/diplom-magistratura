@@ -12,7 +12,8 @@ Kubernetes/driver types stay behind adapters. Signature-check DTOs and database
 `valid` records never replace current cryptographic checks at the point of use.
 
 Keep comments explicit about purpose, caller/lifecycle, authority and failure.
-Historical auditors enumerate Go sources recursively under this directory;
-check their scope before adding/moving files. Do not rewrite old evidence or
-relocate another owner's WIP. The architecture guard itself is in
+Original historical auditors enumerate Go sources recursively under this directory.
+The current gate in `../../scripts/check-aprime.py` runs historical checks on
+their pinned Git tree and fresh checks on current sources. Do not rewrite old
+evidence or relocate another owner's WIP. The architecture guard itself is in
 `../architecture` and runs with `go test ./...`.

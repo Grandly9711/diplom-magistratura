@@ -14,11 +14,15 @@ The owner requested near-term adoption of Claude's architecture and threat-model
 proposals. Apply the corrected staged decision in
 `handoff/ADR-2026-10-22-PACKAGE-LAYOUT.md` and the corresponding
 `handoff/THREAT-MODEL-2026-10-22.md`. Current AS-IS and tested boundaries are in
-`handoff/IMPLEMENTATION-STATUS-2026-10-22.md`; older README descriptions lag the
-narrow PostgreSQL write adapters. Requirements marked TARGET remain unimplemented.
+`handoff/IMPLEMENTATION-STATUS-2026-10-22.md`. Requirements marked TARGET remain unimplemented.
 The import guard lives in `internal/architecture` to avoid extending frozen
 `internal/aprime` evidence inventories. Preserve historical packets; do not update
 their hashes to turn a refactor into historical acceptance.
+Run `python3 -I -B scripts/check-aprime.py --output <new-directory>` for the
+current source gate plus revision-pinned historical protocol checks. Add
+`--live-postgres` for all five owned disposable PG baselines. Historical local
+WIP/config preservation claims remain explicitly unreproduced; see
+`handoff/HANDOFF-codex-historical-evidence-2026-10-22.md` for the exact scope.
 
 ## Top-Level Map
 
