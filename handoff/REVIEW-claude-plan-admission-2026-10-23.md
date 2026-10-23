@@ -257,3 +257,88 @@ AD-06 | Low (P3) | confirmed, известное ограничение `001` | 
 
 **Следующие владельцы.** Codex — AD-01, AD-02, AD-03, AD-05, AD-04 и текст
 AD-06 в handoff/README. Claude — повторное ревью по диффу.
+
+---
+
+**Повторное ревью `c9d06a2`: AD-01, AD-02 (`008`).** 23.10.2026. Прочитаны
+[`008_admission_authority.sql`](../sql/operationstore/008_admission_authority.sql),
+runner `admission_authority.py` и [handoff](HANDOFF-codex-admission-authority-2026-10-23.md).
+Файлы Codex не менялись.
+
+Повтор авторского runner'а на `c9d06a2` (PostgreSQL 18.6, тот же digest):
+exit 0, 97 с. RED на `007` 2/2, GREEN 15/15, mutants 4/4, регрессия 55/55,
+отказ установки без `007` — 1/1 (`23514`). Совпадает с handoff
+([repro-008](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-008/run.json)).
+
+```sh
+python3 -I -B handoff/REVIEW-claude-plan-admission-2026-10-23-evidence/probe-008.py . <новый каталог>
+```
+
+Exit 0, 16 с, cleanup — true, исходники до и после совпали
+([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-008-run1/run.json)).
+Трассы AD-01/AD-02 первого ревью здесь — оракулы.
+
+| Измерение | Результат |
+|---|---|
+| Worker вставляет `evidence_objects` и `artifact_authorizations` (трасса AD-01) | `42501` на обеих таблицах |
+| Worker A продлевает lease и переключает fence (трасса AD-02); затем область B создаёт Effect | `42501`, `42501`; Effect B — `00000` |
+| Каталог worker | `pipeline_security.*`, `evidence_objects`, `executor_*` — записи нет; остались receipts (AD-06), audit/budget/research |
+| Каталог Authorizer и coordinator | прямых записей нет, EXECUTE только своего API |
+| Authorizer области B записал release; intent области A ссылается на него | доходит до `executing` |
+| Новый intent ссылается на авторизацию фикстуры без `release_checks` | доходит до `executing` |
+| Запись со сроком 11 мин / 4 с | `23514` / `00000` |
+| После истечения 4 с: reserve; повторная запись того же конверта | `23514 guard artifact authorization mismatch`; `23505` (UNIQUE `artifact_signature_evidence`) |
+| Coordinator, зарегистрированный в области A, делает `advance` | `00000`; seal-план области B больше не создаёт Effect (`23514`) |
+
+**Статус.** AD-01 исправлен в части записи: авторизацию создаёт только
+Authorizer. Использование авторизации при этом не привязано к области (AU-01),
+поэтому AD-01 в формулировке владельца («по закреплённому bundle») ещё не
+закрыт. AD-02 для worker исправлен. Текст AD-06 в handoff принят.
+
+AU-01 | High (P1) | confirmed | `007` `admit_intent` и `check_guard`: `008`
+их не меняет; `release_checks.scope_id` при использовании не сверяется |
+авторизация, записанная Authorizer области B по закреплённому bundle B,
+используется intent области A; отдельно — авторизация фикстуры без
+`release_checks` | ожидается: intent области A принимает только авторизацию
+Authorizer A по текущему закреплённому bundle A → факт: обе трассы доходят
+до `executing` | закрепление `release_authority` на область (решение
+владельца по AD-01) | `cross_scope_authorization`, `legacy_authorization` |
+исправление:
+- `admit_intent` требует строку `release_checks` с областью intent и текущим
+  закреплением bundle, `check_guard` повторяет проверку области;
+- исторические авторизации без проверки отклоняются либо проходят явную
+  квалификацию оператором;
+- мутанты: снять проверку области; снять требование `release_checks`;
+- позже записывать в `release_checks` цель из predicate (cluster, namespace,
+  Deployment, container, request) и сверять её с intent — это часть
+  Go-verifier.
+
+AU-02 | Medium (P2) | confirmed | `008:95` (`not_after ≤ now + 10 мин`), intent
+ссылается на одну неизменяемую авторизацию, UNIQUE
+`artifact_signature_evidence(artifact_digest, signer_id,
+signature_bundle_digest)` | срок записи истёк; тот же конверт DSSE проверен
+повторно | ожидается: подписанный release живёт до своего `notAfter` и смены
+доверия, либо перепроверка не требует новой ревизии → факт: через ≤ 10 мин
+ревизия умирает. Тот же конверт больше нельзя записать (`23505` вместо
+типизированного отказа). Восстановление — только новая подпись release
+authority и новая ревизия intent, то есть по R5 новый запрос через Git |
+живучесть, тот же класс, что AD-03: пауза gate, очередь или failover дольше
+10 мин требуют перевыпуска | `authorization_lifetime` | варианты:
+1. `valid_until` = проверенный `notAfter` (в пределах срока signer). Отзыв
+   работает через trust epoch и lockdown, которые `check_guard` уже
+   проверяет; добавить статус signer.
+2. Оставить короткую свежесть проверки, но разрешить перепроверку того же
+   конверта новой строкой check, а intent связывать с идентичностью
+   release, а не с одной записью проверки.
+
+AU-03 | Low (P3) | confirmed | `008:118–153`; `principals.scope_id NOT NULL` |
+coordinator, зарегистрированный в области A, переключает глобальный fence |
+запись в реестре выглядит как полномочие одной области, а действие
+глобальное: seal-план области B отказывает. Пока не исправлен AD-03, каждое
+`advance` убивает ревизии всех областей | `coordinator_scope` | оформить
+coordinator как platform-principal без области (или с выделенной platform
+scope) и сказать об этом в контракте. Scoped epochs — TARGET.
+
+**Следующие владельцы.** Codex — AU-01 (до закрытия AD-01), AU-02 вместе с
+AD-03, AU-03 в документации. Затем AD-03, AD-05, AD-04. Claude — повтор тех
+же трасс.
