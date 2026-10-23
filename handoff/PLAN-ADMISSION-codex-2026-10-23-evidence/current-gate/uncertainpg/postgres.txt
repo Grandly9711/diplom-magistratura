@@ -1,0 +1,189 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-23 00:13:07.563 UTC [78] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-23 00:13:07.564 UTC [78] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-23 00:13:07.569 UTC [84] LOG:  database system was shut down at 2026-10-23 00:13:07 UTC
+2026-10-23 00:13:07.573 UTC [78] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+2026-10-23 00:13:07.669 UTC [78] LOG:  received fast shutdown request
+waiting for server to shut down....2026-10-23 00:13:07.670 UTC [78] LOG:  aborting any active transactions
+2026-10-23 00:13:07.672 UTC [78] LOG:  background worker "logical replication launcher" (PID 87) exited with exit code 1
+2026-10-23 00:13:07.672 UTC [82] LOG:  shutting down
+2026-10-23 00:13:07.674 UTC [82] LOG:  checkpoint starting: shutdown immediate
+2026-10-23 00:13:07.680 UTC [82] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.001 s, total=0.008 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-23 00:13:07.688 UTC [78] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-23 00:13:07.788 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-23 00:13:07.789 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-23 00:13:07.789 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-23 00:13:07.791 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-23 00:13:07.795 UTC [105] LOG:  database system was shut down at 2026-10-23 00:13:07 UTC
+2026-10-23 00:13:07.799 UTC [1] LOG:  database system is ready to accept connections
+2026-10-23 00:13:09.763 UTC [229] ERROR:  uncertainty context rejected
+2026-10-23 00:13:09.763 UTC [229] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:09.763 UTC [229] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:09.828 UTC [232] ERROR:  write context key or authority rejected
+2026-10-23 00:13:09.828 UTC [232] CONTEXT:  PL/pgSQL function write_api.require_scope(uuid,integer,integer,uuid,uuid,uuid,uuid,text,uuid,uuid,uuid) line 15 at RAISE
+	SQL statement "SELECT write_api.require_scope(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_operation,p_effect,p_plan)"
+	PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 13 at PERFORM
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:09.828 UTC [232] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:09.898 UTC [235] ERROR:  write context key or authority rejected
+2026-10-23 00:13:09.898 UTC [235] CONTEXT:  PL/pgSQL function write_api.require_scope(uuid,integer,integer,uuid,uuid,uuid,uuid,text,uuid,uuid,uuid) line 15 at RAISE
+	SQL statement "SELECT write_api.require_scope(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_operation,p_effect,p_plan)"
+	PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 13 at PERFORM
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:09.898 UTC [235] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:09.967 UTC [238] ERROR:  uncertainty context rejected
+2026-10-23 00:13:09.967 UTC [238] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:09.967 UTC [238] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.036 UTC [241] ERROR:  uncertainty context rejected
+2026-10-23 00:13:10.036 UTC [241] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.036 UTC [241] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.125 UTC [244] ERROR:  uncertainty context rejected
+2026-10-23 00:13:10.125 UTC [244] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.125 UTC [244] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.132 UTC [245] ERROR:  read key or authority rejected
+2026-10-23 00:13:10.132 UTC [245] CONTEXT:  PL/pgSQL function read_api.inspect_effect(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,uuid) line 36 at RAISE
+	SQL statement "SELECT read_api.inspect_effect(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,
+	    p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_attempt)"
+	PL/pgSQL function read_api.load_finalization_document(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,uuid) line 6 at PERFORM
+	PL/pgSQL function read_api.load_attempt_document(uuid,integer,integer,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid) line 20 at assignment
+2026-10-23 00:13:10.132 UTC [245] STATEMENT:  SELECT read_api.load_attempt_document(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::text,$8::bigint,$9::uuid,$10::uuid,$11::uuid)
+2026-10-23 00:13:10.281 UTC [250] ERROR:  injected journal failure
+2026-10-23 00:13:10.281 UTC [250] CONTEXT:  PL/pgSQL function public.fail_uncertainty() line 1 at RAISE
+	SQL statement "INSERT INTO read_core.journal(domain_id,placement_id,operation_id,effect_id,attempt_id,seq,payload,kind,attempt_version,input_value)
+	    VALUES(p_domain,p_placement,p_operation,p_effect,p_attempt,4,
+	      jsonb_build_object('actor_worker_id',p_worker,'actor_epoch',p_epoch,'actor_role_oid',SESSION_USER::pg_catalog.regrole::oid,'recorded_at',clock_timestamp()),
+	      'advance',3,jsonb_build_object('Event','dispatch_uncertain','Basis',zero_basis,'ReservationRef',''))"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 55 at SQL statement
+2026-10-23 00:13:10.281 UTC [250] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.490 UTC [256] ERROR:  uncertainty context rejected
+2026-10-23 00:13:10.490 UTC [256] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.490 UTC [256] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.630 UTC [262] ERROR:  initial attempt commit profile rejected
+2026-10-23 00:13:10.630 UTC [262] CONTEXT:  PL/pgSQL function write_api.initial_commit_profile_guard() line 4 at RAISE
+2026-10-23 00:13:10.630 UTC [262] STATEMENT:  commit
+2026-10-23 00:13:10.722 UTC [265] ERROR:  canceling statement due to user request
+2026-10-23 00:13:10.722 UTC [265] CONTEXT:  SQL statement "SELECT 1 FROM read_security.principals pr
+	    JOIN read_security.write_scope_grants acl ON acl.role_oid=pr.role_oid
+	    JOIN read_core.control_domains d ON d.domain_id=p_domain
+	    JOIN read_core.placements pl ON pl.domain_id=d.domain_id AND pl.placement_id=p_placement AND pl.scope_id=p_scope
+	    JOIN read_core.physical_clusters pc ON pc.domain_id=pl.domain_id AND pc.cluster_id=pl.cluster_id
+	    JOIN read_core.effects ef ON ef.domain_id=pl.domain_id AND ef.placement_id=pl.placement_id
+	      AND ef.operation_id=p_operation AND ef.effect_id=p_effect AND ef.plan_id=p_plan
+	   WHERE pr.role_oid=SESSION_USER::pg_catalog.regrole::oid AND pr.worker_id=p_worker
+	     AND acl.domain_id=p_domain AND acl.placement_id=p_placement AND acl.scope_id=p_scope
+	     AND d.store_uuid=p_store AND d.schema_version=p_schema AND d.canonicalization_version=p_canonicalization
+	     AND pc.cluster_id=p_cluster"
+	PL/pgSQL function write_api.require_scope(uuid,integer,integer,uuid,uuid,uuid,uuid,text,uuid,uuid,uuid) line 3 at PERFORM
+	SQL statement "SELECT write_api.require_scope(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_operation,p_effect,p_plan)"
+	PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 25 at PERFORM
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.722 UTC [265] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.792 UTC [271] ERROR:  write context key or authority rejected
+2026-10-23 00:13:10.792 UTC [271] CONTEXT:  PL/pgSQL function write_api.require_scope(uuid,integer,integer,uuid,uuid,uuid,uuid,text,uuid,uuid,uuid) line 15 at RAISE
+	SQL statement "SELECT write_api.require_scope(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_operation,p_effect,p_plan)"
+	PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 13 at PERFORM
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.792 UTC [271] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)
+2026-10-23 00:13:10.862 UTC [274] ERROR:  uncertainty context rejected
+2026-10-23 00:13:10.862 UTC [274] CONTEXT:  PL/pgSQL function write_api.lock_uncertainty_context(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint) line 31 at RAISE
+	SQL statement "SELECT write_api.lock_uncertainty_context(p_store,p_schema,p_canonicalization,p_domain,p_placement,p_scope,p_cluster,p_worker,p_epoch,p_operation,p_effect,p_plan,p_operation_version,p_effect_version)"
+	PL/pgSQL function write_api.record_dispatch_uncertainty(uuid,integer,integer,uuid,uuid,uuid,uuid,text,bigint,uuid,uuid,uuid,bigint,bigint,uuid,bigint) line 10 at PERFORM
+2026-10-23 00:13:10.862 UTC [274] STATEMENT:  SELECT write_api.record_dispatch_uncertainty(
+	$1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::uuid,
+	$7::uuid,$8::text,$9::bigint,$10::uuid,$11::uuid,$12::uuid,
+	$13::bigint,$14::bigint,$15::uuid,$16::bigint)

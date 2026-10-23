@@ -314,6 +314,61 @@ Effect на произвольную цель: ресурс вне плана, �
 (`session_replication_role`, `DISABLE TRIGGER`, `CREATE TRIGGER`) получают
 `42501`.
 
+## 007: scoped admission и печать плана (TI-01)
+
+[`007_plan_admission.sql`](007_plan_admission.sql) реализует узкую границу
+на исторической conformance-схеме `001–006`. Авторские проверки GREEN,
+независимое ревью реализации ожидается; TI-01 пока не закрыт.
+[Контракт с ответами PB-01…PB-07](../../handoff/PLAN-ADMISSION-STORE-BOUNDARY-codex-2026-10-22.md),
+[результаты и evidence](../../handoff/HANDOFF-codex-plan-admission-2026-10-23.md).
+Утверждения о доступном writer обходе в предыдущих разделах относятся к
+профилю до `007`.
+
+Platform регистрирует scope (owner/cluster/namespace) и реальный LOGIN с одной
+purpose. Новые NOLOGIN группы — `pipeline_intake`, `pipeline_planner`,
+`pipeline_observer`, `pipeline_guard`; worker использует `pipeline_writer`.
+Каждый API проверяет `SESSION_USER` по закрытому registry. Runtime лишён сырого
+DML в intent/plan/resource/cluster/session/run/Operation/Effect/Attempt/binding,
+observation и Guard. Membership, SET ROLE и GUC не заменяют registry.
+
+API принимает intent, создаёт scoped session, готовит/дополняет/печатает план,
+выводит Effect из item, предлагает Attempt, записывает observation и Guard,
+выполняет CAS reserve/marker/classification либо отмену Operation. Head lock
+блокирует новую работу по старой ревизии. После seal inventory неизменен;
+digests вычисляются сервером. На item существует не более одного Effect.
+Правило повтора остаётся правилом новой Attempt того же Effect. Guard
+связан с artifact authorization и policy intent, свежей observation и
+вычисленными digests; эти связи повторно проверяются перед reserve/marker.
+Owned Update сохраняет container/binding/UID/RV и ждёт текущий trust/key.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/admission.py --mutants --output <новый каталог>
+python3 -I -B conformance/operationstore/postgresql/admission_extra.py --output <другой новый каталог>
+```
+
+Runner сам создаёт PostgreSQL без внешних endpoint и удаляет свой контейнер.
+Первый набор — 52 GREEN и 20 убитых мутантов; второй — 10 GREEN и 3 отказа
+установки. Предварительный probe `001–006` повторил семь ошибочных трасс
+и успешный легальный контроль (всего восемь доходят до executing).
+Положительный путь использует отдельные LOGIN/API и настоящий SQL
+Witness submit/check/finalize; байты подписи остаются metadata-фикстурой.
+Admin используется только для bootstrap/fault injection, не вместо Guard API.
+
+Установка только оператором на выбранном одноразовом стенде, после `006` и
+`005`, при остановленных прежних writers и отсутствии незавершённого
+исторического dispatch. Ошибка откатывает DDL и ACL. Старые планы не получают
+seal, старые rows не квалифицируются автоматически; FK на новые Effects
+добавлены `NOT VALID`, исторические строки не переписаны. Это не online upgrade.
+Прежние Go writer baselines используют профиль до `007`; production wiring
+новых API ещё отсутствует. Выбран рабочий session API worker/observer с
+platform-owned cluster/scope, до ответа владельца на этот вариант.
+
+Seal и SQL-маркер не являются разрешением внешнего I/O. Настоящие release
+signatures, TLS pin/PEP, общая dispatch gate/hold/scoped lease интеграция,
+FW-03/FW-04 и промышленная миграция остаются отдельными задачами. Старые
+широкие права чтения не доказывают scoped confidentiality. Глобальный fence
+исторической схемы не заменён scoped lease этим срезом.
+
 ## Границы
 
 - Receipt пишет сам `pipeline_writer`, поэтому R2 для `failed_no_effect` ловит процесс, пропустивший доказательство, а не злонамеренного writer. `evidence_signature_valid` — записанная Controller проверка, а не криптография в БД (I31).

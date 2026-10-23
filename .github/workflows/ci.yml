@@ -64,3 +64,17 @@ jobs:
         run: docker pull postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
       - name: live contract
         run: python3 -I -B conformance/${{ matrix.suite }}/run.py --output /tmp/aprime-ci-${{ matrix.suite }}
+
+  admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: pull pinned PostgreSQL
+        run: docker pull postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
+      - name: admission invariants and mutants
+        run: python3 -I -B conformance/operationstore/postgresql/admission.py --mutants --output /tmp/aprime-ci-admission
+      - name: owned update, rollback, privileges and installation
+        run: python3 -I -B conformance/operationstore/postgresql/admission_extra.py --output /tmp/aprime-ci-admission-extra

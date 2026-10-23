@@ -1,8 +1,11 @@
 **TI-01: граница приёма, печати плана и создания Effect**
 
 Дата: 22.10.2026. Владелец — Codex. База анализа `275725e`, независимое
-ревью `006` — `f51e532`. Статус: **рабочий контракт TARGET для реализации и
-независимого ревью**. SQL/API этого среза ещё не написаны, TI-01 открыт.
+ревью `006` — `f51e532`. Обновлён 23.10 после ревью PB-01…PB-07 (`5f8034a`).
+Статус: **реализован исторический metadata-профиль `007`, авторские тесты
+GREEN, независимая приёмка реализации ожидается**. TI-01 пока не закрыт.
+Результаты, точные ограничения и команды — в
+[handoff реализации](HANDOFF-codex-plan-admission-2026-10-23.md).
 Этот документ не меняет принятые ADR и не объявляет историческую схему новой
 базой store. Сначала этот срез, затем перенос uncertainty.
 
@@ -47,13 +50,21 @@ Guard не могут сослаться на другую ревизию, tenan
 identity не могут позднее менять смысл уже созданного Effect. Изменение
 намерения или replanning создаёт новые immutable записи.
 
+Дополнение 23.10 по PB-01: новая работа разрешена только для текущей головы
+потока intent и активной deploy Operation без cancel/superseded. Голова —
+отдельная versioned строка, а не MAX(revision) из detached snapshot. Принятие
+N+1 и новая работа сериализуются её lock. Это проверяется при создании
+Effect, предложении Attempt, записи Guard, reserve и dispatch marker.
+Старые отправленные Attempts остаются доступны для чтения и классификации;
+supersede не доказывает отсутствие эффекта и не отзывает отправленный запрос.
+
 **Полномочия.** Названия ниже обозначают capabilities, а не предписание
 завести отдельный процесс для каждой. Финальный список SQL-ролей фиксируется
 вместе с narrow API; NOLOGIN group сама по себе не заменяет SESSION_USER/scope.
 
 | Capability | Разрешённое действие | Что ей не предоставляется |
 |---|---|---|
-| Platform/registrar | Зарегистрировать LOGIN/scope и доверенную cluster/session identity по профильному протоколу | Runtime выдача себе membership или подмена cluster DTO |
+| Platform/registrar | Зарегистрировать LOGIN/scope и доверенную cluster identity по профильному протоколу | Runtime выдача себе membership или подмена cluster DTO |
 | Intake | Зафиксировать проверенное принятие конкретной intent revision и её authorization reference | Guard allow, dispatch, изменение принятой ревизии |
 | Planner/sealer | Построить и запечатать план только для уже принятого intent в своей области | Создать новый accepted intent, расширить его цель, выпустить Guard |
 | Worker/writer | Запросить Effect из готового sealed plan item и работать с разрешённой Attempt | INSERT/UPDATE accepted_intents, deployment_plans, plan_resources, identity/session registry, guard_decisions; сырой INSERT произвольного Effect |
@@ -86,8 +97,8 @@ owner/binding и применимый профиль. Эти metadata не за�
 Guard/PEP перед мутацией.
 
 `inventory_digest` вычисляет store по полному отсортированному inventory;
-переданный caller digest не принимается как доказательство полноты. До SQL
-нужно зафиксировать versioned encoding, порядок ordinal, состав header/item,
+переданный caller digest не принимается как доказательство полноты. Профиль
+`admission-v1` фиксирует versioned encoding, порядок ordinal, состав header/item,
 различие NULL/пустого значения и связь с исходными canonical template bytes.
 Обязательны golden vectors для Go/SQL и отрицательный parser differential.
 Нельзя незаметно выбрать JSONB::text вместо согласованных canonical bytes
@@ -101,8 +112,9 @@ item отказывает. Последовательное чтение invento
 Rollback оставляет прежнюю стадию; потерянный COMMIT требует чтения stable
 command result и не запускает новую печать с другими bytes.
 
-**Создание Effect.** Вход narrow API — stable command key, exact store/scope,
-ссылка на sealed plan/item и ожидаемые версии. Target, тип эффекта,
+**Создание Effect.** Вход narrow API — exact store/scope и ссылка на sealed
+plan/item. В `007` сама пара `(plan_id, ordinal)` является стабильным
+семантическим ключом, дополнительного command key нет. Target, тип эффекта,
 preconditions, body/template и их bindings store выводит из этого item.
 API не принимает готовую строку Effect с новыми resource_id/plan_id/target.
 Повтор той же команды читает ранее созданный Effect; другой смысл под тем же
@@ -124,16 +136,88 @@ immutable решение. Подмена plan_digest/action_digest/session/targe
 I/O: однократный consume и transport остаются в существующем dispatch-контракте.
 Компрометация DB-роли recorder не заменяет независимый PEP/use-site контроль.
 
+Уточнения PB-03: artifact_authorization_id выводится из intent и обязателен;
+его artifact_digest, verdict, trust epoch и срок должны быть действующими.
+Policy берётся из guard_policy_digest принятого intent. Observation записывает
+отдельная observation-capability; writer лишён INSERT observations. Observation
+должна относиться к тому же resource и cluster, иметь fresh/trusted context и
+stale_after строго позже времени БД. Plan/action/precondition digests вычисляет
+store. Все связи проверяются recorder и повторно перед reserve/marker;
+проверка при первоначальном Guard INSERT не заменяет use-site recheck.
+
+**Уточнения ревью PB-02/PB-04/PB-05.** В хранилище не больше одного Effect
+на (plan_id, ordinal), независимо от command key и состояния первого Effect.
+Новый ключ возвращает тот же Effect как историческую запись либо conflict;
+ещё одного Effect не создаёт. Повтор dispatch идёт только через новую Attempt
+того же Effect по существующему правилу NO_EFFECT. Связь Operation↔plan
+однозначна; повторное создание того же плана под другим operation/command
+не обходит дедупликацию принятого intent. Изменение смысла требует нового
+принятого намерения/плана и соответствующей общей процедуры удержания цели.
+
+Store вычисляет также plan_digest по versioned header и inventory_digest,
+включая intent/revision, Operation, scope, session/cluster, transport и strategy.
+Caller не выбирает ни plan_digest, ни action/precondition digest.
+Header и inventory имеют общие Go/SQL golden vectors, включая NULL/пустое
+значение, Unicode/UTF-8 и перестановку ordinal.
+
+Container имеет явного носителя: immutable item контекста плана копирует
+container_name из intent и сохраняет его в admission записи Effect. Для
+owned Update binding.container_name и binding_digest совпадают с активной
+привязкой, UID/RV относятся к ней. Для Create store связывает container с
+digest исходных template bytes; фактический выбор контейнера в этих bytes
+проверяет PEP перед I/O. SQL metadata не доказывает содержимое Kubernetes body.
+
+**Сессии (рабочий вариант реализации).** Platform регистрирует cluster identity
+и LOGIN→purpose/scope. Worker через узкий API создаёт сессию своего запуска;
+cluster/owner выводятся из принятого intent. Нельзя передать новый cluster pin
+или чужой run/owner. Observer получает собственную observe-сессию тем же
+способом. Для seal/Effect/Guard/reserve/marker требуются неизменные связи,
+готовый run правильного owner, capability=mutate_owned и действующий срок
+session. TLS/SPKI по закреплённому registry повторно проверяется в Executor;
+запись session не удостоверяет канал. Вариант отдельной регистрации каждой
+session предложен владельцу; до ответа это явно рабочее допущение.
+
+Соответствие item→Effect закрытое: create→kube_create,
+ssa_update→kube_ssa_update; observe не создаёт мутирующий Effect. Operation
+должна иметь action=deploy. Остальные kinds требуют собственного контракта.
+
+**Точное кодирование `admission-v1`.** `frame(domain, fields)` записывает
+UTF-8 domain и каждое присутствующее поле как `<число байт>:<байты>`;
+SQL NULL — `-:`, пустая строка — `0:`. Числа/UUID передаются текстом PostgreSQL,
+domain непустой. JSONB::text не используется для digest. Итог — SHA-256
+точных framed bytes с префиксом `sha256:`. Go codec отклоняет невалидный
+UTF-8/NUL, которые PostgreSQL UTF-8 text не хранит. Это metadata encoding,
+не JCS/DSSE и не wire-формат подписанного свидетельства.
+
+Inventory: frame `aprime/inventory/v1` без полей, затем frame
+`aprime/item/v1` для каждого item по возрастанию ordinal. Поля item: ordinal,
+resource UUID, intended_effect, container, manifest_digest, requested_owner,
+field_manager, preflight, expected UID, expected RV, mutation_scope_digest,
+binding_digest. Manifest digest — SHA-256 точных принятых template bytes.
+
+Header `aprime/plan/v1`: intent UUID, revision, Operation UUID, scope UUID,
+session UUID, session_digest, cluster UUID, strategy, inventory_digest,
+container, principal, request key, transport, payload/spec digest, template
+digest, artifact digest, artifact authorization UUID, policy digest.
+Отдельный precondition domain связывает resource/container/preflight/binding/
+UID/RV/manager; action domain — plan digest/ordinal/resource/container/kind/
+manifest digest/precondition digest. Точный порядок задаётся SQL `007` и
+проверяется Go/SQL vectors и независимым вычислением header в runner.
+
 **SQL-переход.** Старые `001–006` и evidence не переписываются. Изменение
 добавляется отдельным срезом с явным порядком установки и ролями. Уже
 существующие планы нельзя автоматически назвать sealed только потому, что
 для них записан inventory_digest. Автоматического backfill и online upgrade
-нет: исторические планы проходят явную квалификацию в одноразовой фикстуре,
-а промышленная процедура миграции проектируется отдельно.
+нет: `007` оставляет исторические планы неквалифицированными, новая работа
+использует только новый admission API. Установка требует остановить прежние
+записи и не допускает незавершённых dispatch из исторической фикстуры.
+Промышленная процедура миграции проектируется отдельно.
 
-До реализации дополняется общая матрица locks: accepted intent/plan admission
-согласуется с gate/scope/Operation/Effect/Attempt и trust locks существующих
-контрактов. В транзакции нет внешнего I/O. Ошибки scope/permissions,
+В `007` порядок новой работы: head → Operation → plan → Effect/Attempt;
+owned binding при Guard/use-site блокируется в порядке evidence → trust →
+store identity → Witness key → binding, как в `003`. Общая интеграция с
+dispatch gate/scope/hold остаётся TARGET, отдельный SQL-маркер не разрешает I/O.
+В транзакции нет внешнего I/O. Ошибки scope/permissions,
 неполнота/несовпадение и CAS conflict различаются; отказ не оставляет seal,
 Effect либо Guard частично. Глобальный SERIALIZABLE и доверие GUC не заменяют
 проверок принадлежности и полномочий.
@@ -161,6 +245,12 @@ Effect либо Guard частично. Глобальный SERIALIZABLE и д�
 | PA-14 | Запись item либо журнала seal падает посреди операции | Нет частичной публикации; данные пишутся отдельной транзакцией |
 | PA-15 | DEFAULT PRIVILEGES, inherited роль, PUBLIC EXECUTE, SET ROLE/GUC | Нет обхода; группа/DTO вместо authenticated principal |
 | PA-16 | Старый plan без подтверждённой квалификации после установки | Не считается sealed; автоматическое доверие историческому digest |
+| PA-17 | N+1 принята либо Operation cancel/superseded, план старый | Нет нового Effect/Attempt/Guard/reserve/marker; classification старого dispatch разрешена |
+| PA-18 | Supersede против создания Effect/Guard/marker, оба порядка | Сериализация head lock с повторной проверкой; удалены lock/current-head/Operation проверки |
+| PA-19 | Второй command key на item при executing/indeterminate/succeeded | Один Effect; нет нового права dispatch; снят UNIQUE(plan_id, ordinal) |
+| PA-20 | Реальные intake/planner/worker/observer/Guard LOGIN области A обращаются в B | Отказ каждой capability; проверяется только group role |
+| PA-21 | NULL artifact auth, чужая policy, чужая/старая observation, поддельные digests | Отдельный named oracle/мутант для каждого binding |
+| PA-22 | Observe item, не-deploy Operation, истёкшая/чужая session/run | Отказ seal/Effect/Guard/reserve/marker по точной причине |
 
 У каждого мутанта должен быть свой named oracle. Неправильный SQLSTATE,
 setup failure, timeout и отсутствие корректного положительного пути не kill.

@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -200,7 +200,7 @@
+        header.canonicalization_version<>'admission-v1' OR header.digest_algorithm<>'sha256' OR
+        (plan.stage='sealed' AND operation.desired_effect_digest IS DISTINCT FROM header.plan_digest) THEN
+         RAISE EXCEPTION 'plan header/operation provenance mismatch' USING ERRCODE='23514'; END IF;
+-    IF sealed AND plan.stage<>'sealed' THEN RAISE EXCEPTION 'plan is not sealed' USING ERRCODE='23514'; END IF;
++    IF FALSE THEN RAISE EXCEPTION 'plan is not sealed' USING ERRCODE='23514'; END IF;
+     PERFORM pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned');
+     PERFORM pipeline_admission.check_bindings(pid,FALSE);
+     RETURN plan;
