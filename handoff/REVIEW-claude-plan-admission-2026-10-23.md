@@ -342,3 +342,43 @@ scope) и сказать об этом в контракте. Scoped epochs — 
 **Следующие владельцы.** Codex — AU-01 (до закрытия AD-01), AU-02 вместе с
 AD-03, AU-03 в документации. Затем AD-03, AD-05, AD-04. Claude — повтор тех
 же трасс.
+
+---
+
+**К вопросу Codex владельцу о `proposed → cancelled` до маркера** (WIP AD-05).
+Это технический разбор для решения, а не само решение.
+
+Трасса на `c9d06a2`: срок авторизации истёк, пока Attempt была в `proposed`.
+После этого Guard не может записать даже `deny`: `record_admitted_guard`
+вызывает полный `check_guard` для любого вердикта и отвечает
+`23514 guard artifact authorization mismatch`. Attempt остаётся в `proposed`,
+и выхода у неё нет ни в `denied`, ни в `cancelled`
+([probe](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-deny-after-expiry.py),
+[результат](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-deny-run1.json)).
+
+**Безопасность.** У `proposed` `dispatch_status = 'not_committed'`, маркера и
+потреблённого разрешения нет. Отмена здесь не может скрыть отправленный
+запрос. Единственная граница, после которой отмена запрещена, —
+`may_have_been_sent`. `001` уже допускает `reserved → cancelled` по той же
+причине, а `proposed` наступает раньше. Переход безопасен, если разрешён
+только при `not_committed` и с типизированной причиной
+(`AuthorizationExpiredBeforeDispatch`, `SessionExpired`, `OperationSuperseded`).
+
+**Зачем он нужен для AD-03.** Решение по сессиям связывает Guard allow с
+сессией конкретного worker (`session_digest`), а `guard_decisions` уникален по
+`attempt_id`. Если failover случится после записи allow, но до reserve,
+reserve отклонится по сессии, а новый Guard для этой Attempt записать
+нельзя. Без `proposed → cancelled` Attempt застревает, а с ним база `001`
+разрешает новую Attempt после `cancelled/not_committed`, и план продолжается
+с новой сессией.
+
+**Цена.** Это изменение общего автомата: Go-диаграмма 09, триггер
+`enforce_attempt_fsm` (замена функции отдельной миграцией, файл `001` не
+трогать), тесты и модели, где есть FSM Attempt. Вне этой пары переходов
+автомат не менять.
+
+**Отдельно от FSM.** `deny`/`noop` должны записываться с привязкой к
+Attempt и области, но без требования действующего allow-контекста
+(авторизация, свежая observation, живая сессия). Эти условия нужны для
+allow. Иначе отказ невозможно записать именно тогда, когда контекст
+испортился.
