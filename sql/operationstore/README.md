@@ -369,6 +369,42 @@ FW-03/FW-04 и промышленная миграция остаются отд
 широкие права чтения не доказывают scoped confidentiality. Глобальный fence
 исторической схемы не заменён scoped lease этим срезом.
 
+## 008: Authorizer и platform fence (AD-01/AD-02)
+
+[`008_admission_authority.sql`](008_admission_authority.sql) устанавливается
+после `007`. Закрывает runtime raw DML в `pipeline_security`, `evidence_objects`,
+fence/epochs и доступ к sequence epoch. `pipeline_authorizer` и
+`pipeline_coordinator` — отдельные роли и purpose/scope в registry; лишний
+EXECUTE у writer не подменяет их. [Handoff и evidence](../../handoff/HANDOFF-codex-admission-authority-2026-10-23.md).
+
+Authorizer записывает metadata внешней DSSE-проверки по operator-owned зеркалу
+bundle `release_authority`: pin/version, active/current policy, один signer и
+ограниченный срок. Сохраняются точные envelope/payload bytes. SQL не проверяет
+подпись или смысл JSON; настоящий Go verifier и независимый PEP ещё TARGET.
+Первый профиль отклоняет multi-signer policies. Уже записанные до установки
+подмены не обнаруживаются. Тестовые байты не являются реальным DSSE proof.
+
+Coordinator выполняет CAS advance/renew глобальной исторической эпохи и
+server-timed lease, с атомарным stable-command receipt. Replay не продлевает
+lease. Marker сериализуется с rotation/renewal через fence/epoch locks.
+Это не scoped production lease. Worker A больше не управляет глобальным fence.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/admission_authority.py --output <новый каталог>
+```
+
+Авторский результат — 2 RED на `007`, 15 GREEN, 4 mutants, 55 регрессий
+на `008`, 1 отказ установки без `007`; все контейнеры удалены, exit 0.
+Независимый повтор ожидается. TI-01 остаётся открыт по AD-03…AD-05: эфемерная
+session ещё связана с планом в `007`, lifecycle denial/cancel/status требует
+следующего среза по решениям `a20c0c1`.
+
+AD-06 остаётся границей доверия: worker вставляет окончательный no-effect
+receipt и может открыть retry того же Effect. Целевой Executor выполняет
+условную запись: owned Update по UID/`resourceVersion`, Create только при
+отсутствии объекта. Этот SQL-стенд Kubernetes не вызывает и эти предусловия
+не доказывает. Completion proof B09 не закрыт наблюдением прежнего RV.
+
 ## Границы
 
 - Receipt пишет сам `pipeline_writer`, поэтому R2 для `failed_no_effect` ловит процесс, пропустивший доказательство, а не злонамеренного writer. `evidence_signature_valid` — записанная Controller проверка, а не криптография в БД (I31).

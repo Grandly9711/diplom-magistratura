@@ -15,7 +15,7 @@ A′ — разрабатываемый модуль для Argo CD, котор�
 >
 > Реализованы PostgreSQL-адаптеры исторического чтения и узкой записи первой Attempt, включая фиксацию неопределённого исхода. Они работают на экспериментальной conformance-схеме. Полного адаптера хранилища, процессов модуля и связи с Argo CD **ещё нет**. Точные границы — в [текущем статусе](handoff/IMPLEMENTATION-STATUS-2026-10-22.md).
 >
-> FW-01/FW-02 и изменение записанной цели RT-01 закрыты в историческом профиле дополнениями `004–006`. Для TI-01 реализован тестовый SQL-профиль `007`: scoped admission, sealed plan и отдельная Guard capability; независимая приёмка ожидается. [Результаты и ограничения](handoff/HANDOFF-codex-plan-admission-2026-10-23.md). Проверка внешней release authorization остаётся TARGET. [Независимое ревью и границы](handoff/REVIEW-codex-effect-identity-2026-10-22.md).
+> FW-01/FW-02 и изменение записанной цели RT-01 закрыты в историческом профиле дополнениями `004–006`. Для TI-01 реализованы тестовые SQL-профили `007/008`: scoped admission, sealed plan и отдельные Guard/Authorizer/coordinator capabilities. Независимое ревью подтвердило AD-01…AD-05; `008` исправляет AD-01/AD-02 и ждёт повторного ревью, AD-03…AD-05 открыты. [Результаты и ограничения](handoff/HANDOFF-codex-plan-admission-2026-10-23.md). Проверка внешней release authorization остаётся TARGET. [Независимое ревью и границы](handoff/REVIEW-codex-effect-identity-2026-10-22.md).
 
 ## Проблема
 
@@ -195,6 +195,7 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 | Атомарный журнал попыток (`002`, `62f88a4`) | 🟡 реализовано, подтверждённых замечаний независимого ревью нет | 4 ожидаемых RED, 14 мутантов, 18 GREEN и 17 регрессий; [отчёт автора](handoff/HANDOFF-codex-attempt-journal-2026-10-16.md) |
 | Завершение по выбранному свидетельству (`003` + `005/006`) | 🟡 guard и неизменность записанной цели приняты независимым ревью; TI-01 открыт | Повтор `006`: 1 установка, 6 RED, 5 mutants, 8 GREEN, 4 без `005`, 77 регрессий и 3 дополнительные проверки; [ревью](handoff/REVIEW-codex-effect-identity-2026-10-22.md) |
 | Приём и печать плана (`007`) | 🟡 реализовано, ожидается независимое ревью | 52 GREEN / 20 mutants, ещё 10 GREEN / 3 отказа установки; [handoff](handoff/HANDOFF-codex-plan-admission-2026-10-23.md). SQL metadata, PEP и release verification ещё TARGET |
+| Полномочия Authorizer/platform (`008`) | 🟡 авторские проверки GREEN, ожидает ревью | 2 RED / 15 GREEN / 4 mutants / 55 регрессий; [handoff](handoff/HANDOFF-codex-admission-authority-2026-10-23.md). Metadata внешней проверки, Go DSSE ещё TARGET |
 | Роль приостановки gate, К24 (`cc170b2`) | 🟡 реализовано, гипотеза ревью о блокировке не воспроизведена | 13 новых сценариев, 14 мутантов и 35 совместимых регрессий; [отчёт автора](handoff/HANDOFF-codex-dispatch-gate-suspender-2026-10-16.md) |
 | Новая базовая схема с областями, эпохами и CAS | ⬜ проектируется | SQL-стенды пока раздельны; [граница финализации нового store](handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md) — TARGET, FZ-01…20 не запускались |
 | Полный адаптер PostgreSQL для Go-ядра | ⬜ TARGET; реализованы узкие readers/writers | Общий Advance/AttemptStore, gate adapters и runtime wiring ещё отсутствуют |

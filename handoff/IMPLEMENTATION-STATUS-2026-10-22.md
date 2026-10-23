@@ -84,9 +84,19 @@ planner, observation и Guard. На окончательных исходник�
 все пять Go/PG baselines. Новый job CI добавлен, GitHub-hosted запуск NOT RUN.
 [Реализация, воспроизведение и границы](HANDOFF-codex-plan-admission-2026-10-23.md),
 [уточнённый контракт](PLAN-ADMISSION-STORE-BOUNDARY-codex-2026-10-22.md).
-Session API worker/observer копирует cluster/owner из intent; platform
-регистрирует LOGIN/scope и cluster. Это рабочий вариант до ответа владельца,
-запись session не доказывает TLS-подлинность кластера.
-После независимого ревью — небольшой перенос uncertainty;
+Независимое ревью реализации `4661d8e` воспроизвело числа `007`, но TI-01 не
+принят: AD-01…AD-05 подтверждены. Решения владельца — `a20c0c1`. Новая `008`
+разделяет Authorizer/coordinator и отзывает legacy raw grants, авторские
+2 RED / 15 GREEN / 4 mutants / 55 регрессий / 1 отказ установки; current gate
+11/11. [Handoff](HANDOFF-codex-admission-authority-2026-10-23.md). Независимое
+ревью `008` ожидается. SQL записывает metadata внешней проверки, Go DSSE ещё
+TARGET. Scoped lease отложен; историческим глобальным fence управляет platform.
+AD-03 — отвязать план от session и выдавать session coordinator для worker/epoch;
+AD-05 — отделить допуск от незакрытого исхода; AD-04 — typed denial/cancel.
+Прежний worker-issued API `007` ещё действует и не считается принятым решением.
+Перенос uncertainty без изменения поведения подготовлен отдельно, коммит
+`fee30e1`, ветка `codex/uncertainty-application-20261023`, в main не включён:
+до/после gate 16/16, API совпадает с точностью до пути, service.go побайтно тот же.
+Сначала завершение и независимое ревью TI-01, затем интеграция переноса;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.

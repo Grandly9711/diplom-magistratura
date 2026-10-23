@@ -2,8 +2,10 @@
 
 Дата: 22.10.2026. Владелец — Codex. База анализа `275725e`, независимое
 ревью `006` — `f51e532`. Обновлён 23.10 после ревью PB-01…PB-07 (`5f8034a`).
-Статус: **реализован исторический metadata-профиль `007`, авторские тесты
-GREEN, независимая приёмка реализации ожидается**. TI-01 пока не закрыт.
+Статус: **исторический metadata-профиль `007` независимо проверен в `4661d8e`,
+приёмка TI-01 отклонена по AD-01…AD-05**. `008` исправляет границы записи
+авторизации/fence; её независимое ревью ожидается. AD-03…AD-05 ещё открыты.
+Решения владельца закреплены в `a20c0c1`, TI-01 не закрыт.
 Результаты, точные ограничения и команды — в
 [handoff реализации](HANDOFF-codex-plan-admission-2026-10-23.md).
 Этот документ не меняет принятые ADR и не объявляет историческую схему новой
@@ -68,6 +70,8 @@ supersede не доказывает отсутствие эффекта и не 
 | Intake | Зафиксировать проверенное принятие конкретной intent revision и её authorization reference | Guard allow, dispatch, изменение принятой ревизии |
 | Planner/sealer | Построить и запечатать план только для уже принятого intent в своей области | Создать новый accepted intent, расширить его цель, выпустить Guard |
 | Worker/writer | Запросить Effect из готового sealed plan item и работать с разрешённой Attempt | INSERT/UPDATE accepted_intents, deployment_plans, plan_resources, identity/session registry, guard_decisions; сырой INSERT произвольного Effect |
+| Authorizer | Записать результат внешней проверки DSSE по закреплённому bundle release_authority в своей области | Raw DML pipeline_security, выпуск Guard, управление lease/fence; SQL metadata не заменяет криптопроверку |
+| Coordinator/platform | Выдать короткое полномочие worker/claim epoch; управлять fence/lease через narrow API | Приём намерения, Authorizer и Guard за worker |
 | Guard recorder | Записать решение PDP для существующей exact Attempt/Effect/plan/current context | Создать intent, inventory, Effect или поменять target; передать решение другой попытке |
 | Witness/finalizer/security | Существующие узкие полномочия соответствующего среза | Право создавать план или разрешение Guard через членство в общей writer-роли |
 
@@ -167,15 +171,17 @@ owned Update binding.container_name и binding_digest совпадают с ак
 digest исходных template bytes; фактический выбор контейнера в этих bytes
 проверяет PEP перед I/O. SQL metadata не доказывает содержимое Kubernetes body.
 
-**Сессии (рабочий вариант реализации).** Platform регистрирует cluster identity
-и LOGIN→purpose/scope. Worker через узкий API создаёт сессию своего запуска;
-cluster/owner выводятся из принятого intent. Нельзя передать новый cluster pin
-или чужой run/owner. Observer получает собственную observe-сессию тем же
-способом. Для seal/Effect/Guard/reserve/marker требуются неизменные связи,
-готовый run правильного owner, capability=mutate_owned и действующий срок
-session. TLS/SPKI по закреплённому registry повторно проверяется в Executor;
-запись session не удостоверяет канал. Вариант отдельной регистрации каждой
-session предложен владельцу; до ответа это явно рабочее допущение.
+**Сессии (решение владельца `a20c0c1`).** Platform регистрирует cluster identity
+и LOGIN→purpose/scope. План связывает устойчивую цель cluster/owner/scope;
+эфемерная session, roster_version и incarnation не должны менять смысл плана.
+Session выдаёт coordinator для пары worker/claim epoch; expiry/failover требуют
+новой session для следующей отправки, сохраняя тот же plan и одну Effect/item.
+Второй plan той же intent revision не допускается. Session/claim/current epoch,
+roster/incarnation и TLS pin перепроверяются перед marker/consume и на PEP.
+Запись session не удостоверяет канал. `007` ещё содержит прежний worker-issued
+API и session-bound plan; это открытый AD-03 до следующего среза, а не
+принятый production вариант. `008` закрывает raw fence/lease writes worker;
+глобальная platform-эпоха исторической схемы не является scoped lease.
 
 Соответствие item→Effect закрытое: create→kube_create,
 ssa_update→kube_ssa_update; observe не создаёт мутирующий Effect. Operation
