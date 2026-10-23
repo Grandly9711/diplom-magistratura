@@ -17,7 +17,7 @@ I01–I31, К15–К24 и прежние ADR о доверии, транспор
 |---|---|
 | `internal/aprime/{attempt,effect,plan,target}` | Домен; stdlib без прямого I/O и другие доменные пакеты |
 | `internal/aprime/application` | Сценарии, read projections, consumer-owned порты; домен и stdlib |
-| `internal/usecases/uncertainty` | Действующий прикладной сценарий с теми же ограничениями; перенос в application — отдельный шаг |
+| `internal/aprime/application/uncertainty` | Прикладной сценарий DispatchUncertain; перенесён из `internal/usecases/uncertainty` отдельным сохраняющим поведение срезом 23.10, ожидает независимого ревью |
 | `internal/adapters/postgresql` | Существующие SQL adapters; application/domain, database/sql и инфраструктура |
 | `internal/architecture` | Только проверка границ; вне замороженного inventory `internal/aprime` |
 | `conformance` | Тестовые модели, fixtures и integration wiring; может импортировать настоящие A′ adapters, включая nested modules |

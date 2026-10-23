@@ -87,6 +87,11 @@ planner, observation и Guard. На окончательных исходник�
 Session API worker/observer копирует cluster/owner из intent; platform
 регистрирует LOGIN/scope и cluster. Это рабочий вариант до ответа владельца,
 запись session не доказывает TLS-подлинность кластера.
-После независимого ревью — небольшой перенос uncertainty;
+В изолированной ветке `codex/uncertainty-application-20261023` подготовлен
+перенос uncertainty в `internal/aprime/application/uncertainty` без изменения
+поведения: production service.go побайтно тот же, API меняет только import path,
+до/после gate 16/16, 9 service controls и 2 CAS mutants с теми же named outcomes.
+В main перенос не включён до независимой приёмки TI-01. [Handoff переноса](HANDOFF-codex-uncertainty-layout-2026-10-23.md).
+После независимых ревью — интеграция переноса;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.

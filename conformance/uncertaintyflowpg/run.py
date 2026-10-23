@@ -38,7 +38,7 @@ def sources():
     files = [ROOT / "go.mod", Path(__file__), MODULE / "go.mod", MODULE / "go.sum", projection.AUTHORITY,
              ROOT / "conformance/finalizationstore/postgresql/projection.sql", Path(spec.origin), Path(projection.TRANSPORT),
              ROOT / "conformance/writecontext/kernel.sql", ROOT / "conformance/initialattempt/writer.sql", ROOT / "conformance/uncertainattempt/writer.sql", ROOT / "conformance/attemptpg/reader.sql"]
-    for directory in ["internal/aprime", "internal/usecases/uncertainty", "internal/adapters/postgresql/uncertaintyport", "internal/adapters/postgresql/finalizationcodec", "internal/adapters/postgresql/attemptreader",
+    for directory in ["internal/aprime", "internal/adapters/postgresql/uncertaintyport", "internal/adapters/postgresql/finalizationcodec", "internal/adapters/postgresql/attemptreader",
                       "internal/adapters/postgresql/uncertaintywriter", "conformance/initialattempt/fixture", "conformance/uncertainattempt/fixture", "conformance/uncertaintyflowpg"]:
         files.extend((ROOT / directory).rglob("*.go"))
     return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(files))}

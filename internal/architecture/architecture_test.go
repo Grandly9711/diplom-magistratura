@@ -83,7 +83,7 @@ func layerOf(path string) string {
 	switch {
 	case within(path, "internal/architecture"):
 		return "check"
-	case within(path, "internal/aprime/application"), within(path, "internal/usecases/uncertainty"):
+	case within(path, "internal/aprime/application"):
 		return "application"
 	case within(path, "internal/adapters"), within(path, "internal/aprime/adapters"):
 		return "adapter"

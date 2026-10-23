@@ -8,7 +8,7 @@ import (
 
 	"pipeline-tool/internal/adapters/postgresql/uncertaintywriter"
 	app "pipeline-tool/internal/aprime/application"
-	"pipeline-tool/internal/usecases/uncertainty"
+	"pipeline-tool/internal/aprime/application/uncertainty"
 )
 
 // Adapter translates a consumer-owned command into the narrow SQL writer call.
