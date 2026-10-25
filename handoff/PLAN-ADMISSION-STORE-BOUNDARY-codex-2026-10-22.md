@@ -4,7 +4,9 @@
 ревью `006` — `f51e532`. Обновлён 23.10 после ревью PB-01…PB-07 (`5f8034a`).
 Статус: **исторический metadata-профиль `007` независимо проверен в `4661d8e`,
 приёмка TI-01 отклонена по AD-01…AD-05**. `008` исправляет границы записи
-авторизации/fence; её независимое ревью ожидается. AD-03…AD-05 ещё открыты.
+авторизации/fence; повтор `cd403bf` нашёл AU-01…AU-03 при использовании.
+`009` реализует scoped release/current pin и явное global platform-полномочие;
+авторские проверки GREEN, независимая приёмка ожидается. AD-03…AD-05 открыты.
 Решения владельца закреплены в `a20c0c1`, TI-01 не закрыт.
 Результаты, точные ограничения и команды — в
 [handoff реализации](HANDOFF-codex-plan-admission-2026-10-23.md).
@@ -142,6 +144,11 @@ I/O: однократный consume и transport остаются в сущес�
 
 Уточнения PB-03: artifact_authorization_id выводится из intent и обязателен;
 его artifact_digest, verdict, trust epoch и срок должны быть действующими.
+Уточнение AU-01: обязательна release_checks той же потребляющей области по
+её текущему bundle version/digest, policy и signer; Legacy AA без check не
+принимается. Проверка есть при приёме и повторно перед reserve/marker. В `009`
+срок metadata равен переданному проверенному signed notAfter в пределах signer,
+не произвольным десяти минутам; сам DSSE/predicate SQL не проверяет.
 Policy берётся из guard_policy_digest принятого intent. Observation записывает
 отдельная observation-capability; writer лишён INSERT observations. Observation
 должна относиться к тому же resource и cluster, иметь fresh/trusted context и
@@ -182,6 +189,11 @@ roster/incarnation и TLS pin перепроверяются перед marker/c
 API и session-bound plan; это открытый AD-03 до следующего среза, а не
 принятый production вариант. `008` закрывает raw fence/lease writes worker;
 глобальная platform-эпоха исторической схемы не является scoped lease.
+В `009` для global fence дополнительно требуется operator-owned запись
+platform_coordinators; положительный LOGIN регистрируется в выделенной platform
+scope. Workload coordinator registry сам такого права не даёт. Private helpers
+после переноса не сохраняют прямые legacy grants; новые ACL очищаются по всем
+фактическим grantees до выдачи явных public API permissions.
 
 Соответствие item→Effect закрытое: create→kube_create,
 ssa_update→kube_ssa_update; observe не создаёт мутирующий Effect. Operation

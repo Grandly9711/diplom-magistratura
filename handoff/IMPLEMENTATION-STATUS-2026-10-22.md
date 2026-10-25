@@ -1,4 +1,4 @@
-**Текущее состояние A′ — обновлено 23.10.2026**
+**Текущее состояние A′ — обновлено 26.10.2026**
 
 База runtime: `45512a8`; первый архитектурный/CI срез — `c04e7ed`.
 README актуализирован благодаря отдельной проверке исторического Git-снимка;
@@ -89,8 +89,16 @@ planner, observation и Guard. На окончательных исходник�
 разделяет Authorizer/coordinator и отзывает legacy raw grants, авторские
 2 RED / 15 GREEN / 4 mutants / 55 регрессий / 1 отказ установки; current gate
 11/11. [Handoff](HANDOFF-codex-admission-authority-2026-10-23.md). Независимое
-ревью `008` ожидается. SQL записывает metadata внешней проверки, Go DSSE ещё
-TARGET. Scoped lease отложен; историческим глобальным fence управляет platform.
+ревью `008` выполнено в `cd403bf`: запись Authorizer отделена, worker fence
+закрыт, но AU-01 обнаружил применение authorization из другой области.
+Новая `009` проверяет release_checks/scope/current pin при Intake и повторно
+на Guard/reserve/marker, отказывает legacy без check, хранит signed notAfter
+без искусственного 10-минутного срока и выделяет явный platform coordinator.
+Авторские результаты: 3 RED / 17 GREEN / 6 mutants / 70 регрессий, два
+дополнительных ACL RED/GREEN и два отказа установки; current gate 11/11.
+[Handoff и ограничения](HANDOFF-codex-release-scope-2026-10-26.md).
+Независимое ревью `009` ожидается. SQL записывает metadata внешней проверки,
+Go DSSE ещё TARGET. Scoped lease отложен; fence остаётся глобальным.
 AD-03 — отвязать план от session и выдавать session coordinator для worker/epoch;
 AD-05 — отделить допуск от незакрытого исхода; AD-04 — typed denial/cancel.
 Прежний worker-issued API `007` ещё действует и не считается принятым решением.

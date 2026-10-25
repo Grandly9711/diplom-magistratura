@@ -405,6 +405,38 @@ receipt и может открыть retry того же Effect. Целевой 
 отсутствии объекта. Этот SQL-стенд Kubernetes не вызывает и эти предусловия
 не доказывает. Completion proof B09 не закрыт наблюдением прежнего RV.
 
+## 009: release scope/current pin и явный platform coordinator
+
+[`009_release_authorization_scope.sql`](009_release_authorization_scope.sql)
+исправляет AU-01/AU-02/AU-03 из повторного ревью `008`. Установка после `008`
+на остановленном disposable стенде без admitted intents. Старые core rows
+сохраняются; legacy authorization без release_checks не квалифицируется.
+Попытка установки при уже принятых intent отказывает транзакционно.
+
+Intake выводит зарегистрированную scope из owner/cluster/namespace и требует
+проверку Authorizer той же области по текущему pin, policy, signer, trust epoch
+и сроку. Guard повторяет эту проверку на record/reserve/marker. Убрана
+произвольная 10-минутная свежесть ArtifactAuthorization: valid_until равен
+заявленному signed notAfter в пределах срока signer. Проверка подписи/смысла
+DSSE и соответствия predicate целевому intent остаётся задачей Go verifier/PEP.
+
+Для global fence нужна отдельная operator-owned platform_coordinators запись;
+одной coordinator-purpose рабочей области недостаточно. Используется выделенная
+platform scope, scoped epochs/leases по-прежнему TARGET. Перемещённые helpers и
+новый registry очищаются от всех фактических ACL, включая прямые LOGIN grants
+и DEFAULT PRIVILEGES, затем выдаются только public API permissions.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/release_scope.py --output <новый каталог>
+```
+
+Авторский результат: 3 RED на `008`, 17 GREEN, 6 mutants, 70 регрессий на
+`001–009`; два дополнительных ACL RED/GREEN и два отказа установки. Общий
+gate 11/11; GitHub-hosted run не наблюдался из-за отсутствия доступа к API.
+[Handoff и доказательства](../../handoff/HANDOFF-codex-release-scope-2026-10-26.md).
+TI-01 и независимая приёмка `009` открыты. AD-03/AD-04/AD-05, per-Attempt
+coordinator sessions и новый Operation outcome ещё не входят в этот срез.
+
 ## Границы
 
 - Receipt пишет сам `pipeline_writer`, поэтому R2 для `failed_no_effect` ловит процесс, пропустивший доказательство, а не злонамеренного writer. `evidence_signature_valid` — записанная Controller проверка, а не криптография в БД (I31).
