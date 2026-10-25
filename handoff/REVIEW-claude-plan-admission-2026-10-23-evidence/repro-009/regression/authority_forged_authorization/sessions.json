@@ -1,0 +1,57 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "INSERT INTO pipeline_security.artifact_authorizations(\n      artifact_authorization_id,artifact_digest,trust_policy_id,trust_policy_version,trust_epoch,\n      signer_set_digest,signature_count,required_signature_count,verdict,reason_code,evidence_id,\n      authorized_at,valid_until,authorization_digest) SELECT '6f0cf7ab-f214-46e6-b03f-6d008dfc7769','sha256:forged-artifact','00000000-0000-0000-0000-000000000101',1,current_epoch,\n      'forged',1,1,'allow','forged','00000000-0000-0000-0000-00000000e002',clock_timestamp(),\n      clock_timestamp()+interval '5 minutes','forged-6f0cf7ab-f214-46e6-b03f-6d008dfc7769' FROM pipeline_security.trust_state;",
+    "sqlstate": "42501",
+    "error": "permission denied for table artifact_authorizations",
+    "output": [
+      "ERROR:  42501: permission denied for table artifact_authorizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  }
+]

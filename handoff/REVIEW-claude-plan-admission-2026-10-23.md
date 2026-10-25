@@ -382,3 +382,56 @@ Attempt и области, но без требования действующе
 (авторизация, свежая observation, живая сессия). Эти условия нужны для
 allow. Иначе отказ невозможно записать именно тогда, когда контекст
 испортился.
+
+---
+
+**Повторное ревью `dd49417`: AU-01…AU-03 (`009`).** 26.10.2026. Прочитаны
+[`009_release_authorization_scope.sql`](../sql/operationstore/009_release_authorization_scope.sql),
+runner `release_scope.py` и [handoff](HANDOFF-codex-release-scope-2026-10-26.md).
+По сравнению с WIP, который я проверял 25.10, переменная переименована в
+`approval` и добавлена очистка фактических ACL через `aclexplode`. Этот обход
+ACL Codex нашёл сам.
+
+Повтор на `dd49417` (PostgreSQL 18.6, тот же digest): `release_scope.py` —
+exit 0, 153 с: RED на `008` 3/3, GREEN 17/17, mutants 6/6, регрессия 70/70.
+`install_probe.py` и `acl_probe.py … denied` — exit 0
+([repro-009](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-009/run.json)).
+
+```sh
+python3 -I -B handoff/REVIEW-claude-plan-admission-2026-10-23-evidence/probe-009.py . <новый каталог>
+```
+
+Exit 0, 24 с, cleanup — true, исходники до и после совпали; все 12 оракулов
+выполнены ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-009-run1/run.json)).
+
+| Оракул | Результат |
+|---|---|
+| AD-01: worker пишет `evidence_objects` / `artifact_authorizations` | `42501` / `42501` |
+| AD-02: worker продлевает lease / трогает fence | `42501` / `42501` |
+| AU-03: workload-coordinator области A, `advance` | `42501 global platform coordinator required` |
+| Область B после этого создаёт Effect | `00000` |
+| AU-01: intent A с release области B / с авторизацией фикстуры | `23514 release verification scope mismatch` / `… missing` |
+| AU-01: intent A со своей записью | `00000` |
+| AU-02: запись со сроком 11 мин | `00000` |
+| AU-02: подписанный срок истёк, затем reserve | `23514` |
+| Положительная вертикаль области A до маркера | `00000` |
+
+**Статус.** AU-01, AU-02 и AU-03 закрыты. Вместе с ними закрыт и AD-01 в
+формулировке владельца: авторизацию создаёт только Authorizer области, а
+используется она только в своей области по текущему закреплению. AD-02
+закрыт для worker. Глобальный fence остаётся историческим, но переключает
+его только зарегистрированный platform coordinator.
+
+Наблюдения, не блокирующие:
+- **Откат закрепления.** После смены закрепления v1 → v2 → v1 записи
+  v1 снова проходят reserve (`pin_aba`). Таблицу меняет только оператор,
+  поэтому это его граница. Лучше сделать `bundle_version` монотонным
+  (триггер на рост) либо хранить поколение закрепления.
+- **Повторная запись конверта.** Тот же проверенный конверт под новым id
+  даёт `23505` вместо типизированного отказа (`same_envelope`). После смены
+  trust epoch или закрепления перепроверить тот же конверт нельзя: нужна
+  новая подпись и новая ревизия. Codex явно отнёс этот цикл к TARGET Go;
+  достаточно вернуть типизированный отказ.
+
+**Осталось до закрытия TI-01:** AD-05 (WIP `010`), AD-03 и AD-04, а также
+ответ владельца по `proposed → cancelled`.

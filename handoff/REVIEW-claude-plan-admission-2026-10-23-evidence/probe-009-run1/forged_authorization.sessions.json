@@ -1,0 +1,67 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(\n  evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('62caa0b3-0c33-4582-b2ae-78d5e95f7ece',\n  'artifact_verification', 'v1', 'forged-222dda2f-cf0f-455e-8c0a-18813a2e7333', 'test://forged');",
+    "sqlstate": "42501",
+    "error": "permission denied for table evidence_objects",
+    "output": [
+      "ERROR:  42501: permission denied for table evidence_objects",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "INSERT INTO\n  pipeline_security.artifact_authorizations(artifact_authorization_id, artifact_digest, trust_policy_id,\n  trust_policy_version, trust_epoch, signer_set_digest, signature_count, required_signature_count, verdict, reason_code,\n  evidence_id, authorized_at, valid_until, authorization_digest) SELECT '222dda2f-cf0f-455e-8c0a-18813a2e7333', 'sha256:forged', '00000000-0000-0000-0000-000000000101', 1,\n  current_epoch, 'forged', 1, 1, 'allow', 'forged', '00000000-0000-0000-0000-00000000e002', clock_timestamp(),\n  clock_timestamp() + interval '1 hour', 'forged-222dda2f-cf0f-455e-8c0a-18813a2e7333' FROM pipeline_security.trust_state;",
+    "sqlstate": "42501",
+    "error": "permission denied for table artifact_authorizations",
+    "output": [
+      "ERROR:  42501: permission denied for table artifact_authorizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  }
+]
