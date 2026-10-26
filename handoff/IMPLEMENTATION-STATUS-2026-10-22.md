@@ -120,3 +120,15 @@ AD-04 — typed denial/cancel.
 Сначала завершение и независимое ревью TI-01, затем интеграция переноса;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.
+
+
+26.10, решение владельца Proposed → Cancelled: `012` реализует отдельный
+coordinator/platform API с typed DB predicates, приоритетом Deny/NoOp,
+current epoch/CAS и прежним parent lock order. Технический retry требует
+отдельных session/Guard. Go FSM, diagram 09, SQL FSM и effect.Replay согласованы.
+`001–011` и прежние evidence не переписаны. `011` принята в `2a17128`.
+AD-03/AD-04 реализованы автором; независимая приёмка TI-01 ещё ожидается.
+[Текущий handoff](HANDOFF-codex-attempt-sessions-2026-10-26.md) задаёт точные
+пределы: global fence, отказ при unjoined gate cohosting, metadata-профиль
+без подписанного kind/runtime пути. Решений пользователя по Proposed больше
+не требуется; следующий продуктовый результат после ревью — подпись и эксперимент.

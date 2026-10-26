@@ -503,19 +503,26 @@ AD-03/AD-04, новый общий store, crypto и роль OID в отдель
 - `reconciled_absent` в этом профиле всегда требует Witness; ненаблюдённого варианта нет.
 - TRUNCATE новых и прежних журналов закрыт только правами, как в 12.09: триггеры построчные.
 
-## 012: WIP устойчивого плана и session конкретной Attempt
+## 012: устойчивый план, session Attempt и coordinator cancellation
 
-[`012_attempt_sessions.sql`](012_attempt_sessions.sql) — частичный AD-03/AD-04
-на принятой `011`; установка offline без admitted plans. Устойчивый план v2
-не содержит session, coordinator выдаёт grant с OID issuer/beneficiary,
-Attempt неизменно привязана к своему worker/session/epoch. Typed termination
-завершает Deny/NoOp или никогда не отправленную Reserved; после marker отмены нет.
+[`012_attempt_sessions.sql`](012_attempt_sessions.sql) реализует решение
+владельца AD-03/AD-04 от 26.10.2026 поверх принятой `011`.
+План v2 не содержит эфемерную session/epoch; coordinator выдаёт grant с OID
+issuer/beneficiary. Каждая physical Attempt имеет отдельную неизменяемую
+session, новый Guard и привязку к epoch. Один plan на revision сохраняется.
 
-Переход `proposed → cancelled` не добавлен и ожидает решения владельца.
-WIP не закрывает TI-01 и не добавлен как новая ступень CI. План с Proposed,
-сохранённым Allow и истёкшей session пока не имеет пути к новой Attempt.
+`cancel_proposed_attempt(uuid,bigint,bigint,text)` доступна coordinator/platform,
+а не worker. Она проверяет current epoch/CAS, отсутствие reservation/marker/use,
+приоритет Deny/NoOp и одну из пяти типизированных причин по состоянию БД.
+Техническая отмена позволяет fresh Attempt/session/Guard; OperationCancelled
+и истечение release authorization закрывают новые Attempt. Запись Guard
+сериализуется с отменой и не создаётся после терминального перехода.
+Go FSM, диаграмма 09 и SQL FSM меняются вместе; effect.Replay принимает новую
+грань. Старая `001` не переписана.
 
-Авторский частичный профиль на PG 18.6: 3 RED, 29 GREEN, 4 mutants,
-3 установки и 21 регрессия исходов `010`; общий gate 11/11, Go 1.27.3.
-Это metadata-профиль, не PEP/TLS/Ed25519/DSSE и не scoped lease/HA.
-[Контракт, открытый выбор и свежий evidence](../../handoff/WIP-codex-attempt-session-2026-10-26.md).
+В CI добавлен attempt_sessions.py. Его точный predecessor RED читается из
+неизменяемого evidence-пакета по SHA-256; Git history для native runner не нужна.
+Независимая приёмка AD-03/AD-04 и TI-01 ожидается. Наличие отдельного aprime_gate
+отвергается до квалифицированного связывания ledger: общей runtime-схемы,
+PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция не реализует.
+[Контракт, результаты и пределы](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md).

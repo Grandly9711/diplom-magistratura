@@ -43,7 +43,8 @@ CREATE TABLE pipeline_admission.attempt_sessions(
     session_id UUID NOT NULL REFERENCES pipeline_admission.session_grants,
     login NAME NOT NULL REFERENCES pipeline_admission.principals,
     login_oid OID NOT NULL,
-    executor_epoch BIGINT NOT NULL REFERENCES pipeline_core.executor_epochs
+    executor_epoch BIGINT NOT NULL REFERENCES pipeline_core.executor_epochs,
+    CONSTRAINT one_attempt_per_session UNIQUE(session_id)
 );
 ALTER TABLE pipeline_admission.session_grants OWNER TO pipeline_owner;
 ALTER TABLE pipeline_admission.attempt_sessions OWNER TO pipeline_owner;
@@ -239,6 +240,8 @@ BEGIN
             RAISE EXCEPTION 'attempt replay conflict' USING ERRCODE='23514'; END IF;
         RETURN aid;
     END IF;
+    IF EXISTS(SELECT 1 FROM pipeline_admission.attempt_sessions WHERE session_id=sid) THEN
+        RAISE EXCEPTION 'attempt session is already bound' USING ERRCODE='23514'; END IF;
     SELECT coalesce(max(attempt_no),0)+1 INTO n FROM pipeline_core.effect_attempts WHERE effect_id=eid;
     INSERT INTO pipeline_admission.attempt_sessions VALUES(aid,sid,SESSION_USER,actor.role_oid,grant_row.executor_epoch);
     INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
@@ -356,6 +359,8 @@ BEGIN
             RAISE EXCEPTION 'guard replay conflict' USING ERRCODE='23514'; END IF;
         RETURN gid;
     END IF;
+    IF NOT EXISTS(SELECT 1 FROM pipeline_core.effect_attempts WHERE attempt_id=aid AND state='proposed') THEN
+        RAISE EXCEPTION 'new Guard requires proposed Attempt' USING ERRCODE='23514'; END IF;
     IF verdict IS NULL OR verdict NOT IN ('allow','deny','noop') OR ttl_ms IS NULL OR ttl_ms<1 OR ttl_ms>600000 THEN
         RAISE EXCEPTION 'invalid guard decision/ttl' USING ERRCODE='22023'; END IF;
     SELECT * INTO h FROM pipeline_core.deployment_plans WHERE plan_id=e.plan_id;
@@ -464,7 +469,11 @@ END $$;
 -- now derives session authority from the admitted Attempt, not Operation.
 CREATE OR REPLACE FUNCTION pipeline_audit.validate_guard_context() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
-BEGIN PERFORM pipeline_admission.check_guard(NEW); RETURN NEW; END $$;
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM pipeline_core.effect_attempts WHERE attempt_id=NEW.attempt_id AND state='proposed') THEN
+        RAISE EXCEPTION 'new Guard requires proposed Attempt' USING ERRCODE='23514'; END IF;
+    PERFORM pipeline_admission.check_guard(NEW); RETURN NEW;
+END $$;
 
 -- Retired signatures cannot regain their old behavior from an accidental
 -- future EXECUTE grant. Installation also revokes every actual grantee.
@@ -479,9 +488,78 @@ CREATE OR REPLACE FUNCTION pipeline_api.propose_admitted_attempt(eid UUID, aid U
 LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN RAISE EXCEPTION 'permission denied: explicit attempt session required' USING ERRCODE='42501'; END $$;
 
+-- Owner decision 26.10: one extra structural edge, no extra dispatch authority.
+CREATE OR REPLACE FUNCTION pipeline_core.enforce_attempt_fsm()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.state <> 'proposed' OR NEW.dispatch_status <> 'not_committed'
+           OR NEW.observed_effect_status <> 'not_checked' OR NEW.state_version <> 0
+           OR NEW.dispatched_at IS NOT NULL OR NEW.response_at IS NOT NULL
+           OR NEW.terminal_at IS NOT NULL THEN
+            RAISE EXCEPTION 'attempt must start as proposed and not dispatched'
+                USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF ROW(NEW.attempt_id, NEW.effect_id, NEW.attempt_no, NEW.created_at)
+           IS DISTINCT FROM ROW(OLD.attempt_id, OLD.effect_id, OLD.attempt_no, OLD.created_at)
+       OR (OLD.dispatch_status <> 'not_committed'
+           AND NEW.executor_epoch IS DISTINCT FROM OLD.executor_epoch) THEN
+        RAISE EXCEPTION 'attempt identity is immutable' USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.state = OLD.state THEN
+        -- Without a transition only updated_at and error_code may change;
+        -- a terminal attempt does not change at all.
+        IF OLD.state IN ('succeeded','failed_no_effect','reconciled_absent','denied',
+                         'noop','cancelled','attention_required')
+           OR ROW(NEW.dispatch_status, NEW.observed_effect_status, NEW.state_version,
+                  NEW.dispatched_at, NEW.response_at, NEW.terminal_at)
+              IS DISTINCT FROM ROW(OLD.dispatch_status, OLD.observed_effect_status,
+                  OLD.state_version, OLD.dispatched_at, OLD.response_at, OLD.terminal_at) THEN
+            RAISE EXCEPTION 'attempt projection changed without a transition'
+                USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF NOT (OLD.state, NEW.state) IN (
+        ('proposed','denied'), ('proposed','noop'), ('proposed','reserved'), ('proposed','cancelled'),
+        ('reserved','cancelled'), ('reserved','executing'),
+        ('executing','verifying'), ('executing','failed_no_effect'), ('executing','indeterminate'),
+        ('verifying','succeeded'), ('verifying','failed_no_effect'),
+        ('verifying','reconciled_absent'), ('verifying','indeterminate'),
+        ('indeterminate','reconciling'),
+        ('reconciling','succeeded'), ('reconciling','failed_no_effect'),
+        ('reconciling','reconciled_absent'), ('reconciling','indeterminate'),
+        ('reconciling','attention_required')) THEN
+        RAISE EXCEPTION 'illegal attempt transition % -> %', OLD.state, NEW.state
+            USING ERRCODE = '23514';
+    END IF;
+    IF NEW.state_version IS DISTINCT FROM OLD.state_version + 1 THEN
+        RAISE EXCEPTION 'attempt transition must increment state_version by one'
+            USING ERRCODE = '23514';
+    END IF;
+    -- The write-ahead marker (I12) is never withdrawn or re-dated.
+    IF (CASE NEW.dispatch_status WHEN 'not_committed' THEN 0 WHEN 'may_have_been_sent' THEN 1 ELSE 2 END)
+       < (CASE OLD.dispatch_status WHEN 'not_committed' THEN 0 WHEN 'may_have_been_sent' THEN 1 ELSE 2 END)
+       OR (OLD.dispatched_at IS NOT NULL AND NEW.dispatched_at IS DISTINCT FROM OLD.dispatched_at)
+       OR (OLD.response_at IS NOT NULL AND NEW.response_at IS DISTINCT FROM OLD.response_at) THEN
+        RAISE EXCEPTION 'dispatch marker cannot be withdrawn or rewritten'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
 -- Typed termination is a local pre-dispatch fact, not an external outcome.
--- Cancellation remains Reserved-only until the owner resolves the Proposed
--- cancellation question. Deny/noop use the already accepted Proposed edges.
+-- Workers finish saved Deny/NoOp or Reserved. Proposed cancellation uses the
+-- separate coordinator-only API below and validates the owner-approved predicates.
 CREATE TABLE pipeline_admission.attempt_terminations(
     attempt_id UUID PRIMARY KEY REFERENCES pipeline_core.effect_attempts,
     from_state TEXT NOT NULL CHECK(from_state IN ('proposed','reserved')),
@@ -490,11 +568,17 @@ CREATE TABLE pipeline_admission.attempt_terminations(
     state TEXT NOT NULL CHECK(state IN ('denied','noop','cancelled')),
     reason_code TEXT NOT NULL CHECK(reason_code IN ('GuardDenied','GuardNoOp','RecoveryBeforeDispatch',
       'SessionExpiredBeforeDispatch','ExecutorEpochChangedBeforeDispatch','GuardExpiredBeforeDispatch',
-      'AuthorizationExpiredBeforeDispatch','OperationCancelledBeforeDispatch','OperationSupersededBeforeDispatch')),
+      'AuthorizationExpiredBeforeDispatch','OperationCancelledBeforeDispatch','OperationSupersededBeforeDispatch',
+      'SessionExpiredBeforeReserve','EpochChangedBeforeReserve','GuardAllowExpiredBeforeReserve','OperationCancelled')),
     guard_id UUID REFERENCES pipeline_audit.guard_decisions,
     session_id UUID NOT NULL REFERENCES pipeline_admission.session_grants,
     requested_by NAME NOT NULL, requested_role_oid OID NOT NULL,
+    coordinator_epoch BIGINT REFERENCES pipeline_core.executor_epochs,
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    CHECK((from_state='proposed' AND state='cancelled')=(coordinator_epoch IS NOT NULL)),
+    CHECK(from_state<>'proposed' OR state<>'cancelled' OR reason_code IN (
+      'SessionExpiredBeforeReserve','EpochChangedBeforeReserve','GuardAllowExpiredBeforeReserve',
+      'AuthorizationExpiredBeforeDispatch','OperationCancelled')),
     CHECK((state='denied')=(reason_code='GuardDenied')),
     CHECK((state='noop')=(reason_code='GuardNoOp')),
     CHECK(state='cancelled' OR guard_id IS NOT NULL),
@@ -583,6 +667,89 @@ BEGIN
     RETURN expected_version+1;
 END $$;
 
+-- Coordinator cleanup serializes with reserve and Guard creation on the exact
+-- head -> Operation -> plan -> Attempt parents; fence follows Attempt as at PEP.
+CREATE FUNCTION pipeline_api.cancel_proposed_attempt(aid UUID, expected_version BIGINT,
+    expected_epoch BIGINT, reason TEXT) RETURNS BIGINT
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE plan pipeline_admission.plans; at pipeline_core.effect_attempts; actor pipeline_admission.principals;
+    binding pipeline_admission.attempt_sessions; decision pipeline_audit.guard_decisions;
+    previous pipeline_admission.attempt_terminations; accepted pipeline_core.accepted_intents;
+    current_epoch BIGINT; justified BOOLEAN:=FALSE;
+BEGIN
+    SELECT p.* INTO plan FROM pipeline_admission.plans p JOIN pipeline_admission.effects e USING(plan_id)
+      JOIN pipeline_core.effect_attempts a USING(effect_id) WHERE a.attempt_id=aid;
+    IF NOT FOUND THEN RAISE EXCEPTION 'attempt is not admitted' USING ERRCODE='23514'; END IF;
+    actor:=pipeline_admission.actor('coordinator');
+    IF actor.scope_id<>plan.scope_id AND NOT EXISTS(SELECT 1 FROM pipeline_admission.platform_coordinators pc
+        WHERE pc.login=SESSION_USER AND pc.role_oid=actor.role_oid) THEN
+        RAISE EXCEPTION 'cancellation coordinator scope denied' USING ERRCODE='42501'; END IF;
+    PERFORM pipeline_admission.lock_operation_context(plan.plan_id);
+    IF expected_version IS NULL OR expected_version<0 OR expected_version=9223372036854775807 OR
+       expected_epoch IS NULL OR expected_epoch<1 OR reason IS NULL THEN
+        RAISE EXCEPTION 'bounded version, current epoch and typed reason required' USING ERRCODE='22023'; END IF;
+    SELECT * INTO at FROM pipeline_core.effect_attempts WHERE attempt_id=aid FOR UPDATE;
+    SELECT f.current_epoch INTO current_epoch FROM pipeline_core.executor_fence f WHERE singleton_id FOR SHARE;
+    IF current_epoch IS DISTINCT FROM expected_epoch THEN
+        RAISE EXCEPTION 'coordinator epoch conflict' USING ERRCODE='40001'; END IF;
+    SELECT * INTO previous FROM pipeline_admission.attempt_terminations WHERE attempt_id=aid;
+    IF FOUND THEN
+        IF ROW(previous.from_state,previous.from_version,previous.reason_code,previous.coordinator_epoch)
+           IS DISTINCT FROM ROW('proposed'::TEXT,expected_version,reason,expected_epoch) OR
+           ROW(at.state,at.state_version) IS DISTINCT FROM ROW('cancelled'::TEXT,previous.terminal_version) THEN
+            RAISE EXCEPTION 'termination replay conflict' USING ERRCODE='23514'; END IF;
+        RETURN previous.terminal_version;
+    END IF;
+    IF at.state_version IS DISTINCT FROM expected_version THEN
+        RAISE EXCEPTION 'attempt version conflict' USING ERRCODE='23514'; END IF;
+    IF at.state<>'proposed' THEN RAISE EXCEPTION 'cancellation requires proposed Attempt' USING ERRCODE='23514'; END IF;
+    IF at.dispatch_status<>'not_committed' OR at.dispatched_at IS NOT NULL OR at.response_at IS NOT NULL THEN
+        RAISE EXCEPTION 'proposed cancellation requires not_committed without marker/use' USING ERRCODE='23514'; END IF;
+    IF EXISTS(SELECT 1 FROM pipeline_core.budget_reservations WHERE attempt_id=aid) OR
+       EXISTS(SELECT 1 FROM pipeline_audit.attempt_transitions WHERE attempt_id=aid AND to_state IN ('reserved','executing','verifying')) OR
+       EXISTS(SELECT 1 FROM pipeline_audit.effect_receipts WHERE attempt_id=aid) THEN
+        RAISE EXCEPTION 'proposed cancellation has reservation/marker/use history' USING ERRCODE='23514'; END IF;
+    -- The independent gate kernel has no accepted mapping to this historical
+    -- store. Refuse cohosting rather than assert absence in an unjoined ledger.
+    IF to_regnamespace('aprime_gate') IS NOT NULL THEN
+        RAISE EXCEPTION 'proposed cancellation requires qualified gate ledger mapping' USING ERRCODE='23514'; END IF;
+    SELECT * INTO decision FROM pipeline_audit.guard_decisions WHERE attempt_id=aid;
+    IF decision.decision IN ('deny','noop') THEN
+        RAISE EXCEPTION 'saved Deny/NoOp must finish without cancellation' USING ERRCODE='23514'; END IF;
+    SELECT * INTO binding FROM pipeline_admission.attempt_sessions WHERE attempt_id=aid;
+    IF NOT FOUND THEN RAISE EXCEPTION 'attempt session binding missing' USING ERRCODE='23514'; END IF;
+    CASE reason
+      WHEN 'SessionExpiredBeforeReserve' THEN
+        SELECT ks.valid_until<=clock_timestamp() INTO justified FROM pipeline_core.kube_sessions ks WHERE ks.kube_session_id=binding.session_id;
+      WHEN 'EpochChangedBeforeReserve' THEN justified:=binding.executor_epoch<>current_epoch;
+      WHEN 'GuardAllowExpiredBeforeReserve' THEN justified:=decision.decision='allow' AND decision.valid_until<=clock_timestamp();
+      WHEN 'AuthorizationExpiredBeforeDispatch' THEN
+        SELECT ai.* INTO accepted FROM pipeline_core.accepted_intents ai WHERE intent_id=plan.intent_id AND revision=plan.revision;
+        SELECT aa.valid_until<=clock_timestamp() INTO justified FROM pipeline_security.artifact_authorizations aa
+          WHERE aa.artifact_authorization_id=accepted.artifact_authorization_id;
+      WHEN 'OperationCancelled' THEN
+        SELECT EXISTS(SELECT 1 FROM pipeline_admission.operation_closures c WHERE c.operation_id=plan.operation_id AND c.reason='cancelled') INTO justified;
+      ELSE RAISE EXCEPTION 'unsupported proposed cancellation reason' USING ERRCODE='22023';
+    END CASE;
+    IF justified IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'proposed cancellation reason is not supported by stored facts' USING ERRCODE='23514'; END IF;
+    IF reason='AuthorizationExpiredBeforeDispatch' THEN
+        INSERT INTO pipeline_admission.operation_closures(operation_id,reason,requested_by)
+          VALUES(plan.operation_id,'cancelled',SESSION_USER) ON CONFLICT(operation_id) DO NOTHING;
+    END IF;
+    UPDATE pipeline_core.effect_attempts SET state='cancelled',state_version=state_version+1,
+      updated_at=clock_timestamp(),terminal_at=clock_timestamp() WHERE attempt_id=aid;
+    INSERT INTO pipeline_admission.attempt_terminations(attempt_id,from_state,from_version,terminal_version,state,
+        reason_code,guard_id,session_id,requested_by,requested_role_oid,coordinator_epoch)
+      VALUES(aid,'proposed',expected_version,expected_version+1,'cancelled',reason,decision.guard_decision_id,
+        binding.session_id,SESSION_USER,actor.role_oid,current_epoch);
+    IF reason='AuthorizationExpiredBeforeDispatch' THEN
+        UPDATE pipeline_core.operations SET result_code='AuthorizationExpiredBeforeDispatch',state_version=state_version+1,
+          updated_at=clock_timestamp() WHERE operation_id=plan.operation_id AND result_code IS DISTINCT FROM 'AuthorizationExpiredBeforeDispatch';
+    END IF;
+    RETURN expected_version+1;
+END $$;
+
 CREATE OR REPLACE FUNCTION pipeline_admission.operation_projection(op UUID)
 RETURNS TABLE(projected_state TEXT, projected_code TEXT)
 LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
@@ -631,7 +798,7 @@ DO $$ DECLARE obj RECORD; acl RECORD; BEGIN
       WHERE (n.nspname='pipeline_admission' AND p.proname IN ('check_session','check_stable_plan','check_plan',
         'attempt_session','check_guard','attempt_row','step_admitted_attempt_v1','operation_projection')) OR
         (n.nspname='pipeline_api' AND p.proname IN ('issue_admitted_session','admit_session','prepare_admitted_plan',
-        'propose_admitted_attempt','seal_admitted_plan','record_admitted_guard','step_admitted_attempt','observe_admitted_item','finish_admitted_attempt')) OR
+        'propose_admitted_attempt','seal_admitted_plan','record_admitted_guard','step_admitted_attempt','observe_admitted_item','finish_admitted_attempt','cancel_proposed_attempt')) OR
         (n.nspname='pipeline_audit' AND p.proname='validate_guard_context') LOOP
         EXECUTE format('ALTER FUNCTION %s OWNER TO pipeline_owner',obj.signature);
         FOR acl IN SELECT a.grantee FROM pg_proc p CROSS JOIN LATERAL
@@ -651,6 +818,7 @@ DO $$ DECLARE obj RECORD; acl RECORD; BEGIN
         END LOOP;
     END LOOP;
 END $$;
+GRANT EXECUTE ON FUNCTION pipeline_api.cancel_proposed_attempt(UUID,BIGINT,BIGINT,TEXT) TO pipeline_coordinator;
 GRANT EXECUTE ON FUNCTION pipeline_api.issue_admitted_session(UUID,BIGINT,TEXT,BIGINT,UUID,UUID,INTEGER,TEXT,TEXT)
     TO pipeline_coordinator;
 GRANT EXECUTE ON FUNCTION pipeline_api.prepare_admitted_plan(UUID,BIGINT,UUID),
@@ -660,10 +828,14 @@ GRANT EXECUTE ON FUNCTION pipeline_api.propose_admitted_attempt(UUID,UUID,UUID),
 GRANT EXECUTE ON FUNCTION pipeline_api.record_admitted_guard(UUID,UUID,UUID,TEXT,TEXT,INTEGER) TO pipeline_guard;
 GRANT EXECUTE ON FUNCTION pipeline_api.observe_admitted_item(UUID,INTEGER,UUID,UUID,TEXT,TEXT,INTEGER) TO pipeline_observer;
 
+COMMENT ON FUNCTION pipeline_api.cancel_proposed_attempt(UUID,BIGINT,BIGINT,TEXT) IS
+'Coordinator/platform-only CAS cleanup before reserve under head/Operation/plan/Attempt/fence locks. Authenticate actual LOGIN/OID/scope and expected current epoch; require no reservation, marker/use or Deny/NoOp; derive a typed reason from DB time/epoch/closure. Session/epoch/Allow expiry may retry only with a fresh Attempt/session/Guard. Authorization expiry and OperationCancelled close admission. Proof, journal and outcome commit atomically. Unjoined gate ledger cohosting is refused.';
+COMMENT ON FUNCTION pipeline_core.enforce_attempt_fsm() IS
+'Historical attempt structural FSM plus owner-approved Proposed -> Cancelled edge. Terminal rows and durable markers stay immutable; new edge does not grant cancellation authority. Coordinator API validates current epoch, no reservation/use, Guard precedence and typed DB predicate. Unknown edges/invalid version fail 23514.';
 COMMENT ON TABLE pipeline_admission.session_grants IS
 'Immutable coordinator-issued session authority for one registered worker/observer, exact admitted intent/scope and historical global executor epoch. API writes it with session/run; identity replay never renews validity. Consumers check DB-clock lifetime/current epoch. Configuration labels are metadata, not TLS proof or a scoped lease.';
 COMMENT ON TABLE pipeline_admission.attempt_sessions IS
-'One immutable session/worker/global-epoch binding per physical Attempt, written before its core row in the same transaction with a deferred FK. Guard binds this digest; reserve/marker require live authority and the actual worker LOGIN. Classification can continue after expiry without another send. Runtime has no direct writes.';
+'One immutable, globally single-Attempt session/worker/global-epoch binding per physical Attempt, written before its core row in the same transaction with a deferred FK. Guard binds this digest; reserve/marker require live authority and the actual worker LOGIN. Classification can continue after expiry without another send. Runtime has no direct writes.';
 COMMENT ON FUNCTION pipeline_api.issue_admitted_session(UUID,BIGINT,TEXT,BIGINT,UUID,UUID,INTEGER,TEXT,TEXT) IS
 'Coordinator-only issuer for registered beneficiaries of its scope; explicitly registered platform coordinators may issue across scopes. Authenticate SESSION_USER, lock head then fence/epoch, check expected epoch/lease, bound expiry and record session/run/grant atomically. Exact replay is historical; mismatch fails without renewal. Metadata authority, not an authenticated Kubernetes connection.';
 COMMENT ON FUNCTION pipeline_admission.check_session(UUID,UUID,BIGINT,TEXT) IS
@@ -693,7 +865,7 @@ COMMENT ON FUNCTION pipeline_admission.attempt_row() IS
 COMMENT ON FUNCTION pipeline_audit.validate_guard_context() IS
 'Guard INSERT trigger delegates to admitted per-Attempt context checks; Operation no longer supplies a session. New unqualified Guards remain refused as in 007. Historical rows are not qualified by this upgrade.';
 COMMENT ON TABLE pipeline_admission.attempt_terminations IS
-'Immutable typed pre-dispatch termination proof for one exact Attempt/version/session and authenticated worker OID. Guard denial/noop derive their terminal outcome; recovery cancellation is Reserved-only and never crosses a marker. The row and journal/Attempt/outcome commit together; authorization expiry also closes the Operation. This local proof grants no send or cryptographic claim.';
+'Immutable typed pre-dispatch termination proof for one exact Attempt/version/session and authenticated worker OID. Guard denial/noop derive their terminal outcome; worker recovery cancellation is Reserved-only; pre-reserve cancellation requires a coordinator epoch and never crosses a marker. The row and journal/Attempt/outcome commit together; authorization expiry also closes the Operation. This local proof grants no send or cryptographic claim.';
 COMMENT ON FUNCTION pipeline_api.finish_admitted_attempt(UUID,BIGINT,TEXT) IS
 'Worker-only CAS termination under head -> Operation -> plan -> Attempt locks, including cleanup of superseded/cancelled work. Derives Denied/NoOp from the saved non-Allow Guard; only a never-dispatched Reserved Attempt can cancel by a validated typed reason. Exact replay is historical; incompatible proof/state/version rejects. Denied/noop and expired authorization never open another Attempt; live-operation recovery cancellation may, with fresh session/Guard.';
 COMMENT ON TABLE pipeline_admission.operation_closures IS

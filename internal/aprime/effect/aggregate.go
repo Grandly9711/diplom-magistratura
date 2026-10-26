@@ -239,6 +239,11 @@ func (e Effect) validateInput(current AttemptSnapshot, input Input) error {
 	} else if input.ReservationRef != "" {
 		return ErrBasis
 	}
+	if input.Event == attempt.CancelBeforeDispatch && current.State == attempt.Proposed &&
+		(current.Dispatch != NotCommitted || current.ReservationRef != "" ||
+			current.Command != (Basis{}) || current.Guard != (Basis{})) {
+		return ErrBasis
+	}
 	if input.Event == attempt.DispatchCommitted &&
 		(current.Dispatch != NotCommitted || current.Guard.Kind != GuardDecisionRecord ||
 			!reference(current.ReservationRef)) {
