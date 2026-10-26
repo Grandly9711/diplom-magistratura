@@ -608,3 +608,114 @@ SQL-находки внешнего разбора: `pg_temp` во всех фу
 **Осталось до закрытия TI-01:** AD-03 и AD-04 (`012` в
 `codex/attempt-session-20261026`) и ответ владельца по `proposed → cancelled`,
 затем слияние веток Codex в main.
+
+---
+
+**Решение владельца, 26.10: `proposed → cancelled` до маркера (AD-03/AD-04).**
+Передано пользователем.
+1. Переход разрешён, только если `dispatch_status = 'not_committed'` и у
+   Attempt нет reservation, marker и use. Всё проверяется под теми же lock,
+   что и reserve.
+2. Причина типизирована: `SessionExpiredBeforeReserve`,
+   `EpochChangedBeforeReserve`, `GuardAllowExpiredBeforeReserve`,
+   `AuthorizationExpiredBeforeDispatch`, `OperationCancelled`. SQL сам
+   проверяет предикат причины по часам и эпохе БД.
+3. Вызывает только coordinator/platform-capability.
+4. Технические причины разрешают новую Attempt со свежими сессией и Guard.
+   `OperationCancelled` новые Attempt запрещает. Старый allow не
+   переиспользуется.
+
+Go FSM, `09-effect-attempt-state.mmd` и SQL FSM меняются в одном срезе;
+`effect.Replay` должен принимать такой журнал. Обязательны трассы
+`deny_dead_end`, `reserved_dead_end`, `allow_expired_before_reserve`,
+`session_expired_before_reserve` и гонка cancel/reserve в обоих порядках.
+Обязательны также отказы при маркере, при ложной причине и при устаревшей
+эпохе, а ещё мутант без проверки `not_committed`.
+
+**Сверка с WIP `d4a1d1f`.** Checkpoint Codex закоммичен в 18:02, то есть до
+этого решения. В нём `proposed → cancelled` нет, отмена возможна только из
+`reserved` (`012_attempt_sessions.sql`, `finish_admitted_attempt`; ветка
+`codex/attempt-session-20261026`, в main ещё нет). Это предварительное чтение кода, прогонов пока
+не было. Ниже то, что расходится с решением или требует уточнения.
+
+**Уточнения ревьюера.**
+1. **`RecoveryBeforeDispatch` без предиката.** В WIP для этой причины
+   `justified:=TRUE`, вызывает её worker. Это противоречит п. 2. Причину
+   нужно убрать или привязать к сохранённому факту. Для живучести она не
+   нужна: TTL Guard и сессии не больше 600 000 мс (`record_admitted_guard`,
+   `issue_admitted_session`). Поэтому у любой застрявшей неотправленной
+   Attempt не позже чем через 10 минут становится истинным предикат
+   `GuardAllowExpired…` или `SessionExpired…`, а failover сразу даёт
+   `EpochChanged…`. Пять причин не возвращают тупик AD-04, они только
+   задерживают восстановление на срок TTL.
+2. **`AuthorizationExpiredBeforeDispatch` — техническая причина или
+   конечная?** П. 4 запрещает новые Attempt только для `OperationCancelled`.
+   Но принятый §6.2 п. 3 контракта (V3-01, а также EA-03 в
+   [ревью ядра](REVIEW-claude-core-effect-2026-10-08.md)) требует другого:
+   истечение до маркера завершает Operation отказом `AuthorizationExpired`,
+   повтор возможен только новым request ID. WIP так и делает: пишет закрытие
+   и `result_code`. На практике новая Attempt в той же ревизии allow не
+   получит, ведь intent ссылается на истёкшую авторизацию, а новая
+   авторизация требует новой ревизии. Предлагаю читать решение в согласии с
+   контрактом. Конечные причины — `OperationCancelled` и
+   `AuthorizationExpiredBeforeDispatch`; технические — Session, Epoch и
+   GuardAllow. **Это нужно подтвердить у владельца.**
+3. **Supersede.** В WIP есть `OperationSupersededBeforeDispatch`, в решении
+   её нет. Без неё `proposed` у вытесненной Operation отменяется только после
+   TTL и с технической причиной. Журнал тогда говорит «можно повторить», хотя
+   `010` новые Attempt уже запрещает. Предлагаю оставить её конечной
+   причиной с предикатом «закрытие с `reason='superseded'`». Тоже на
+   подтверждение.
+4. **Кто вызывает.** В WIP `finish_admitted_attempt` вызывает
+   `actor('worker', scope)` для всех выходов, включая `reserved → cancelled`.
+   Предлагаю применить п. 3 ко всем выходам в `cancelled`, из `proposed` и
+   из `reserved`. `denied`/`noop` по сохранённому вердикту может оставаться
+   у worker: там нет выбора. Coordinator области A не отменяет Attempt области
+   B; platform может отменять в любой области, как и при выдаче сессий.
+5. **Причина привязана к исходному состоянию.** `*BeforeReserve` допустимы
+   только из `proposed`, `*BeforeDispatch` — только из `reserved`. Это нужно
+   закрепить CHECK в `attempt_terminations`, чтобы журнал точно называл
+   место остановки.
+6. **«Устаревшая эпоха».** Читаю это как fencing самого вызывающего. API
+   отмены принимает `expected_epoch`, как `issue_admitted_session`, и
+   отказывает при несовпадении с `executor_fence` или истёкшем lease. Это не
+   то же самое, что предикат `EpochChangedBeforeReserve`: тот сравнивает
+   эпоху привязки Attempt.
+7. **П. 1 в историческом профиле.** Условия такие: `state = 'proposed'`,
+   `dispatch_status = 'not_committed'`, `dispatched_at IS NULL` и ни одной
+   строки этой Attempt в `budget_reservations`, `effect_receipts` и
+   `cooldowns`. Порядок lock тот же, что у reserve в
+   `step_admitted_attempt`: `lock_operation_context(plan)`, затем
+   `effect_attempts … FOR UPDATE`. В WIP он уже такой.
+8. **Go.** В Go `GuardAllow` и есть reserve (`ReservationRef`). Поэтому
+   SQL-состояние «allow записан, reserve нет» в Go остаётся `Proposed`, и
+   журнал отмены выглядит так: `begin`, затем `advance(cancel_before_dispatch,
+   CancellationRecord)`. `retryEligible` уже принимает `Cancelled` +
+   `NotCommitted`. Различие конечных и технических причин остаётся за
+   вызывающим и SQL, как сказано в комментарии `BeginAttempt`.
+   `TestTransitionsMatchCanonicalDiagram` не даст поменять Go без диаграммы.
+
+**Оракулы повторного ревью `012`.** Каждый с ожидаемым исходом; к каждой
+находке нужен мутант Codex.
+
+| Трасса | Ожидание |
+|---|---|
+| `deny_dead_end`: allow-контекст истёк, Guard записал deny | `denied` (`GuardDenied`), новая Attempt отклонена |
+| `reserved_dead_end`: reserve, Guard истёк | маркер `23514`; отмена `GuardExpiredBeforeDispatch` → `cancelled`; новая Attempt с новыми сессией и Guard доходит до `executing` |
+| `allow_expired_before_reserve` | reserve `23514`; отмена coordinator'ом → `cancelled`; новая Attempt с новыми сессией и Guard → `executing` |
+| `session_expired_before_reserve`, то же после failover (`EpochChanged…`) | как выше; план и digest не меняются |
+| Гонка: reserve держит lock, затем отмена | отмена ждёт (`55P03` при NOWAIT); после commit отмена с `*BeforeReserve` отклонена |
+| Гонка: отмена держит lock, затем reserve | reserve ждёт; после commit отклонён, Attempt `cancelled` |
+| Отмена после маркера | `23514`, Attempt не меняется |
+| Ложная причина (сессия жива, allow действует, эпоха та же) | `23514` |
+| Устаревшая `expected_epoch` вызывающего | отказ |
+| Worker или coordinator чужой области вызывает отмену | `42501` |
+| `OperationCancelled` | `cancelled`; новая Attempt отклонена |
+| Старый allow | новая Attempt без своего Guard не резервируется; Guard по `cancelled` Attempt не записывается |
+| Мутант без проверки `not_committed` | ловится трассой «отмена после маркера» |
+| Каталог (как в `011`) | новые функции принадлежат `pipeline_owner`, `pg_catalog` первым, `pg_temp` последним; EXECUTE только у назначенных ролей; coordinator зарегистрирован по OID |
+| Go | `Replay` принимает `begin, cancel(Proposed)`, затем `begin` attempt-2; отклоняет отмену после dispatch; диаграмма и таблица FSM совпадают |
+
+**Осталось до закрытия TI-01:** Codex реализует решение в `012`.
+Подтвердить у владельца уточнения 2 и 3. Затем повторное ревью по таблице и
+слияние веток Codex в main.
