@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -33,7 +33,7 @@
+     IF current_setting('transaction_isolation')<>'read committed' THEN
+         RAISE EXCEPTION 'admission requires READ COMMITTED' USING ERRCODE='22023'; END IF;
+     SELECT p.* INTO actor FROM pipeline_admission.principals p
+-      WHERE p.login=SESSION_USER AND p.role_oid=SESSION_USER::regrole::oid
++      WHERE p.login=SESSION_USER
+         AND p.purpose=$1 AND ($2 IS NULL OR p.scope_id=$2);
+     IF NOT FOUND THEN RAISE EXCEPTION 'admission principal/purpose/scope denied' USING ERRCODE='42501'; END IF;
+     RETURN actor;

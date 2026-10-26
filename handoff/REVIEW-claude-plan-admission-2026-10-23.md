@@ -514,3 +514,66 @@ Exit 0, cleanup — true, исходники до и после совпали; 
 
 **Осталось до закрытия TI-01:** AD-03 и AD-04 (ждут ответа владельца по
 `proposed → cancelled`), затем слияние веток Codex в main.
+
+---
+
+**Ревью `d20a07d`: `011` (owner `search_path` и OID ролей).** 26.10.2026.
+Ветка `codex/admission-hygiene-20261026`. Объём, как указан в
+[handoff](HANDOFF-codex-authority-hygiene-2026-10-26.md), — `git diff
+c917036..d20a07d`. Это исправления по
+[проверке внешнего разбора](CHECK-claude-external-review-2026-10-26.md).
+Прочитаны `011_authority_hygiene.sql`, runner `authority_hygiene.py`, workflow
+и новая таблица угроз в [модели угроз](THREAT-MODEL-2026-10-22.md).
+
+Повтор шёл на дереве `d20a07d`, распакованном через `git archive`
+(PostgreSQL 18.6, тот же digest). `authority_hygiene.py`: exit 0, 180 с.
+RED на `010` 4/4, GREEN 7/7, мутанты 7/7, проверки установки 4/4,
+регрессия `001–011` 111/111
+([repro-011](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-011/run.json)).
+actionlint 1.7.12 — exit 0. Manifest evidence Codex — 6/6, архив — 737/737
+хешей.
+
+```sh
+python3 -I -B handoff/REVIEW-claude-plan-admission-2026-10-23-evidence/probe-011.py <дерево d20a07d> <новый каталог>
+```
+
+Exit 1, cleanup — true, исходники до и после совпали. Выполнены 7 из 8
+оракулов ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-011-run1/run.json)).
+
+| Оракул | Результат |
+|---|---|
+| Запрос внешнего автора: SECURITY DEFINER без `pg_temp` | пусто |
+| Все функции схем `pipeline_*`: `pg_catalog` первым, `pg_temp` последним | **нарушен**: 2 из 63 (HY-01) |
+| TEMP у runtime LOGIN в клоне после bootstrap | нет ни у одного |
+| Вертикаль: TEMP возвращён, 212 имён подменены | исход `succeeded`, cancel `00000` |
+| Штатный `admit_worker_b` переименован | `42501` |
+| Пересоздан под тем же именем с `pipeline_writer`: Effect / сессия | `42501` / `42501` |
+
+Мутант Codex `actor_name_only` ломает оракул «пересозданная роль не может
+создать Effect»
+([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-011-mutants/actor_name_only.run.json)).
+
+HY-01 | Low (P3) | confirmed | `011:98` (`p.proowner='pipeline_owner'`) и
+`owner_paths` в runner | Две функции схем `pipeline_*` принадлежат `postgres`:
+`pipeline_core.enforce_attempt_fsm()` (`001`) и
+`pipeline_audit.stamp_evidence_received_at()` (база). Цикл `011` и проверка их
+не обходят; у обеих осталось `search_path=pg_catalog`. | Обе — триггерные
+функции без SECURITY DEFINER, к таблицам без схемы не обращаются: FSM
+сравнивает только `OLD`/`NEW`. Сейчас это не эксплуатируется. Но они
+срабатывают внутри definer API с правами владельца, то есть это ровно тот
+класс, который закрывает `011`. | Исправление: обходить все функции схем
+`pipeline_*` независимо от владельца (можно также передать эти две
+`pipeline_owner`) и так же проверять в runner. Добавить мутант с нынешним
+фильтром по владельцу. `011` ещё не влита и не принята, поэтому её можно
+поправить на месте.
+
+**Статус.** Находка 2 внешнего разбора (регистрация по имени) закрыта для
+`pipeline_admission`: регистрация и platform registry проверяют имя и OID,
+пересоздание и переименование закрывают доступ. `aprime_gate` записан как
+ограничение. Находка 1 (`pg_temp`) закрыта для 61 функции `pipeline_owner`;
+HY-01 остаётся открытой, исправление небольшое.
+
+Наблюдение, не блокирующее: после явной перерегистрации оператором (новый
+`role_oid`) новой роли переходят и записи, привязанные к имени: сессии, runs,
+observations, release checks. Трасса это показывает. Стоит одной строкой
+написать в handoff, что перерегистрация переносит эту историю.
