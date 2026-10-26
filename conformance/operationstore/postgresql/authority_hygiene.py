@@ -27,11 +27,27 @@ SHADOW="""DO $$ DECLARE r RECORD; BEGIN
   END LOOP; END $$;"""
 
 
+class Stand(outcome.finalize.Stand):
+    """Keep runtime diagnostics and SQLSTATE markers in one container stream.
+
+    Docker can deliver separate stdout/stderr frames out of order. Redirecting
+    inside the container preserves error-before-marker ordering without dropping
+    diagnostics or changing the SQLSTATE oracle. Batch installation keeps its
+    separate stderr and ON_ERROR_STOP contract. No external endpoint is accepted.
+    """
+    def psql(self,database,role='postgres',stop=True):
+        command=super().psql(database,role,stop)
+        if not stop:
+            index=command.index('psql')
+            command=command[:index]+['sh','-c','exec "$@" 2>&1','aprime-psql']+command[index:]
+        return command
+
+
 def owner_paths(c):
-    """All owner functions, including invoker helpers, require an explicit safe path."""
+    """All managed-schema functions, regardless of owner/definer flag, need a safe path."""
     rows=c.admin.ok(f"""SELECT p.oid::regprocedure::text||E'\\t'||coalesce(array_to_string(p.proconfig,E'\\t'),'')
       FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-      WHERE p.proowner='pipeline_owner'::regrole AND {OWNED};""")
+      WHERE {OWNED};""")
     unsafe=[]
     for row in rows:
         name,*config=row.split('\t')
@@ -183,11 +199,14 @@ def mutation_checks(stand,out,report,source,checks):
     """Require named semantic failures; setup errors never prove sensitivity."""
     mutations=[
         ('skip_owner_paths','owner_paths','owner function search_path unsafe',
-         "WHERE p.proowner='pipeline_owner'::regrole AND n.nspname IN",
-         "WHERE FALSE AND p.proowner='pipeline_owner'::regrole AND n.nspname IN"),
+         "WHERE n.nspname IN",
+         "WHERE FALSE AND n.nspname IN"),
         ('definers_only','owner_paths','owner function search_path unsafe',
-         "WHERE p.proowner='pipeline_owner'::regrole AND n.nspname IN",
-         "WHERE p.prosecdef AND p.proowner='pipeline_owner'::regrole AND n.nspname IN"),
+         "WHERE n.nspname IN",
+         "WHERE p.prosecdef AND n.nspname IN"),
+        ('pipeline_owner_only','owner_paths','owner function search_path unsafe',
+         "WHERE n.nspname IN",
+         "WHERE p.proowner='pipeline_owner'::regrole AND n.nspname IN"),
         ('actor_name_only','role_recreated','recreated role inherited registration',
          'WHERE p.login=SESSION_USER AND p.role_oid=SESSION_USER::regrole::oid\n        AND p.purpose=$1',
          'WHERE p.login=SESSION_USER\n        AND p.purpose=$1'),
@@ -269,7 +288,7 @@ def main():
     parser.add_argument('--output',required=True,type=Path)
     args=parser.parse_args()
     out=args.output.resolve(); out.mkdir(parents=True,exist_ok=False)
-    stand=outcome.finalize.Stand(out)
+    stand=Stand(out)
     report={'accepted':False,'sources_before':sources(),'red':[],'cases':[],'mutants':[],'installation':[],'regression':[],'image':base.IMAGE}
     wall,mono=time.time(),time.monotonic()
     source=MIGRATION.read_text()

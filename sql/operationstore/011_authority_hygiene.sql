@@ -88,14 +88,15 @@ GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(UUID,BIGINT,UUID,UUID,INTEG
     TO pipeline_writer,pipeline_observer;
 GRANT EXECUTE ON FUNCTION pipeline_api.manage_admission_epoch(UUID,BIGINT,TEXT,TEXT,INTEGER) TO pipeline_coordinator;
 
--- Owner helpers execute with owner rights when called from a definer, too.
+-- Invoker helpers/triggers inherit definer rights even when a different role
+-- owns the function. Cover every function in these managed schemas.
 -- Preserve only already trusted managed schemas, force pg_catalog first and
 -- pg_temp last. Reject unexpected search paths instead of accepting public or
 -- caller-writable schemas. The fixed namespace list is this profile's boundary.
 DO $$ DECLARE obj RECORD; configured TEXT; trusted TEXT[]; BEGIN
     FOR obj IN SELECT p.oid::regprocedure signature,p.proconfig FROM pg_catalog.pg_proc p
       JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-      WHERE p.proowner='pipeline_owner'::regrole AND n.nspname IN
+      WHERE n.nspname IN
         ('pipeline_core','pipeline_audit','pipeline_security','pipeline_api','pipeline_admission') LOOP
         SELECT substr(setting,length('search_path=')+1) INTO configured FROM unnest(obj.proconfig) setting
           WHERE setting LIKE 'search_path=%';

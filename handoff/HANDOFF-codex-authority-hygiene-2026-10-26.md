@@ -2,11 +2,13 @@
 
 Codex, `implement-a-prime` и разбор входных находок по `review-a-prime`.
 26.10.2026, ветка `codex/admission-hygiene-20261026`, исходная база `9a3d123`.
-Включены только новые handoff/evidence main до `468560e`, в том числе
+Включены только новые handoff/evidence main до `6819f93`, в том числе
 независимая приёмка AD-05 (`afd1b29`). Старые `001–010`, runners и packets
 побайтно не переписаны. Статус новой `011`: **реализована и проверена автором,
 независимая приёмка ожидается**. Diff для нового среза — `c917036..HEAD`;
 merge `c917036` содержит ранее принятую `010` и peer-документы main.
+Для поправки HY-01 отдельный diff — `7423854..HEAD`; `7423854` добавляет
+peer review `6819f93` без изменений кода.
 
 **Входные находки.** [Проверка Claude](CHECK-claude-external-review-2026-10-26.md)
 разделяет две вещи: отсутствующий pg_temp — подтверждённая настройка, но
@@ -19,7 +21,9 @@ worker Effect/session и отдельной global platform-регистраци
 без admitted plans квалифицирует текущие роли оператора по OID. Principal
 проверяет пару имени и OID `SESSION_USER`; rename/recreate закрывает доступ
 до явной квалификации оператором. Имя остаётся диагностикой и существующим
-ключом исторических связей. Это не восстановление прежней identity history,
+ключом исторических связей. Явная перерегистрация principal с новым role_oid
+переносит NAME-связанную историю sessions/runs/observations/release checks;
+это действие оператора, а не автоматическое наследование при recreate. Это не восстановление прежней identity history,
 не внешний principal и не защита от восстановления БД с прежним OID/state.
 
 Platform registry имеет собственный OID pin. Обновление только principal
@@ -28,8 +32,8 @@ session API, который сам искал principal по имени, обё�
 перенесённый helper закрыт для всех фактических direct/default grantees.
 Семантика worker-issued session пока прежняя: coordinator issuance — AD-03.
 
-Все функции владельца в пяти managed schemas получают pg_catalog первым
-и pg_temp последним, включая invoker helpers. Уже доверенные managed schemas
+Все функции пяти managed schemas независимо от владельца получают pg_catalog
+первым и pg_temp последним, включая invoker helpers и trigger functions. Уже доверенные managed schemas
 сохраняются; неизвестный путь вроде public у сохраняемого helper отклоняет
 установку. Это следует [правилу PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY).
 Права TEMPORARY отзываются у PUBLIC отдельно в bootstrap каждой БД. Runner
@@ -59,7 +63,9 @@ COMMIT после ADD COLUMN должен оставить след и быть 
 **Наблюдаемый итог.** PostgreSQL 18.6,
 `postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c`;
 owned disposable containers без сети, портов или host mounts. Run4 завершился
-exit 0 за 175 с, cleanup=true, sources_before/after совпадают с текущими bytes.
+exit 0 за 175 с, cleanup=true, sources_before/after совпадали с bytes `d20a07d`.
+Этот исход сохранён как исторический результат до HY-01, не как проверка
+последующей поправки.
 
 | Проверка | Результат |
 |---|---|
@@ -87,3 +93,25 @@ aprime_gate профиля остаётся записанным огранич�
 до marker ожидает решения владельца. После ограниченной приёмки TI-01 —
 одна связанная вертикаль Witness/Controller/Executor с Ed25519/DSSE и
 измерением ошибочных повторов, неопределённости и времени до доказанного исхода.
+
+
+**Поправка HY-01 по ревью `6819f93`.** Claude повторил `d20a07d`, но нашёл
+два invoker trigger helpers, принадлежащих `postgres`, а не `pipeline_owner`.
+Установка и oracle теперь обходят все функции пяти managed schemas.
+Мутант с прежним фильтром оставляет ровно `enforce_attempt_fsm()` и
+`stamp_evidence_received_at()`; их небезопасные настройки воспроизводятся.
+Владение функциями и GRANT этой поправкой не меняются.
+
+Run5 выполнил 4 RED, 7 GREEN, 8 mutants и 4 установки, но остановился на
+81-й регрессии из-за раздельных потоков Docker: stderr предыдущего ожидаемого
+40001 пришёл после SQLSTATE-маркера и попал в успешный результат. Это ошибка
+стенда, не SQL-находка. Новый Stand объединяет потоки внутри контейнера до
+передачи Docker, сохраняя сообщения ошибок и проверку SQLSTATE; batch DDL
+остаётся с раздельным stderr и ON_ERROR_STOP. Итоговый повтор и новые evidence
+хранятся отдельно в `acceptance-hy01/`; packet `d20a07d` не переписан.
+
+Итоговый run6: exit 0 за 179 с; 4 RED / 7 GREEN / 8 mutants /
+4 установки / 111 регрессий; cleanup=true, sources_unchanged=true.
+Source gate3 — 11/11, exit 0, совпадение hashes с текущими исходниками
+проверено при упаковке. Новое evidence — [acceptance-hy01](AUTHORITY-HYGIENE-codex-2026-10-26-evidence/acceptance-hy01/README.md).
+HY-01 исправлена автором; повторная независимая приёмка ожидается.

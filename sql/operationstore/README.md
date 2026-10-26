@@ -474,7 +474,8 @@ actionlint exit 0. Workflow содержит отдельный шаг runner; h
 пересозданная роль не наследует прежнюю запись. Platform OID проверяется
 отдельно, а NAME-only legacy session body закрыт private ACL.
 
-Все функции владельца, включая invoker helpers, получают pg_catalog первым,
+Все функции пяти managed schemas независимо от владельца, включая invoker helpers
+и triggers, получают pg_catalog первым,
 pg_temp последним; сохраняются только доверенные managed schemas. Отзыв
 TEMPORARY у PUBLIC — отдельная обязанность bootstrap каждой БД. Shadow-тест
 намеренно возвращает TEMP для усиленного отрицательного сценария.
@@ -483,7 +484,8 @@ TEMPORARY у PUBLIC — отдельная обязанность bootstrap ка
 python3 -I -B conformance/operationstore/postgresql/authority_hygiene.py --output <новый каталог>
 ```
 
-Авторский итог: 4 RED на `010`, 7 GREEN, 7 mutants, 4 установки, 111
+Авторский итог после поправки HY-01 (`6819f93`): 4 RED на `010`, 7 GREEN,
+8 mutants (включая прежний фильтр pipeline_owner), 4 установки, 111
 регрессий; общий gate 11/11, actionlint exit 0. Новая CI-ступень добавлена;
 hosted run не наблюдался. Независимая приёмка `011` ожидается.
 AD-03/AD-04, новый общий store, crypto и роль OID в отдельном gate-профиле
