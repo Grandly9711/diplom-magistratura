@@ -1,0 +1,570 @@
+#!/usr/bin/env python3
+"""AD-03: stable admitted plan and coordinator-issued per-Attempt sessions.
+
+Only owned disposable historical PostgreSQL is accepted, never an endpoint.
+Legacy/new fixture clients expose the same lifetime oracle on their actual APIs;
+SQL configuration/signature metadata remains distinct from TLS and cryptography.
+"""
+import argparse
+import difflib
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import time
+import uuid
+
+HERE = Path(__file__).resolve()
+spec = importlib.util.spec_from_file_location("session_hygiene", HERE.with_name("authority_hygiene.py"))
+hygiene = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hygiene)
+outcome = hygiene.outcome
+scope, ad, base, sql, q = outcome.scope, outcome.ad, outcome.base, outcome.sql, outcome.q
+MIGRATION = base.ROOT / "sql/operationstore/012_attempt_sessions.sql"
+HYGIENE = base.ROOT / "sql/operationstore/011_authority_hygiene.sql"
+VECTORS = base.ROOT / "internal/adapters/postgresql/admissioncodec/testdata/plan-v2.json"
+GO_TEST = VECTORS.parent.parent / "plan_v2_test.go"
+PROPOSAL_SESSIONS = {}
+
+
+class Flow(scope.ORIGINAL_FLOW):
+    """Capability-separated clients; legacy fixtures use their actual 011 APIs."""
+    def __init__(self,c,suffix='a',kind='create',sealed=True,effect=True,guard=True,item=True,
+                 legacy=False,ttl=600000,sessions=True,authorization=None):
+        self.c,self.legacy,self.kind,self.suffix=c,legacy,kind,suffix
+        self.fixture_authorization=authorization or scope.AUTH[suffix]
+        self.grants={}
+        self.sessions={purpose:c.connect('admit_'+purpose+'_'+suffix) for purpose in ad.PURPOSES}
+        self.intake,self.planner,self.worker,self.observer,self.guard=(self.sessions[p] for p in ad.PURPOSES)
+        self.coordinator=c.connect('admit_coordinator_'+suffix)
+        self.iid,self.sid,self.osid,self.pid,self.aid,self.oid,self.gid=[str(uuid.uuid4()) for _ in range(7)]
+        self.body=b'{"spec":{"template":{"spec":{"containers":[{"name":"app","image":"example@sha256:abc"}]}}}}'
+        self.doc=dict(intent_id=self.iid,revision=1,stream='session-'+self.iid,request_key='session-'+self.iid,
+                      principal='authenticated:test-user',transport='direct_mtls',name='test-app',container='app',
+                      payload_digest='template-ref-v1',artifact_digest='sha256:artifact-v1',authorization=self.fixture_authorization,
+                      policy='guard-policy-v1',template_hex=self.body.hex())
+        self.accept()
+        if not legacy:
+            self.op=self.planner.value(sql('prepare_admitted_plan',self.iid,1,self.pid))
+        if sessions:
+            self.issue(self.sid,'worker',ttl)
+            self.issue(self.osid,'observer')
+        if legacy:
+            self.op=self.planner.value(sql('prepare_admitted_plan',self.iid,1,self.sid,self.pid))
+        if not item:
+            return
+        self.append()
+        if not sealed:
+            return
+        self.digest=self.planner.value(sql('seal_admitted_plan',self.pid,1))
+        if effect:
+            self.create_effect()
+            self.propose()
+            if guard:
+                self.allow()
+
+    def accept(self,head=0):
+        self.doc['authorization']=self.fixture_authorization
+        return scope.ORIGINAL_FLOW.accept(self,head)
+
+    def issue(self,sid,purpose='worker',ttl=600000,beneficiary=None):
+        beneficiary=beneficiary or 'admit_'+purpose+'_'+self.suffix
+        epoch=int(self.c.admin.value('SELECT current_epoch FROM pipeline_core.executor_fence;'))
+        rid=str(uuid.uuid4())
+        self.grants[sid]=dict(beneficiary=beneficiary,epoch=epoch,rid=rid,ttl=ttl)
+        if self.legacy:
+            return self.sessions[purpose].value(sql('admit_session',self.iid,self.doc['revision'],sid,rid,ttl,'fixture-config','label'))
+        return self.coordinator.value(sql('issue_admitted_session',self.iid,self.doc['revision'],beneficiary,epoch,sid,rid,ttl,'fixture-config','label'))
+
+    def create_effect(self):
+        self.eid=self.worker.accept(sql('create_admitted_effect',self.pid,0),'ephemeral session killed stable plan')[0]
+        PROPOSAL_SESSIONS[self.eid]=self.sid
+
+    def propose(self):
+        values=[self.eid,self.aid]+([] if self.legacy else [self.sid])
+        self.worker.value(sql('propose_admitted_attempt',*values))
+
+    def allow(self,verdict='allow',reason='test:allowed',ttl=600000):
+        self.observer.value(sql('observe_admitted_item',self.pid,0,self.osid,self.oid,'missing','trusted',600000))
+        self.guard.value(sql('record_admitted_guard',self.aid,self.oid,self.gid,verdict,reason,ttl))
+
+    def dispatch(self):
+        self.step('reserved',0)
+        self.step('executing',1)
+
+
+def wait_expired(f):
+    """Observe actual DB-clock expiry; an operator never rewrites session time."""
+    deadline=time.monotonic()+8
+    while time.monotonic()<deadline:
+        if f.c.admin.value(f"SELECT clock_timestamp()>=valid_until FROM pipeline_core.kube_sessions WHERE kube_session_id='{f.sid}';")=='t':
+            return
+        time.sleep(0.03)
+    raise base.SetupFailure('short session did not expire on DB clock')
+
+
+def lifetime(c, legacy, failover):
+    f=Flow(c,legacy=legacy,ttl=2000,effect=False)
+    if failover:
+        epoch=int(c.admin.value('SELECT current_epoch FROM pipeline_core.executor_fence;'))
+        c.connect('admit_platform').value(sql('manage_admission_epoch',str(uuid.uuid4()),epoch,'advance','test-failover',600000))
+    else:
+        wait_expired(f)
+    f.create_effect()
+    f.sid,f.osid=str(uuid.uuid4()),str(uuid.uuid4())
+    f.issue(f.sid)
+    f.issue(f.osid,'observer')
+    f.propose()
+    f.allow()
+    f.dispatch()
+    base.require(c.admin.value(f"SELECT plan_digest FROM pipeline_core.deployment_plans WHERE plan_id='{f.pid}';")==f.digest,
+                 'session recovery changed immutable plan digest')
+
+
+def worker_issuance(c, legacy):
+    f=Flow(c,legacy=legacy,effect=False)
+    c.connect(f.worker.role).expect(sql('admit_session',f.iid,1,str(uuid.uuid4()),str(uuid.uuid4()),600000,'self-issued','label'),
+                    '42501','permission denied','worker still issued its own session')
+
+
+def finish(f, reason, version=1):
+    """Use the writer capability; SQL derives the terminal state from stored facts."""
+    return f.worker.value(sql('finish_admitted_attempt',f.aid,version,reason))
+
+
+def stable(c):
+    f=Flow(c,sessions=False,effect=False)
+    base.require(c.admin.value(f"SELECT (h.kube_session_id IS NULL AND o.kube_session_id IS NULL) "
+                 f"FROM pipeline_core.deployment_plans h JOIN pipeline_core.operations o ON o.operation_id='{f.op}' "
+                 f"WHERE h.plan_id='{f.pid}';")=='t','stable plan requires an ephemeral session')
+    f.planner.expect(sql('prepare_admitted_plan',f.iid,1,str(uuid.uuid4())), '23505',
+                     'duplicate key','second plan for one revision accepted')
+    f.issue(f.sid)
+    f.issue(f.osid,'observer')
+    f.create_effect(); f.propose(); f.allow(); f.dispatch()
+
+
+def framing(domain,fields):
+    """Independent byte oracle: UTF-8 lengths, NULL distinct from empty, no SQL codec call."""
+    result=str(len(domain.encode())).encode()+b':'+domain.encode()
+    for field in fields:
+        result+=b'-:' if field is None else str(len(field.encode())).encode()+b':'+field.encode()
+    return result
+
+
+def plan_digest(c):
+    ad.codec(c)
+    for vector in json.loads(VECTORS.read_text()):
+        fields='ARRAY['+','.join(q(v) for v in vector['fields'])+']::text[]'
+        row=c.admin.value('SELECT encode(pipeline_admission.frame('+q(vector['domain'])+','+fields+"),'hex')||'|'||"
+                          'pipeline_admission.digest('+q(vector['domain'])+','+fields+');')
+        base.require(row==vector['hex']+'|'+vector['digest'],'plan-v2 SQL/Go golden mismatch')
+    f=Flow(c,effect=False,sessions=False)
+    fields=json.loads(c.admin.value(f"""SELECT jsonb_build_array(p.intent_id::text,p.revision::text,p.operation_id::text,p.scope_id::text,
+        ai.owner_instance_id::text,ai.cluster_identity_id::text,h.strategy,h.inventory_digest,
+        p.container,i.principal_ref,i.request_key,i.transport,ai.payload_digest,i.template_digest,ai.artifact_digest,
+        ai.artifact_authorization_id::text,ai.guard_policy_digest)::text
+      FROM pipeline_admission.plans p JOIN pipeline_core.deployment_plans h USING(plan_id)
+        JOIN pipeline_admission.intents i ON i.intent_id=p.intent_id AND i.revision=p.revision
+        JOIN pipeline_core.accepted_intents ai ON ai.intent_id=p.intent_id AND ai.revision=p.revision WHERE p.plan_id='{f.pid}';"""))
+    expected='sha256:'+hashlib.sha256(framing('aprime/plan/v2',fields)).hexdigest()
+    base.require(f.digest==expected,'sealed plan did not use stable v2 identity')
+
+
+def stale_barrier(c, phase, epoch=False):
+    f=Flow(c,ttl=2000)
+    if phase=='marker':
+        f.step('reserved',0)
+    if epoch:
+        old=int(c.admin.value('SELECT current_epoch FROM pipeline_core.executor_fence;'))
+        c.connect('admit_platform').value(sql('manage_admission_epoch',str(uuid.uuid4()),old,'advance','test',600000))
+    else:
+        wait_expired(f)
+    c.connect(f.worker.role).expect(sql('step_admitted_attempt',f.aid,1 if phase=='marker' else 0,
+                        'executing' if phase=='marker' else 'reserved'), '23514',
+                    'session capability, beneficiary, epoch or lifetime mismatch','stale session crossed '+phase)
+
+
+def grant_replay(c):
+    f=Flow(c,effect=False,ttl=2000)
+    args=f.grants[f.sid]
+    before=c.admin.value(f"SELECT valid_until FROM pipeline_core.kube_sessions WHERE kube_session_id='{f.sid}';")
+    wait_expired(f)
+    command=sql('issue_admitted_session',f.iid,1,args['beneficiary'],args['epoch'],f.sid,args['rid'],args['ttl'],'fixture-config','label')
+    base.require(f.coordinator.value(command)==f.sid,'historical grant replay lost identity')
+    base.require(c.admin.value(f"SELECT valid_until FROM pipeline_core.kube_sessions WHERE kube_session_id='{f.sid}';")==before,
+                 'replay renewed expired session')
+    f.create_effect()
+    c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,f.aid,f.sid),'23514','session capability',
+                    'replayed expired grant authorized a new Attempt')
+    f.coordinator.expect(command.replace("'fixture-config'","'different'"),'23514','session grant replay conflict',
+                         'session grant replay changed immutable input')
+
+
+def foreign_grant(c):
+    f=Flow(c,effect=False)
+    epoch=f.grants[f.sid]['epoch']
+    c.connect('admit_coordinator_b').expect(sql('issue_admitted_session',f.iid,1,'admit_worker_a',epoch,
+        str(uuid.uuid4()),str(uuid.uuid4()),600000,'cfg','label'),'42501','session issuer scope denied',
+        'foreign coordinator issued session')
+    for receiver in ['admit_worker_b','admit_planner_a']:
+        f.coordinator.expect(sql('issue_admitted_session',f.iid,1,receiver,epoch,str(uuid.uuid4()),
+            str(uuid.uuid4()),600000,'cfg','label'),'42501','session beneficiary scope/purpose denied',
+            'coordinator issued foreign or non-runtime session')
+    f.create_effect()
+    c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,f.aid,f.osid),'23514','session capability',
+                    'Observe session authorized mutation')
+
+
+def grant_incarnation(c, issuer):
+    f=Flow(c,effect=False)
+    role='grant_'+uuid.uuid4().hex[:20]
+    purpose='coordinator' if issuer else 'worker'
+    group='pipeline_coordinator' if issuer else 'pipeline_writer'
+    c.admin.ok(f"CREATE ROLE {role} LOGIN; GRANT {group} TO {role}; "
+               f"INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) "
+               f"VALUES('{role}','{purpose}','{ad.SCOPE_A}','{role}'::regrole::oid);")
+    if issuer: f.coordinator=c.connect(role)
+    else: f.worker=c.connect(role)
+    receiver='admit_worker_a' if issuer else role
+    f.sid=str(uuid.uuid4()); f.issue(f.sid,beneficiary=receiver)
+    # Operator scenario: explicit requalification must not rebind old immutable grants.
+    c.admin.ok(f'ALTER ROLE {role} RENAME TO {role}_old; CREATE ROLE {role} LOGIN;')
+    c.admin.ok(f"GRANT {group} TO {role}; UPDATE pipeline_admission.principals "
+               f"SET role_oid='{role}'::regrole::oid WHERE login='{role}';")
+    if issuer: f.coordinator=c.connect(role)
+    else: f.worker=c.connect(role)
+    f.create_effect()
+    c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,f.aid,f.sid),'23514','session capability',
+                    'requalified role borrowed old session grant')
+    f.sid=str(uuid.uuid4()); f.issue(f.sid,beneficiary=receiver); f.propose()
+
+
+def denial(c, verdict):
+    f=Flow(c,guard=False,ttl=2000)
+    f.observer.value(sql('observe_admitted_item',f.pid,0,f.osid,f.oid,'missing','trusted',600000))
+    wait_expired(f)
+    f.guard.value(sql('record_admitted_guard',f.aid,f.oid,f.gid,verdict,'test:terminal',600000))
+    reason='GuardDenied' if verdict=='deny' else 'GuardNoOp'
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514',
+                    'Guard denial requires' if verdict=='deny' else 'Guard noop requires','deny/noop became retriable cancellation')
+    base.require(finish(f,reason,0)=='1','wrong terminal version')
+    base.require(finish(f,reason,0)=='1','termination replay did not return historical version')
+    expected='denied' if verdict=='deny' else 'noop'
+    base.require(outcome.status(f)==expected+'|true|'+reason,'terminal Guard did not project Operation')
+    c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514',
+                    'operation is not active deploy','terminal Guard permitted retry')
+
+
+def recovery(c, expired=False, epoch=False):
+    f=Flow(c,ttl=2000 if expired else 600000)
+    f.step('reserved',0)
+    reason='RecoveryBeforeDispatch'
+    if expired:
+        wait_expired(f); reason='SessionExpiredBeforeDispatch'
+    if epoch:
+        old=f.grants[f.sid]['epoch']
+        c.connect('admit_platform').value(sql('manage_admission_epoch',str(uuid.uuid4()),old,'advance','test',600000))
+        reason='ExecutorEpochChangedBeforeDispatch'
+    base.require(finish(f,reason)=='2','Reserved cancellation lost version')
+    base.require(outcome.status(f)=='active|false|','local cancellation closed Operation')
+    base.require(c.admin.value(f"SELECT reason_code||'|'||state FROM pipeline_admission.attempt_terminations WHERE attempt_id='{f.aid}';")
+                 ==reason+'|cancelled','typed termination proof missing')
+    f.sid,f.osid,f.aid,f.oid,f.gid=[str(uuid.uuid4()) for _ in range(5)]
+    f.issue(f.sid); f.issue(f.osid,'observer')
+    f.propose(); f.allow(); f.dispatch()
+    base.require(c.admin.value(f"SELECT count(*) FROM pipeline_core.effects WHERE operation_id='{f.op}';")=='1',
+                 'retry replaced immutable Effect')
+
+
+def termination_boundaries(c):
+    f=Flow(c)
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514',
+                    'cancellation currently requires reserved','unapproved Proposed cancellation edge added')
+    f.step('reserved',0)
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514','attempt version conflict',
+                    'stale CAS terminated Attempt')
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,1,'SessionExpiredBeforeDispatch'),'23514',
+                    'not supported by stored facts','forged expiry reason accepted')
+    f.step('executing',1)
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,2,'RecoveryBeforeDispatch'),'23514',
+                    'pre-dispatch termination required','termination erased dispatch marker')
+
+
+def termination_atomicity(c):
+    f=Flow(c); f.step('reserved',0)
+    c.admin.ok("CREATE FUNCTION public.break_termination() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+               "RAISE EXCEPTION 'injected termination failure' USING ERRCODE='23514'; END $$; "
+               "CREATE TRIGGER break_termination BEFORE INSERT ON pipeline_admission.attempt_terminations "
+               "FOR EACH ROW EXECUTE FUNCTION public.break_termination();")
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,1,'RecoveryBeforeDispatch'),'23514','injected termination failure',
+                    'injected proof failure did not abort')
+    base.require(c.admin.value(f"SELECT state||'|'||state_version FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")
+                 =='reserved|1','termination failure partially changed Attempt')
+    base.require(c.admin.value(f"SELECT count(*) FROM pipeline_audit.attempt_transitions WHERE attempt_id='{f.aid}';")=='2',
+                 'termination failure left journal row')
+    c.admin.ok('DROP TRIGGER break_termination ON pipeline_admission.attempt_terminations;')
+    f.worker.ok('BEGIN; SET CONSTRAINTS ALL IMMEDIATE;')
+    finish(f,'RecoveryBeforeDispatch')
+    f.worker.ok('COMMIT;')
+    c.connect(f.worker.role).expect("UPDATE pipeline_admission.attempt_terminations SET reason_code='GuardDenied';",'42501',
+                    'permission denied','writer rewrote typed proof')
+
+
+def authorization_expiry(c):
+    """Expire a real Authorizer metadata record; no admin timestamp rewriting."""
+    args=scope.authority.release_args(c,artifact='sha256:artifact-v1',
+        envelope=uuid.uuid4().bytes,payload=uuid.uuid4().bytes,
+        expiry=c.admin.value("SELECT clock_timestamp()+interval '5 seconds';"))
+    c.connect('admit_authorizer_a').value(scope.authority.release_command(args))
+    f=Flow(c,authorization=args['id']); f.step('reserved',0)
+    deadline=time.monotonic()+8
+    while c.admin.value(f"SELECT clock_timestamp()>=valid_until FROM pipeline_security.artifact_authorizations "
+                       f"WHERE artifact_authorization_id='{args['id']}';")!='t':
+        if time.monotonic()>deadline: raise base.SetupFailure('authorization did not expire on DB clock')
+        time.sleep(0.03)
+    finish(f,'AuthorizationExpiredBeforeDispatch')
+    base.require(outcome.status(f)=='cancelled|true|AuthorizationExpiredBeforeDispatch',
+                 'expired authorization did not close Operation with typed reason')
+    c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514',
+                    'operation is not active deploy','expired authorization permitted retry')
+
+
+def denial_expired_context(c,verdict):
+    """Persist a non-Allow after actual release, observation and worker-session expiry."""
+    args=scope.authority.release_args(c,artifact='sha256:artifact-v1',
+        envelope=uuid.uuid4().bytes,payload=uuid.uuid4().bytes,
+        expiry=c.admin.value("SELECT clock_timestamp()+interval '4 seconds';"))
+    c.connect('admit_authorizer_a').value(scope.authority.release_command(args))
+    f=Flow(c,authorization=args['id'],guard=False,ttl=2000)
+    f.observer.value(sql('observe_admitted_item',f.pid,0,f.osid,f.oid,'missing','trusted',100))
+    deadline=time.monotonic()+8
+    while c.admin.value(f"SELECT clock_timestamp()>=valid_until FROM pipeline_security.artifact_authorizations "
+                       f"WHERE artifact_authorization_id='{args['id']}';")!='t':
+        if time.monotonic()>deadline: raise base.SetupFailure('authorization did not expire on DB clock')
+        time.sleep(0.03)
+    f.guard.expect(sql('record_admitted_guard',f.aid,f.oid,str(uuid.uuid4()),'allow','test',600000),
+                   '23514','scoped release authorization is not current','expired context issued Allow')
+    f.guard.value(sql('record_admitted_guard',f.aid,f.oid,f.gid,verdict,'test:expired-context',600000))
+    reason='GuardDenied' if verdict=='deny' else 'GuardNoOp'
+    finish(f,reason,0)
+    expected='denied' if verdict=='deny' else 'noop'
+    base.require(outcome.status(f)==expected+'|true|'+reason,'expired context blocked saved non-Allow outcome')
+
+
+def other_worker(c):
+    f=Flow(c)
+    login='other_'+uuid.uuid4().hex[:20]
+    c.admin.ok(f"CREATE ROLE {login} LOGIN; GRANT pipeline_writer TO {login}; "
+               f"INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) "
+               f"VALUES('{login}','worker','{ad.SCOPE_A}','{login}'::regrole::oid);")
+    other=c.connect(login)
+    other.expect(sql('step_admitted_attempt',f.aid,0,'reserved'),'42501','attempt session beneficiary denied',
+                 'same-scope worker sent another worker Attempt')
+    f.step('reserved',0)
+    other.expect(sql('step_admitted_attempt',f.aid,1,'executing'),'42501','attempt session beneficiary denied',
+                 'same-scope worker crossed another worker marker')
+    # Recovery authority is scoped; it closes an old never-sent Attempt rather than rebinding it.
+    f.worker=other; finish(f,'RecoveryBeforeDispatch')
+    f.sid,f.aid,f.oid,f.gid=[str(uuid.uuid4()) for _ in range(4)]
+    f.issue(f.sid,beneficiary=login); f.propose(); f.allow(); f.dispatch()
+
+
+def termination_race(c, first, commit):
+    f=Flow(c); f.step('reserved',0)
+    marker=sql('step_admitted_attempt',f.aid,1,'executing')
+    cancel=sql('finish_admitted_attempt',f.aid,1,'RecoveryBeforeDispatch')
+    holder=f.worker; waiter=c.connect('admit_worker_a')
+    hp,wp=holder.value('SELECT pg_backend_pid();'),waiter.value('SELECT pg_backend_pid();')
+    holder.ok('BEGIN;')
+    worker=None
+    try:
+        holder.value(marker if first=='marker' else cancel)
+        worker,result=outcome.finalize.start_call(waiter,cancel if first=='marker' else marker)
+        outcome.finalize.barrier(c,worker,result,hp,wp,'termination crossed uncommitted '+first)
+        holder.ok('COMMIT;' if commit else 'ROLLBACK;')
+        state,returned=outcome.finalize.completed(worker,result)
+        base.require(state==('23514' if commit else '00000'),'marker/termination race wrong result: '+str(result))
+        if commit:
+            base.require('attempt version conflict' in result.get('error',''),'race failed for unrelated reason')
+        terminal=(first=='cancel')==commit
+        base.require(c.admin.value(f"SELECT state||'|'||dispatch_status FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")
+                     ==('cancelled|not_committed' if terminal else 'executing|may_have_been_sent'),
+                     'marker/termination race lost durable winner')
+    finally:
+        holder.ok('ROLLBACK;')
+        if worker: worker.join(timeout=5)
+
+
+def install(stand,name,source):
+    outcome.install(stand,name,outcome.MIGRATION.read_text())
+    stand.script(name,HYGIENE.read_text())
+    if source: stand.script(name,source)
+
+
+def schema_state(c):
+    """Include nullability/check constraints changed outside admission schema."""
+    return outcome.catalog(c),c.admin.value("""SELECT jsonb_build_object(
+      'columns',(SELECT jsonb_agg(jsonb_build_array(attrelid,attnum,attnotnull) ORDER BY attrelid,attnum)
+        FROM pg_attribute WHERE attrelid IN ('pipeline_core.operations'::regclass,'pipeline_core.deployment_plans'::regclass)),
+      'constraints',(SELECT jsonb_agg(jsonb_build_array(oid,conrelid,pg_get_constraintdef(oid)) ORDER BY oid)
+        FROM pg_constraint WHERE connamespace IN ('pipeline_core'::regnamespace,'pipeline_admission'::regnamespace)))::text;""")
+
+
+def refuse_install(c,source,message,with_plan=False):
+    if with_plan: scope.ScopedFlow(c,effect=False)
+    before=schema_state(c)
+    outcome.refuse_installation(c,source,message)
+    base.require(schema_state(c)==before,'refused installation changed column/constraint state')
+
+
+def installation_checks(stand,out,report,source):
+    fault=source.replace('\nCOMMIT;',"\nDO $$ BEGIN RAISE EXCEPTION 'attempt install fault' USING ERRCODE='23514'; END $$;\nCOMMIT;")
+    outcome.install(stand,'tpl_without_hygiene',outcome.MIGRATION.read_text())
+    checks=[('without_011','tpl_without_hygiene',source,'attempt sessions require authority hygiene 011',False),
+            ('with_plan','tpl_before_sessions',source,'attempt sessions require no admitted plans',True),
+            ('late_fault','tpl_before_sessions',fault,'attempt install fault',False)]
+    for name,template,candidate,message,with_plan in checks:
+        record=base.run_case(stand,template,name,lambda c:refuse_install(c,candidate,message,with_plan),out/'installation'/name)
+        report['installation'].append(record)
+        base.require(record['accepted'],'session install check failed: '+name)
+    marker='ALTER TABLE pipeline_core.deployment_plans ALTER COLUMN kube_session_id DROP NOT NULL;'
+    candidate=fault.replace(marker,marker+'\nCOMMIT; BEGIN;')
+    record=base.run_case(stand,'tpl_before_sessions','early_commit',lambda c:refuse_install(c,candidate,'attempt install fault'),
+                         out/'mutant-early-commit'/'case')
+    record['killed']=not record['accepted'] and 'refused installation changed column/constraint state' in record.get('oracle_failure','')
+    report['mutants'].append(record)
+    base.require(record['killed'],'partial DDL commit survived')
+
+
+def mutations(stand,out,report,source):
+    """A mutation must fail its named behavior oracle, not just fail setup."""
+    probes=[
+      ('issuer_oid',lambda c:grant_incarnation(c,True),'requalified role borrowed old session grant',
+       'issuer.login=g.issuer AND issuer.role_oid=g.issuer_oid AND issuer.purpose=',
+       'issuer.login=g.issuer AND issuer.purpose='),
+      ('beneficiary_oid',lambda c:grant_incarnation(c,False),'requalified role borrowed old session grant',
+       'p.login=g.beneficiary AND p.role_oid=g.beneficiary_oid', 'p.login=g.beneficiary'),
+      ('expiry_reason',termination_boundaries,'forged expiry reason accepted',
+       "WHEN 'SessionExpiredBeforeDispatch' THEN\n            SELECT ks.valid_until<=clock_timestamp() INTO justified FROM pipeline_core.kube_sessions ks WHERE ks.kube_session_id=binding.session_id;",
+       "WHEN 'SessionExpiredBeforeDispatch' THEN justified:=TRUE;"),
+    ]
+    for i,(name,fn,diagnostic,old,new) in enumerate(probes):
+        base.require(source.count(old)==1,'ambiguous mutation: '+name)
+        candidate=source.replace(old,new)
+        if name=='beneficiary_oid':
+            # Remove all three complementary incarnation comparisons as one semantic defect.
+            candidate=candidate.replace(' OR grant_row.beneficiary_oid IS DISTINCT FROM actor.role_oid','')
+            candidate=candidate.replace(' AND g.beneficiary_oid=binding.login_oid','')
+        directory=out/('mutant-'+name); directory.mkdir()
+        (directory/'mutation.diff').write_text(''.join(difflib.unified_diff(source.splitlines(True),candidate.splitlines(True))))
+        template='tpl_sessions_mutant_'+str(i); install(stand,template,candidate)
+        record=base.run_case(stand,template,name,fn,directory/'case')
+        record['killed']=not record['accepted'] and diagnostic in record.get('oracle_failure','')
+        report['mutants'].append(record)
+        base.require(record['killed'],'mutant survived or wrong reason: '+name)
+
+
+def current_outcome_sql(name,*args):
+    """Adapt the retired proposal signature, preserving the old outcome oracle.
+
+    Only the explicit session input changes. The old tests must still reach
+    inactive-Operation rejection, rather than pass on the removed API's ACL.
+    """
+    if name=='propose_admitted_attempt' and len(args)==2:
+        effect,attempt=args
+        if effect not in PROPOSAL_SESSIONS:
+            raise base.SetupFailure('outcome fixture has no proposal session')
+        return sql(name,effect,attempt,PROPOSAL_SESSIONS[effect])
+    return sql(name,*args)
+
+
+def sources():
+    paths={**hygiene.sources(),str(HERE.relative_to(base.ROOT)):base.digest(HERE),
+           str(HYGIENE.relative_to(base.ROOT)):base.digest(HYGIENE)}
+    for path in (VECTORS,GO_TEST):
+        paths[str(path.relative_to(base.ROOT))]=base.digest(path)
+    if MIGRATION.exists():
+        paths[str(MIGRATION.relative_to(base.ROOT))]=base.digest(MIGRATION)
+    return paths
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',required=True,type=Path)
+    parser.add_argument('--baseline',action='store_true',help='reproduce exact AD-03 failures on 011')
+    args=parser.parse_args()
+    out=args.output.resolve()
+    out.mkdir(parents=True,exist_ok=False)
+    stand=hygiene.Stand(out)
+    report={'accepted':False,'sources_before':sources(),'red':[],'cases':[],'mutants':[],'installation':[],
+            'regression':[],'image':base.IMAGE,'baseline_only':args.baseline,
+            'scope':'partial AD-03/AD-04; Proposed cancellation remains an open owner decision'}
+    start=time.monotonic()
+    for path in report['sources_before']:
+        target=out/'sources'/(path+'.snapshot')
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes((base.ROOT/path).read_bytes())
+    try:
+        stand.up()
+        report['postgres_version']=stand.version
+        outcome.install(stand,'tpl_before_sessions',outcome.MIGRATION.read_text())
+        stand.script('tpl_before_sessions',HYGIENE.read_text())
+        probes=[('session_expiry',lambda c:lifetime(c,True,False),'ephemeral session killed stable plan'),
+                ('epoch_change',lambda c:lifetime(c,True,True),'ephemeral session killed stable plan'),
+                ('worker_issuance',lambda c:worker_issuance(c,True),'worker still issued its own session')]
+        for name,fn,diagnostic in probes:
+            record=base.run_case(stand,'tpl_before_sessions',name,fn,out/('red-'+name))
+            report['red'].append(record)
+            base.require(not record['accepted'] and diagnostic in record.get('oracle_failure',''),'wrong session RED: '+name)
+        if not args.baseline:
+            source=MIGRATION.read_text()
+            install(stand,'tpl_sessions',source)
+            tests=[('happy',lambda c:Flow(c).dispatch()),
+                   ('session_expiry',lambda c:lifetime(c,False,False)),
+                   ('epoch_change',lambda c:lifetime(c,False,True)),
+                   ('worker_issuance',lambda c:worker_issuance(c,False)),('stable',stable),('plan_digest',plan_digest),
+                   ('grant_replay',grant_replay),('foreign_grant',foreign_grant),
+                   ('issuer_incarnation',lambda c:grant_incarnation(c,True)),
+                   ('beneficiary_incarnation',lambda c:grant_incarnation(c,False)),
+                   ('deny',lambda c:denial(c,'deny')),('noop',lambda c:denial(c,'noop')),
+                   ('recovery',recovery),('recovery_expired',lambda c:recovery(c,True)),
+                   ('recovery_epoch',lambda c:recovery(c,epoch=True)),
+                   ('termination_boundaries',termination_boundaries),('termination_atomicity',termination_atomicity),
+                   ('authorization_expiry',authorization_expiry),('other_worker',other_worker)]
+            tests += [('expired_context_'+verdict,lambda c,v=verdict:denial_expired_context(c,v)) for verdict in ['deny','noop']]
+            tests += [(f'stale_{phase}_{epoch}',lambda c,p=phase,e=epoch:stale_barrier(c,p,e))
+                      for phase in ['reserve','marker'] for epoch in [False,True]]
+            tests += [(f'race_{first}_{commit}',lambda c,f=first,co=commit:termination_race(c,f,co))
+                      for first in ['marker','cancel'] for commit in [False,True]]
+            for name,fn in tests:
+                record=base.run_case(stand,'tpl_sessions',name,fn,out/name)
+                report['cases'].append(record)
+                print(name+': '+('PASS' if record['accepted'] else 'FAIL'),flush=True)
+                base.require(record['accepted'],'attempt session case failed: '+name)
+            installation_checks(stand,out,report,source)
+            mutations(stand,out,report,source)
+            # Adapt only fixture construction; retain accepted outcome behavior oracles verbatim.
+            ad.Flow,ad.witness_proof=Flow,scope.witness_proof
+            outcome.sql=current_outcome_sql
+            for name,fn in outcome.CASES.items():
+                record=base.run_case(stand,'tpl_sessions',name,fn,out/'regression'/name)
+                report['regression'].append(record)
+                base.require(record['accepted'],'outcome regression failed: '+name)
+        report['accepted']=True
+    except Exception as error:
+        report['error']=type(error).__name__+': '+str(error)
+    finally:
+        report['cleanup']=stand.down()
+        report['sources_after']=sources()
+        report['sources_unchanged']=report['sources_before']==report['sources_after']
+        report['seconds']=time.monotonic()-start
+        report['accepted'] &= report['cleanup'] and report['sources_unchanged']
+        (out/'run.json').write_text(json.dumps(report,indent=2)+'\n')
+        (out/'commands.json').write_text(json.dumps(stand.commands,indent=2)+'\n')
+    print(json.dumps({k:report.get(k) for k in ('accepted','error','cleanup','sources_unchanged')}))
+    return 0 if report['accepted'] else 1
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
