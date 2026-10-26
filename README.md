@@ -15,7 +15,7 @@ A′ — разрабатываемый модуль для Argo CD, котор�
 >
 > Реализованы PostgreSQL-адаптеры исторического чтения и узкой записи первой Attempt, включая фиксацию неопределённого исхода. Они работают на экспериментальной conformance-схеме. Полного адаптера хранилища, процессов модуля и связи с Argo CD **ещё нет**. Точные границы — в [текущем статусе](handoff/IMPLEMENTATION-STATUS-2026-10-22.md).
 >
-> FW-01/FW-02 и изменение записанной цели RT-01 закрыты в историческом профиле дополнениями `004–006`. Для TI-01 реализованы тестовые SQL-профили `007–010`: scoped admission, sealed plan, отдельные Guard/Authorizer/coordinator capabilities и разделение отмены с исходом Operation. Независимое ревью `009` закрыло AU-01…AU-03 и AD-01, AD-02 закрыт для worker. AD-05 реализован и проверен автором в `010`, ожидает независимой приёмки; AD-03/AD-04 открыты. [Результаты и ограничения AD-05](handoff/HANDOFF-codex-operation-outcome-2026-10-26.md). Проверка внешней release authorization остаётся TARGET. [Независимое ревью и границы](handoff/REVIEW-codex-effect-identity-2026-10-22.md).
+> FW-01/FW-02 и изменение записанной цели RT-01 закрыты в историческом профиле дополнениями `004–006`. Для TI-01 реализованы тестовые SQL-профили `007–010`: scoped admission, sealed plan, отдельные Guard/Authorizer/coordinator capabilities и разделение отмены с исходом Operation. Независимое ревью `009` закрыло AU-01…AU-03 и AD-01, AD-02 закрыт для worker. AD-05 принят независимым ревью в `afd1b29`; AD-03/AD-04 открыты. `011` с owner search_path/OID проходит авторские проверки и ожидает ревью. [Результаты и ограничения AD-05](handoff/HANDOFF-codex-operation-outcome-2026-10-26.md). Проверка внешней release authorization остаётся TARGET. [Независимое ревью и границы](handoff/REVIEW-codex-effect-identity-2026-10-22.md).
 
 ## Проблема
 
@@ -197,7 +197,8 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 | Приём и печать плана (`007`) | 🟡 проверено независимо, TI-01 открыт по follow-up | 52 GREEN / 20 mutants, ещё 10 GREEN / 3 отказа установки; [ревью](handoff/REVIEW-claude-plan-admission-2026-10-23.md). SQL metadata, PEP и release verification ещё TARGET |
 | Полномочия Authorizer/platform (`008` + `009`) | 🟡 AD-01 закрыт, AD-02 закрыт для worker | Разделение записи и scoped use-site принято [повторным ревью](handoff/REVIEW-claude-plan-admission-2026-10-23.md); глобальный fence остаётся историческим, Go DSSE ещё TARGET |
 | Использование release authorization (`009`) | 🟡 AU-01…AU-03 приняты независимым ревью | 3 RED / 17 GREEN / 6 mutants / 70 регрессий; [handoff](handoff/HANDOFF-codex-release-scope-2026-10-26.md). Scoped metadata; Go DSSE ещё TARGET |
-| Закрытие допуска и исход Operation (`010`) | 🟡 проверено автором, ожидает независимой приёмки AD-05 | 26 GREEN / 7 mutants / 85 регрессий, 3 установочные проверки и 3 их мутанта; [handoff](handoff/HANDOFF-codex-operation-outcome-2026-10-26.md). UNKNOWN сохраняется до классификации |
+| Закрытие допуска и исход Operation (`010`) | 🟡 AD-05 принят независимым ревью `afd1b29` | 26 GREEN / 7 mutants / 85 регрессий, 3 установочные проверки и 3 их мутанта; [handoff](handoff/HANDOFF-codex-operation-outcome-2026-10-26.md). UNKNOWN сохраняется до классификации |
+| Owner search_path / role identity (`011`) | 🟡 проверено автором, ожидает ревью | 7 GREEN / 7 mutants / 111 регрессий, 4 установки; [handoff](handoff/HANDOFF-codex-authority-hygiene-2026-10-26.md). OID/TEMP — локальная metadata-граница |
 | Роль приостановки gate, К24 (`cc170b2`) | 🟡 реализовано, гипотеза ревью о блокировке не воспроизведена | 13 новых сценариев, 14 мутантов и 35 совместимых регрессий; [отчёт автора](handoff/HANDOFF-codex-dispatch-gate-suspender-2026-10-16.md) |
 | Новая базовая схема с областями, эпохами и CAS | ⬜ проектируется | SQL-стенды пока раздельны; [граница финализации нового store](handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md) — TARGET, FZ-01…20 не запускались |
 | Полный адаптер PostgreSQL для Go-ядра | ⬜ TARGET; реализованы узкие readers/writers | Общий Advance/AttemptStore, gate adapters и runtime wiring ещё отсутствуют |
@@ -208,7 +209,7 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 
 **RED и мутанты.** Ожидаемый RED показывает, что исходная схема ещё не соблюдает проверяемое требование. Обнаруженный мутант показывает, что тест замечает намеренно удалённую защиту. Это полезные отрицательные проверки. Приёмка требует, чтобы исправленный вариант прошёл GREEN и регрессии; ошибка установки или тайм-аут не засчитываются как обнаруженный мутант.
 
-**Независимое ревью.** Разбор `003`, `002` и К24 завершён в `3d6d6ce`: [отчёт Claude](handoff/REVIEW-claude-journal-finalize-k24-2026-10-22.md). Дополнение Claude `004` повторено Codex, guard `005` принят Claude. Неизменность записанной цели обеспечена `006` (`275725e`) и независимо принята в `f51e532`. Ревью TI-01 выявило AD-01…AD-05; повтор `009` в `f0b1b1e` закрыл AU-01…AU-03 и AD-01, AD-02 закрыт для worker. AD-05 в `010` ожидает приёмки, AD-03/AD-04 открыты. Авторские прогоны отмечены отдельно.
+**Независимое ревью.** Разбор `003`, `002` и К24 завершён в `3d6d6ce`: [отчёт Claude](handoff/REVIEW-claude-journal-finalize-k24-2026-10-22.md). Дополнение Claude `004` повторено Codex, guard `005` принят Claude. Неизменность записанной цели обеспечена `006` (`275725e`) и независимо принята в `f51e532`. Ревью TI-01 выявило AD-01…AD-05; повтор `009` в `f0b1b1e` закрыл AU-01…AU-03 и AD-01, AD-02 закрыт для worker. AD-05 в `010` принят, AD-03/AD-04 открыты. Авторские прогоны отмечены отдельно.
 
 На время недоступности Claude владелец поручил авторское adversarial review двух новых read-срезов. Найдены и исправлены несогласованный historical actor и пробел проверки предыдущих Attempts; [замечания](handoff/REVIEW-codex-finalization-self-2026-10-17.md) и [перепроверка](handoff/RECHECK-codex-finalization-self-2026-10-17.md) сохранены отдельно. Это self-review не заменяет будущую независимую проверку.
 
@@ -222,7 +223,7 @@ Live-пробы Kubernetes (`-tags b08`) необязательны для об�
 
 ## Дальнейшая работа
 
-1. Независимо проверить AD-05 (`010`), затем завершить AD-03/AD-04 и приёмку TI-01 перед переносом uncertainty: [граница приёма и печати плана](handoff/PLAN-ADMISSION-STORE-BOUNDARY-codex-2026-10-22.md). Определить связь digest и свежесть FW-03/FW-04. Подготовить новую базовую схему с областями, эпохами, CAS и общей картой блокировок. [Карта scoped read](handoff/SCOPED-STORE-READ-MAP-codex-2026-10-17.md) — TARGET, SQL-проверки RSM ещё не запускались.
+1. Завершить AD-03/AD-04 и ограниченную приёмку TI-01, независимо проверить `011`, затем перейти к общей runtime-схеме, подписи и эксперименту: [граница приёма и печати плана](handoff/PLAN-ADMISSION-STORE-BOUNDARY-codex-2026-10-22.md). Определить связь digest и свежесть FW-03/FW-04. Подготовить новую базовую схему с областями, эпохами, CAS и общей картой блокировок. [Карта scoped read](handoff/SCOPED-STORE-READ-MAP-codex-2026-10-17.md) — TARGET, SQL-проверки RSM ещё не запускались.
 2. Реализовать адаптер PostgreSQL для `AttemptStore` и механизма разрешений. Те же наборы `conformance/*` должны пройти на нём; модель в памяти этого не заменяет.
 3. Реализовать процессы Witness, Executor и Controller с реальной проверкой подписи.
 4. Реализовать CRD `SecureWorkload`: controller-runtime и envtest, затем e2e в kind с настоящим Argo CD.

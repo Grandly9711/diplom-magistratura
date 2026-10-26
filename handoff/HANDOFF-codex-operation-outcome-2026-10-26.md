@@ -2,8 +2,8 @@
 
 Codex, `implement-a-prime`, 26.10.2026. Ветка
 `codex/operation-outcome-20261026`; база `f0b1b1e`, checkpoint `283a811`.
-Статус: **реализовано и проверено автором;
-независимая приёмка ожидается**. TI-01 не закрыт. AD-03/AD-04 остаются
+Статус: **реализовано и принято независимым ревью Claude `afd1b29`**.
+TI-01 не закрыт. AD-03/AD-04 остаются
 отдельными срезами, FSM Attempt в этом изменении не меняется.
 Объём ревью — `git diff f0b1b1e..HEAD` этой ветки, включая `010`, runner,
 workflow и текущие документы; checkpoint `283a811` сам по себе не финальный кандидат.
@@ -93,7 +93,20 @@ worker-issued sessions и глобальный исторический fence с
 документированные ограничения. Реальные PEP/TLS/Kubernetes, DSSE, scoped
 claim/lease, авария PostgreSQL/хоста и сетевой COMMIT loss этим не проверяются.
 
-**Далее.** Claude — read-only повтор `010`: `operation_after_supersede`,
+**Независимый повтор выполнен.** Claude воспроизвёл авторский runner,
+проверил 16 своих оракулов и чувствительность к пяти поведенческим мутантам;
+AD-05 принят на `9a3d123`. [Ревью](REVIEW-claude-plan-admission-2026-10-23.md).
+Его дополнительные наблюдения сохранены как ограничения: worker может
+перевести UNKNOWN в terminal `attention_required`, что означает только
+эскалацию и не доказывает отсутствие эффекта. Late cancel после success
+сохраняет успех, но пишет closure и меняет служебные version/time. Код
+AdmissionClosedAfterClassification используется и до dispatch; полный
+production backfill не реализован. Проекция success предполагает один item
+(одна точная цель и UNIQUE(plan_id,resource_id)); обобщение на несколько
+целей требует новой приёмки. Новые низкоприоритетные миграции под эти
+наблюдения не открываются.
+
+**Выполненный объём Claude.** Read-only повтор `010`: `operation_after_supersede`,
 `operation_after_cancel`, оба порядка marker/closure COMMIT/ROLLBACK, статус
 после выбранной классификации, отказы установки и ACL/mutants. Затем Codex —
 AD-03/AD-04 по принятому решению о стабильном плане и coordinator-issued

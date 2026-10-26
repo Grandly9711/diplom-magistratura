@@ -1,0 +1,96 @@
+{
+  "profile": "author-001-011-authority-hygiene",
+  "independent_review": false,
+  "accepted": true,
+  "review_base": "c917036",
+  "commands": [
+    {
+      "command": "python3 -I -B conformance/operationstore/postgresql/authority_hygiene.py --output /tmp/aprime-authority-hygiene-run4-20261026",
+      "exit_code": 0
+    },
+    {
+      "command": "env PATH=/tmp/aprime-admission-tools/go/bin:/usr/local/bin:/usr/bin:/bin python3 -I -B scripts/check-aprime.py --output /tmp/aprime-authority-hygiene-gate1-20261026",
+      "exit_code": 0
+    },
+    {
+      "command": "/tmp/aprime-admission-tools/bin/actionlint .github/workflows/ci.yml",
+      "exit_code": 0,
+      "stdout": "",
+      "recorded_from": "observed exec tool result"
+    }
+  ],
+  "versions": [
+    {
+      "command": [
+        "python3",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "Python 3.13.5\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/aprime-admission-tools/go/bin/go",
+        "version"
+      ],
+      "exit_code": 0,
+      "stdout": "go version go1.26.10 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/aprime-admission-tools/bin/actionlint",
+        "-version"
+      ],
+      "exit_code": 0,
+      "stdout": "v1.7.12\ninstalled by building from source\nbuilt with go1.26.10 compiler for linux/amd64\n",
+      "stderr": ""
+    }
+  ],
+  "counts": {
+    "red": {
+      "total": 4,
+      "accepted": 0,
+      "killed": 0
+    },
+    "cases": {
+      "total": 7,
+      "accepted": 7,
+      "killed": 0
+    },
+    "mutants": {
+      "total": 7,
+      "accepted": 0,
+      "killed": 7
+    },
+    "installation": {
+      "total": 4,
+      "accepted": 4,
+      "killed": 0
+    },
+    "regression": {
+      "total": 111,
+      "accepted": 111,
+      "killed": 0
+    }
+  },
+  "source_inventories_match_worktree": true,
+  "cleanup": true,
+  "gate_checks": 11,
+  "nested_pg_live_repeated": false,
+  "hosted_workflow_observed": false,
+  "archive_file_count": 737,
+  "archive_hashes_verified": true,
+  "inputs_sha256": {
+    "sql/operationstore/011_authority_hygiene.sql": "801a5965e8f1ade06ef7580faa06db4e4346aa137fa3344eca78260c52be617e",
+    "conformance/operationstore/postgresql/authority_hygiene.py": "7f2a12b4df8c9f662136aac0097e5f5a314d86dbdf31da6b6fbbb7fa1e6689ea",
+    ".github/workflows/ci.yml": "25496c84c99b0544da217f6beb7cbad24d6e0d8295bd1dc32ba000a108fa2e07"
+  },
+  "preserved_runs": {
+    "run1": "smoke only; accepted, earlier bytes",
+    "run2": "exit 1; owned Update fixture used a separate unadapted Witness module",
+    "run3": "exit 1; untrusted-path fixture targeted a function explicitly replaced by migration",
+    "run4": "exit 0; final full suite"
+  }
+}

@@ -105,7 +105,13 @@ AD-05 реализован автором в `010`: admission closure отдел
 sent UNKNOWN остаётся `indeterminate`, selected-proof классификация атомарно
 обновляет Operation. 2 RED / 26 GREEN / 7 mutants / 85 регрессий, 3
 установочные проверки и 3 их мутанта; current gate 11/11, actionlint exit 0.
-Независимая приёмка AD-05 ожидается. [Handoff](HANDOFF-codex-operation-outcome-2026-10-26.md).
+AD-05 принят Claude в `afd1b29` на `9a3d123`: авторский runner повторён,
+16 независимых оракулов выполнены. [Handoff](HANDOFF-codex-operation-outcome-2026-10-26.md).
+Новая `011` настраивает pg_catalog/pg_temp для всех owner functions, привязывает
+admission/platform-регистрацию к OID и закрывает private NAME-only обходы.
+TEMP отзывается в bootstrap БД. Авторский итог: 4 RED, 7 GREEN, 7 mutants,
+4 установки и 111 регрессий; current gate 11/11. Независимая приёмка ожидается.
+[Границы и evidence](HANDOFF-codex-authority-hygiene-2026-10-26.md).
 AD-04 — typed denial/cancel.
 Прежний worker-issued API `007` ещё действует и не считается принятым решением.
 Перенос uncertainty без изменения поведения подготовлен отдельно, коммит

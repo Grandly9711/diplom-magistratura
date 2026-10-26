@@ -461,9 +461,34 @@ python3 -I -B conformance/operationstore/postgresql/operation_outcome.py --outpu
 Авторский итог: 2 RED на `009`, 26 GREEN, 7 мутантов поведения/прав, 85
 регрессий, 3 проверки установки и 3 их мутанта; current gate 11/11,
 actionlint exit 0. Workflow содержит отдельный шаг runner; hosted run не
-выполнялся. Независимая приёмка AD-05 ожидается. AD-03/AD-04 и FSM Attempt
+выполнялся. Независимая приёмка AD-05 выполнена Claude в `afd1b29`. AD-03/AD-04 и FSM Attempt
 этим срезом не меняются.
 [Handoff и evidence](../../handoff/HANDOFF-codex-operation-outcome-2026-10-26.md).
+
+## 011: owner search_path и регистрация роли по OID
+
+[`011_authority_hygiene.sql`](011_authority_hygiene.sql) применяется после
+`010` без admitted plans. Оператор квалифицирует текущие principal/platform
+записи по role_oid; это не реконструкция отсутствующей истории. Runtime
+должен совпасть по SESSION_USER name и OID. Переименование закрывает доступ,
+пересозданная роль не наследует прежнюю запись. Platform OID проверяется
+отдельно, а NAME-only legacy session body закрыт private ACL.
+
+Все функции владельца, включая invoker helpers, получают pg_catalog первым,
+pg_temp последним; сохраняются только доверенные managed schemas. Отзыв
+TEMPORARY у PUBLIC — отдельная обязанность bootstrap каждой БД. Shadow-тест
+намеренно возвращает TEMP для усиленного отрицательного сценария.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/authority_hygiene.py --output <новый каталог>
+```
+
+Авторский итог: 4 RED на `010`, 7 GREEN, 7 mutants, 4 установки, 111
+регрессий; общий gate 11/11, actionlint exit 0. Новая CI-ступень добавлена;
+hosted run не наблюдался. Независимая приёмка `011` ожидается.
+AD-03/AD-04, новый общий store, crypto и роль OID в отдельном gate-профиле
+этой миграцией не закрываются.
+[Handoff и evidence](../../handoff/HANDOFF-codex-authority-hygiene-2026-10-26.md).
 
 ## Границы
 
