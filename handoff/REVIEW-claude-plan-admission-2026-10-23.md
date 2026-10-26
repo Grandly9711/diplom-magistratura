@@ -719,3 +719,78 @@ Go FSM, `09-effect-attempt-state.mmd` и SQL FSM меняются в одном 
 **Осталось до закрытия TI-01:** Codex реализует решение в `012`.
 Подтвердить у владельца уточнения 2 и 3. Затем повторное ревью по таблице и
 слияние веток Codex в main.
+
+---
+
+**Ответ владельца на уточнения, 26.10** (передан пользователем).
+- `AuthorizationExpired*` — конечная причина. Operation переходит в
+  `rejected`, повтор возможен только с новым request ID (контракт §6.2 п. 3).
+  В этом WIP Codex верен.
+- `OperationSuperseded` остаётся конечной причиной, как и
+  `OperationCancelled`. SQL проверяет, что голова действительно перешла на
+  ревизию N+1.
+- Уточнения ревьюера 1, 4 и 5 приняты. `RecoveryBeforeDispatch` удалить.
+  Отмену из `proposed` и `reserved` вызывает только coordinator/platform.
+  `denied`/`noop` по записанному вердикту Guard остаются у worker. Причина
+  привязана к исходному состоянию.
+- Дополнение. У `reserved` тоже есть технические причины с правом повтора:
+  `SessionExpiredBeforeDispatch`, `EpochChangedBeforeDispatch`,
+  `GuardAllowExpiredBeforeDispatch`. Маркер заново проверяет сессию, эпоху и
+  allow, поэтому без этих причин Attempt застрянет между reserve и маркером.
+  Для симметрии из `proposed` добавляется конечная причина
+  `AuthorizationExpiredBeforeReserve`. Отмена из `reserved` в той же
+  транзакции снимает резерв и бюджет.
+
+**Итоговая матрица причин.**
+
+| Исходное состояние | Технические (новая Attempt со свежими сессией и Guard) | Конечные (новых Attempt нет) |
+|---|---|---|
+| `proposed` | `SessionExpiredBeforeReserve`, `EpochChangedBeforeReserve`, `GuardAllowExpiredBeforeReserve` | `AuthorizationExpiredBeforeReserve`, `OperationCancelled`, `OperationSuperseded` |
+| `reserved` | `SessionExpiredBeforeDispatch`, `EpochChangedBeforeDispatch`, `GuardAllowExpiredBeforeDispatch` | `AuthorizationExpiredBeforeDispatch`, `OperationCancelled`, `OperationSuperseded` |
+
+Имена в WIP отличаются: `ExecutorEpochChangedBeforeDispatch`,
+`GuardExpiredBeforeDispatch`, `OperationCancelledBeforeDispatch`,
+`OperationSupersededBeforeDispatch`. Нужно взять имена владельца.
+
+**Что учесть при реализации.**
+1. **`rejected` в исторической схеме нет.** CHECK
+   `pipeline_core.operations.state` допускает `proposed`, `active`,
+   `succeeded`, `failed`, `indeterminate`, `denied`, `noop`, `cancelled`,
+   `superseded` и `attention_required`. В Go есть `OperationRejected`
+   («profile refusal such as expired authorization»). WIP сейчас пишет
+   закрытие `cancelled` и `result_code='AuthorizationExpiredBeforeDispatch'`.
+   Отображение нужно выбрать явно: либо новая миграция расширяет CHECK, либо
+   `rejected` выводится в проекции и `pipeline_api.operation_status` из
+   сохранённой причины. Выбор описать в handoff. Оракул проверяет публичный
+   статус `rejected` и то, что новая Attempt отклонена.
+2. **Supersede проверяется по голове.** Предикат в WIP — «есть закрытие с
+   `reason='superseded'`». Владелец требует проверять
+   `pipeline_admission.heads`: ревизия потока больше ревизии плана.
+   Отрицательный тест: пока голова на N, причина отклоняется.
+3. **В admission-профиле бюджета нет.** Ни одна функция `007–012` не
+   пишет `pipeline_core.budget_reservations`/`budget_accounts`, то есть reserve
+   сейчас бюджет не резервирует, и проверка «бюджет снят» прошла бы впустую.
+   Варианта два. Первый: `012` вводит резерв при reserve, а отмена переводит
+   его в `released` и уменьшает `reserved_value` в той же транзакции; тогда
+   нужен мутант без снятия. Второй: снятие бюджета явно остаётся TARGET и
+   записывается ограничением в handoff. Резерв как состояние Attempt
+   (`reserved → cancelled`) снимается в любом варианте. Отдельно я измерю, у
+   кого остаётся прямая запись в бюджетные таблицы: bootstrap 12.09 даёт
+   `pipeline_writer` `INSERT`/`UPDATE` на них.
+
+**Дополнительные оракулы повторного ревью `012`** (к таблице выше).
+
+| Трасса | Ожидание |
+|---|---|
+| `reserved`: истекла сессия, затем новая Attempt | маркер `23514`; отмена `SessionExpiredBeforeDispatch` → `cancelled`; новая Attempt → `executing` |
+| `reserved`: failover, затем новая Attempt | то же с `EpochChangedBeforeDispatch` |
+| `reserved`: истёк allow, затем новая Attempt | то же с `GuardAllowExpiredBeforeDispatch` |
+| `proposed`: истекла авторизация | `AuthorizationExpiredBeforeReserve` → `cancelled`; Operation `rejected`; новая Attempt отклонена |
+| Причина из чужого состояния (`*BeforeReserve` из `reserved` и наоборот) | отказ, Attempt не меняется |
+| `OperationSuperseded`, пока голова на N | отказ; после N+1 → `cancelled` |
+| Бюджет после отмены из `reserved` | резерв `released`, `reserved_value` уменьшен (вариант 1) либо ограничение в handoff (вариант 2) |
+| Мутант: причина принимается из любого состояния | ловится трассой «причина из чужого состояния» |
+| Мутант: технический отказ без проверки `not_committed` | ловится трассой «отмена после маркера» |
+
+**Осталось до закрытия TI-01:** Codex реализует матрицу в `012`, затем
+повторное ревью по обеим таблицам и слияние веток Codex в main.
