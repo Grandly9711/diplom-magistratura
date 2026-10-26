@@ -1,0 +1,78 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_93 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "INSERT INTO pipeline_security.artifact_authorizations(\n      artifact_authorization_id,artifact_digest,trust_policy_id,trust_policy_version,trust_epoch,\n      signer_set_digest,signature_count,required_signature_count,verdict,reason_code,evidence_id,\n      authorized_at,valid_until,authorization_digest) SELECT 'b847d262-7ac2-4638-a2ba-ba4306e7ddd5','sha256:forged-artifact','00000000-0000-0000-0000-000000000101',1,current_epoch,\n      'forged',1,1,'allow','forged','00000000-0000-0000-0000-00000000e002',clock_timestamp(),\n      clock_timestamp()+interval '5 minutes','forged-b847d262-7ac2-4638-a2ba-ba4306e7ddd5' FROM pipeline_security.trust_state;",
+    "sqlstate": "42501",
+    "error": "permission denied for table artifact_authorizations",
+    "output": [
+      "ERROR:  42501: permission denied for table artifact_authorizations",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  }
+]

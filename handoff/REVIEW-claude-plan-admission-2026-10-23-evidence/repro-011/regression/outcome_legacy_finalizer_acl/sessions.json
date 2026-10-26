@@ -1,0 +1,310 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_130 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"e75c0ef0-a906-482c-a72b-a31fd74d0e88\", \"revision\": 1, \"stream\": \"stream-e75c0ef0-a906-482c-a72b-a31fd74d0e88\", \"request_key\": \"request-e75c0ef0-a906-482c-a72b-a31fd74d0e88\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"aaaaaaa9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "e75c0ef0-a906-482c-a72b-a31fd74d0e88"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.admit_session('e75c0ef0-a906-482c-a72b-a31fd74d0e88',1,'a534ed3f-ede2-469c-a48b-0b2bbfa1008d','7a06687a-e443-48b5-80f4-b7e3a59b86ca',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "a534ed3f-ede2-469c-a48b-0b2bbfa1008d"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.admit_session('e75c0ef0-a906-482c-a72b-a31fd74d0e88',1,'b6c4edf7-c474-459e-8384-f1792346752b','76c272ce-3461-4b6e-a0d6-6458db4416b4',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "b6c4edf7-c474-459e-8384-f1792346752b"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('e75c0ef0-a906-482c-a72b-a31fd74d0e88',1,'a534ed3f-ede2-469c-a48b-0b2bbfa1008d','8e67d9fe-81a3-405e-9bd3-efa513511f70');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "e0be28b9-6ab1-4070-9bf6-074289cd77ab"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('8e67d9fe-81a3-405e-9bd3-efa513511f70',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('8e67d9fe-81a3-405e-9bd3-efa513511f70',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:c4951eaa3c5ae19b2aaff0c23da3089a97a8e4f6d152c16ee18c573e7d2fbb8f"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.create_admitted_effect('8e67d9fe-81a3-405e-9bd3-efa513511f70',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "a26eff1f-9117-49cd-995c-cd516e7aedac"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.propose_admitted_attempt('a26eff1f-9117-49cd-995c-cd516e7aedac','911487ad-7847-4073-aabd-7575e80a3c33');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "911487ad-7847-4073-aabd-7575e80a3c33"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.observe_admitted_item('8e67d9fe-81a3-405e-9bd3-efa513511f70',0,'b6c4edf7-c474-459e-8384-f1792346752b','234b19e2-4866-49ba-b9ba-b32e76c3b680','missing','trusted',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "234b19e2-4866-49ba-b9ba-b32e76c3b680"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT pipeline_api.record_admitted_guard('911487ad-7847-4073-aabd-7575e80a3c33','234b19e2-4866-49ba-b9ba-b32e76c3b680','c2b763e5-920c-4795-94bf-e16c9048fa9d','allow','test:allowed',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "c2b763e5-920c-4795-94bf-e16c9048fa9d"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('911487ad-7847-4073-aabd-7575e80a3c33',0,'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('911487ad-7847-4073-aabd-7575e80a3c33',1,'executing');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('911487ad-7847-4073-aabd-7575e80a3c33',2,'verifying');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('6e1f983d-b284-4213-9ba3-d655ea537a42', '911487ad-7847-4073-aabd-7575e80a3c33', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "e6a5d448bbae440fb199bfb674ef6e3bdbb22c7883de483ab880c64f361fdbb8"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('074d9530-7913-4a76-a16f-dd9e819e895f', 'target_snapshot', 'v1', 'content-6f069a071bb54dfdbbce26969a6c2396', 'test://074d9530-7913-4a76-a16f-dd9e819e895f');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('fb26f99e-843f-4d54-8d37-cd06c108e0cb','6e1f983d-b284-4213-9ba3-d655ea537a42','00000000-0000-0000-0000-00000000c0c1','e6a5d448bbae440fb199bfb674ef6e3bdbb22c7883de483ab880c64f361fdbb8','e0be28b9-6ab1-4070-9bf6-074289cd77ab','911487ad-7847-4073-aabd-7575e80a3c33','00000000-0000-0000-0000-000000000402','aaaaaaa9-0000-4000-8000-000000000001','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','074d9530-7913-4a76-a16f-dd9e819e895f','content-6f069a071bb54dfdbbce26969a6c2396','sig-fb26f99e-843f-4d54-8d37-cd06c108e0cb','test://sig-fb26f99e-843f-4d54-8d37-cd06c108e0cb', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 03:20:01.333084+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('fb26f99e-843f-4d54-8d37-cd06c108e0cb','ed25519/dsse-v1','canon-v1','content-6f069a071bb54dfdbbce26969a6c2396','witness-pub-c1','valid',NULL,'scoped-release-test','bundle-v1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 03:20:01.340129+00"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT * FROM pipeline_admission.finalize_witness_attempt_v1('911487ad-7847-4073-aabd-7575e80a3c33','verifying',3,'fb26f99e-843f-4d54-8d37-cd06c108e0cb');",
+    "sqlstate": "42501",
+    "error": "permission denied for function finalize_witness_attempt_v1",
+    "output": [
+      "ERROR:  42501: permission denied for function finalize_witness_attempt_v1",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_status_reader"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT state||'|'||(terminal_at IS NOT NULL)||'|'||coalesce(result_code,'') FROM pipeline_api.operation_status WHERE operation_id='e0be28b9-6ab1-4070-9bf6-074289cd77ab';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "indeterminate|false|OutcomePendingClassification"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('911487ad-7847-4073-aabd-7575e80a3c33','verifying',3,'fb26f99e-843f-4d54-8d37-cd06c108e0cb');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "applied|succeeded|4|fb26f99e-843f-4d54-8d37-cd06c108e0cb"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_status_reader"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT state||'|'||(terminal_at IS NOT NULL)||'|'||coalesce(result_code,'') FROM pipeline_api.operation_status WHERE operation_id='e0be28b9-6ab1-4070-9bf6-074289cd77ab';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "succeeded|true|Succeeded"
+    ]
+  }
+]

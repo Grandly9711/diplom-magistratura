@@ -1,0 +1,216 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_60 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"cc8760c5-e7f9-4582-9a4d-009045f1f115\", \"revision\": 1, \"stream\": \"stream-cc8760c5-e7f9-4582-9a4d-009045f1f115\", \"request_key\": \"request-cc8760c5-e7f9-4582-9a4d-009045f1f115\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"aaaaaaa9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "cc8760c5-e7f9-4582-9a4d-009045f1f115"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.admit_session('cc8760c5-e7f9-4582-9a4d-009045f1f115',1,'c1fb9a5a-d21b-4981-86a9-a6b9ccf97d8b','291ce9a1-1fdd-46bc-bed5-a6ba7c222947',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "c1fb9a5a-d21b-4981-86a9-a6b9ccf97d8b"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.admit_session('cc8760c5-e7f9-4582-9a4d-009045f1f115',1,'0fdb53e0-046d-40fd-9238-1b1edad76d5e','dd2bc8dd-1160-4632-bf42-8c75be26b9a3',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0fdb53e0-046d-40fd-9238-1b1edad76d5e"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('cc8760c5-e7f9-4582-9a4d-009045f1f115',1,'c1fb9a5a-d21b-4981-86a9-a6b9ccf97d8b','1fb4a97d-08d3-412d-8603-e35f6ef10559');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "ad68d37f-baad-47fc-9417-c9fd0bb6d303"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('1fb4a97d-08d3-412d-8603-e35f6ef10559',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_array(p.stage,p.version,h.plan_digest,h.inventory_digest)::text FROM pipeline_admission.plans p JOIN pipeline_core.deployment_plans h USING(plan_id) WHERE p.plan_id='1fb4a97d-08d3-412d-8603-e35f6ef10559';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "[\"draft\", 1, \"draft:1fb4a97d-08d3-412d-8603-e35f6ef10559\", \"draft\"]"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_admission.events ADD CONSTRAINT seal_journal_test_fault CHECK(kind<>'sealed');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('1fb4a97d-08d3-412d-8603-e35f6ef10559',1);",
+    "sqlstate": "23514",
+    "error": "new row for relation \"events\" violates check constraint \"seal_journal_test_fault\"",
+    "output": [
+      "ERROR:  23514: new row for relation \"events\" violates check constraint \"seal_journal_test_fault\"",
+      "DETAIL:  Failing row contains (6, aaaaaaaa-0000-0000-0000-000000000001, cc8760c5-e7f9-4582-9a4d-009045f1f115, 1, 1fb4a97d-08d3-412d-8603-e35f6ef10559, sealed, sha256:91cb914d3a68074de670b56c79924f10083a53915f400e7e703e102c0..., 2026-10-26 03:18:25.272163+00).",
+      "CONTEXT:  SQL statement \"INSERT INTO pipeline_admission.events(scope_id,intent_id,revision,object_id,kind,content_digest)",
+      "        VALUES(p.scope_id,p.intent_id,p.revision,pid,'sealed',digest)\"",
+      "PL/pgSQL function pipeline_api.seal_admitted_plan(uuid,bigint) line 41 at SQL statement",
+      "SCHEMA NAME:  pipeline_admission",
+      "TABLE NAME:  events",
+      "CONSTRAINT NAME:  seal_journal_test_fault",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_array(p.stage,p.version,h.plan_digest,h.inventory_digest)::text FROM pipeline_admission.plans p JOIN pipeline_core.deployment_plans h USING(plan_id) WHERE p.plan_id='1fb4a97d-08d3-412d-8603-e35f6ef10559';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "[\"draft\", 1, \"draft:1fb4a97d-08d3-412d-8603-e35f6ef10559\", \"draft\"]"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_admission.events DROP CONSTRAINT seal_journal_test_fault;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('1fb4a97d-08d3-412d-8603-e35f6ef10559',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:91cb914d3a68074de670b56c79924f10083a53915f400e7e703e102c031dda99"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT count(*) FROM pipeline_admission.events WHERE object_id='1fb4a97d-08d3-412d-8603-e35f6ef10559' AND kind='sealed';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  }
+]
