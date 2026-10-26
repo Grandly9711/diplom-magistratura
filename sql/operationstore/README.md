@@ -434,8 +434,36 @@ python3 -I -B conformance/operationstore/postgresql/release_scope.py --output <�
 `001–009`; два дополнительных ACL RED/GREEN и два отказа установки. Общий
 gate 11/11; GitHub-hosted run не наблюдался из-за отсутствия доступа к API.
 [Handoff и доказательства](../../handoff/HANDOFF-codex-release-scope-2026-10-26.md).
-TI-01 и независимая приёмка `009` открыты. AD-03/AD-04/AD-05, per-Attempt
+Независимая приёмка `009` завершена в `f0b1b1e`: AU-01…AU-03 закрыты.
+TI-01 остаётся открыт. AD-03/AD-04/AD-05, per-Attempt
 coordinator sessions и новый Operation outcome ещё не входят в этот срез.
+
+## 010: закрытие допуска отдельно от исхода Operation (AD-05)
+
+[`010_operation_outcome.sql`](010_operation_outcome.sql) устанавливается после
+`009` без admitted plans. Неизменяемая `operation_closures` хранит первую
+причину отмены/замещения. Возможно отправленная неклассифицированная Attempt
+оставляет публичный статус `indeterminate` без terminal_at. Selected Witness
+finalization атомарно обновляет исход Operation; поздняя отмена не стирает
+успех, а текущее отсутствие не означает историческое NO_EFFECT.
+
+Public step/finalizer wrappers берут head → Operation → plan → Attempt;
+прежние implementations остаются private. Удаляются фактические прямые и
+default ACL, затем public API выдаются только writer/controller capability.
+Ошибка проекции откатывает Attempt, журнал и selected proof в одной транзакции.
+Отказ установки сохраняет исходные определения, OID, owner, ACL и triggers.
+Это offline metadata-профиль, не production upgrade или подписанный outcome.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/operation_outcome.py --output <новый каталог>
+```
+
+Авторский итог: 2 RED на `009`, 26 GREEN, 7 мутантов поведения/прав, 85
+регрессий, 3 проверки установки и 3 их мутанта; current gate 11/11,
+actionlint exit 0. Workflow содержит отдельный шаг runner; hosted run не
+выполнялся. Независимая приёмка AD-05 ожидается. AD-03/AD-04 и FSM Attempt
+этим срезом не меняются.
+[Handoff и evidence](../../handoff/HANDOFF-codex-operation-outcome-2026-10-26.md).
 
 ## Границы
 

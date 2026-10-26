@@ -97,10 +97,16 @@ planner, observation и Guard. На окончательных исходник�
 Авторские результаты: 3 RED / 17 GREEN / 6 mutants / 70 регрессий, два
 дополнительных ACL RED/GREEN и два отказа установки; current gate 11/11.
 [Handoff и ограничения](HANDOFF-codex-release-scope-2026-10-26.md).
-Независимое ревью `009` ожидается. SQL записывает metadata внешней проверки,
+Независимое ревью `009` принято в `f0b1b1e`: AU-01…AU-03 и AD-01 закрыты,
+AD-02 закрыт для worker. SQL записывает metadata внешней проверки,
 Go DSSE ещё TARGET. Scoped lease отложен; fence остаётся глобальным.
 AD-03 — отвязать план от session и выдавать session coordinator для worker/epoch;
-AD-05 — отделить допуск от незакрытого исхода; AD-04 — typed denial/cancel.
+AD-05 реализован автором в `010`: admission closure отдельно от исхода,
+sent UNKNOWN остаётся `indeterminate`, selected-proof классификация атомарно
+обновляет Operation. 2 RED / 26 GREEN / 7 mutants / 85 регрессий, 3
+установочные проверки и 3 их мутанта; current gate 11/11, actionlint exit 0.
+Независимая приёмка AD-05 ожидается. [Handoff](HANDOFF-codex-operation-outcome-2026-10-26.md).
+AD-04 — typed denial/cancel.
 Прежний worker-issued API `007` ещё действует и не считается принятым решением.
 Перенос uncertainty без изменения поведения подготовлен отдельно, коммит
 `fee30e1`, ветка `codex/uncertainty-application-20261023`, в main не включён:

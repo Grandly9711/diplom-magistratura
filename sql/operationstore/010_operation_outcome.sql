@@ -141,7 +141,7 @@ BEGIN
         p_attempt_id,p_expected_state,p_expected_version,p_verification_id);
 END $$;
 
-DO $$ DECLARE obj RECORD; role_name TEXT; BEGIN
+DO $$ DECLARE obj RECORD; BEGIN
     FOR obj IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE (n.nspname='pipeline_admission' AND p.proname IN ('operation_projection','project_operation_request',
         'refresh_operation_outcome','lock_operation_context','step_admitted_attempt_v1','finalize_witness_attempt_v1')) OR
@@ -180,6 +180,16 @@ COMMENT ON TABLE pipeline_admission.operation_closures IS
 'Immutable first admission closure request, separate from Operation outcome. Intake supersede/cancel blocks new work while sent UNKNOWN remains indeterminate and unclassified. Owner-only trigger writes it atomically with the public projection.';
 COMMENT ON FUNCTION pipeline_admission.operation_projection(UUID) IS
 'Derive the historical admitted Operation outcome under its caller-held lock: sent unresolved Attempts take precedence; Witness success/current absence and escalation retain their meaning; otherwise admission may close or remain active for a safe retry. SQL metadata only, not an external attestation.';
+COMMENT ON FUNCTION pipeline_admission.project_operation_request() IS
+'Owner-only BEFORE UPDATE trigger for admitted Operations. Intake cancel/supersede records the first immutable admission closure under the Operation lock, then derives status from Attempts; sent UNKNOWN keeps terminal_at NULL. A closed Operation cannot be reactivated (23514); errors roll back closure and projection together.';
+COMMENT ON FUNCTION pipeline_admission.refresh_operation_outcome() IS
+'Owner-only AFTER INSERT/UPDATE trigger for admitted Attempts. The caller holds head, Operation and plan locks before Attempt; the same transaction derives Operation status and terminal_at. Unqualified historical Attempts are ignored. Any projection failure aborts Attempt, journal and selected finalization proof together.';
+COMMENT ON FUNCTION pipeline_admission.lock_operation_context(UUID) IS
+'Private wrapper helper: resolve an admitted plan, then lock stream head, Operation and plan before the caller locks Attempt. Missing plans fail 23514. Classification may acquire these locks after admission closure; lock acquisition alone authorizes neither a new Attempt nor dispatch. Runtime LOGINs have no direct EXECUTE.';
+COMMENT ON FUNCTION pipeline_admission.step_admitted_attempt_v1(UUID,BIGINT,TEXT) IS
+'Private retained 007 implementation, callable only behind the owner-owned parent-lock wrapper. Original worker scope, CAS, FSM and use-site Guard checks remain. Direct LOGIN grants from the former public API are removed during installation.';
+COMMENT ON FUNCTION pipeline_admission.finalize_witness_attempt_v1(UUID,TEXT,BIGINT,UUID) IS
+'Private retained selected-proof finalizer from 005. The public Controller wrapper first locks admitted parents; unqualified historical Attempts retain their previous behavior. Scope/trust/proof checks and replay semantics are unchanged; direct former API grants are removed.';
 COMMENT ON FUNCTION pipeline_api.step_admitted_attempt(UUID,BIGINT,TEXT) IS
 'Worker-only historical 007 step with consistent head -> Operation -> plan -> Attempt ordering. Original CAS/FSM/Guard checks remain unchanged; its transaction now atomically projects truthful Operation status. Classification remains allowed after admission closure, without minting another send.';
 COMMENT ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) IS
