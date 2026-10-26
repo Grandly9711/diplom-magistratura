@@ -794,3 +794,138 @@ Go FSM, `09-effect-attempt-state.mmd` и SQL FSM меняются в одном 
 
 **Осталось до закрытия TI-01:** Codex реализует матрицу в `012`, затем
 повторное ревью по обеим таблицам и слияние веток Codex в main.
+
+---
+
+**Ревью `97e3a56`: `012` (AD-03/AD-04, первое решение владельца).** 27.10.2026.
+Ветка `codex/attempt-session-20261026`. Объём, как указан в
+[handoff](HANDOFF-codex-attempt-sessions-2026-10-26.md) (в ветке), — `git diff
+ce202a7..97e3a56`; полный срез — `6e64b8b..97e3a56`. Прочитаны изменения
+`012_attempt_sessions.sql` (новый `cancel_proposed_attempt`, замена
+`enforce_attempt_fsm`, проверка `proposed` при записи Guard, UNIQUE сессии на
+Attempt), Go (`attempt/state.go`, `effect/aggregate.go`, тесты), диаграмма 09
+и runner. Коммит сделан до второго ответа владельца (записан выше,
+`4041451`), поэтому сверяется с первым решением. Второй ответ ниже сведён
+в список открытого.
+
+**Повтор авторского прогона.** Дерево `97e3a56` распаковано через
+`git archive`; PostgreSQL 18.6, тот же digest. `attempt_sessions.py`: exit 0,
+344 с. RED 4/4, GREEN 57/57, мутанты 8/8, установка 3/3, регрессия `010`
+21/21; cleanup и исходники не изменились
+([repro-012](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-012/run.json)).
+Go в `golang:1.26` (go1.26.10), без сети: `vet ./...`, `test ./...`,
+`test -race` для `attempt` и `effect` — ok, `gofmt -l` пусто
+([лог](REVIEW-claude-plan-admission-2026-10-23-evidence/go-012.txt)).
+Go-мутант: удалить из `Transition` переход `Proposed + CancelBeforeDispatch`.
+Его ловят оба теста, `TestTransitionsMatchCanonicalDiagram` и
+`TestProposedCancellationReplay`. Общий gate `check-aprime.py` (Go 1.27.3) я
+не запускал.
+
+Кроме API Codex, `effect_attempts` меняют только Witness-финализация
+`003`/`005` (только `succeeded`/`reconciled_absent`), `step_admitted_attempt`
+(в его списке нет `cancelled`) и `finish_admitted_attempt`. Поэтому
+расширение SQL FSM переходом `proposed → cancelled` старые API не открывает.
+Прямой записи в `effect_attempts` у runtime-ролей нет (каталог ниже).
+
+**Probe ревью.**
+
+```sh
+python3 -I -B handoff/REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012.py <дерево 97e3a56> <новый каталог>
+```
+
+Exit 0, 58 с, все 17 оракулов выполнены
+([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012-run5/run.json)).
+Прогоны 1–4 шли во время отладки probe: в run1 две Flow в одной базе
+упёрлись в UNIQUE цели (ошибка fixture), run2–4 — подмножества итоговых
+измерений.
+
+| Оракул | Результат |
+|---|---|
+| Все 70 функций `pipeline_*`: `pg_catalog` первым, `pg_temp` последним; TEMP ни у одного runtime LOGIN | выполнен |
+| `cancel_proposed_attempt`, `finish_admitted_attempt`, `issue_admitted_session` принадлежат `pipeline_owner`; EXECUTE на отмену только у `admit_coordinator_a/b` и `admit_platform` (все — `coordinator`) | выполнен |
+| Нет прямой записи runtime-ролей в `attempt_terminations`, `attempt_sessions`, `session_grants`, `effect_attempts`, `kube_sessions`, `guard_decisions` | выполнен |
+| allow истёк → reserve `23514 guard expired` → отмена coordinator'ом → Operation `active` → новая Attempt доходит до классифицированного `succeeded`; отменённая не меняется | выполнен |
+| Причина из чужого состояния: `…BeforeDispatch` worker'ом из `proposed`, `…BeforeReserve` coordinator'ом и worker'ом из `reserved` | отказ, Attempt не меняется |
+| Повтор после вытеснения ревизии; повтор после истечения авторизации | `23514` |
+
+**Замечание.**
+
+SE-01 | Medium (P2) | confirmed | `012`, `cancel_proposed_attempt`
+(`EXISTS` по `budget_reservations` и `effect_receipts`); bootstrap 12.09
+(`INSERT`, `UPDATE` на `budget_accounts`, `budget_reservations`,
+`recovery_episodes`, `cooldowns` и `INSERT ON ALL TABLES IN SCHEMA
+pipeline_audit` для `pipeline_writer`) @`97e3a56` | `admit_worker_a`
+вставляет для `proposed` Attempt **области B** строку
+`budget_reservations` (даже `released`) либо `effect_receipts`; сессия
+Attempt истекает | ожидается: coordinator B отменяет её по
+`SessionExpiredBeforeReserve`, и новая Attempt идёт дальше → факт: отмена
+`23514 proposed cancellation has reservation/marker/use history`, новая
+Attempt `23514 same-effect retry requires authoritative no-effect proof`.
+Attempt остаётся `proposed`, Operation — `active`; выйти можно только новой
+ревизией через intake. Собственный worker так же блокирует свою Attempt. |
+решение 23.10 «worker области A не может задеть план области B» (AD-02) и
+выход у недиспетчеризованной Attempt (AD-04) | `foreign_worker_blocks_cancel_*`,
+`worker_blocks_cancel_*` | см. ниже.
+
+Безопасность не нарушена: отправки нет, ложного исхода нет. Предикат
+владельца «нет reservation/marker/use» верен. Проблема в том, что сами эти
+факты runtime пишет напрямую. Каталог probe: `admit_worker_*` и
+`opstore_writer` имеют `INSERT`/`UPDATE` на `budget_accounts`,
+`budget_reservations`, `recovery_episodes`, `cooldowns` и `INSERT` на
+`effect_receipts`. В `attempt_transitions` runtime не пишет. Ни одна функция
+`007–012` в бюджетные таблицы не пишет, их только читает
+`cancel_proposed_attempt`.
+
+Исправление:
+- отозвать у `pipeline_writer` и прочих runtime-ролей `INSERT`, `UPDATE`,
+  `DELETE`, `TRUNCATE` на четыре таблицы `pipeline_core`. Если резерв бюджета
+  появится (вариант 1 второго ответа), писать его через definer API;
+- `effect_receipts`: AD-06 оставляет worker'у `INSERT`. Нужен `BEFORE INSERT`:
+  receipt допустим только у Attempt с маркером (`dispatch_status <>
+  'not_committed'`) и только от её привязанного worker
+  (`attempt_sessions.login`/OID). Receipt без маркера отправка не порождает;
+  её может вставить только писатель в обход PEP;
+- тест: worker A и B получают `42501` на четыре таблицы, receipt по
+  `proposed` или чужой Attempt — `23514`; мутанты возвращают grant и снимают
+  проверку маркера.
+
+Правка небольшая и ложится в тот же срез `012`: он ещё не принят, и второй
+ответ владельца всё равно его меняет.
+
+**Наблюдения, не блокирующие.**
+- Точный replay записанной отмены после failover не возвращает версию: со
+  старой эпохой `40001`, с новой `termination replay conflict`. Coordinator
+  прежней эпохи огорожен, это безопасно. Стоит одной строкой упомянуть в
+  handoff.
+- У вытесненной Operation Attempt остаётся `proposed` (Operation уже
+  `superseded|true`), пока не истечёт TTL. Затем её отменяют с технической
+  причиной `SessionExpiredBeforeReserve`. Это закроет `OperationSuperseded`
+  из второго ответа.
+- `enforce_attempt_fsm` и `stamp_evidence_received_at` по-прежнему
+  принадлежат `postgres`, как в HY-01: это invoker-триггеры, `search_path`
+  у них исправлен.
+
+**Второй ответ владельца в `97e3a56` не реализован** (ответ пришёл после
+коммита). Probe фиксирует текущее поведение:
+
+| Требование | Сейчас |
+|---|---|
+| Удалить `RecoveryBeforeDispatch` | другой worker той же области отменяет чужую `reserved` при живой сессии: `00000`, в доказательстве `RecoveryBeforeDispatch` |
+| Отмена из `reserved` только coordinator/platform | coordinator получает `23514 cancellation requires proposed Attempt`; отменить может только worker через `finish_admitted_attempt` |
+| `OperationSuperseded` по голове N+1 | `22023 unsupported` и до сдвига головы, и после |
+| `AuthorizationExpiredBeforeReserve` | `22023 unsupported`; работает `…BeforeDispatch` |
+| Operation `rejected` | `cancelled|true|AuthorizationExpiredBeforeDispatch` |
+| Имена технических причин `reserved` | `ExecutorEpochChanged…`, `GuardExpired…` |
+| Снятие бюджета при отмене `reserved` | резерв остаётся `reserved`, `reserved_value = 1` (строку вставил оператор: API бюджет не пишет) |
+| CHECK «причина ↔ исходное состояние» для `reserved` | разделено только API; CHECK покрывает лишь `proposed` |
+
+**Статус.** Первое решение владельца реализовано и воспроизведено: все
+обязательные трассы, гонки в обоих порядках, отказы, мутант без
+`not_committed`, Go FSM, диаграмма и Replay. AD-03 и AD-04 закрыть пока
+нельзя. Открыты SE-01 и второй ответ владельца, включая выбор варианта по
+бюджету. В main `012` не влита.
+
+**Следующие владельцы.** Codex — второй ответ владельца и SE-01 одним
+коммитом в той же ветке; Claude — повтор по diff, таблицам оракулов и
+`probe-012.py`. Владелец — вариант по бюджету (рекомендую второй: TARGET и
+ограничение в handoff).

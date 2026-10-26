@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -703,7 +703,7 @@
+     IF at.state_version IS DISTINCT FROM expected_version THEN
+         RAISE EXCEPTION 'attempt version conflict' USING ERRCODE='23514'; END IF;
+     IF at.state<>'proposed' THEN RAISE EXCEPTION 'cancellation requires proposed Attempt' USING ERRCODE='23514'; END IF;
+-    IF at.dispatch_status<>'not_committed' OR at.dispatched_at IS NOT NULL OR at.response_at IS NOT NULL THEN
++    IF FALSE THEN
+         RAISE EXCEPTION 'proposed cancellation requires not_committed without marker/use' USING ERRCODE='23514'; END IF;
+     IF EXISTS(SELECT 1 FROM pipeline_core.budget_reservations WHERE attempt_id=aid) OR
+        EXISTS(SELECT 1 FROM pipeline_audit.attempt_transitions WHERE attempt_id=aid AND to_state IN ('reserved','executing','verifying')) OR
