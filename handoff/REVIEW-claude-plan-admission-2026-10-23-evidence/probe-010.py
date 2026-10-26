@@ -161,6 +161,35 @@ def escalation(c):
     return result
 
 
+def reactivation(c):
+    """Even the owner cannot turn a closed admitted Operation back to active."""
+    f = ad.Flow(c)
+    call(f.intake, sql("cancel_admitted_operation", f.pid))
+    return {"reactivate": expect("closed Operation stays closed", call(
+        c.admin, f"UPDATE pipeline_core.operations SET state='active',terminal_at=NULL WHERE operation_id='{f.op}';"),
+        "23514", "operation admission is closed"), "operation": operation(c, f)}
+
+
+def finalizer_lock(c):
+    """An open classification holds the stream head, so cancel/N+1 waits for it."""
+    f = ad.Flow(c)
+    f.step("reserved", 0)
+    f.step("executing", 1)
+    f.step("verifying", 2)
+    proof = ad.witness_proof(f)
+    c.controller.ok("BEGIN;")
+    try:
+        result = {"finalize": call(c.controller, finalize.call({"attempt": f.aid}, proof))}
+        result["head_nowait"] = expect("finalizer holds the stream head", call(
+            c.admin, f"SELECT 1 FROM pipeline_admission.heads WHERE intent_id='{f.iid}' FOR UPDATE NOWAIT;"),
+            "55P03", "could not obtain lock")
+    finally:
+        c.controller.ok("ROLLBACK;")
+    result["after_rollback"] = expect_value("finalizer rollback keeps UNKNOWN", operation(c, f),
+                                            "indeterminate|false|OutcomePendingClassification")
+    return result
+
+
 def late_cancel(c):
     """Observation: cancel after a classified success keeps the outcome; what does it record?"""
     f = ad.Flow(c)
@@ -209,8 +238,8 @@ def populated_install(stand):
 MEASUREMENTS = {"catalog": catalog, "operation_after_supersede": lambda c: operation_after(c, "supersede"),
                 "operation_after_cancel": lambda c: operation_after(c, "cancel"),
                 "closure_then_no_effect": closure_then_no_effect, "no_closure_retry": no_closure_retry,
-                "double_supersede": double_supersede, "escalation": escalation, "late_cancel": late_cancel,
-                "unsent_exit": unsent_exit}
+                "double_supersede": double_supersede, "reactivation": reactivation, "finalizer_lock": finalizer_lock,
+                "escalation": escalation, "late_cancel": late_cancel, "unsent_exit": unsent_exit}
 
 
 def main():

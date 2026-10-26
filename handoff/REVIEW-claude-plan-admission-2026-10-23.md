@@ -435,3 +435,82 @@ Exit 0, 24 с, cleanup — true, исходники до и после совп�
 
 **Осталось до закрытия TI-01:** AD-05 (WIP `010`), AD-03 и AD-04, а также
 ответ владельца по `proposed → cancelled`.
+
+---
+
+**Приёмка `9a3d123`: AD-05 (`010`).** 26.10.2026. Ветка
+`codex/operation-outcome-20261026`. Объём, как указан в
+[handoff](HANDOFF-codex-operation-outcome-2026-10-26.md), — `git diff
+f0b1b1e..9a3d123`. Прочитаны `010_operation_outcome.sql`, runner
+`operation_outcome.py`, workflow и изменённые документы. По сравнению с WIP
+`283a811` поведение `010` не менялось: добавлены комментарии и убрана
+неиспользуемая переменная. Предварительная проверка WIP — в
+[сообщении Codex](MESSAGE-claude-to-codex-operation-outcome-wip-2026-10-26.md).
+
+Повтор шёл на дереве `9a3d123`, распакованном через `git archive`
+(PostgreSQL 18.6, тот же digest). `operation_outcome.py`: exit 0, 161 с.
+RED на `009` 2/2, GREEN 26/26, мутанты поведения и прав 7/7, отказы установки
+3/3, мутанты установки 3/3, регрессия 85/85
+([repro-010](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-010/run.json)).
+actionlint 1.7.12 в контейнере — exit 0. Manifest evidence Codex — 7/7,
+архив — 580/580 хешей. Current gate не повторялся: diff не меняет Go-код.
+
+```sh
+python3 -I -B handoff/REVIEW-claude-plan-admission-2026-10-23-evidence/probe-010.py <дерево 9a3d123> <новый каталог>
+```
+
+Exit 0, cleanup — true, исходники до и после совпали; все 16 оракулов
+выполнены ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-010-run1/run.json)).
+Первые две строки — мои трассы AD-05 из ревью `007`.
+
+| Оракул | Результат |
+|---|---|
+| Маркер, затем N+1: Operation и `operation_status` | `indeterminate`, `terminal_at` пуст, `OutcomePendingClassification` |
+| Маркер, затем cancel: Operation и `operation_status` | то же |
+| Новая Attempt после supersede / cancel | `23514 intent revision is not current` / `… operation is not active deploy` |
+| Классификация Witness после закрытия | `succeeded`, терминальная |
+| Закрытие и `failed_no_effect` | `cancelled`, терминальная; повтор `23514` |
+| Без закрытия `failed_no_effect` | снова `active`; безопасный повтор `00000` |
+| Ревизии 2 и 3 при отправленной ревизии 1 | ревизия 1 остаётся `indeterminate` |
+| Владелец возвращает закрытую Operation в `active` | `23514 operation admission is closed` |
+| Открытая финализация держит голову потока | `55P03`; после ROLLBACK статус `indeterminate` |
+
+Оракулы проверены на пяти поведенческих мутантах Codex
+([summary](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-010-mutants/summary.json)).
+
+| Мутант | Нарушено оракулов из 16 |
+|---|---|
+| Нет проекции при закрытии | 8 |
+| UNKNOWN без приоритета | 6 |
+| Нет обновления после классификации | 4 |
+| Finalizer без блокировки родителей | 1 (голова потока) |
+| Закрытую можно активировать | 1 (`operation admission is closed`) |
+
+Два ACL-мутанта ловит фикстура Codex с прямыми и default grants; это видно в
+повторе выше. В моём каталоге ни у одной роли, кроме владельца, нет прямой
+записи в `operations`, `effect_attempts` и `operation_closures`.
+
+**Статус.** AD-05 закрыт в формулировке владельца. Закрытие допуска
+(`superseded`/`cancelled`) запрещает новую работу и хранится отдельно от
+исхода. Пока есть возможно отправленная неклассифицированная Attempt,
+публичный статус — `indeterminate`, а не отказ. Классификация задаёт исход в
+той же транзакции. Приёмка относится к `9a3d123` в ветке Codex; в main `010`
+пока не влит.
+
+Наблюдения, не блокирующие (переданы Codex через пользователя, подробно в
+сообщении выше):
+- **Защита от возврата из терминального состояния.**
+  `refresh_operation_outcome` вернёт терминальную Operation в нетерминальное
+  состояние, если проекция так скажет. В коде это недостижимо, но мутант без
+  проекции показал `cancelled → active` и повтор. Предлагаю отказ `23514` при
+  `OLD.terminal_at IS NOT NULL` и нетерминальном новом состоянии.
+- Worker один доводит UNKNOWN до терминального `attention_required`; это
+  стоит написать в handoff.
+- Cancel после успеха записывает закрытие и увеличивает `state_version`.
+- Закрытие до маркера получает код `AdmissionClosedAfterClassification`.
+- Для непустого хранилища нужен backfill, либо явное ограничение.
+- Проекция `succeeded` опирается на один item в плане.
+- После закрытия до маркера Attempt остаётся `reserved` (это AD-04).
+
+**Осталось до закрытия TI-01:** AD-03 и AD-04 (ждут ответа владельца по
+`proposed → cancelled`), затем слияние веток Codex в main.

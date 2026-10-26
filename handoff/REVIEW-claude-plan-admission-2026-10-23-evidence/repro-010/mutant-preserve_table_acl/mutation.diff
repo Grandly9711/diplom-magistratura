@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -168,7 +168,7 @@
+       UNION ALL
+       SELECT 'TABLE'::TEXT,c.oid::regclass::TEXT,acl.grantee FROM pg_class c
+         CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) acl
+-        WHERE c.oid='pipeline_admission.operation_closures'::regclass AND acl.grantee<>c.relowner
++        WHERE FALSE AND c.oid='pipeline_admission.operation_closures'::regclass AND acl.grantee<>c.relowner
+     LOOP
+         EXECUTE format('REVOKE ALL ON %s %s FROM %s',grant_row.kind,grant_row.object_name,
+           CASE WHEN grant_row.grantee=0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(grant_row.grantee)) END);

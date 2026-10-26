@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -68,7 +68,7 @@
+         NEW.state:=projected.projected_state; NEW.result_code:=projected.projected_code;
+         NEW.terminal_at:=CASE WHEN NEW.state IN ('active','indeterminate','proposed') THEN NULL
+             ELSE coalesce(OLD.terminal_at,clock_timestamp()) END;
+-    ELSIF NEW.state='active' AND EXISTS(SELECT 1 FROM pipeline_admission.operation_closures WHERE operation_id=OLD.operation_id) THEN
++    ELSIF FALSE THEN
+         RAISE EXCEPTION 'operation admission is closed' USING ERRCODE='23514';
+     END IF;
+     RETURN NEW;
