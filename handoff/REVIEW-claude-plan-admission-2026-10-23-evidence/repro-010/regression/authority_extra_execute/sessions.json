@@ -1,0 +1,97 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 01:01:45.808124+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamptz),pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) TO pipeline_writer;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.record_release_authorization('8d4966c4-6b93-4335-9a9c-7cc4a6aa7c4f','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-26 01:01:45.808124+00');",
+    "sqlstate": "42501",
+    "error": "admission principal/purpose/scope denied",
+    "output": [
+      "ERROR:  42501: admission principal/purpose/scope denied",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE",
+      "PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 7 at assignment",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('1bdbedc8-7f2d-4d12-8e58-9fc9ee8a259b',1,'advance','forged',60000);",
+    "sqlstate": "42501",
+    "error": "admission principal/purpose/scope denied",
+    "output": [
+      "ERROR:  42501: admission principal/purpose/scope denied",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE",
+      "SQL statement \"SELECT pipeline_admission.actor('coordinator')\"",
+      "PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 3 at PERFORM",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]
