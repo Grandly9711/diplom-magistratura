@@ -1,0 +1,87 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_77 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"f3cf533b-9e3c-4655-b959-e3f9a149b56e\", \"revision\": 1, \"stream\": \"scope-test-f3cf533b-9e3c-4655-b959-e3f9a149b56e\", \"request_key\": \"scope-test-f3cf533b-9e3c-4655-b959-e3f9a149b56e\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"00000000-0000-0000-0000-000000000104\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"666978747572652d74656d706c617465\"}'::jsonb,0);",
+    "sqlstate": "23514",
+    "error": "release verification missing",
+    "output": [
+      "ERROR:  23514: release verification missing",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 11 at RAISE",
+      "SQL statement \"SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)\"",
+      "PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM",
+      "SQL statement \"INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,",
+      "        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,",
+      "        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)",
+      "    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',",
+      "        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())\"",
+      "PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

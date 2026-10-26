@@ -1,0 +1,667 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_11 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO opstore_controller;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO opstore_witness;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_intake_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_planner_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_observer_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_guard_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"b55359ed-042b-4a1a-9ed5-0fee3a90d0b1\", \"revision\": 1, \"stream\": \"stream-b55359ed-042b-4a1a-9ed5-0fee3a90d0b1\", \"request_key\": \"request-b55359ed-042b-4a1a-9ed5-0fee3a90d0b1\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"aaaaaaa9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "b55359ed-042b-4a1a-9ed5-0fee3a90d0b1"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.admit_session('b55359ed-042b-4a1a-9ed5-0fee3a90d0b1',1,'425d6e5c-760a-48d0-8c56-6c2c7893c82f','6eef2b56-c586-4059-9fec-ec53dcf4ed89',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "425d6e5c-760a-48d0-8c56-6c2c7893c82f"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.admit_session('b55359ed-042b-4a1a-9ed5-0fee3a90d0b1',1,'4edd34bb-deb6-4e4f-bfd9-971471c84248','23be5bc6-0a90-4732-b9b9-efc44347eef7',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "4edd34bb-deb6-4e4f-bfd9-971471c84248"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('b55359ed-042b-4a1a-9ed5-0fee3a90d0b1',1,'425d6e5c-760a-48d0-8c56-6c2c7893c82f','7d67c89e-22ce-4376-8a65-13932cb6dd6c');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "d394c65c-90f2-4573-b3e1-94c250b1467d"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('7d67c89e-22ce-4376-8a65-13932cb6dd6c',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('7d67c89e-22ce-4376-8a65-13932cb6dd6c',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:36fda3e3f3ffe35e75c8db748a4237dba3495c4a1aa1bbab7f7b333c019a2136"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.create_admitted_effect('7d67c89e-22ce-4376-8a65-13932cb6dd6c',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0cac5cde-7572-40bb-984c-f5834a878f70"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.propose_admitted_attempt('0cac5cde-7572-40bb-984c-f5834a878f70','fc4d051d-8cbc-4449-afbe-b14406d2a307');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "fc4d051d-8cbc-4449-afbe-b14406d2a307"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.observe_admitted_item('7d67c89e-22ce-4376-8a65-13932cb6dd6c',0,'4edd34bb-deb6-4e4f-bfd9-971471c84248','ce10148a-d105-4174-a49a-b1e5361c0161','missing','trusted',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "ce10148a-d105-4174-a49a-b1e5361c0161"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT pipeline_api.record_admitted_guard('fc4d051d-8cbc-4449-afbe-b14406d2a307','ce10148a-d105-4174-a49a-b1e5361c0161','8752be1e-5561-45a1-ab5c-de9db3e9fd3c','allow','test:allowed',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "8752be1e-5561-45a1-ab5c-de9db3e9fd3c"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT count(*) FROM pg_temp.pg_roles;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT count(*) FROM pg_temp.effect_attempts;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('fc4d051d-8cbc-4449-afbe-b14406d2a307',0,'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('fc4d051d-8cbc-4449-afbe-b14406d2a307',1,'executing');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('fc4d051d-8cbc-4449-afbe-b14406d2a307',2,'verifying');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('7a907ecb-27b6-43a5-a260-a2ea25f1d98f', 'fc4d051d-8cbc-4449-afbe-b14406d2a307', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3d259006f6d34fecab9a2ebdf0153fa680d473bf27304a1794904d3b8f494104"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('a587f1d9-b334-4adf-a2a7-dba887613fdc', 'target_snapshot', 'v1', 'content-3696841bdd004669b8b8b01d1874ab3b', 'test://a587f1d9-b334-4adf-a2a7-dba887613fdc');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('6a5f5e00-c565-4591-824e-cd9b2c1ef090','7a907ecb-27b6-43a5-a260-a2ea25f1d98f','00000000-0000-0000-0000-00000000c0c1','3d259006f6d34fecab9a2ebdf0153fa680d473bf27304a1794904d3b8f494104','d394c65c-90f2-4573-b3e1-94c250b1467d','fc4d051d-8cbc-4449-afbe-b14406d2a307','00000000-0000-0000-0000-000000000402','aaaaaaa9-0000-4000-8000-000000000001','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','a587f1d9-b334-4adf-a2a7-dba887613fdc','content-3696841bdd004669b8b8b01d1874ab3b','sig-6a5f5e00-c565-4591-824e-cd9b2c1ef090','test://sig-6a5f5e00-c565-4591-824e-cd9b2c1ef090', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 04:35:13.375283+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('6a5f5e00-c565-4591-824e-cd9b2c1ef090','ed25519/dsse-v1','canon-v1','content-3696841bdd004669b8b8b01d1874ab3b','witness-pub-c1','valid',NULL,'scoped-release-test','bundle-v1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 04:35:13.380476+00"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT * FROM pipeline_api.finalize_witness_attempt('fc4d051d-8cbc-4449-afbe-b14406d2a307','verifying',3,'6a5f5e00-c565-4591-824e-cd9b2c1ef090');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "applied|succeeded|4|6a5f5e00-c565-4591-824e-cd9b2c1ef090"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_status_reader;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_status_reader"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT state||'|'||(terminal_at IS NOT NULL)||'|'||coalesce(result_code,'') FROM pipeline_api.operation_status WHERE operation_id='d394c65c-90f2-4573-b3e1-94c250b1467d';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "succeeded|true|Succeeded"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_intake_b;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_b"
+    ]
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_planner_b;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_b"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_worker_b;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_b"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_observer_b;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_b"
+    ]
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_guard_b;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_guard_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_b"
+    ]
+  },
+  {
+    "role": "admit_guard_b",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"20006fca-089e-4096-9386-158a37d56209\", \"revision\": 1, \"stream\": \"stream-20006fca-089e-4096-9386-158a37d56209\", \"request_key\": \"request-20006fca-089e-4096-9386-158a37d56209\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"bbbbbbb9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "20006fca-089e-4096-9386-158a37d56209"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.admit_session('20006fca-089e-4096-9386-158a37d56209',1,'a0a04cb0-d23c-47b0-8d5d-25c88ed017b9','85050f57-5f82-4669-b264-caa799578f30',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "a0a04cb0-d23c-47b0-8d5d-25c88ed017b9"
+    ]
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "SELECT pipeline_api.admit_session('20006fca-089e-4096-9386-158a37d56209',1,'15473a4e-919b-4d99-9fe3-131e3c558043','47aeb1f1-581d-41c1-8f3f-143d5e90aa6a',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "15473a4e-919b-4d99-9fe3-131e3c558043"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('20006fca-089e-4096-9386-158a37d56209',1,'a0a04cb0-d23c-47b0-8d5d-25c88ed017b9','6a1c3fc2-e9e6-426b-9648-1f1872ba54f7');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "77ce0021-b13f-4bdd-917c-b1cf21779b3a"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.append_admitted_item('6a1c3fc2-e9e6-426b-9648-1f1872ba54f7',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('6a1c3fc2-e9e6-426b-9648-1f1872ba54f7',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:9703dcb48fbd7c10f2e65ab34ec864b1bf3df0d08e146c6116349a788c8a9268"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.create_admitted_effect('6a1c3fc2-e9e6-426b-9648-1f1872ba54f7',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "fb3c94f3-4cb6-475d-bb4f-fd4d2709493d"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.propose_admitted_attempt('fb3c94f3-4cb6-475d-bb4f-fd4d2709493d','d8869498-baeb-435c-bb11-2b0705201c9f');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "d8869498-baeb-435c-bb11-2b0705201c9f"
+    ]
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "SELECT pipeline_api.observe_admitted_item('6a1c3fc2-e9e6-426b-9648-1f1872ba54f7',0,'15473a4e-919b-4d99-9fe3-131e3c558043','075bbf7d-be9e-4662-a6dc-43e6b4bd9bc3','missing','trusted',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "075bbf7d-be9e-4662-a6dc-43e6b4bd9bc3"
+    ]
+  },
+  {
+    "role": "admit_guard_b",
+    "sql": "SELECT pipeline_api.record_admitted_guard('d8869498-baeb-435c-bb11-2b0705201c9f','075bbf7d-be9e-4662-a6dc-43e6b4bd9bc3','dddf747a-d45c-40a2-9ad0-24b4dac574df','allow','test:allowed',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "dddf747a-d45c-40a2-9ad0-24b4dac574df"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('d8869498-baeb-435c-bb11-2b0705201c9f',0,'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "SELECT pipeline_api.cancel_admitted_operation('6a1c3fc2-e9e6-426b-9648-1f1872ba54f7');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT TEMPORARY ON DATABASE case_11 TO admit_status_reader;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_status_reader"
+    ]
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "DO $$ DECLARE r RECORD; BEGIN\n  FOR r IN SELECT DISTINCT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    WHERE (n.nspname='pg_catalog' OR n.nspname LIKE 'pipeline\\_%') AND c.relkind IN ('r','v','m','p','f') LOOP\n    EXECUTE pg_catalog.format('CREATE TEMP TABLE %I(shadow_marker int)', r.relname);\n  END LOOP; END $$;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_status_reader",
+    "sql": "SELECT state||'|'||(terminal_at IS NOT NULL)||'|'||coalesce(result_code,'') FROM pipeline_api.operation_status WHERE operation_id='77ce0021-b13f-4bdd-917c-b1cf21779b3a';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "cancelled|true|AdmissionClosedAfterClassification"
+    ]
+  }
+]

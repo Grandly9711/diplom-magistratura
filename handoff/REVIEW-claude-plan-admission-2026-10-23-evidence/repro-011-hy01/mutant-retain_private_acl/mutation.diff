@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -73,7 +73,7 @@
+ DO $$ DECLARE obj RECORD; acl RECORD; BEGIN
+     FOR obj IN SELECT p.oid,p.oid::regprocedure signature FROM pg_catalog.pg_proc p
+       JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE
+-      (n.nspname='pipeline_admission' AND p.proname IN ('actor','admit_session_by_name','manage_admission_epoch_by_name')) OR
++      (n.nspname='pipeline_admission' AND p.proname IN ('actor','manage_admission_epoch_by_name')) OR
+       (n.nspname='pipeline_api' AND p.proname IN ('admit_session','manage_admission_epoch')) LOOP
+         EXECUTE format('ALTER FUNCTION %s OWNER TO pipeline_owner',obj.signature);
+         FOR acl IN SELECT a.grantee FROM pg_catalog.pg_proc p CROSS JOIN LATERAL
