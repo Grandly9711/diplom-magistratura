@@ -95,3 +95,18 @@ run4 — 24 cases. Run5 остановился на неоднозначном J
 не менялись. Итог run9 после этой адаптации не наблюдался. Прежние raw logs
 не восстановлены и не выдаются за evidence текущего checkpoint. Нужен новый
 полный прогон восстановленных bytes; до него статус — WIP, не приёмка.
+
+
+**Свежая проверка восстановленных bytes.** Run10 завершился exit 0 за
+153 с на PostgreSQL 18.6 с закреплённым digest: 3 RED на `011`,
+29 GREEN, 4 mutant kills, 3 проверки установки и 21 outcome-регрессия `010`.
+cleanup=true, sources_unchanged=true. Общий gate3 — 11/11, Go 1.27.3;
+включая build/vet/gofmt/race. Старые контуры native Go live PG повторно не
+запускались. Прежние smoke/failed runs не служат evidence этого результата.
+
+Полные свежие логи и source snapshots — [новый packet](ATTEMPT-SESSIONS-codex-2026-10-26-evidence/README.md).
+Все члены архива прочитаны и проверены по SHA-256, source hashes run10/gate3
+сверены с файлами. Это авторская квалификация **частичного WIP-профиля**;
+независимой приёмки `012`, изменения Proposed FSM и закрытия TI-01 нет.
+Пять исходников сохранены checkpoint `d4a1d1f`; merge `c2f2b1d` добавил
+только принятие `011` из main. Следующий коммит сохраняет этот свежий packet.

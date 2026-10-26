@@ -502,3 +502,20 @@ AD-03/AD-04, новый общий store, crypto и роль OID в отдель
 - Отказ `003` откатывает SQL-оператор; отдельного durable журнала отказов/security incidents здесь нет.
 - `reconciled_absent` в этом профиле всегда требует Witness; ненаблюдённого варианта нет.
 - TRUNCATE новых и прежних журналов закрыт только правами, как в 12.09: триггеры построчные.
+
+## 012: WIP устойчивого плана и session конкретной Attempt
+
+[`012_attempt_sessions.sql`](012_attempt_sessions.sql) — частичный AD-03/AD-04
+на принятой `011`; установка offline без admitted plans. Устойчивый план v2
+не содержит session, coordinator выдаёт grant с OID issuer/beneficiary,
+Attempt неизменно привязана к своему worker/session/epoch. Typed termination
+завершает Deny/NoOp или никогда не отправленную Reserved; после marker отмены нет.
+
+Переход `proposed → cancelled` не добавлен и ожидает решения владельца.
+WIP не закрывает TI-01 и не добавлен как новая ступень CI. План с Proposed,
+сохранённым Allow и истёкшей session пока не имеет пути к новой Attempt.
+
+Авторский частичный профиль на PG 18.6: 3 RED, 29 GREEN, 4 mutants,
+3 установки и 21 регрессия исходов `010`; общий gate 11/11, Go 1.27.3.
+Это metadata-профиль, не PEP/TLS/Ed25519/DSSE и не scoped lease/HA.
+[Контракт, открытый выбор и свежий evidence](../../handoff/WIP-codex-attempt-session-2026-10-26.md).
