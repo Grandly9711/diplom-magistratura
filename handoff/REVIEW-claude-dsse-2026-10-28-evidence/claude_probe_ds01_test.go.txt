@@ -1,0 +1,139 @@
+package dsse
+
+// Claude re-check of DS-01 on b9e5404. Lives only in a scratchpad copy of the tree.
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"math/rand"
+	"strings"
+	"testing"
+	"unicode"
+
+	app "pipeline-tool/internal/aprime/application/signature"
+)
+
+var probeKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{5}, 32))
+
+func probeDigest(b []byte) string { d := sha256.Sum256(b); return "sha256:" + hex.EncodeToString(d[:]) }
+
+func probeExpect(typ string, body []byte) app.Expected {
+	return app.Expected{PayloadType: typ, Digest: probeDigest(body), PublicKey: probeKey.Public().(ed25519.PublicKey)}
+}
+
+// probeEnvelope builds a validly signed envelope with extra raw members after the known ones.
+func probeEnvelope(t *testing.T, typ string, body []byte, top, entry string) []byte {
+	t.Helper()
+	m, err := PAE(typ, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quotedType, _ := json.Marshal(typ)
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(probeKey, m))
+	return []byte(`{"payload":"` + base64.StdEncoding.EncodeToString(body) + `","payloadType":` + string(quotedType) +
+		`,"signatures":[{"sig":"` + sig + `"` + entry + `}]` + top + `}`)
+}
+
+// foldVariant replaces each rune by a random member of its simple-fold orbit.
+func foldVariant(r *rand.Rand, name string) string {
+	var out []rune
+	for _, c := range name {
+		orbit := []rune{c}
+		for f := unicode.SimpleFold(c); f != c; f = unicode.SimpleFold(f) {
+			orbit = append(orbit, f)
+		}
+		out = append(out, orbit[r.Intn(len(orbit))])
+	}
+	return string(out)
+}
+
+func TestProbeDS01Original(t *testing.T) {
+	typ, body, other := "application/x", []byte(`{"verdict":"signed"}`), []byte(`{"verdict":"other"}`)
+	e := probeEnvelope(t, typ, body, `,"Payload":"`+base64.StdEncoding.EncodeToString(other)+`"`, "")
+	_, err := (Backend{}).Verify(context.Background(), e, probeExpect(typ, body))
+	t.Logf("original DS-01 input: %v", err)
+	if !errors.Is(err, ErrEnvelope) {
+		t.Fatal("DS-01 input still accepted")
+	}
+	esc := probeEnvelope(t, typ, body, `,"Payload":"`+base64.StdEncoding.EncodeToString(other)+`"`, "")
+	if _, err := (Backend{}).Verify(context.Background(), esc, probeExpect(typ, body)); !errors.Is(err, ErrEnvelope) {
+		t.Fatal("escaped alias accepted:", err)
+	}
+}
+
+// Random simple-fold variants of every known name, next to the exact member, with a valid signature.
+func TestProbeDS01RandomFoldVariants(t *testing.T) {
+	typ, body := "application/x", []byte("signed")
+	r := rand.New(rand.NewSource(20261028))
+	refused, skipped := 0, 0
+	for _, place := range []struct {
+		names []string
+		top   bool
+	}{{[]string{"payload", "payloadType", "signatures"}, true}, {[]string{"sig", "keyid"}, false}} {
+		for _, name := range place.names {
+			for i := 0; i < 500; i++ {
+				v := foldVariant(r, name)
+				if v == name {
+					skipped++
+					continue
+				}
+				member := `,` + mustQuote(v) + `:"x"`
+				var e []byte
+				if place.top {
+					e = probeEnvelope(t, typ, body, member, "")
+				} else {
+					e = probeEnvelope(t, typ, body, "", member)
+				}
+				if _, err := (Backend{}).Verify(context.Background(), e, probeExpect(typ, body)); !errors.Is(err, ErrEnvelope) {
+					t.Fatalf("variant %q of %q accepted: %v", v, name, err)
+				}
+				refused++
+			}
+		}
+	}
+	t.Logf("refused %d fold variants (%d identical draws skipped)", refused, skipped)
+}
+
+// Accepted envelopes with unrelated extensions: a struct consumer reads the same verified bytes.
+func TestProbeDS01NoDifferentialOnAccepted(t *testing.T) {
+	typ, body := "application/x", []byte("signed")
+	for _, ext := range []string{`,"payloads":"eA=="`, `,"ext":{"Payload":"eA==","payload":"eA=="}`, `,"payload_type":"y"`, `,"sigs":[]`} {
+		e := probeEnvelope(t, typ, body, ext, `,"sig2":"AA=="`)
+		got, err := (Backend{}).Verify(context.Background(), e, probeExpect(typ, body))
+		var naive struct {
+			Payload     []byte `json:"payload"`
+			PayloadType string `json:"payloadType"`
+		}
+		if err != nil || json.Unmarshal(e, &naive) != nil || !bytes.Equal(naive.Payload, got.Payload) || naive.PayloadType != got.PayloadType {
+			t.Fatalf("extension %s: err=%v naive=%q got=%q", ext, err, naive.Payload, got.Payload)
+		}
+	}
+}
+
+// Depth: 64 accepted, 65 refused; brackets inside strings are not structure.
+func TestProbeDepthBoundary(t *testing.T) {
+	body := []byte("signed")
+	nest := func(n int) string { return `,"ext":` + strings.Repeat("[", n) + strings.Repeat("]", n) }
+	// The top-level object is depth 1, so an extension of n arrays reaches depth n+1.
+	ok := probeEnvelope(t, "application/x", body, nest(63), "")
+	if _, err := (Backend{}).Verify(context.Background(), ok, probeExpect("application/x", body)); err != nil {
+		t.Fatal("depth 64 refused:", err)
+	}
+	deep := probeEnvelope(t, "application/x", body, nest(64), "")
+	if _, err := (Backend{}).Verify(context.Background(), deep, probeExpect("application/x", body)); !errors.Is(err, ErrEnvelope) {
+		t.Fatal("depth 65 accepted:", err)
+	}
+	typ := strings.Repeat("[{", 300) + `\"quoted\"`
+	inString := probeEnvelope(t, typ, body, "", "")
+	if _, err := (Backend{}).Verify(context.Background(), inString, probeExpect(typ, body)); err != nil {
+		t.Fatal("brackets inside a string counted as depth:", err)
+	}
+}
+
+func mustQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
