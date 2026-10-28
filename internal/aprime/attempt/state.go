@@ -53,7 +53,8 @@ const (
 	// GuardNoOp asserts a Guard decision requiring no dispatch.
 	GuardNoOp Event = "guard_noop"
 	// CancelBeforeDispatch asserts a verified cancellation before a dispatch marker.
-	// Proposed additionally requires no reservation/use and a coordinator record;
+	// Both source states require coordinator/platform authority. Proposed also
+	// requires no reservation/use; Reserved cancels only with its source-bound reason;
 	// reason, epoch, Guard precedence and authority are checked at the store API.
 	CancelBeforeDispatch Event = "cancel_before_dispatch"
 	// DispatchCommitted asserts durable marker/reservation and dispatch gates.

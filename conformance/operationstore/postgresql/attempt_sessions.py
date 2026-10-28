@@ -131,8 +131,10 @@ def worker_issuance(c, legacy):
 
 
 def finish(f, reason, version=1):
-    """Use the writer capability; SQL derives the terminal state from stored facts."""
-    return f.worker.value(sql('finish_admitted_attempt',f.aid,version,reason))
+    """Saved non-Allow belongs to workers; every cancellation belongs to coordinator."""
+    if reason in ('GuardDenied','GuardNoOp'):
+        return f.worker.value(sql('finish_admitted_attempt',f.aid,version,reason))
+    return f.coordinator.value(coordinator_call(f,reason,version))
 
 
 def stable(c):
@@ -249,8 +251,8 @@ def denial(c, verdict):
     wait_expired(f)
     f.guard.value(sql('record_admitted_guard',f.aid,f.oid,f.gid,verdict,'test:terminal',600000))
     reason='GuardDenied' if verdict=='deny' else 'GuardNoOp'
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514',
-                    'Guard denial requires' if verdict=='deny' else 'Guard noop requires','deny/noop became retriable cancellation')
+    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'42501',
+                    'worker cannot cancel Attempt','deny/noop became retriable cancellation')
     base.require(finish(f,reason,0)=='1','wrong terminal version')
     base.require(finish(f,reason,0)=='1','termination replay did not return historical version')
     expected='denied' if verdict=='deny' else 'noop'
@@ -260,15 +262,17 @@ def denial(c, verdict):
 
 
 def recovery(c, expired=False, epoch=False):
-    f=Flow(c,ttl=2000 if expired else 600000)
+    f=Flow(c,ttl=2000 if expired else 600000,guard=False)
+    f.allow(ttl=2000 if not expired and not epoch else 600000)
     f.step('reserved',0)
-    reason='RecoveryBeforeDispatch'
+    reason='GuardAllowExpiredBeforeDispatch'
+    if not expired and not epoch:wait_guard_expired(f)
     if expired:
         wait_expired(f); reason='SessionExpiredBeforeDispatch'
     if epoch:
         old=f.grants[f.sid]['epoch']
         c.connect('admit_platform').value(sql('manage_admission_epoch',str(uuid.uuid4()),old,'advance','test',600000))
-        reason='ExecutorEpochChangedBeforeDispatch'
+        reason='EpochChangedBeforeDispatch'
     base.require(finish(f,reason)=='2','Reserved cancellation lost version')
     base.require(outcome.status(f)=='active|false|','local cancellation closed Operation')
     base.require(c.admin.value(f"SELECT reason_code||'|'||state FROM pipeline_admission.attempt_terminations WHERE attempt_id='{f.aid}';")
@@ -282,35 +286,34 @@ def recovery(c, expired=False, epoch=False):
 
 def termination_boundaries(c):
     f=Flow(c)
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514',
-                    'cancellation currently requires reserved','worker bypassed coordinator Proposed cancellation')
+    f.worker.expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'42501',
+                    'worker cannot cancel Attempt','worker bypassed coordinator Proposed cancellation')
     f.step('reserved',0)
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,0,'RecoveryBeforeDispatch'),'23514','attempt version conflict',
-                    'stale CAS terminated Attempt')
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,1,'SessionExpiredBeforeDispatch'),'23514',
-                    'not supported by stored facts','forged expiry reason accepted')
+    f.coordinator.expect(coordinator_call(f,'SessionExpiredBeforeDispatch',0),'23514','attempt version conflict',
+                         'stale CAS terminated Attempt')
+    f.coordinator.expect(coordinator_call(f,'SessionExpiredBeforeDispatch'),'23514',
+                         'not supported by stored facts','forged expiry reason accepted')
     f.step('executing',1)
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,2,'RecoveryBeforeDispatch'),'23514',
-                    'pre-dispatch termination required','termination erased dispatch marker')
+    f.coordinator.expect(coordinator_call(f,'SessionExpiredBeforeDispatch',2),'23514',
+                         'cancellation requires proposed or reserved Attempt','termination erased dispatch marker')
 
 
 def termination_atomicity(c):
-    f=Flow(c); f.step('reserved',0)
+    f=Flow(c,ttl=2000); f.step('reserved',0);wait_expired(f)
     c.admin.ok("CREATE FUNCTION public.break_termination() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
                "RAISE EXCEPTION 'injected termination failure' USING ERRCODE='23514'; END $$; "
                "CREATE TRIGGER break_termination BEFORE INSERT ON pipeline_admission.attempt_terminations "
                "FOR EACH ROW EXECUTE FUNCTION public.break_termination();")
-    c.connect(f.worker.role).expect(sql('finish_admitted_attempt',f.aid,1,'RecoveryBeforeDispatch'),'23514','injected termination failure',
-                    'injected proof failure did not abort')
+    f.coordinator.expect(coordinator_call(f,'SessionExpiredBeforeDispatch'),'23514','injected termination failure',
+                         'injected proof failure did not abort')
     base.require(c.admin.value(f"SELECT state||'|'||state_version FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")
                  =='reserved|1','termination failure partially changed Attempt')
     base.require(c.admin.value(f"SELECT count(*) FROM pipeline_audit.attempt_transitions WHERE attempt_id='{f.aid}';")=='2',
                  'termination failure left journal row')
     c.admin.ok('DROP TRIGGER break_termination ON pipeline_admission.attempt_terminations;')
-    f.worker.ok('BEGIN; SET CONSTRAINTS ALL IMMEDIATE;')
-    finish(f,'RecoveryBeforeDispatch')
-    f.worker.ok('COMMIT;')
-    c.connect(f.worker.role).expect("UPDATE pipeline_admission.attempt_terminations SET reason_code='GuardDenied';",'42501',
+    f.coordinator.ok('BEGIN; SET CONSTRAINTS ALL IMMEDIATE;')
+    finish(f,'SessionExpiredBeforeDispatch');f.coordinator.ok('COMMIT;')
+    f.worker.expect("UPDATE pipeline_admission.attempt_terminations SET reason_code='GuardDenied';",'42501',
                     'permission denied','writer rewrote typed proof')
 
 
@@ -327,7 +330,7 @@ def authorization_expiry(c):
         if time.monotonic()>deadline: raise base.SetupFailure('authorization did not expire on DB clock')
         time.sleep(0.03)
     finish(f,'AuthorizationExpiredBeforeDispatch')
-    base.require(outcome.status(f)=='cancelled|true|AuthorizationExpiredBeforeDispatch',
+    base.require(outcome.status(f)=='rejected|true|AuthorizationExpiredBeforeDispatch',
                  'expired authorization did not close Operation with typed reason')
     c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514',
                     'operation is not active deploy','expired authorization permitted retry')
@@ -356,7 +359,7 @@ def denial_expired_context(c,verdict):
 
 
 def other_worker(c):
-    f=Flow(c)
+    f=Flow(c,ttl=2000)
     login='other_'+uuid.uuid4().hex[:20]
     c.admin.ok(f"CREATE ROLE {login} LOGIN; GRANT pipeline_writer TO {login}; "
                f"INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) "
@@ -367,32 +370,35 @@ def other_worker(c):
     f.step('reserved',0)
     other.expect(sql('step_admitted_attempt',f.aid,1,'executing'),'42501','attempt session beneficiary denied',
                  'same-scope worker crossed another worker marker')
-    # Recovery authority is scoped; it closes an old never-sent Attempt rather than rebinding it.
-    f.worker=other; finish(f,'RecoveryBeforeDispatch')
+    other.expect(sql('finish_admitted_attempt',f.aid,1,'RecoveryBeforeDispatch'),'42501','worker cannot cancel Attempt','other worker cancelled Reserved')
+    wait_expired(f);finish(f,'SessionExpiredBeforeDispatch')
+    f.worker=other
     f.sid,f.aid,f.oid,f.gid=[str(uuid.uuid4()) for _ in range(4)]
     f.issue(f.sid,beneficiary=login); f.propose(); f.allow(); f.dispatch()
 
 
 def termination_race(c, first, commit):
-    f=Flow(c); f.step('reserved',0)
+    f=Flow(c,ttl=3000); f.step('reserved',0)
     marker=sql('step_admitted_attempt',f.aid,1,'executing')
-    cancel=sql('finish_admitted_attempt',f.aid,1,'RecoveryBeforeDispatch')
-    holder=f.worker; waiter=c.connect('admit_worker_a')
+    cancellation=coordinator_call(f,'SessionExpiredBeforeDispatch')
+    holder=f.worker if first=='marker' else f.coordinator
+    waiter=c.connect(f.coordinator.role if first=='marker' else f.worker.role)
     hp,wp=holder.value('SELECT pg_backend_pid();'),waiter.value('SELECT pg_backend_pid();')
-    holder.ok('BEGIN;')
-    worker=None
+    holder.ok('BEGIN;');worker=None
     try:
-        holder.value(marker if first=='marker' else cancel)
-        worker,result=outcome.finalize.start_call(waiter,cancel if first=='marker' else marker)
+        if first=='marker':holder.value(marker);wait_expired(f)
+        else:wait_expired(f);holder.value(cancellation)
+        worker,result=outcome.finalize.start_call(waiter,cancellation if first=='marker' else marker)
         outcome.finalize.barrier(c,worker,result,hp,wp,'termination crossed uncommitted '+first)
         holder.ok('COMMIT;' if commit else 'ROLLBACK;')
         state,returned=outcome.finalize.completed(worker,result)
-        base.require(state==('23514' if commit else '00000'),'marker/termination race wrong result: '+str(result))
-        if commit:
-            base.require('attempt version conflict' in result.get('error',''),'race failed for unrelated reason')
-        terminal=(first=='cancel')==commit
-        base.require(c.admin.value(f"SELECT state||'|'||dispatch_status FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")
-                     ==('cancelled|not_committed' if terminal else 'executing|may_have_been_sent'),
+        expected='00000' if first=='marker' and not commit else '23514'
+        base.require(state==expected,'marker/termination race wrong result: '+str(result))
+        if state!='00000':
+            base.require(('attempt version conflict' if commit else 'session capability') in result.get('error',''),
+                         'race failed for unrelated reason')
+        want=('executing|may_have_been_sent' if commit else 'cancelled|not_committed') if first=='marker' else ('cancelled|not_committed' if commit else 'reserved|not_committed')
+        base.require(c.admin.value(f"SELECT state||'|'||dispatch_status FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")==want,
                      'marker/termination race lost durable winner')
     finally:
         holder.ok('ROLLBACK;')
@@ -408,6 +414,13 @@ def install(stand,name,source):
 def schema_state(c):
     """Include nullability/check constraints changed outside admission schema."""
     return outcome.catalog(c),c.admin.value("""SELECT jsonb_build_object(
+      'view',pg_get_viewdef('pipeline_api.operation_status'::regclass,true),
+      'use_fact_acls',(SELECT jsonb_agg(jsonb_build_array(c.oid,c.relacl::text,a.attnum,a.attacl::text) ORDER BY c.oid,a.attnum)
+        FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid WHERE a.attnum>0 AND NOT a.attisdropped
+          AND c.oid IN ('pipeline_core.budget_accounts'::regclass,'pipeline_core.budget_reservations'::regclass,
+              'pipeline_core.recovery_episodes'::regclass,'pipeline_core.cooldowns'::regclass)),
+      'receipt_triggers',(SELECT jsonb_agg(jsonb_build_array(t.oid,t.tgname,pg_get_triggerdef(t.oid)) ORDER BY t.oid)
+        FROM pg_trigger t WHERE t.tgrelid='pipeline_audit.effect_receipts'::regclass),
       'columns',(SELECT jsonb_agg(jsonb_build_array(attrelid,attnum,attnotnull) ORDER BY attrelid,attnum)
         FROM pg_attribute WHERE attrelid IN ('pipeline_core.operations'::regclass,'pipeline_core.deployment_plans'::regclass)),
       'constraints',(SELECT jsonb_agg(jsonb_build_array(oid,conrelid,pg_get_constraintdef(oid)) ORDER BY oid)
@@ -416,6 +429,7 @@ def schema_state(c):
 
 def refuse_install(c,source,message,with_plan=False):
     if with_plan: scope.ScopedFlow(c,effect=False)
+    c.admin.ok('GRANT INSERT,UPDATE ON pipeline_core.budget_accounts TO admit_worker_b; GRANT UPDATE(reserved_value) ON pipeline_core.budget_accounts TO admit_worker_a;')
     before=schema_state(c)
     outcome.refuse_installation(c,source,message)
     base.require(schema_state(c)==before,'refused installation changed column/constraint state')
@@ -431,6 +445,13 @@ def installation_checks(stand,out,report,source):
         record=base.run_case(stand,template,name,lambda c:refuse_install(c,candidate,message,with_plan),out/'installation'/name)
         report['installation'].append(record)
         base.require(record['accepted'],'session install check failed: '+name)
+    def install_acl(c):
+        c.admin.ok('GRANT INSERT,UPDATE ON pipeline_core.budget_accounts TO admit_worker_b; GRANT UPDATE(reserved_value) ON pipeline_core.budget_accounts TO admit_worker_a;')
+        c.stand.run(c.stand.psql(c.database),source)
+        use_fact_acl(c)
+    record=base.run_case(stand,'tpl_before_sessions','direct_column_grants',install_acl,out/'installation'/'direct_column_grants')
+    report['installation'].append(record)
+    base.require(record['accepted'],'direct/column grant survived installation')
     marker='ALTER TABLE pipeline_core.deployment_plans ALTER COLUMN kube_session_id DROP NOT NULL;'
     candidate=fault.replace(marker,marker+'\nCOMMIT; BEGIN;')
     record=base.run_case(stand,'tpl_before_sessions','early_commit',lambda c:refuse_install(c,candidate,'attempt install fault'),
@@ -449,7 +470,7 @@ def mutations(stand,out,report,source):
       ('beneficiary_oid',lambda c:grant_incarnation(c,False),'requalified role borrowed old session grant',
        'p.login=g.beneficiary AND p.role_oid=g.beneficiary_oid', 'p.login=g.beneficiary'),
       ('expiry_reason',termination_boundaries,'forged expiry reason accepted',
-       "WHEN 'SessionExpiredBeforeDispatch' THEN\n            SELECT ks.valid_until<=clock_timestamp() INTO justified FROM pipeline_core.kube_sessions ks WHERE ks.kube_session_id=binding.session_id;",
+       "WHEN 'SessionExpiredBeforeDispatch' THEN\n        SELECT ks.valid_until<=clock_timestamp() INTO justified FROM pipeline_core.kube_sessions ks WHERE ks.kube_session_id=binding.session_id;",
        "WHEN 'SessionExpiredBeforeDispatch' THEN justified:=TRUE;"),
     ]
     probes += [
@@ -464,9 +485,24 @@ def mutations(stand,out,report,source):
     probes += [('reuse_session',retry_fresh_session,'retry reused cancelled session',
                 "IF EXISTS(SELECT 1 FROM pipeline_admission.attempt_sessions WHERE session_id=sid) THEN",
                 'IF FALSE THEN')]
+    probes += [
+      ('use_fact_grant',use_fact_acl,'runtime still writes use facts:',
+       '\nCOMMIT;', '\nGRANT INSERT,UPDATE ON pipeline_core.budget_accounts,pipeline_core.budget_reservations,pipeline_core.recovery_episodes,pipeline_core.cooldowns TO pipeline_writer;\nCOMMIT;'),
+      ('receipt_marker',receipt_before_marker,'worker poisoned Proposed with receipt',
+       "IF at.dispatch_status='not_committed' THEN",'IF FALSE THEN'),
+      ('receipt_worker',lambda c:receipt_bound_worker(c,True),'foreign worker wrote receipt',
+       'IF NOT EXISTS(SELECT 1 FROM pipeline_admission.attempt_sessions b','IF FALSE AND NOT EXISTS(SELECT 1 FROM pipeline_admission.attempt_sessions b'),
+      ('source_reason',source_reason_binding,'true predicate accepted reason from foreign source state',
+       "IF (at.state='proposed' AND reason NOT IN", "IF FALSE AND ((at.state='proposed' AND reason NOT IN"),
+    ]
     for i,(name,fn,diagnostic,old,new) in enumerate(probes):
         base.require(source.count(old)==1,'ambiguous mutation: '+name)
         candidate=source.replace(old,new)
+        if name=='source_reason':
+            candidate=candidate.replace("'OperationCancelled','OperationSuperseded')) THEN", "'OperationCancelled','OperationSuperseded'))) THEN")
+            start=candidate.index('    CONSTRAINT termination_source_reason CHECK(')
+            end=candidate.index("    CHECK((state='denied')",start)
+            candidate=candidate[:start]+candidate[end:]
         if name=='reuse_session':
             candidate=candidate.replace('    CONSTRAINT one_attempt_per_session UNIQUE(session_id)','    CHECK(TRUE)')
         if name=='beneficiary_oid':
@@ -574,11 +610,11 @@ def proposed_closed(c,authorization=False):
         while c.admin.value(f"SELECT valid_until<=clock_timestamp() FROM pipeline_security.artifact_authorizations WHERE artifact_authorization_id='{args['id']}';")!='t':
             if time.monotonic()>deadline:raise base.SetupFailure('release did not expire on DB clock')
             time.sleep(0.03)
-        reason='AuthorizationExpiredBeforeDispatch'
+        reason='AuthorizationExpiredBeforeReserve'
     else:
         f=Flow(c);f.intake.value(sql('cancel_admitted_operation',f.pid));reason='OperationCancelled'
     cancel(f,reason)
-    base.require(outcome.status(f).startswith('cancelled|true|'),'closed operation lost final status')
+    base.require(outcome.status(f)==('rejected|true|AuthorizationExpiredBeforeReserve' if authorization else 'cancelled|true|AdmissionClosedAfterClassification'),'closed operation lost final status')
     c.connect(f.worker.role).expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514',
                                    'operation is not active deploy','admission cancellation permitted retry')
 
@@ -591,10 +627,10 @@ def proposed_refusals(c):
     f.worker.expect(command,'42501','admission principal','accidental grant let worker cancel Proposed')
     c.connect('admit_coordinator_b').expect(command,'42501','cancellation coordinator scope denied','foreign coordinator cancelled Proposed')
     for reason in ['SessionExpiredBeforeReserve','EpochChangedBeforeReserve','GuardAllowExpiredBeforeReserve',
-                   'AuthorizationExpiredBeforeDispatch','OperationCancelled']:
+                   'AuthorizationExpiredBeforeReserve','OperationCancelled','OperationSuperseded']:
         f.coordinator.expect(cancel_call(f,reason),'23514','proposed cancellation reason is not supported by stored facts',
                              'caller forged proposed cancellation reason')
-    f.coordinator.expect(cancel_call(f,'RecoveryBeforeDispatch'),'22023','unsupported proposed cancellation reason',
+    f.coordinator.expect(cancel_call(f,'RecoveryBeforeDispatch'),'22023','reason does not match Attempt source state',
                          'generic recovery bypassed typed Proposed predicates')
     f.coordinator.expect(cancel_call(f,'SessionExpiredBeforeReserve',version=1),'23514','attempt version conflict','stale CAS cancelled Proposed')
     f.coordinator.expect(cancel_call(f,'SessionExpiredBeforeReserve',current=epoch(f)+1),'40001','coordinator epoch conflict',
@@ -634,8 +670,8 @@ def proposed_artifact(c,kind):
         c.admin.ok(f"INSERT INTO pipeline_audit.attempt_transitions VALUES('{f.aid}',99,'proposed','reserved','fixture','fixture',1,clock_timestamp());")
     elif kind=='receipt':
         # Clone an admissible receipt shape from catalog columns rather than assert a send.
-        c.admin.ok(f"INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) "
-                   f"VALUES('{uuid.uuid4()}','{f.aid}',0,'api_response','unknown','unknown','fixture-v1','fixture-receipt',clock_timestamp());")
+        c.admin.ok(f"BEGIN; SET LOCAL session_replication_role=replica; INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) "
+                   f"VALUES('{uuid.uuid4()}','{f.aid}',0,'api_response','unknown','unknown','fixture-v1','fixture-receipt',clock_timestamp()); COMMIT;")
     else:
         episode,budget,reservation=[str(uuid.uuid4()) for _ in range(3)]
         c.admin.ok(f"INSERT INTO pipeline_core.recovery_episodes(episode_id,intent_id,intent_revision,kube_session_id,started_at,deadline_at,state) "
@@ -712,6 +748,127 @@ def retry_fresh_session(c):
     fresh_attempt(f)
 
 
+def coordinator_call(f,reason,version=1,current=None):
+    return sql('cancel_admitted_attempt',f.aid,version,epoch(f) if current is None else current,reason)
+
+
+def reserved_technical(c,kind):
+    f=Flow(c,ttl=2000 if kind=='session' else 600000,guard=False)
+    f.allow(ttl=2000 if kind=='guard' else 600000);f.step('reserved',0)
+    if kind=='session':wait_expired(f)
+    elif kind=='guard':wait_guard_expired(f)
+    else:
+        old=epoch(f)
+        c.connect('admit_platform').value(sql('manage_admission_epoch',str(uuid.uuid4()),old,'advance','owner-2',600000))
+        f.coordinator.expect(coordinator_call(f,'EpochChangedBeforeDispatch',current=old),'40001','coordinator epoch conflict','stale coordinator cancelled Reserved')
+    f.worker.expect(sql('step_admitted_attempt',f.aid,1,'executing'),'23514',
+                    'session capability' if kind!='guard' else 'guard expired','expired authority crossed marker')
+    reason={'session':'SessionExpiredBeforeDispatch','guard':'GuardAllowExpiredBeforeDispatch','epoch':'EpochChangedBeforeDispatch'}[kind]
+    rows=f.coordinator.accept(coordinator_call(f,reason),'coordinator Reserved cancellation unavailable')
+    base.require(rows==['2'],'Reserved cancellation returned wrong version')
+    base.require(f.coordinator.value(coordinator_call(f,reason))=='2','Reserved replay lost historical version')
+    base.require(outcome.status(f)=='active|false|','technical Reserved cancellation closed Operation')
+    fresh_attempt(f)
+
+
+def use_fact_acl(c):
+    hygiene.owner_paths(c)
+    tables=['budget_accounts','budget_reservations','recovery_episodes','cooldowns']
+    for role in ['admit_worker_a','admit_worker_b','opstore_writer']:
+        for table in tables:
+            for privilege in ['INSERT','UPDATE','DELETE','TRUNCATE']:
+                base.require(c.admin.value(f"SELECT has_table_privilege('{role}','pipeline_core.{table}','{privilege}');")=='f',
+                             'runtime still writes use facts: '+role+':'+table+':'+privilege)
+            for privilege in ['INSERT','UPDATE']:
+                base.require(c.admin.value(f"SELECT has_any_column_privilege('{role}','pipeline_core.{table}','{privilege}');")=='f',
+                             'runtime still writes use fact columns: '+role+':'+table+':'+privilege)
+            c.connect(role).expect(f'UPDATE pipeline_core.{table} SET '+('state=state' if table!='cooldowns' else 'action_key=action_key')+' WHERE false;',
+                                   '42501','permission denied','worker rewrote use fact '+table)
+
+
+def receipt_insert(f):
+    return (f"INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) "
+            f"VALUES('{uuid.uuid4()}','{f.aid}',0,'api_response','unknown','unknown','fixture-v1','receipt-{uuid.uuid4()}',clock_timestamp());")
+
+
+def receipt_before_marker(c,foreign=False):
+    f=Flow(c,suffix='b' if foreign else 'a',ttl=2000)
+    worker=c.connect('admit_worker_a') if foreign else f.worker
+    worker.expect(receipt_insert(f),'23514','receipt requires dispatch marker','worker poisoned Proposed with receipt')
+    wait_expired(f);cancel(f,'SessionExpiredBeforeReserve');fresh_attempt(f)
+
+
+def receipt_bound_worker(c,foreign=False,recreated=False):
+    f=Flow(c,effect=not recreated)
+    if recreated:
+        # PostgreSQL roles are cluster-wide, unlike cloned databases. Never
+        # recreate a shared bootstrap LOGIN and poison later fixture templates.
+        login='receipt_old_'+uuid.uuid4().hex[:16]
+        c.admin.ok(f"CREATE ROLE {login} LOGIN; GRANT pipeline_writer TO {login}; "
+                   f"INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) VALUES('{login}','worker','{ad.SCOPE_A}','{login}'::regrole::oid);")
+        f.worker=c.connect(login);f.sid=str(uuid.uuid4());f.issue(f.sid,beneficiary=login)
+        f.create_effect();f.propose();f.allow();f.dispatch()
+        c.admin.ok(f"ALTER ROLE {login} RENAME TO {login}_retired; CREATE ROLE {login} LOGIN; GRANT pipeline_writer TO {login}; "
+                   f"UPDATE pipeline_admission.principals SET role_oid='{login}'::regrole::oid WHERE login='{login}';")
+        c.connect(login).expect(receipt_insert(f),'23514','receipt worker binding denied','recreated worker borrowed receipt authority')
+        return
+    f.dispatch()
+    if foreign:
+        c.connect('admit_worker_b').expect(receipt_insert(f),'23514','receipt worker binding denied','foreign worker wrote receipt')
+    else:
+        login='receipt_'+uuid.uuid4().hex[:18]
+        c.admin.ok(f"CREATE ROLE {login} LOGIN; GRANT pipeline_writer TO {login}; INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) "
+                   f"VALUES('{login}','worker','{ad.SCOPE_A}','{login}'::regrole::oid);")
+        c.connect(login).expect(receipt_insert(f),'23514','receipt worker binding denied','same-scope worker wrote foreign receipt')
+    f.worker.ok(receipt_insert(f))
+    base.require(c.admin.value(f"SELECT count(*) FROM pipeline_audit.effect_receipts WHERE attempt_id='{f.aid}';")=='1','bound worker receipt missing')
+
+
+def owner_matrix_refusals(c):
+    f=Flow(c);f.step('reserved',0)
+    for reason in ['RecoveryBeforeDispatch','SessionExpiredBeforeDispatch','OperationCancelled']:
+        f.worker.expect(sql('finish_admitted_attempt',f.aid,1,reason),'42501','worker cannot cancel Attempt','worker cancelled Reserved')
+    f.worker.expect(coordinator_call(f,'SessionExpiredBeforeDispatch'),'42501','permission denied','worker invoked coordinator cancellation')
+    c.admin.ok('GRANT EXECUTE ON FUNCTION pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) TO admit_worker_a;')
+    f.worker.expect(coordinator_call(f,'SessionExpiredBeforeDispatch'),'42501','admission principal','accidental grant let worker cancel Reserved')
+    for reason in ['SessionExpiredBeforeReserve','EpochChangedBeforeReserve','GuardAllowExpiredBeforeReserve','AuthorizationExpiredBeforeReserve','RecoveryBeforeDispatch']:
+        f.coordinator.expect(coordinator_call(f,reason),'22023','reason does not match Attempt source state','foreign-state reason cancelled Reserved')
+    for reason in ['SessionExpiredBeforeDispatch','EpochChangedBeforeDispatch','GuardAllowExpiredBeforeDispatch','AuthorizationExpiredBeforeDispatch','OperationCancelled','OperationSuperseded']:
+        f.coordinator.expect(coordinator_call(f,reason),'23514','cancellation reason is not supported by stored facts','forged Reserved reason accepted')
+    c.connect('admit_coordinator_b').expect(coordinator_call(f,'SessionExpiredBeforeDispatch'),'42501','cancellation coordinator scope denied','foreign coordinator cancelled Reserved')
+    base.require(c.admin.value(f"SELECT state||'|'||state_version FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")=='reserved|1','refusal changed Reserved')
+
+
+def reserved_operation_cancelled(c):
+    f=Flow(c);f.step('reserved',0)
+    f.intake.value(sql('cancel_admitted_operation',f.pid))
+    base.require(f.coordinator.value(coordinator_call(f,'OperationCancelled'))=='2','Reserved operation cancellation unavailable')
+    base.require(outcome.status(f).startswith('cancelled|true|'),'Reserved cancellation reopened Operation')
+    f.worker.expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514','operation is not active deploy','OperationCancelled permitted retry')
+
+
+def source_reason_binding(c,reserved=True):
+    f=Flow(c,ttl=2000)
+    if reserved:f.step('reserved',0)
+    wait_expired(f)
+    reason='SessionExpiredBeforeReserve' if reserved else 'SessionExpiredBeforeDispatch'
+    f.coordinator.expect(coordinator_call(f,reason,1 if reserved else 0),'22023','reason does not match Attempt source state',
+                         'true predicate accepted reason from foreign source state')
+    base.require(c.admin.value(f"SELECT state FROM pipeline_core.effect_attempts WHERE attempt_id='{f.aid}';")==('reserved' if reserved else 'proposed'),
+                 'foreign-state reason changed Attempt')
+
+
+def superseded_cancellation(c,reserved=False):
+    f=Flow(c)
+    if reserved:f.step('reserved',0)
+    version=1 if reserved else 0
+    f.coordinator.expect(coordinator_call(f,'OperationSuperseded',version),'23514','cancellation reason is not supported by stored facts','supersede accepted while head stayed N')
+    f.supersede()
+    base.require(f.coordinator.value(coordinator_call(f,'OperationSuperseded',version))==str(version+1),'head N+1 did not justify cancellation')
+    base.require(outcome.status(f).startswith('superseded|true|'),'supersede lost terminal Operation')
+    f.worker.expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),f.sid),'23514','intent revision is not current','superseded cancellation permitted retry')
+
+
 def proposed_cases():
     cases={'allow_expired_before_reserve':lambda c:before_reserve(c,'guard'),
            'session_expired_before_reserve':lambda c:before_reserve(c,'session'),
@@ -721,7 +878,16 @@ def proposed_cases():
            'proposed_noop_precedence':lambda c:proposed_denial(c,'noop'),
            'proposed_operation_cancelled':proposed_closed,'proposed_authorization_expired':lambda c:proposed_closed(c,True),
            'proposed_refusals':proposed_refusals,'proposed_platform':proposed_platform,
-           'proposed_marker_fault':proposed_marker_fault,'proposed_atomic':proposed_atomic,'retry_fresh_session':retry_fresh_session}
+           'proposed_marker_fault':proposed_marker_fault,'proposed_atomic':proposed_atomic,'retry_fresh_session':retry_fresh_session,
+ 'use_fact_acl':use_fact_acl,'receipt_before_marker':receipt_before_marker,
+ 'foreign_receipt_before_marker':lambda c:receipt_before_marker(c,True),
+ 'receipt_same_scope':receipt_bound_worker,'receipt_foreign':lambda c:receipt_bound_worker(c,True),
+ 'receipt_role_recreated':lambda c:receipt_bound_worker(c,recreated=True),
+ 'owner_matrix_refusals':owner_matrix_refusals,
+ 'reserved_operation_cancelled':reserved_operation_cancelled,
+ 'reserved_source_reason':source_reason_binding,'proposed_source_reason':lambda c:source_reason_binding(c,False),
+ 'proposed_superseded':superseded_cancellation,'reserved_superseded':lambda c:superseded_cancellation(c,True),
+ **{'reserved_technical_'+k:lambda c,kind=k:reserved_technical(c,kind) for k in ['session','guard','epoch']}}
     for kind in ['reserved','consumed','released','journal','receipt']:
         cases['proposed_artifact_'+kind]=lambda c,k=kind:proposed_artifact(c,k)
     for other in ['reserve','guard']:
@@ -752,7 +918,7 @@ def predecessor_sql():
 def sources():
     paths={**hygiene.sources(),str(HERE.relative_to(base.ROOT)):base.digest(HERE),
            str(HYGIENE.relative_to(base.ROOT)):base.digest(HYGIENE)}
-    paths_to_check=[PREDECESSOR_ARCHIVE,VECTORS,GO_TEST,base.ROOT/'handoff/diagrams/09-effect-attempt-state.mmd']
+    paths_to_check=[base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz',PREDECESSOR_ARCHIVE,VECTORS,GO_TEST,base.ROOT/'handoff/diagrams/09-effect-attempt-state.mmd']
     paths_to_check += list((base.ROOT/'internal/aprime/attempt').glob('*.go'))+list((base.ROOT/'internal/aprime/effect').glob('*.go'))
     for path in paths_to_check:
         paths[str(path.relative_to(base.ROOT))]=base.digest(path)
@@ -764,8 +930,9 @@ def sources():
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',required=True,type=Path)
-    parser.add_argument('--only',help='run one named case; never claim the full profile')
+    parser.add_argument('--only',help='run named case(s), comma-separated; never claim the full profile')
     parser.add_argument('--proposed-baseline',action='store_true',help='reproduce the missing coordinator edge on ce202a7')
+    parser.add_argument('--owner-baseline',action='store_true',help='reproduce owner-2/SE-01 gaps on 97e3a56 snapshot')
     parser.add_argument('--baseline',action='store_true',help='reproduce exact AD-03 failures on 011')
     args=parser.parse_args()
     out=args.output.resolve()
@@ -773,7 +940,7 @@ def main():
     stand=hygiene.Stand(out)
     report={'accepted':False,'sources_before':sources(),'red':[],'cases':[],'mutants':[],'installation':[],
             'regression':[],'image':base.IMAGE,'baseline_only':args.baseline,'selected_case':args.only,
-            'scope':'AD-03/AD-04 owner decision 26.10; historical SQL profile, global fence, unjoined gate refused'}
+            'scope':'AD-03/AD-04 both owner decisions 26.10 plus SE-01; historical SQL profile, global fence, unjoined gate refused'}
     start=time.monotonic()
     for path in report['sources_before']:
         target=out/'sources'/(path+'.snapshot')
@@ -799,7 +966,21 @@ def main():
         report['red'].append(record)
         base.require(not record['accepted'] and 'Proposed cancellation unavailable: got 42883' in record.get('oracle_failure',''),
                      'wrong Proposed baseline failure')
-        if not args.baseline and not args.proposed_baseline:
+        owner_archive=base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz'
+        with tarfile.open(owner_archive) as archive:
+            member=archive.getmember('owner-run3/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
+            if not member.isfile() or member.size>1048576:raise base.SetupFailure('invalid owner predecessor member')
+            owner_before=archive.extractfile(member).read()
+        if hashlib.sha256(owner_before).hexdigest()!='9211932aaeef0c112163a1f82fc8d770f1dfc9d82e0b6d615a5a30d26f7c11d9':
+            raise base.SetupFailure('owner predecessor source mismatch')
+        install(stand,'tpl_owner_before',owner_before.decode())
+        for name,fn,diagnostic in [('use_fact_acl',use_fact_acl,'runtime still writes use facts:'),
+                                 ('reserved_coordinator',lambda c:reserved_technical(c,'session'),'coordinator Reserved cancellation unavailable: got 42883'),
+                                 ('receipt_before_marker',receipt_before_marker,'worker poisoned Proposed with receipt')]:
+            record=base.run_case(stand,'tpl_owner_before',name,fn,out/('red-owner-'+name))
+            report['red'].append(record)
+            base.require(not record['accepted'] and diagnostic in record.get('oracle_failure',''),'wrong owner-2 RED: '+name)
+        if not args.baseline and not args.proposed_baseline and not args.owner_baseline:
             source=MIGRATION.read_text()
             install(stand,'tpl_sessions',source)
             tests=[('happy',lambda c:Flow(c).dispatch()),
@@ -821,8 +1002,9 @@ def main():
                       for first in ['marker','cancel'] for commit in [False,True]]
             tests+=list(proposed_cases().items())
             if args.only:
-                tests=[(n,f) for n,f in tests if n==args.only]
-                base.require(bool(tests),'unknown selected case')
+                selected=set(args.only.split(','))
+                base.require(selected <= {n for n,f in tests},'unknown selected case')
+                tests=[(n,f) for n,f in tests if n in selected]
             for name,fn in tests:
                 record=base.run_case(stand,'tpl_sessions',name,fn,out/name)
                 report['cases'].append(record)

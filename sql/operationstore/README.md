@@ -511,18 +511,40 @@ AD-03/AD-04, новый общий store, crypto и роль OID в отдель
 issuer/beneficiary. Каждая physical Attempt имеет отдельную неизменяемую
 session, новый Guard и привязку к epoch. Один plan на revision сохраняется.
 
-`cancel_proposed_attempt(uuid,bigint,bigint,text)` доступна coordinator/platform,
-а не worker. Она проверяет current epoch/CAS, отсутствие reservation/marker/use,
-приоритет Deny/NoOp и одну из пяти типизированных причин по состоянию БД.
-Техническая отмена позволяет fresh Attempt/session/Guard; OperationCancelled
-и истечение release authorization закрывают новые Attempt. Запись Guard
-сериализуется с отменой и не создаётся после терминального перехода.
-Go FSM, диаграмма 09 и SQL FSM меняются вместе; effect.Replay принимает новую
-грань. Старая `001` не переписана.
+`cancel_admitted_attempt(uuid,bigint,bigint,text)` доступна только
+coordinator/platform для `proposed` и `reserved`. Совместимая
+`cancel_proposed_attempt` остаётся строго для `proposed`. Worker завершает
+только записанные Deny/NoOp через `finish_admitted_attempt`; универсальная
+`RecoveryBeforeDispatch` удалена. Обе отмены проверяют current epoch/CAS,
+`not_committed`, приоритет Deny/NoOp и предикат причины по часам/эпохе/голове БД
+под теми же head → Operation → plan → Attempt → fence locks, что reserve.
 
-В CI добавлен attempt_sessions.py. Его точный predecessor RED читается из
-неизменяемого evidence-пакета по SHA-256; Git history для native runner не нужна.
-Независимая приёмка AD-03/AD-04 и TI-01 ожидается. Наличие отдельного aprime_gate
-отвергается до квалифицированного связывания ledger: общей runtime-схемы,
-PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция не реализует.
-[Контракт, результаты и пределы](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md).
+| Исходное состояние | Технические причины | Конечные причины |
+|---|---|---|
+| proposed | SessionExpiredBeforeReserve, EpochChangedBeforeReserve, GuardAllowExpiredBeforeReserve | AuthorizationExpiredBeforeReserve, OperationCancelled, OperationSuperseded |
+| reserved | SessionExpiredBeforeDispatch, EpochChangedBeforeDispatch, GuardAllowExpiredBeforeDispatch | AuthorizationExpiredBeforeDispatch, OperationCancelled, OperationSuperseded |
+
+Техническая отмена позволяет fresh Attempt/session/Guard. Конечные причины
+новые Attempt запрещают. `OperationSuperseded` требует голову ревизии N+1;
+одной записи closure недостаточно. Истечение авторизации отображается как
+`rejected` в `pipeline_api.operation_status`; историческая строка Operation
+сохраняет `cancelled` с точной причиной, без изменения старого CHECK.
+Отмена, доказательство, journal и проекция атомарны. Guard не записывается
+после отмены. Go FSM, диаграмма 09 и SQL FSM сохраняют общие переходы;
+`effect.Replay` принимает `proposed → cancelled`.
+
+SE-01: runtime лишён DML на budget_accounts, budget_reservations,
+recovery_episodes и cooldowns, включая прямые LOGIN/column grants. Receipt
+допустим только после маркера и от реального LOGIN/OID привязанного worker.
+Это не доказывает внешний эффект. Решение владельца от 28.10 — вариант 2: резервирование и снятие бюджета
+остаются TARGET. Фикстурный резерв после отмены остаётся reserved;
+reserved_value не уменьшается. Это не заявляется выполненной гарантией.
+
+В CI добавлен attempt_sessions.py. Predecessor RED обоих решений читается
+из неизменяемых evidence-пакетов с проверкой SHA-256; Git history native
+runner не нужна. `--only name[,name]` запускает подмножество, не весь профиль.
+Наличие отдельного aprime_gate отвергается до квалифицированного связывания
+ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция
+не реализует. `001–011` и прежние evidence не переписаны.
+[Первое решение](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md);
+[матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md).
