@@ -31,9 +31,13 @@ Witness evidence/signature validity here is SQL fixture metadata, not Ed25519.
 
 `reject_any_dispatch` reinstates the old unconditional history check in both
 projection and journal branches. It fails the named positive liveness oracle.
-Removing the entire history check would be an equivalent safety mutant under
-the remaining no-live/active-Operation guards; it is not counted as killed by
-a different error message. Both receipt and Witness RED cases on the immutable
+Removing the entire history check is an equivalent safety mutant only in the
+current single-Effect profile, under the remaining no-live/active-Operation
+guards. A second plan item is currently rejected (probe-012d, review 0305e88).
+If multi-resource plans are introduced, one Effect may already have succeeded
+while another has no Attempt and Operation remains active. The history check
+then becomes essential: add a two-Effect oracle that kills its removal. The
+current equivalent mutant is not counted as killed by a different error message. Both receipt and Witness RED cases on the immutable
 8fe1d64 snapshot fail specifically with the original dispatch-history refusal.
 
 Observed on PostgreSQL 18.6, the runner's pinned image ending `a647c`:
