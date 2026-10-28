@@ -529,6 +529,17 @@ coordinator/platform для `proposed` и `reserved`. Совместимая
 одной записи closure недостаточно. Истечение авторизации отображается как
 `rejected` в `pipeline_api.operation_status`; историческая строка Operation
 сохраняет `cancelled` с точной причиной, без изменения старого CHECK.
+SE-02: техническая причина отклоняется, если уже истекла авторизация,
+есть закрытие или голова перешла на N+1: требуется явная конечная причина.
+`reject_expired_operation(OperationID, expected_version, expected_epoch)`
+доступна coordinator/platform при истёкшей авторизации и отсутствии живой
+Attempt и любой истории отправки. Под head → Operation → plan → fence locks
+она пишет immutable `operation_rejections`, closure и публичный `rejected`
+атомарно. Отказ до первой Attempt и отказ после технической отмены больше
+не требуют менять историю Attempt. Любой маркер блокирует этот API;
+классифицированные исходы не переписываются. Это API cleanup, а не процесс,
+автоматически отслеживающий expiry.
+
 Отмена, доказательство, journal и проекция атомарны. Guard не записывается
 после отмены. Go FSM, диаграмма 09 и SQL FSM сохраняют общие переходы;
 `effect.Replay` принимает `proposed → cancelled`.
@@ -547,4 +558,5 @@ runner не нужна. `--only name[,name]` запускает подмноже
 ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция
 не реализует. `001–011` и прежние evidence не переписаны.
 [Первое решение](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md);
-[матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md).
+[матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md);
+[отказ Operation и SE-02](../../handoff/HANDOFF-codex-operation-expiry-2026-10-28.md).
