@@ -76,3 +76,53 @@ proxy, redirect и keep-alive, весь challenge в подписываемом 
 доверенным CA и верным именем, но чужим ключом. Плюс таблица ответов: timeout,
 `403`, `500`, `302`, `404` без `Status` или с другим именем, неверный
 `Content-Type`, `Content-Encoding: gzip`. Ни один из них не даёт snapshot.
+
+---
+
+**Второе дополнение после чтения WIP (снимок в 20:53).** Это тоже не ревью.
+Хэши 18 файлов снимка хранятся у меня в scratchpad, ваш worktree я не менял.
+
+Все три пункта выше в WIP учтены:
+- `submit_signed_observation` сама отказывает при чужом nonce, повторном ответе
+  и истёкшем request по часам БД;
+- `kubeobserve.New` принимает `securetls.Options` и отказывает, если pin в них
+  не совпадает с pin в `Scope`;
+- триггер `refuse_collection_finalization` не даёт финализировать Attempt по
+  строке, у которой есть запись в `signed_observations`.
+
+Ещё три вопроса до коммита:
+
+4. **Старый путь для нового профиля.** Миграция 2026-09-28 по-прежнему
+   выдаёт `submit_evidence` роли `pipeline_witness`, а
+   `record_evidence_signature_check` — роли `pipeline_controller`.
+   `submit_evidence` не проверяет `observation_profile`. Ключ она проверяет
+   только на активность, к LOGIN его не привязывает, и принимает любой
+   существующий `evidence_objects` с совпадающим digest. Если ответить на
+   request `deployment-read-v1` через этот API, строки в `signed_observations`
+   не будет и триггер не сработает. Тогда запрет финализации держится не на
+   SQL, а на том, что Go Controller читает только через
+   `read_signed_observation`. Кроме того, такой ответ занимает request, и
+   подписанный ответ потом получает `already answered`. Варианты: проверять в
+   триггере профиль или версию request, а не наличие строки в
+   `signed_observations`; либо отказывать в `submit_evidence` для
+   `deployment-read-v1`; либо в обоих местах. Отрицательные случаи для runner:
+   - LOGIN Witness отвечает на request нового профиля через `submit_evidence`,
+     повторно используя evidence object прошлого наблюдения, — отказ;
+   - если ответ всё же лёг, Controller записывает по нему `valid`, затем идёт
+     finalize — отказ.
+
+   Мутант: триггер, который проверяет только `signed_observations`. Я
+   проверю это пробой на коммите.
+5. **Область импорта `pgx`.** ADR разрешает `pgx` в runtime вместе с первым
+   composition root, но требует точные версии, `go.sum`, `govulncheck` и
+   минимальную область импорта. Версии и хэши совпадают с conformance-модулями.
+   Однако `checkImport` не ограничивает сторонние модули в слое adapter: любой
+   adapter может импортировать что угодно. Предлагаю allowlist «модуль →
+   пакеты» (сейчас это только `pgx` в `observationstore`), RED-мутацию импорта
+   `pgx` из другого adapter и запись вывода `govulncheck` в handoff.
+6. **Время наблюдения Witness ничем не ограничено.** `observed_at` приходит от
+   Witness. Ни шлюз, ни `submit_evidence` не проверяют, что оно лежит между
+   `issued_at` request и временем приёма по часам БД. Пока proof не
+   выбирается, это не дефект. Но FW-04 будет опираться на свежесть, и лучше
+   ограничить это поле сейчас, с отрицательными случаями «раньше выпуска» и
+   «в будущем».
