@@ -1,0 +1,8 @@
+--- 
++++ 
+@@ -1023,4 +1023,5 @@
+ 'Worker-only CAS completion of saved Deny/NoOp on a Proposed, non-dispatched Attempt under head/Operation/plan/Attempt locks. Cancellation reasons fail 42501; absent/mismatched Guard fails 23514. Exact replay returns historical version; failure rolls back proof/journal/projection. No worker cancellation API remains.';
+ COMMENT ON TABLE pipeline_admission.operation_closures IS
+ 'Immutable first admission closure, separate from external outcome. Intake writes it through 010 projection; typed authorization expiry may write it through coordinator cancellation or reject_expired_operation. Only controlled owner APIs/triggers write it, atomically with the projected outcome. Sent UNKNOWN is never erased.';
++GRANT INSERT,UPDATE ON pipeline_core.budget_accounts,pipeline_core.budget_reservations,pipeline_core.recovery_episodes,pipeline_core.cooldowns TO pipeline_writer;
+ COMMIT;

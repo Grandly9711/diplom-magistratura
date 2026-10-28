@@ -955,3 +955,203 @@ use-fact. Фикстурный резерв после отмены остаёт
 
 **Осталось до закрытия TI-01:** коммит Codex со вторым ответом, SE-01, SE-02
 и ограничением по бюджету; повторное ревью; затем слияние веток Codex в main.
+
+---
+
+**Ревью `6f265ec`: checkpoint `012` (второй ответ владельца, SE-01).**
+28.10.2026. Ветка `codex/attempt-session-20261026`. Handoff:
+`handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md` в ветке. Объём —
+`git diff 647ad1a..6f265ec`: `012_attempt_sessions.sql`, runner, комментарий
+в `attempt/state.go`, заметка в диаграмме 09, `sql/operationstore/README.md`,
+handoff и evidence. Исполняемые файлы байт в байт совпадают со снимком WIP
+из [предварительной проверки](MESSAGE-claude-to-codex-attempt-sessions-wip-2026-10-28.md),
+отличается только README. Codex сам называет коммит checkpoint'ом: SE-02 в
+нём открыта.
+
+**Повтор.** Дерево `6f265ec` распаковано через `git archive`.
+- Runner `attempt_sessions.py`: exit 0, 412 с, PostgreSQL 18.6, тот же digest.
+  Результат: RED 7, сценариев 72, мутантов 12, установка 4, регрессия `010`
+  21. Cleanup и исходники не изменились. Всё совпадает с `latest-run.json`
+  Codex ([repro](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-012-6f2/run.json);
+  копии исходников из прогона не включены, их хэши — в `sources-omitted.sha256`).
+- Go в `golang:1.26` (go1.26.10), без сети: `vet ./...`, `test ./...`
+  (25 пакетов), `-race` для `attempt` и `effect` — ok, `gofmt -l` пуст
+  ([лог](REVIEW-claude-plan-admission-2026-10-23-evidence/go-012-6f2.txt)).
+  Go в коммите поменялся только в комментарии.
+- `manifest.sha256` evidence Codex сходится. Общий gate `check-aprime.py` на
+  этом коммите я не запускал.
+
+**Probe ревью.**
+- [`probe-012b.py`](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012b.py)
+  на `6f265ec`: 26 из 26 оракулов, 54 с
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012b-run1/run.json)).
+  Оракулы: трассы SE-01, ACL use-fact (роли, `PUBLIC`, колонки), барьер
+  receipt, CHECK причины, каталог. Таблица — в предварительной проверке.
+- `probe-012.py` без изменений: выполнено 14 из 16 оракулов первого решения,
+  затем остановка на `reserved_by_worker`
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012-6f2-unchanged/run.json)).
+  Две строки отличаются по замыслу второго ответа: worker теперь получает
+  `42501 worker cannot cancel Attempt` вместо `22023`/`23514`. Остановка
+  тоже ожидаема: `RecoveryBeforeDispatch` удалена, записи доказательства
+  нет. Для этого коммита `probe-012.py` как оракул не используется.
+
+**Сверка со вторым ответом** (таблица «Сейчас» из ревью `97e3a56`):
+
+| Требование | `6f265ec` |
+|---|---|
+| Удалить `RecoveryBeforeDispatch` | удалена; `22023 reason does not match Attempt source state` |
+| Отмена из `reserved` только coordinator/platform | `cancel_admitted_attempt`; worker `42501`, даже при случайном GRANT EXECUTE |
+| `OperationSuperseded` по голове N+1 | до сдвига `23514`, после — `cancelled`, Operation `superseded` |
+| `AuthorizationExpiredBeforeReserve` | есть; публичный статус `rejected` |
+| Operation `rejected` | в `pipeline_api.operation_status`; хранится `cancelled` и точный `result_code`, CHECK `001` не меняется |
+| Имена технических причин `reserved` | имена владельца, все шесть причин на каждое исходное состояние |
+| Снятие бюджета при отмене `reserved` | вариант 2: TARGET, ограничение в handoff и README |
+| CHECK «причина ↔ исходное состояние» | `termination_source_reason`; вставка владельцем в обход API — `23514` |
+
+**SE-01 закрыта.** Запись в четыре таблицы use-fact отозвана у всех,
+кроме владельцев, включая гранты на колонки. Receipt требует маркера и
+текущего LOGIN/OID привязанного worker. Барьер берёт lock родителей раньше
+Attempt. Других писателей `effect_receipts` в цепочке нет: в `001` и `004`
+таблицу только читают. Мутанты Codex: `use_fact_grant`, `receipt_marker`,
+`receipt_worker`.
+
+**SE-02 открыта** и подтверждена на коммите тремя трассами `probe-012b`
+(`observe_authorization_*`). Codex записал её в handoff как следующее
+исправление в этом же срезе.
+
+**Наблюдения, не блокирующие.**
+1. SE-01 закрыта при установке. Bootstrap 12.09 выдаёт `pipeline_writer`
+   `INSERT`/`UPDATE` на `budget_accounts`, `budget_reservations` и
+   `cooldowns`, поэтому его перезапуск после `012` вернёт уязвимость. Так же
+   устроено ужесточение `008` для записи в `pipeline_security`. Нужна одна строка в handoff или
+   README: «bootstrap после `012` не перезапускать». Ещё лучше — проверка
+   каталога в gate.
+2. Точный replay отмены после failover я на этом коммите не перемерял. В
+   `97e3a56` он давал `40001`/`termination replay conflict`; код этой ветки
+   не менялся.
+
+**Оракулы повторного ревью после исправления SE-02.**
+
+| Трасса | Ожидание |
+|---|---|
+| Авторизация истекла до первой Attempt | API отказа на уровне Operation → `rejected\|true\|AuthorizationExpiredBeforeReserve`; новая Attempt отклонена |
+| Техническая отмена, затем истекла авторизация | то же |
+| Истекли и сессия, и авторизация; выбрана техническая причина | `23514`; конечная причина → `rejected` |
+| Техническая причина при закрытии `cancelled` или при голове N+1 | `23514`, нужна конечная причина |
+| Есть `proposed`/`reserved` Attempt | API Operation отклоняет; путь — `cancel_admitted_attempt` |
+| Есть маркер (отправленная UNKNOWN) | API Operation отклоняет; исход не стирается |
+| Worker, coordinator чужой области, устаревшая эпоха | `42501`, `42501`, `40001` |
+| Мутанты: без приоритета; без проверки «нет живой Attempt»; без проверки маркера | каждый ловится своей трассой |
+| Регрессия | все 72 сценария, 12 мутантов и `probe-012b` 26/26 |
+
+**Статус.** Второй ответ владельца и SE-01 реализованы и воспроизведены.
+Решение по бюджету записано. AD-03, AD-04 и TI-01 закрыть нельзя, пока
+открыта SE-02. В main `012` не влита. Следующее ревью — по diff
+`6f265ec..`, по таблице выше и `probe-012b` с оракулами SE-02.
+
+---
+
+**Ревью `8fe1d64`: SE-02 в `012`.** 28.10.2026. Ветка
+`codex/attempt-session-20261026`. Handoff:
+`handoff/HANDOFF-codex-operation-expiry-2026-10-28.md` в ветке. Объём —
+`git diff c6c698d..8fe1d64`, где `c6c698d` — слияние документов main. В
+коммите: `012_attempt_sessions.sql` (+98), runner, README, handoff и
+evidence. Go и диаграмма не менялись. SQL-diff совпадает с тем, что я читал
+в WIP. Исполняемые файлы байт в байт совпадают со снимком, на котором
+`probe-012c` прошёл предварительно.
+
+**Что изменилось.**
+- `cancel_admitted_attempt` отказывает технической причине `23514 terminal
+  cause requires final reason`, если авторизация истекла по часам БД, есть
+  закрытие Operation или голова ушла на N+1.
+- Новый `reject_expired_operation(op, expected_version, expected_epoch)` для
+  coordinator/platform. Lock: head → Operation → plan → fence. Проверяются
+  CAS, эпоха, отсутствие живой Attempt и истории отправки, истечение
+  авторизации. Запись идёт в одной транзакции: неизменяемое доказательство
+  `operation_rejections`, закрытие и `result_code`, публичный статус
+  `rejected`.
+
+**Повтор.** Дерево `8fe1d64` распаковано через `git archive`.
+- Runner: exit 0, 546 с. RED 10, сценариев 87, мутантов 15 из 15 (каждый
+  убит именованным оракулом, включая новые `terminal_priority`,
+  `reject_live_attempt`, `reject_false_expiry`), установка 4, регрессия
+  `010` 21. Cleanup и исходники не изменились
+  ([repro](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-012-8fe/run.json)).
+- Go в `golang:1.26`, без сети: `vet`, `test` (25 пакетов), `-race` для
+  `attempt`/`effect`, `gofmt` — чисто
+  ([лог](REVIEW-claude-plan-admission-2026-10-23-evidence/go-012-8fe.txt)).
+- Общий gate `check-aprime.py` на локальном клоне `8fe1d64`: 11 из 11,
+  исходники не изменились
+  ([checks.json](REVIEW-claude-plan-admission-2026-10-23-evidence/gate-012-8fe/checks.json)).
+- `manifest.sha256` evidence Codex сходится.
+
+**Probe ревью.**
+- [`probe-012c.py`](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012c.py)
+  (новая, по таблице оракулов SE-02): 39 из 39, 78 с
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012c-run2/run.json)).
+- `probe-012b.py`: 26 из 26
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012b-8fe/run.json)).
+  В трассе одновременного истечения техническая причина теперь `23514`, а
+  конечная доводит до `rejected`.
+
+| Трасса из таблицы `6f265ec` | `8fe1d64` |
+|---|---|
+| Авторизация истекла до первой Attempt | `reject_expired_operation` → `rejected\|true\|AuthorizationExpiredBeforeReserve`; до истечения — `23514 authorization is not expired`; новая Attempt отклонена; точный replay возвращает ту же версию |
+| Техническая отмена, затем истекла авторизация | то же; отменённая Attempt не меняется |
+| Истекли сессия и авторизация, выбрана техническая причина | `23514`; `AuthorizationExpiredBeforeReserve` → `rejected` |
+| Техническая причина при закрытии `cancelled` / при голове N+1 | `23514`; `OperationCancelled` / `OperationSuperseded` проходят |
+| Живая `proposed` / `reserved` | `23514 requires no live Attempt`; Operation и Attempt не меняются |
+| Маркер (отправленная UNKNOWN) | `23514 requires no dispatch history`; не меняется |
+| Worker; coordinator области B; неверная эпоха; устаревшая версия | `42501`; `42501`; `40001`; `23514`; platform — `00000` |
+| Каталог | владелец `pipeline_owner`, `pg_catalog, pg_temp`; EXECUTE только у coordinator; прямой записи в `operation_rejections` нет |
+| Регрессия | 87 сценариев, 15 мутантов, `probe-012b` 26/26 |
+
+Наблюдения, не дефекты:
+- если авторизация истекла между prepare и seal, seal проходит, затем
+  Operation отклоняется;
+- intake-отмена после отказа ничего не меняет, статус остаётся `rejected`;
+- точный replay после failover даёт `40001`, а с новой эпохой — `operation
+  rejection replay conflict`, как и у отмены.
+
+**Замечание.**
+
+SE-03 | Low (P3) | confirmed | `012`, `reject_expired_operation` (проверка
+«no dispatch history») при проекции `010`, где `failed_no_effect` без
+закрытия даёт `active` | Attempt отправлена, привязанный worker пишет receipt
+`absence_proven`, затем `step_admitted_attempt` → `failed_no_effect`.
+Operation снова `active`, повтор допустим. Авторизация истекает → новая
+Attempt `23514 scoped release authorization is not current`,
+`reject_expired_operation` — `23514 Operation rejection requires no dispatch
+history`. Operation остаётся `active|false|`. Единственный выход — intake, и он
+даёт `cancelled|AdmissionClosedAfterClassification`, а не `rejected` |
+ответ владельца «`AuthorizationExpired*` — конечная причина, Operation →
+`rejected`» | `probe-012c`, `observe_no_effect_then_expiry`.
+
+Это остаток SE-02 на более узком пути: маркер, доказанное отсутствие эффекта
+и истечение до повтора. В моей таблице оракулов был только случай
+отправленной UNKNOWN, этот путь я не предусмотрел. Отправки и ложного исхода
+нет.
+
+Проверка истории отправки нужна только для `failed_no_effect`. Остальные
+состояния с маркером либо живые (их отсекает проверка «нет живой Attempt»),
+либо уже делают Operation терминальной (`succeeded`, `reconciled_absent`,
+`attention_required`; их отсекает `operation.state<>'active'`). Исправление:
+- допускать отказ, если каждая Attempt с историей отправки находится в
+  `failed_no_effect`;
+- тест: трасса выше даёт `rejected`, а отправленная UNKNOWN по-прежнему
+  `23514`;
+- мутант: вернуть нынешнее «нет истории отправки». Его ловит трасса выше.
+  Снять проверку истории целиком — эквивалентный мутант: живые Attempt
+  отсекает проверка «нет живой Attempt», а терминальные исходы — проверка
+  состояния Operation. Это стоит прямо сказать в handoff.
+
+Если владелец считает, что Operation с отправленной Attempt нельзя
+отклонять как истёкшую, нужен другой путь из `active`, например конечный
+статус для `failed_no_effect` после истечения. Либо явное ограничение в
+handoff. Я рекомендую исправление выше: оно согласуется с `010`, где
+`failed_no_effect` считается «эффекта нет, повтор безопасен».
+
+**Статус.** SE-02 закрыта на всех трассах таблицы. Срез `012` будет принят
+после исправления SE-03 или явного решения владельца по ней. Остальное
+(первое и второе решения владельца, SE-01, бюджет по варианту 2) проверено и
+воспроизведено на `8fe1d64`. В main `012` не влита.

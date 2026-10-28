@@ -1,0 +1,740 @@
+{
+  "accepted": true,
+  "sources_before": {
+    "sql/operationstore/001_attempt_invariants.sql": "48e18def8daf9a77cb32b8f6710d2444530467b511b23b5b0234160c7d502aac",
+    "conformance/operationstore/postgresql/check.py": "7c39f02220217041f0df8583a3fe4e817dba784b0085ce2de5e33a05bd342db4",
+    "handoff/witness-signature-check-2026-09-28/fixtures-conformance-v1-subset.sql": "80e990a986a64b394adc0d3d703d042f7ab7ea7c280dd17d70a9f0ca19ac2c03",
+    "handoff/witness-signature-check-2026-09-28/operation-store-target.postgresql.sql": "115bc09ae253cf7516b3e8a1d3072f550cc01111c901b1a3a8224fe68c1eb073",
+    "handoff/witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql": "23108afdf1b87e012eb0c6ed4d27be899226b5b2ed984c86d17ef11dc3b89a85",
+    "handoff/witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql": "7af9c229d4f2283b91d1f05500e2bea9e8c6d1d524806580bdb0fba186687a9b",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-22-witness-freshness.postgresql.sql": "5c7ba59666f3ccaad531cdb9d550b3b7eff2fa87898cb6aa8059a2a9226399ec",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-28-witness-roles-signature-check.postgresql.sql": "0cebf981efbfa60c8c8c646b327be5d170479236800dba583a2db8b4a50667ae",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-22-witness-freshness.postgresql.sql": "8ab95fb9acb96b5c99de69b28474b82034a63062cb00b8922cbd15ee15194a0d",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-28-signature-check.postgresql.sql": "a8b6b5e5953ff180b6f2859f70a506b491963c3b730e1e52d958a617003523de",
+    "conformance/operationstore/postgresql/journal.py": "cb326efcfc2a3f192e9184d3a891110a4756219394503180963c4f542c6d8d08",
+    "sql/operationstore/002_attempt_journal.sql": "285b49d6e8860aeabcf521b8e68bf71328f042e0b2fbf981a20adbab4b7500f9",
+    "conformance/operationstore/postgresql/finalize.py": "58ec00c6507b00f4e84eebddee42c8153bbdcb0759261fa65bd7401eeaa0b528",
+    "sql/operationstore/003_witness_finalize.sql": "0ecfe2a89b81b1b66c3cb60d34544491a7a33966cab3e8dc1bf1825f8e75c3fa",
+    "conformance/operationstore/postgresql/binding.py": "8c568fb5832dc33ab888507affe1c1126c1f9f7158712550457afeeab6169948",
+    "sql/operationstore/004_witness_evidence_binding.sql": "a0c3b8338bcc67d2dae08d8dc6bb8ef15f61cbd64c0925abf8646e52111c2bb9",
+    "conformance/operationstore/postgresql/selected_binding.py": "3abf95481d20e426b0c1198dc13dd144bd59d737a712b4ba57d87b471afdd518",
+    "sql/operationstore/005_selected_witness_binding.sql": "bb1ba7a7aecb0989eddbce86bf90eed30425a5173763598cc678cd43e7870a8d",
+    "conformance/operationstore/postgresql/effect_identity.py": "5d158ebe5285a900b732e3283118559ad37c2f590e05146b0e36b63a3f3da9bd",
+    "conformance/operationstore/postgresql/finalize_recovery.py": "9655101537e1b444b3d3dfb25f38b0fda54382c250c4ef2cc7a91b7f920e8ac9",
+    "sql/operationstore/006_effect_identity_immutable.sql": "aa7e81711f928f56fbc5e69551aa5a225511c6e93d101d10a582257c03e34000",
+    "conformance/operationstore/postgresql/admission.py": "ae2d994fceceadb7f77566970c9cf95e1b12a29dbc23e907e5bbe98beba73737",
+    "sql/operationstore/007_plan_admission.sql": "c0552f9a343112d0060454aac279fc043540f4c7430aeebd647bdce1c8c4e8d2",
+    "internal/adapters/postgresql/admissioncodec/plan_v2_test.go": "8e9cd20b6a5c293a8f0ece953ef05c235a917e6b1ec07bf11c82eb561d229e3b",
+    "internal/adapters/postgresql/admissioncodec/doc.go": "461b16b63217784472ca38a4c7b19c0cbba17fe1c729882347df8234cac47d88",
+    "internal/adapters/postgresql/admissioncodec/codec_test.go": "bcd5e420699727dbe37c029d01ed3bc9015d04c5af182f7f04143824295f4d3d",
+    "internal/adapters/postgresql/admissioncodec/codec.go": "599b7fd9ac9f61147552bfc4ef0a18208c9ec1602e0c9080ca4ab83912d11f4a",
+    "internal/adapters/postgresql/admissioncodec/testdata/vectors.json": "436b1d91b73ac884eea5fb2ecc8e8c45b241f87b1dfeaf93f3c3a558a353a96d",
+    "internal/adapters/postgresql/admissioncodec/testdata/plan-v2.json": "68accf0f5f19e8325faaaf53097da257e098d6485f1bbf13819f0e5167f43ad6",
+    "conformance/operationstore/postgresql/admission_authority.py": "0fbf265230619f4859ff8cb341c831ea29660e8ce7cc26bf667e6a13ecb871c3",
+    "conformance/operationstore/postgresql/admission_extra.py": "1b84f7a6e60b9021f7d77effedca99c62bcb5d9af22dd78b9af98e16bb8a608f",
+    "sql/operationstore/008_admission_authority.sql": "997b796cb00fe548633029a06d39aaedf3a9757ca9c5fb74fd51215cc95708b9",
+    "conformance/operationstore/postgresql/release_scope.py": "be2a4969b7814fd3f102193cd1df2d855c777edd816e83b040350caaf954deb0",
+    "sql/operationstore/009_release_authorization_scope.sql": "9109b83a9adda3ffdf27f6170108949e6e34271ae761c79e50413fc844b37c69",
+    "conformance/operationstore/postgresql/operation_outcome.py": "e9aa12b62755cc2274f6a30dcb3047d2a6aaa554548623fab437ebf4fc63d4e5",
+    "sql/operationstore/010_operation_outcome.sql": "68a13a485360ea20df668642c1ad2e05d1d61c2ebf25f83c92f9b47a22da73e2",
+    "conformance/operationstore/postgresql/authority_hygiene.py": "1be8f457776253a06e843f929bbadc426815427094302c9e732ca5e387a73fcb",
+    "sql/operationstore/011_authority_hygiene.sql": "5691e130d08a90af64b1bc7325a55f6fbfd2431fdb55912433fe1fc923a3ced5",
+    "conformance/operationstore/postgresql/attempt_sessions.py": "0b85dd08e43010861fadda273dbe8f779f7272b9a78c7c01b9cec463441338ce",
+    "handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz": "3b2831c99ff0fedb336aae7bbc29048cde8b84c513a83dbff7fddfd06760d580",
+    "handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/raw-runs.tar.gz": "28ceaceec46d2ffb00ca18cb6bc22e4c485a54621225c05498b0ec9eff97d15c",
+    "handoff/diagrams/09-effect-attempt-state.mmd": "ec73fea8537765136be4c8dbc63b60c305f69d201b2eaa1241fbbba27efe3d43",
+    "internal/aprime/attempt/state_test.go": "6a0143fab8ed049ba51f8d7afd51fd9ccf24789e8a664651970e9a0b75a99c42",
+    "internal/aprime/attempt/state.go": "5ce18f37136077bb944fac4d57c54e6355a1f1ca48e615f3898b1048066e6080",
+    "internal/aprime/attempt/doc.go": "506497adcfa9332dfa8a4dfa6f6f944a3a2f3bdc1d9b732ef77c0d496235df05",
+    "internal/aprime/attempt/diagram_test.go": "7da98e2d7ccbd2d9bc46ea89ef172c862e44b9ac39592926609cd0521ac69249",
+    "internal/aprime/effect/replay_test.go": "d28e610b79748eb0f8101523d718feca4c60c8928ecb910cf5a04699677bb804",
+    "internal/aprime/effect/replay.go": "2b30c7dd7437447576bda921bb33a01650d9c224001a24c75dac05b1724d2edc",
+    "internal/aprime/effect/doc.go": "30fcec2842ac8d2466eb7693e628cf37ab74893e0f37b4c9cbb43d879842889a",
+    "internal/aprime/effect/aggregate_test.go": "d7aaac279779c6a3dadfd9ef1f0c9a7f0952bd244ccb874af398ecaca7bfc3ee",
+    "internal/aprime/effect/aggregate.go": "eb10613e41def4da46f8a2a1544f22a98c1917af744fd03dee9a03e791b658e3",
+    "sql/operationstore/012_attempt_sessions.sql": "b0a05682475fb1e54e21f8c8a65cbc4f616237f20607b88daac794f78b926d90"
+  },
+  "red": [
+    {
+      "name": "session_expiry",
+      "accepted": false,
+      "oracle_failure": "ephemeral session killed stable plan: got 23514 'session capability, owner or lifetime mismatch'",
+      "seconds": 3.338170891998743
+    },
+    {
+      "name": "epoch_change",
+      "accepted": false,
+      "oracle_failure": "ephemeral session killed stable plan: got 23514 'session capability, owner or lifetime mismatch'",
+      "seconds": 1.830635489000997
+    },
+    {
+      "name": "worker_issuance",
+      "accepted": false,
+      "oracle_failure": "worker still issued its own session: expected 42501 'permission denied', got 00000: ['b8615f4f-9f62-484b-910a-ce90e48a2c0a']",
+      "seconds": 1.4293795820012747
+    },
+    {
+      "name": "proposed_session_red",
+      "accepted": false,
+      "oracle_failure": "Proposed cancellation unavailable: got 42883 'function pipeline_api.cancel_proposed_attempt(unknown, integer, integer, unknown) does not exist'",
+      "seconds": 3.649358155998925
+    },
+    {
+      "name": "use_fact_acl",
+      "accepted": false,
+      "oracle_failure": "runtime still writes use facts: admit_worker_a:budget_accounts:INSERT",
+      "seconds": 0.5161813330014411
+    },
+    {
+      "name": "reserved_coordinator",
+      "accepted": false,
+      "oracle_failure": "coordinator Reserved cancellation unavailable: got 42883 'function pipeline_api.cancel_admitted_attempt(unknown, integer, integer, unknown) does not exist'",
+      "seconds": 3.253573211000912
+    },
+    {
+      "name": "receipt_before_marker",
+      "accepted": false,
+      "oracle_failure": "worker poisoned Proposed with receipt: expected 23514 'receipt requires dispatch marker', got 00000: []",
+      "seconds": 1.146892017000937
+    }
+  ],
+  "cases": [
+    {
+      "name": "happy",
+      "accepted": true,
+      "seconds": 1.5656233459994837
+    },
+    {
+      "name": "session_expiry",
+      "accepted": true,
+      "seconds": 3.1749858990006032
+    },
+    {
+      "name": "epoch_change",
+      "accepted": true,
+      "seconds": 1.3881563979994098
+    },
+    {
+      "name": "worker_issuance",
+      "accepted": true,
+      "seconds": 1.1764414360004594
+    },
+    {
+      "name": "stable",
+      "accepted": true,
+      "seconds": 1.2931758519989671
+    },
+    {
+      "name": "plan_digest",
+      "accepted": true,
+      "seconds": 1.0781722310020996
+    },
+    {
+      "name": "grant_replay",
+      "accepted": true,
+      "seconds": 3.120002609997755
+    },
+    {
+      "name": "foreign_grant",
+      "accepted": true,
+      "seconds": 1.3950738929997897
+    },
+    {
+      "name": "issuer_incarnation",
+      "accepted": true,
+      "seconds": 1.5013825369969709
+    },
+    {
+      "name": "beneficiary_incarnation",
+      "accepted": true,
+      "seconds": 1.4182499570015352
+    },
+    {
+      "name": "deny_dead_end",
+      "accepted": true,
+      "seconds": 3.48227349499939
+    },
+    {
+      "name": "noop",
+      "accepted": true,
+      "seconds": 3.946588311002415
+    },
+    {
+      "name": "recovery",
+      "accepted": true,
+      "seconds": 3.852948234001815
+    },
+    {
+      "name": "reserved_dead_end",
+      "accepted": true,
+      "seconds": 3.7417044739995617
+    },
+    {
+      "name": "recovery_epoch",
+      "accepted": true,
+      "seconds": 2.329248469999584
+    },
+    {
+      "name": "termination_boundaries",
+      "accepted": true,
+      "seconds": 1.559355998000683
+    },
+    {
+      "name": "termination_atomicity",
+      "accepted": true,
+      "seconds": 3.4191895420008223
+    },
+    {
+      "name": "authorization_expiry",
+      "accepted": true,
+      "seconds": 6.326575898998271
+    },
+    {
+      "name": "other_worker",
+      "accepted": true,
+      "seconds": 4.02869500000088
+    },
+    {
+      "name": "expired_context_deny",
+      "accepted": true,
+      "seconds": 5.1076111319998745
+    },
+    {
+      "name": "expired_context_noop",
+      "accepted": true,
+      "seconds": 5.1356052859991905
+    },
+    {
+      "name": "stale_reserve_False",
+      "accepted": true,
+      "seconds": 4.046245622001152
+    },
+    {
+      "name": "stale_reserve_True",
+      "accepted": true,
+      "seconds": 2.4446072289974836
+    },
+    {
+      "name": "stale_marker_False",
+      "accepted": true,
+      "seconds": 3.575691824000387
+    },
+    {
+      "name": "stale_marker_True",
+      "accepted": true,
+      "seconds": 2.3243797719987924
+    },
+    {
+      "name": "race_marker_False",
+      "accepted": true,
+      "seconds": 4.188259628001106
+    },
+    {
+      "name": "race_marker_True",
+      "accepted": true,
+      "seconds": 4.874142569999094
+    },
+    {
+      "name": "race_cancel_False",
+      "accepted": true,
+      "seconds": 4.956493931000296
+    },
+    {
+      "name": "race_cancel_True",
+      "accepted": true,
+      "seconds": 4.94555785799821
+    },
+    {
+      "name": "allow_expired_before_reserve",
+      "accepted": true,
+      "seconds": 4.432717269999557
+    },
+    {
+      "name": "session_expired_before_reserve",
+      "accepted": true,
+      "seconds": 4.193670322998514
+    },
+    {
+      "name": "session_expired_without_guard",
+      "accepted": true,
+      "seconds": 4.4141728569993575
+    },
+    {
+      "name": "epoch_changed_before_reserve",
+      "accepted": true,
+      "seconds": 2.2872887150006136
+    },
+    {
+      "name": "proposed_deny_precedence",
+      "accepted": true,
+      "seconds": 3.534083776998159
+    },
+    {
+      "name": "proposed_noop_precedence",
+      "accepted": true,
+      "seconds": 3.9933147140000074
+    },
+    {
+      "name": "proposed_operation_cancelled",
+      "accepted": true,
+      "seconds": 2.3723764619971917
+    },
+    {
+      "name": "proposed_authorization_expired",
+      "accepted": true,
+      "seconds": 4.978018482001062
+    },
+    {
+      "name": "proposed_refusals",
+      "accepted": true,
+      "seconds": 2.485504824999225
+    },
+    {
+      "name": "proposed_platform",
+      "accepted": true,
+      "seconds": 3.5232007849990623
+    },
+    {
+      "name": "proposed_marker_fault",
+      "accepted": true,
+      "seconds": 3.8517963429985684
+    },
+    {
+      "name": "proposed_atomic",
+      "accepted": true,
+      "seconds": 3.8928045879983983
+    },
+    {
+      "name": "retry_fresh_session",
+      "accepted": true,
+      "seconds": 4.327239915000973
+    },
+    {
+      "name": "use_fact_acl",
+      "accepted": true,
+      "seconds": 2.4121503490023315
+    },
+    {
+      "name": "receipt_before_marker",
+      "accepted": true,
+      "seconds": 3.6095791070001724
+    },
+    {
+      "name": "foreign_receipt_before_marker",
+      "accepted": true,
+      "seconds": 4.232045582997671
+    },
+    {
+      "name": "receipt_same_scope",
+      "accepted": true,
+      "seconds": 2.267565182999533
+    },
+    {
+      "name": "receipt_foreign",
+      "accepted": true,
+      "seconds": 1.6279915049999545
+    },
+    {
+      "name": "receipt_role_recreated",
+      "accepted": true,
+      "seconds": 1.6347075279991259
+    },
+    {
+      "name": "owner_matrix_refusals",
+      "accepted": true,
+      "seconds": 1.5260561129980488
+    },
+    {
+      "name": "reserved_operation_cancelled",
+      "accepted": true,
+      "seconds": 1.5336437990008562
+    },
+    {
+      "name": "reserved_source_reason",
+      "accepted": true,
+      "seconds": 3.4002338579994102
+    },
+    {
+      "name": "proposed_source_reason",
+      "accepted": true,
+      "seconds": 3.8284804550021363
+    },
+    {
+      "name": "proposed_superseded",
+      "accepted": true,
+      "seconds": 2.2648595860009664
+    },
+    {
+      "name": "reserved_superseded",
+      "accepted": true,
+      "seconds": 1.6274708090022614
+    },
+    {
+      "name": "reserved_technical_session",
+      "accepted": true,
+      "seconds": 3.7828079169994453
+    },
+    {
+      "name": "reserved_technical_guard",
+      "accepted": true,
+      "seconds": 4.355528935997427
+    },
+    {
+      "name": "reserved_technical_epoch",
+      "accepted": true,
+      "seconds": 2.128074910000578
+    },
+    {
+      "name": "proposed_artifact_reserved",
+      "accepted": true,
+      "seconds": 3.359107647000201
+    },
+    {
+      "name": "proposed_artifact_consumed",
+      "accepted": true,
+      "seconds": 3.910568895000324
+    },
+    {
+      "name": "proposed_artifact_released",
+      "accepted": true,
+      "seconds": 3.8772101899994595
+    },
+    {
+      "name": "proposed_artifact_journal",
+      "accepted": true,
+      "seconds": 3.8932679680001456
+    },
+    {
+      "name": "proposed_artifact_receipt",
+      "accepted": true,
+      "seconds": 3.8666456710016064
+    },
+    {
+      "name": "proposed_race_reserve_cancel_False",
+      "accepted": true,
+      "seconds": 4.920491626002331
+    },
+    {
+      "name": "proposed_race_reserve_cancel_True",
+      "accepted": true,
+      "seconds": 4.810693818999425
+    },
+    {
+      "name": "proposed_race_reserve_other_False",
+      "accepted": true,
+      "seconds": 4.906632865000574
+    },
+    {
+      "name": "proposed_race_reserve_other_True",
+      "accepted": true,
+      "seconds": 4.898751270997309
+    },
+    {
+      "name": "proposed_race_guard_cancel_False",
+      "accepted": true,
+      "seconds": 4.931188637001469
+    },
+    {
+      "name": "proposed_race_guard_cancel_True",
+      "accepted": true,
+      "seconds": 4.925562979999086
+    },
+    {
+      "name": "proposed_race_guard_other_False",
+      "accepted": true,
+      "seconds": 4.941093886001909
+    },
+    {
+      "name": "proposed_race_guard_other_True",
+      "accepted": true,
+      "seconds": 4.912669049001124
+    },
+    {
+      "name": "proposed_race_noop_cancel",
+      "accepted": true,
+      "seconds": 4.898998196000321
+    },
+    {
+      "name": "proposed_race_noop_other",
+      "accepted": true,
+      "seconds": 4.825376070999482
+    }
+  ],
+  "mutants": [
+    {
+      "name": "early_commit",
+      "accepted": false,
+      "oracle_failure": "refused installation changed column/constraint state",
+      "seconds": 0.8254529940022621,
+      "killed": true
+    },
+    {
+      "name": "issuer_oid",
+      "accepted": false,
+      "oracle_failure": "requalified role borrowed old session grant: expected 23514 'session capability', got 00000: ['2d59c511-507b-4d6f-ad4a-3e7a6dee3a7f']",
+      "seconds": 1.7488785530003952,
+      "killed": true
+    },
+    {
+      "name": "beneficiary_oid",
+      "accepted": false,
+      "oracle_failure": "requalified role borrowed old session grant: expected 23514 'session capability', got 00000: ['d7a660c0-798c-42e4-b764-f64b5e74a756']",
+      "seconds": 1.8065238439994573,
+      "killed": true
+    },
+    {
+      "name": "expiry_reason",
+      "accepted": false,
+      "oracle_failure": "forged expiry reason accepted: expected 23514 'not supported by stored facts', got 00000: ['2']",
+      "seconds": 1.5015001430001575,
+      "killed": true
+    },
+    {
+      "name": "proposed_no_dispatch_barrier",
+      "accepted": false,
+      "oracle_failure": "Proposed cancellation erased possible dispatch: expected 23514 'proposed cancellation requires not_committed without marker/use', got 00000: ['1']",
+      "seconds": 3.452450017000956,
+      "killed": true
+    },
+    {
+      "name": "proposed_bypass_deny",
+      "accepted": false,
+      "oracle_failure": "Proposed cancellation bypassed saved deny: expected 23514 'saved Deny/NoOp must finish without cancellation', got 00000: ['1']",
+      "seconds": 3.4075486910005566,
+      "killed": true
+    },
+    {
+      "name": "proposed_bypass_noop",
+      "accepted": false,
+      "oracle_failure": "Proposed cancellation bypassed saved noop: expected 23514 'saved Deny/NoOp must finish without cancellation', got 00000: ['1']",
+      "seconds": 3.4814552200004982,
+      "killed": true
+    },
+    {
+      "name": "reuse_session",
+      "accepted": false,
+      "oracle_failure": "retry reused cancelled session: expected 23514 'attempt session is already bound', got 00000: ['9b5f8daf-8408-42fd-acbd-291e2088e226']",
+      "seconds": 3.55316585699984,
+      "killed": true
+    },
+    {
+      "name": "use_fact_grant",
+      "accepted": false,
+      "oracle_failure": "runtime still writes use facts: admit_worker_a:budget_accounts:INSERT",
+      "seconds": 0.6926167249985156,
+      "killed": true
+    },
+    {
+      "name": "receipt_marker",
+      "accepted": false,
+      "oracle_failure": "worker poisoned Proposed with receipt: expected 23514 'receipt requires dispatch marker', got 00000: []",
+      "seconds": 1.546371350003028,
+      "killed": true
+    },
+    {
+      "name": "receipt_worker",
+      "accepted": false,
+      "oracle_failure": "foreign worker wrote receipt: expected 23514 'receipt worker binding denied', got 00000: []",
+      "seconds": 1.4939997809997294,
+      "killed": true
+    },
+    {
+      "name": "source_reason",
+      "accepted": false,
+      "oracle_failure": "true predicate accepted reason from foreign source state: expected 22023 'reason does not match Attempt source state', got 00000: ['2']",
+      "seconds": 3.5427075440020417,
+      "killed": true
+    }
+  ],
+  "installation": [
+    {
+      "name": "without_011",
+      "accepted": true,
+      "seconds": 0.8573897440001019
+    },
+    {
+      "name": "with_plan",
+      "accepted": true,
+      "seconds": 1.532128315000591
+    },
+    {
+      "name": "late_fault",
+      "accepted": true,
+      "seconds": 0.8633957260026364
+    },
+    {
+      "name": "direct_column_grants",
+      "accepted": true,
+      "seconds": 2.3228182189996005
+    }
+  ],
+  "regression": [
+    {
+      "name": "marker_unknown",
+      "accepted": true,
+      "seconds": 2.3769531729994924
+    },
+    {
+      "name": "sent_superseded",
+      "accepted": true,
+      "seconds": 2.009465014998568
+    },
+    {
+      "name": "sent_cancelled",
+      "accepted": true,
+      "seconds": 1.9108623739994073
+    },
+    {
+      "name": "currently_absent",
+      "accepted": true,
+      "seconds": 1.3749505800005863
+    },
+    {
+      "name": "unsent_superseded",
+      "accepted": true,
+      "seconds": 1.6917540859976725
+    },
+    {
+      "name": "unsent_cancelled",
+      "accepted": true,
+      "seconds": 1.705788309001946
+    },
+    {
+      "name": "known_success",
+      "accepted": true,
+      "seconds": 1.5798663120003766
+    },
+    {
+      "name": "reactivation",
+      "accepted": true,
+      "seconds": 1.370477298998594
+    },
+    {
+      "name": "private_apis",
+      "accepted": true,
+      "seconds": 1.6488833170005819
+    },
+    {
+      "name": "independent_scopes",
+      "accepted": true,
+      "seconds": 2.6275734219998412
+    },
+    {
+      "name": "atomic",
+      "accepted": true,
+      "seconds": 1.4836881249975704
+    },
+    {
+      "name": "finalizer_atomic",
+      "accepted": true,
+      "seconds": 1.7628371800019522
+    },
+    {
+      "name": "finalizer_head_lock",
+      "accepted": true,
+      "seconds": 1.6447705190003035
+    },
+    {
+      "name": "race_superseded_marker_commit",
+      "accepted": true,
+      "seconds": 1.6226724449988978
+    },
+    {
+      "name": "race_superseded_marker_rollback",
+      "accepted": true,
+      "seconds": 1.6540720060002059
+    },
+    {
+      "name": "race_superseded_request_commit",
+      "accepted": true,
+      "seconds": 1.6520557860021654
+    },
+    {
+      "name": "race_superseded_request_rollback",
+      "accepted": true,
+      "seconds": 1.624645382999006
+    },
+    {
+      "name": "race_cancelled_marker_commit",
+      "accepted": true,
+      "seconds": 1.6758765439990384
+    },
+    {
+      "name": "race_cancelled_marker_rollback",
+      "accepted": true,
+      "seconds": 1.6459215929971833
+    },
+    {
+      "name": "race_cancelled_request_commit",
+      "accepted": true,
+      "seconds": 1.6245372359990142
+    },
+    {
+      "name": "race_cancelled_request_rollback",
+      "accepted": true,
+      "seconds": 1.6367728259974683
+    }
+  ],
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "baseline_only": false,
+  "selected_case": null,
+  "scope": "AD-03/AD-04 both owner decisions 26.10 plus SE-01; historical SQL profile, global fence, unjoined gate refused",
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "cleanup": true,
+  "sources_after": {
+    "sql/operationstore/001_attempt_invariants.sql": "48e18def8daf9a77cb32b8f6710d2444530467b511b23b5b0234160c7d502aac",
+    "conformance/operationstore/postgresql/check.py": "7c39f02220217041f0df8583a3fe4e817dba784b0085ce2de5e33a05bd342db4",
+    "handoff/witness-signature-check-2026-09-28/fixtures-conformance-v1-subset.sql": "80e990a986a64b394adc0d3d703d042f7ab7ea7c280dd17d70a9f0ca19ac2c03",
+    "handoff/witness-signature-check-2026-09-28/operation-store-target.postgresql.sql": "115bc09ae253cf7516b3e8a1d3072f550cc01111c901b1a3a8224fe68c1eb073",
+    "handoff/witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql": "23108afdf1b87e012eb0c6ed4d27be899226b5b2ed984c86d17ef11dc3b89a85",
+    "handoff/witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql": "7af9c229d4f2283b91d1f05500e2bea9e8c6d1d524806580bdb0fba186687a9b",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-22-witness-freshness.postgresql.sql": "5c7ba59666f3ccaad531cdb9d550b3b7eff2fa87898cb6aa8059a2a9226399ec",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-28-witness-roles-signature-check.postgresql.sql": "0cebf981efbfa60c8c8c646b327be5d170479236800dba583a2db8b4a50667ae",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-22-witness-freshness.postgresql.sql": "8ab95fb9acb96b5c99de69b28474b82034a63062cb00b8922cbd15ee15194a0d",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-28-signature-check.postgresql.sql": "a8b6b5e5953ff180b6f2859f70a506b491963c3b730e1e52d958a617003523de",
+    "conformance/operationstore/postgresql/journal.py": "cb326efcfc2a3f192e9184d3a891110a4756219394503180963c4f542c6d8d08",
+    "sql/operationstore/002_attempt_journal.sql": "285b49d6e8860aeabcf521b8e68bf71328f042e0b2fbf981a20adbab4b7500f9",
+    "conformance/operationstore/postgresql/finalize.py": "58ec00c6507b00f4e84eebddee42c8153bbdcb0759261fa65bd7401eeaa0b528",
+    "sql/operationstore/003_witness_finalize.sql": "0ecfe2a89b81b1b66c3cb60d34544491a7a33966cab3e8dc1bf1825f8e75c3fa",
+    "conformance/operationstore/postgresql/binding.py": "8c568fb5832dc33ab888507affe1c1126c1f9f7158712550457afeeab6169948",
+    "sql/operationstore/004_witness_evidence_binding.sql": "a0c3b8338bcc67d2dae08d8dc6bb8ef15f61cbd64c0925abf8646e52111c2bb9",
+    "conformance/operationstore/postgresql/selected_binding.py": "3abf95481d20e426b0c1198dc13dd144bd59d737a712b4ba57d87b471afdd518",
+    "sql/operationstore/005_selected_witness_binding.sql": "bb1ba7a7aecb0989eddbce86bf90eed30425a5173763598cc678cd43e7870a8d",
+    "conformance/operationstore/postgresql/effect_identity.py": "5d158ebe5285a900b732e3283118559ad37c2f590e05146b0e36b63a3f3da9bd",
+    "conformance/operationstore/postgresql/finalize_recovery.py": "9655101537e1b444b3d3dfb25f38b0fda54382c250c4ef2cc7a91b7f920e8ac9",
+    "sql/operationstore/006_effect_identity_immutable.sql": "aa7e81711f928f56fbc5e69551aa5a225511c6e93d101d10a582257c03e34000",
+    "conformance/operationstore/postgresql/admission.py": "ae2d994fceceadb7f77566970c9cf95e1b12a29dbc23e907e5bbe98beba73737",
+    "sql/operationstore/007_plan_admission.sql": "c0552f9a343112d0060454aac279fc043540f4c7430aeebd647bdce1c8c4e8d2",
+    "internal/adapters/postgresql/admissioncodec/plan_v2_test.go": "8e9cd20b6a5c293a8f0ece953ef05c235a917e6b1ec07bf11c82eb561d229e3b",
+    "internal/adapters/postgresql/admissioncodec/doc.go": "461b16b63217784472ca38a4c7b19c0cbba17fe1c729882347df8234cac47d88",
+    "internal/adapters/postgresql/admissioncodec/codec_test.go": "bcd5e420699727dbe37c029d01ed3bc9015d04c5af182f7f04143824295f4d3d",
+    "internal/adapters/postgresql/admissioncodec/codec.go": "599b7fd9ac9f61147552bfc4ef0a18208c9ec1602e0c9080ca4ab83912d11f4a",
+    "internal/adapters/postgresql/admissioncodec/testdata/vectors.json": "436b1d91b73ac884eea5fb2ecc8e8c45b241f87b1dfeaf93f3c3a558a353a96d",
+    "internal/adapters/postgresql/admissioncodec/testdata/plan-v2.json": "68accf0f5f19e8325faaaf53097da257e098d6485f1bbf13819f0e5167f43ad6",
+    "conformance/operationstore/postgresql/admission_authority.py": "0fbf265230619f4859ff8cb341c831ea29660e8ce7cc26bf667e6a13ecb871c3",
+    "conformance/operationstore/postgresql/admission_extra.py": "1b84f7a6e60b9021f7d77effedca99c62bcb5d9af22dd78b9af98e16bb8a608f",
+    "sql/operationstore/008_admission_authority.sql": "997b796cb00fe548633029a06d39aaedf3a9757ca9c5fb74fd51215cc95708b9",
+    "conformance/operationstore/postgresql/release_scope.py": "be2a4969b7814fd3f102193cd1df2d855c777edd816e83b040350caaf954deb0",
+    "sql/operationstore/009_release_authorization_scope.sql": "9109b83a9adda3ffdf27f6170108949e6e34271ae761c79e50413fc844b37c69",
+    "conformance/operationstore/postgresql/operation_outcome.py": "e9aa12b62755cc2274f6a30dcb3047d2a6aaa554548623fab437ebf4fc63d4e5",
+    "sql/operationstore/010_operation_outcome.sql": "68a13a485360ea20df668642c1ad2e05d1d61c2ebf25f83c92f9b47a22da73e2",
+    "conformance/operationstore/postgresql/authority_hygiene.py": "1be8f457776253a06e843f929bbadc426815427094302c9e732ca5e387a73fcb",
+    "sql/operationstore/011_authority_hygiene.sql": "5691e130d08a90af64b1bc7325a55f6fbfd2431fdb55912433fe1fc923a3ced5",
+    "conformance/operationstore/postgresql/attempt_sessions.py": "0b85dd08e43010861fadda273dbe8f779f7272b9a78c7c01b9cec463441338ce",
+    "handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz": "3b2831c99ff0fedb336aae7bbc29048cde8b84c513a83dbff7fddfd06760d580",
+    "handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/raw-runs.tar.gz": "28ceaceec46d2ffb00ca18cb6bc22e4c485a54621225c05498b0ec9eff97d15c",
+    "handoff/diagrams/09-effect-attempt-state.mmd": "ec73fea8537765136be4c8dbc63b60c305f69d201b2eaa1241fbbba27efe3d43",
+    "internal/aprime/attempt/state_test.go": "6a0143fab8ed049ba51f8d7afd51fd9ccf24789e8a664651970e9a0b75a99c42",
+    "internal/aprime/attempt/state.go": "5ce18f37136077bb944fac4d57c54e6355a1f1ca48e615f3898b1048066e6080",
+    "internal/aprime/attempt/doc.go": "506497adcfa9332dfa8a4dfa6f6f944a3a2f3bdc1d9b732ef77c0d496235df05",
+    "internal/aprime/attempt/diagram_test.go": "7da98e2d7ccbd2d9bc46ea89ef172c862e44b9ac39592926609cd0521ac69249",
+    "internal/aprime/effect/replay_test.go": "d28e610b79748eb0f8101523d718feca4c60c8928ecb910cf5a04699677bb804",
+    "internal/aprime/effect/replay.go": "2b30c7dd7437447576bda921bb33a01650d9c224001a24c75dac05b1724d2edc",
+    "internal/aprime/effect/doc.go": "30fcec2842ac8d2466eb7693e628cf37ab74893e0f37b4c9cbb43d879842889a",
+    "internal/aprime/effect/aggregate_test.go": "d7aaac279779c6a3dadfd9ef1f0c9a7f0952bd244ccb874af398ecaca7bfc3ee",
+    "internal/aprime/effect/aggregate.go": "eb10613e41def4da46f8a2a1544f22a98c1917af744fd03dee9a03e791b658e3",
+    "sql/operationstore/012_attempt_sessions.sql": "b0a05682475fb1e54e21f8c8a65cbc4f616237f20607b88daac794f78b926d90"
+  },
+  "sources_unchanged": true,
+  "seconds": 412.2586242760008
+}

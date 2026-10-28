@@ -1,0 +1,697 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-28 00:58:30.963 UTC [84] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-28 00:58:30.964 UTC [84] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-28 00:58:30.973 UTC [95] LOG:  database system was shut down at 2026-10-28 00:58:30 UTC
+2026-10-28 00:58:30.979 UTC [84] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-10-28 00:58:31.079 UTC [84] LOG:  received fast shutdown request
+2026-10-28 00:58:31.081 UTC [84] LOG:  aborting any active transactions
+2026-10-28 00:58:31.083 UTC [84] LOG:  background worker "logical replication launcher" (PID 98) exited with exit code 1
+2026-10-28 00:58:31.084 UTC [93] LOG:  shutting down
+2026-10-28 00:58:31.085 UTC [93] LOG:  checkpoint starting: shutdown immediate
+2026-10-28 00:58:31.093 UTC [93] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.002 s, total=0.010 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-28 00:58:31.106 UTC [84] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-28 00:58:31.218 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-28 00:58:31.219 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-28 00:58:31.219 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-28 00:58:31.221 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-28 00:58:31.228 UTC [116] LOG:  database system was shut down at 2026-10-28 00:58:31 UTC
+2026-10-28 00:58:31.234 UTC [1] LOG:  database system is ready to accept connections
+2026-10-28 00:58:39.408 UTC [458] ERROR:  session capability, owner or lifetime mismatch
+2026-10-28 00:58:39.408 UTC [458] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned')"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 19 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-28 00:58:39.408 UTC [458] STATEMENT:  SELECT pipeline_api.create_admitted_effect('53635961-b7d7-40e3-976c-564e72947e96',0);
+2026-10-28 00:58:41.278 UTC [535] ERROR:  session capability, owner or lifetime mismatch
+2026-10-28 00:58:41.278 UTC [535] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned')"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 19 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-28 00:58:41.278 UTC [535] STATEMENT:  SELECT pipeline_api.create_admitted_effect('814d1c6f-1f4a-47ec-a352-7dfb151bb2b0',0);
+2026-10-28 00:58:46.772 UTC [736] ERROR:  function pipeline_api.cancel_proposed_attempt(unknown, integer, integer, unknown) does not exist at character 8
+2026-10-28 00:58:46.772 UTC [736] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-10-28 00:58:46.772 UTC [736] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('085937eb-c76b-4d57-909f-5fab0f7b2a59',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 00:58:55.269 UTC [1113] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 00:58:55.269 UTC [1113] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 00:58:55.269 UTC [1113] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('8da9308d-4661-4226-8877-b3e1d9e10412',1,'executing');
+2026-10-28 00:58:55.271 UTC [1134] ERROR:  function pipeline_api.cancel_admitted_attempt(unknown, integer, integer, unknown) does not exist at character 8
+2026-10-28 00:58:55.271 UTC [1134] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-10-28 00:58:55.271 UTC [1134] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('8da9308d-4661-4226-8877-b3e1d9e10412',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 00:59:08.226 UTC [1813] ERROR:  permission denied for function admit_session
+2026-10-28 00:59:08.226 UTC [1813] STATEMENT:  SELECT pipeline_api.admit_session('f9cc5332-cb84-408c-86a8-962f16ac18a4',1,'38bf00f6-80ac-487c-a432-50640509cb55','3cbc4d76-5b35-4be2-bf75-a2c2d6238d38',600000,'self-issued','label');
+2026-10-28 00:59:09.337 UTC [1861] ERROR:  duplicate key value violates unique constraint "plans_intent_id_revision_key"
+2026-10-28 00:59:09.337 UTC [1861] DETAIL:  Key (intent_id, revision)=(3b490f29-2d8d-4ebf-aff7-49ae987915db, 1) already exists.
+2026-10-28 00:59:09.337 UTC [1861] CONTEXT:  SQL statement "INSERT INTO pipeline_admission.plans(plan_id,operation_id,scope_id,intent_id,revision,container)
+	      VALUES(pid,op,actor.scope_id,iid,rev,accepted.container_name)"
+	PL/pgSQL function pipeline_api.prepare_admitted_plan(uuid,bigint,uuid) line 21 at SQL statement
+2026-10-28 00:59:09.337 UTC [1861] STATEMENT:  SELECT pipeline_api.prepare_admitted_plan('3b490f29-2d8d-4ebf-aff7-49ae987915db',1,'900d4e45-2971-4a16-8182-33c209d6b684');
+2026-10-28 00:59:13.717 UTC [2049] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 00:59:13.717 UTC [2049] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 12 at assignment
+2026-10-28 00:59:13.717 UTC [2049] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('0d1b3efc-26a1-4f63-b857-2b93fdbdc9de','1551e544-eb68-4281-8c73-191efc1a1686','8cd07976-c70e-42b4-9286-d02daf727c18');
+2026-10-28 00:59:13.719 UTC [2042] ERROR:  session grant replay conflict
+2026-10-28 00:59:13.719 UTC [2042] CONTEXT:  PL/pgSQL function pipeline_api.issue_admitted_session(uuid,bigint,text,bigint,uuid,uuid,integer,text,text) line 27 at RAISE
+2026-10-28 00:59:13.719 UTC [2042] STATEMENT:  SELECT pipeline_api.issue_admitted_session('facc9401-7803-4057-bd90-d057384ab866',1,'admit_worker_a',1,'8cd07976-c70e-42b4-9286-d02daf727c18','aa7a52f0-14f5-4ed6-a293-a87f1c95e173',2000,'different','label');
+2026-10-28 00:59:14.990 UTC [2134] ERROR:  session issuer scope denied
+2026-10-28 00:59:14.990 UTC [2134] CONTEXT:  PL/pgSQL function pipeline_api.issue_admitted_session(uuid,bigint,text,bigint,uuid,uuid,integer,text,text) line 11 at RAISE
+2026-10-28 00:59:14.990 UTC [2134] STATEMENT:  SELECT pipeline_api.issue_admitted_session('5d9f570d-63bf-471a-92e2-f56ee770fb6d',1,'admit_worker_a',1,'efab09b4-5a9e-43a2-9ee6-2b162db01611','54aa3d8d-15bb-4cfb-b037-c86920544b0c',600000,'cfg','label');
+2026-10-28 00:59:14.991 UTC [2127] ERROR:  session beneficiary scope/purpose denied
+2026-10-28 00:59:14.991 UTC [2127] CONTEXT:  PL/pgSQL function pipeline_api.issue_admitted_session(uuid,bigint,text,bigint,uuid,uuid,integer,text,text) line 15 at RAISE
+2026-10-28 00:59:14.991 UTC [2127] STATEMENT:  SELECT pipeline_api.issue_admitted_session('5d9f570d-63bf-471a-92e2-f56ee770fb6d',1,'admit_worker_b',1,'ca332025-99a4-47fc-94d4-2ca66a9cc116','0144ccd5-59c8-4dab-acdb-9d7099152ea9',600000,'cfg','label');
+2026-10-28 00:59:14.992 UTC [2127] ERROR:  session beneficiary scope/purpose denied
+2026-10-28 00:59:14.992 UTC [2127] CONTEXT:  PL/pgSQL function pipeline_api.issue_admitted_session(uuid,bigint,text,bigint,uuid,uuid,integer,text,text) line 15 at RAISE
+2026-10-28 00:59:14.992 UTC [2127] STATEMENT:  SELECT pipeline_api.issue_admitted_session('5d9f570d-63bf-471a-92e2-f56ee770fb6d',1,'admit_planner_a',1,'796c19e6-241f-4609-bf9c-649b10057c29','348837e9-3a0a-42fe-ab09-8da47cbc1a9e',600000,'cfg','label');
+2026-10-28 00:59:15.111 UTC [2141] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 00:59:15.111 UTC [2141] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 12 at assignment
+2026-10-28 00:59:15.111 UTC [2141] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('dc8b5bbb-a7c2-4771-aa13-96e067e6e409','3ffd3999-3a94-4dc2-8e98-4c1a6e5f9cd3','5fc6a87a-58e7-4d46-bf28-40246295441d');
+2026-10-28 00:59:16.572 UTC [2237] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 00:59:16.572 UTC [2237] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 12 at assignment
+2026-10-28 00:59:16.572 UTC [2237] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('8d6e9ed2-f015-44ba-aa7b-36c959e9d7b4','60607cfc-a423-478e-b261-3c855ce8c4ac','7f4dc27a-e693-4585-bcc8-024651bcf008');
+2026-10-28 00:59:17.990 UTC [2333] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 00:59:17.990 UTC [2333] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 12 at assignment
+2026-10-28 00:59:17.990 UTC [2333] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('9be7aee1-c3fe-4de0-a77e-3e1afae2e6d1','c5da9f12-3c1c-4b69-9ab2-3b37db0142ce','08eff086-5e87-49af-943f-66d9e353f5f6');
+2026-10-28 00:59:21.201 UTC [2415] ERROR:  worker cannot cancel Attempt
+2026-10-28 00:59:21.201 UTC [2415] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 00:59:21.201 UTC [2415] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('e8cab2c3-0cf0-44b3-a559-bcc3a0c9d1b7',0,'RecoveryBeforeDispatch');
+2026-10-28 00:59:21.454 UTC [2429] ERROR:  operation is not active deploy
+2026-10-28 00:59:21.454 UTC [2429] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 00:59:21.454 UTC [2429] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('eed5cb5a-ba0e-4290-85be-ee1124469123','d44f7061-ee81-43db-bcd7-ea0225f49d32','ae1f02a5-2c95-4009-97fc-7a3aa46bc283');
+2026-10-28 00:59:25.077 UTC [2513] ERROR:  worker cannot cancel Attempt
+2026-10-28 00:59:25.077 UTC [2513] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 00:59:25.077 UTC [2513] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('2abdab20-8116-4d77-ab29-2e89d57658c4',0,'RecoveryBeforeDispatch');
+2026-10-28 00:59:25.402 UTC [2528] ERROR:  operation is not active deploy
+2026-10-28 00:59:25.402 UTC [2528] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 00:59:25.402 UTC [2528] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('36b9984a-b96e-4b15-9f2c-6aac3ad2ee69','7b89158a-40a3-4f57-b3ef-0f522af7061c','a53f772d-160c-4cf9-a82c-692375ee5442');
+2026-10-28 00:59:36.854 UTC [2837] ERROR:  worker cannot cancel Attempt
+2026-10-28 00:59:36.854 UTC [2837] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 00:59:36.854 UTC [2837] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('6d86f400-3317-484d-a53e-b38d9b665cc4',0,'RecoveryBeforeDispatch');
+2026-10-28 00:59:36.903 UTC [2856] ERROR:  attempt version conflict
+2026-10-28 00:59:36.903 UTC [2856] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 31 at RAISE
+2026-10-28 00:59:36.903 UTC [2856] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('6d86f400-3317-484d-a53e-b38d9b665cc4',0,1,'SessionExpiredBeforeDispatch');
+2026-10-28 00:59:36.905 UTC [2856] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 00:59:36.905 UTC [2856] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 00:59:36.905 UTC [2856] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('6d86f400-3317-484d-a53e-b38d9b665cc4',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 00:59:36.912 UTC [2856] ERROR:  cancellation requires proposed or reserved Attempt
+2026-10-28 00:59:36.912 UTC [2856] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 32 at RAISE
+2026-10-28 00:59:36.912 UTC [2856] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('6d86f400-3317-484d-a53e-b38d9b665cc4',2,1,'SessionExpiredBeforeDispatch');
+2026-10-28 00:59:40.319 UTC [2933] ERROR:  injected termination failure
+2026-10-28 00:59:40.319 UTC [2933] CONTEXT:  PL/pgSQL function public.break_termination() line 1 at RAISE
+	SQL statement "INSERT INTO pipeline_admission.attempt_terminations(attempt_id,from_state,from_version,terminal_version,state,
+	        reason_code,guard_id,session_id,requested_by,requested_role_oid,coordinator_epoch)
+	      VALUES(aid,at.state,expected_version,expected_version+1,'cancelled',reason,decision.guard_decision_id,
+	        binding.session_id,SESSION_USER,actor.role_oid,current_epoch)"
+	PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 82 at SQL statement
+2026-10-28 00:59:40.319 UTC [2933] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('736078c8-0b73-48d6-b9c4-89168d753e9d',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 00:59:40.331 UTC [2912] ERROR:  permission denied for schema pipeline_admission at character 8
+2026-10-28 00:59:40.331 UTC [2912] STATEMENT:  UPDATE pipeline_admission.attempt_terminations SET reason_code='GuardDenied';
+2026-10-28 00:59:46.635 UTC [3032] ERROR:  operation is not active deploy
+2026-10-28 00:59:46.635 UTC [3032] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 00:59:46.635 UTC [3032] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('3932a037-13fd-4c15-ad14-399de7a8e1d5','c42ae1b7-a504-419c-b22d-113fdd948950','3ee78bfa-c1fc-4b96-b010-b8094cac5464');
+2026-10-28 00:59:48.874 UTC [3115] ERROR:  attempt session beneficiary denied
+2026-10-28 00:59:48.874 UTC [3115] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 19 at RAISE
+2026-10-28 00:59:48.874 UTC [3115] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('a103d318-a636-4b87-8d41-5447e6f0626a',0,'reserved');
+2026-10-28 00:59:48.956 UTC [3115] ERROR:  attempt session beneficiary denied
+2026-10-28 00:59:48.956 UTC [3115] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 19 at RAISE
+2026-10-28 00:59:48.956 UTC [3115] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('a103d318-a636-4b87-8d41-5447e6f0626a',1,'executing');
+2026-10-28 00:59:48.957 UTC [3115] ERROR:  worker cannot cancel Attempt
+2026-10-28 00:59:48.957 UTC [3115] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 00:59:48.957 UTC [3115] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('a103d318-a636-4b87-8d41-5447e6f0626a',1,'RecoveryBeforeDispatch');
+2026-10-28 00:59:55.611 UTC [3191] ERROR:  scoped release authorization is not current
+2026-10-28 00:59:55.611 UTC [3191] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,plan.scope_id,accepted.artifact_digest)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 31 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 39 at PERFORM
+2026-10-28 00:59:55.611 UTC [3191] STATEMENT:  SELECT pipeline_api.record_admitted_guard('fea179c6-2851-4983-8f01-e93b54f4dcdf','ec408c32-ec71-4a2a-8638-7165ce607998','ae0043d3-b544-411c-8c6d-6816628c732d','allow','test',600000);
+2026-10-28 01:00:00.736 UTC [3281] ERROR:  scoped release authorization is not current
+2026-10-28 01:00:00.736 UTC [3281] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,plan.scope_id,accepted.artifact_digest)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 31 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 39 at PERFORM
+2026-10-28 01:00:00.736 UTC [3281] STATEMENT:  SELECT pipeline_api.record_admitted_guard('ae801735-4567-4eb8-ac4d-42f88c9a8edd','d49ede98-d277-4b29-b99b-a21f1561f359','313ea657-0cc0-4998-a79d-8d37d99ea6d1','allow','test',600000);
+2026-10-28 01:00:04.971 UTC [3381] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:00:04.971 UTC [3381] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:00:04.971 UTC [3381] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('21542bfb-a44d-466a-8132-f3af3ddffe1b',0,'reserved');
+2026-10-28 01:00:07.409 UTC [3472] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:00:07.409 UTC [3472] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:00:07.409 UTC [3472] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('019108fe-4be1-4557-9dcc-7429d2a5bf63',0,'reserved');
+2026-10-28 01:00:10.992 UTC [3555] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:00:10.992 UTC [3555] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:00:10.992 UTC [3555] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('6ef4048f-edba-42f2-b0df-6cead6004a77',1,'executing');
+2026-10-28 01:00:13.323 UTC [3646] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:00:13.323 UTC [3646] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:00:13.323 UTC [3646] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('5792600d-6a94-403e-9b2e-fb2432589586',1,'executing');
+2026-10-28 01:00:17.507 UTC [3702] WARNING:  there is no transaction in progress
+2026-10-28 01:00:22.375 UTC [3817] ERROR:  attempt version conflict
+2026-10-28 01:00:22.375 UTC [3817] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 31 at RAISE
+2026-10-28 01:00:22.375 UTC [3817] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('5cdcf33d-2d36-4611-9ed8-a590606ac380',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:00:22.378 UTC [3788] WARNING:  there is no transaction in progress
+2026-10-28 01:00:27.336 UTC [3904] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:00:27.336 UTC [3904] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:00:27.336 UTC [3904] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('da631a7f-12d0-44b3-b83c-b68004a6e2b0',1,'executing');
+2026-10-28 01:00:27.338 UTC [3896] WARNING:  there is no transaction in progress
+2026-10-28 01:00:32.281 UTC [3991] ERROR:  attempt version conflict
+2026-10-28 01:00:32.281 UTC [3991] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 13 at RAISE
+2026-10-28 01:00:32.281 UTC [3991] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('89bd5507-d611-4ec0-a25c-b911d16e8e4d',1,'executing');
+2026-10-28 01:00:32.284 UTC [3983] WARNING:  there is no transaction in progress
+2026-10-28 01:00:36.620 UTC [4085] ERROR:  admitted allow required
+2026-10-28 01:00:36.620 UTC [4085] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:00:36.620 UTC [4085] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('23209c6b-cdd6-4724-aae0-81dacdb3f5f3',0,'reserved');
+2026-10-28 01:00:40.818 UTC [4178] ERROR:  admitted allow required
+2026-10-28 01:00:40.818 UTC [4178] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:00:40.818 UTC [4178] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('c3671b70-196e-4efe-a9b8-61dab52104f5',0,'reserved');
+2026-10-28 01:00:45.108 UTC [4273] ERROR:  admitted allow required
+2026-10-28 01:00:45.108 UTC [4273] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:00:45.108 UTC [4273] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('6c805b14-8644-4783-a104-d2ade86c26e3',0,'reserved');
+2026-10-28 01:00:47.301 UTC [4350] ERROR:  coordinator epoch conflict
+2026-10-28 01:00:47.301 UTC [4350] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 21 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:00:47.301 UTC [4350] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('3568de65-9b55-425b-88d3-176c9ef53dd7',0,1,'EpochChangedBeforeReserve');
+2026-10-28 01:00:47.556 UTC [4370] ERROR:  admitted allow required
+2026-10-28 01:00:47.556 UTC [4370] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:00:47.556 UTC [4370] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('d5e48c75-997e-4af1-ab2c-fb52f121c95a',0,'reserved');
+2026-10-28 01:00:50.976 UTC [4444] ERROR:  saved Deny/NoOp must finish without cancellation
+2026-10-28 01:00:50.976 UTC [4444] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 45 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:00:50.976 UTC [4444] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('c8104ec9-a4a6-4f22-87bc-51492c4b9d7e',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:00:54.980 UTC [4529] ERROR:  saved Deny/NoOp must finish without cancellation
+2026-10-28 01:00:54.980 UTC [4529] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 45 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:00:54.980 UTC [4529] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('3d1c9609-0226-4f60-8bbf-05e9b1881013',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:00:57.518 UTC [4630] ERROR:  operation is not active deploy
+2026-10-28 01:00:57.518 UTC [4630] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:00:57.518 UTC [4630] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('0c72ad4e-84d6-4a02-9bae-ae16c5b9c47e','5e87e9e5-f9b0-42eb-bd0c-0b45fa759bba','93894774-d4db-4dce-b4a7-aaa5fe66cabf');
+2026-10-28 01:01:02.480 UTC [4731] ERROR:  operation is not active deploy
+2026-10-28 01:01:02.480 UTC [4731] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:01:02.480 UTC [4731] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('e025afd7-13c3-4cde-89f6-24d2529b28a1','ad644ba5-d58b-409e-8fd3-8e94e0acfbd3','43b408e8-02be-4526-b55e-67ba157dc37a');
+2026-10-28 01:01:04.703 UTC [4787] ERROR:  permission denied for function cancel_proposed_attempt
+2026-10-28 01:01:04.703 UTC [4787] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.707 UTC [4787] ERROR:  admission principal/purpose/scope denied
+2026-10-28 01:01:04.707 UTC [4787] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 9 at RAISE
+	SQL statement "SELECT pipeline_admission.actor('coordinator')"
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 7 at PERFORM
+2026-10-28 01:01:04.707 UTC [4787] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.873 UTC [4816] ERROR:  cancellation coordinator scope denied
+2026-10-28 01:01:04.873 UTC [4816] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 13 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.873 UTC [4816] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.881 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.881 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.881 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.885 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.885 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.885 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'EpochChangedBeforeReserve');
+2026-10-28 01:01:04.888 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.888 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.888 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'GuardAllowExpiredBeforeReserve');
+2026-10-28 01:01:04.891 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.891 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.891 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'AuthorizationExpiredBeforeReserve');
+2026-10-28 01:01:04.893 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.893 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.893 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'OperationCancelled');
+2026-10-28 01:01:04.897 UTC [4809] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:04.897 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.897 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'OperationSuperseded');
+2026-10-28 01:01:04.898 UTC [4809] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:04.898 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.898 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,1,'RecoveryBeforeDispatch');
+2026-10-28 01:01:04.899 UTC [4809] ERROR:  attempt version conflict
+2026-10-28 01:01:04.899 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 31 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.899 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',1,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.900 UTC [4809] ERROR:  coordinator epoch conflict
+2026-10-28 01:01:04.900 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 21 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:04.900 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',0,2,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:04.982 UTC [4809] ERROR:  cancellation requires proposed Attempt
+2026-10-28 01:01:04.982 UTC [4809] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 14 at RAISE
+2026-10-28 01:01:04.982 UTC [4809] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('38b3a88e-a16f-478f-b0a9-ce8810cdf370',2,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:12.366 UTC [4975] ERROR:  proposed cancellation requires not_committed without marker/use
+2026-10-28 01:01:12.366 UTC [4975] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 34 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:12.366 UTC [4975] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('ab27c77c-4df2-41e9-8b64-0aadf0b43070',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:16.248 UTC [5055] ERROR:  cancel proof fault
+2026-10-28 01:01:16.248 UTC [5055] CONTEXT:  PL/pgSQL function public.break_cancel() line 1 at RAISE
+	SQL statement "INSERT INTO pipeline_admission.attempt_terminations(attempt_id,from_state,from_version,terminal_version,state,
+	        reason_code,guard_id,session_id,requested_by,requested_role_oid,coordinator_epoch)
+	      VALUES(aid,at.state,expected_version,expected_version+1,'cancelled',reason,decision.guard_decision_id,
+	        binding.session_id,SESSION_USER,actor.role_oid,current_epoch)"
+	PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 82 at SQL statement
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:01:16.248 UTC [5055] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('8db12023-1862-4c8f-9c08-fa74390ad122',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:20.301 UTC [5113] ERROR:  attempt session is already bound
+2026-10-28 01:01:20.301 UTC [5113] CONTEXT:  PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 24 at RAISE
+2026-10-28 01:01:20.301 UTC [5113] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('074a0c89-a59e-481c-83ee-3365b6572cdc','4bbe1e31-95bd-4f3a-9a73-22e7dc4c4d28','4ea50575-d1de-471d-ad70-294a10c80cec');
+2026-10-28 01:01:20.511 UTC [5144] ERROR:  admitted allow required
+2026-10-28 01:01:20.511 UTC [5144] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:01:20.511 UTC [5144] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('54af7028-cc96-48f5-bf62-e249e48b688f',0,'reserved');
+2026-10-28 01:01:21.613 UTC [5187] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:01:21.613 UTC [5187] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:01:21.764 UTC [5194] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:01:21.764 UTC [5194] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:01:21.930 UTC [5201] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:01:21.930 UTC [5201] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:01:22.078 UTC [5208] ERROR:  permission denied for table cooldowns
+2026-10-28 01:01:22.078 UTC [5208] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:01:22.206 UTC [5215] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:01:22.206 UTC [5215] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:01:22.314 UTC [5223] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:01:22.314 UTC [5223] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:01:22.425 UTC [5230] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:01:22.425 UTC [5230] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:01:22.534 UTC [5237] ERROR:  permission denied for table cooldowns
+2026-10-28 01:01:22.534 UTC [5237] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:01:22.633 UTC [5244] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:01:22.633 UTC [5244] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:01:22.744 UTC [5251] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:01:22.744 UTC [5251] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:01:22.846 UTC [5258] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:01:22.846 UTC [5258] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:01:22.956 UTC [5265] ERROR:  permission denied for table cooldowns
+2026-10-28 01:01:22.956 UTC [5265] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:01:24.412 UTC [5322] ERROR:  receipt requires dispatch marker
+2026-10-28 01:01:24.412 UTC [5322] CONTEXT:  PL/pgSQL function pipeline_admission.validate_admitted_receipt() line 10 at RAISE
+2026-10-28 01:01:24.412 UTC [5322] STATEMENT:  INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) VALUES('1f02b2ec-818b-432e-a8fb-d0b798e654d0','b45660e1-bf24-41b5-a122-6c56e9c061fd',0,'api_response','unknown','unknown','fixture-v1','receipt-658f3575-b089-41fa-baeb-1a3260cc1e85',clock_timestamp());
+2026-10-28 01:01:26.515 UTC [5353] ERROR:  admitted allow required
+2026-10-28 01:01:26.515 UTC [5353] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:01:26.515 UTC [5353] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('c0cac977-e0d5-45d2-a6ce-c0c832eaf380',0,'reserved');
+2026-10-28 01:01:28.898 UTC [5435] ERROR:  receipt requires dispatch marker
+2026-10-28 01:01:28.898 UTC [5435] CONTEXT:  PL/pgSQL function pipeline_admission.validate_admitted_receipt() line 10 at RAISE
+2026-10-28 01:01:28.898 UTC [5435] STATEMENT:  INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) VALUES('ae4f1a41-2ca3-4864-8eb7-9a496f000569','27bea844-82c8-4b19-8a4f-1e25d33c5f87',0,'api_response','unknown','unknown','fixture-v1','receipt-243696fe-0b9f-402e-a697-1e02f3fbf1ce',clock_timestamp());
+2026-10-28 01:01:30.742 UTC [5444] ERROR:  admitted allow required
+2026-10-28 01:01:30.742 UTC [5444] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:01:30.742 UTC [5444] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('81a681a2-fac3-40b2-a8f5-488fc3d095af',0,'reserved');
+2026-10-28 01:01:33.098 UTC [5526] ERROR:  receipt worker binding denied
+2026-10-28 01:01:33.098 UTC [5526] CONTEXT:  PL/pgSQL function pipeline_admission.validate_admitted_receipt() line 15 at RAISE
+2026-10-28 01:01:33.098 UTC [5526] STATEMENT:  INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) VALUES('5bac5884-b173-4c37-af04-df492e076c3b','6ab059a2-dd8e-41dd-aeba-c81bbf544f00',0,'api_response','unknown','unknown','fixture-v1','receipt-dc583873-3799-45a4-8517-d9d0ec25a886',clock_timestamp());
+2026-10-28 01:01:34.728 UTC [5610] ERROR:  receipt worker binding denied
+2026-10-28 01:01:34.728 UTC [5610] CONTEXT:  PL/pgSQL function pipeline_admission.validate_admitted_receipt() line 15 at RAISE
+2026-10-28 01:01:34.728 UTC [5610] STATEMENT:  INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) VALUES('73699c52-ca27-459c-9b37-5717be297062','c38f4280-4b16-48a8-81d8-8ac8dd915bd1',0,'api_response','unknown','unknown','fixture-v1','receipt-9ee844ae-7971-4817-9ec0-1134c596e853',clock_timestamp());
+2026-10-28 01:01:36.411 UTC [5701] ERROR:  receipt worker binding denied
+2026-10-28 01:01:36.411 UTC [5701] CONTEXT:  PL/pgSQL function pipeline_admission.validate_admitted_receipt() line 15 at RAISE
+2026-10-28 01:01:36.411 UTC [5701] STATEMENT:  INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) VALUES('be4d9025-8a9e-43a6-bcf7-fc1f7e8eeb34','ed96698e-0b65-4809-8beb-5ef77954dd2d',0,'api_response','unknown','unknown','fixture-v1','receipt-3b64a84b-497f-4046-8671-87fac6a9a026',clock_timestamp());
+2026-10-28 01:01:37.809 UTC [5757] ERROR:  worker cannot cancel Attempt
+2026-10-28 01:01:37.809 UTC [5757] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 01:01:37.809 UTC [5757] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,'RecoveryBeforeDispatch');
+2026-10-28 01:01:37.809 UTC [5757] ERROR:  worker cannot cancel Attempt
+2026-10-28 01:01:37.809 UTC [5757] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 01:01:37.809 UTC [5757] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:37.810 UTC [5757] ERROR:  worker cannot cancel Attempt
+2026-10-28 01:01:37.810 UTC [5757] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 01:01:37.810 UTC [5757] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,'OperationCancelled');
+2026-10-28 01:01:37.810 UTC [5757] ERROR:  permission denied for function cancel_admitted_attempt
+2026-10-28 01:01:37.810 UTC [5757] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:37.812 UTC [5757] ERROR:  admission principal/purpose/scope denied
+2026-10-28 01:01:37.812 UTC [5757] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 9 at RAISE
+	PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 10 at assignment
+2026-10-28 01:01:37.812 UTC [5757] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:37.815 UTC [5778] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:37.815 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:37.815 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:37.816 UTC [5778] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:37.816 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:37.816 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'EpochChangedBeforeReserve');
+2026-10-28 01:01:37.817 UTC [5778] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:37.817 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:37.817 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'GuardAllowExpiredBeforeReserve');
+2026-10-28 01:01:37.817 UTC [5778] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:37.817 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:37.817 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'AuthorizationExpiredBeforeReserve');
+2026-10-28 01:01:37.818 UTC [5778] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:37.818 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:37.818 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'RecoveryBeforeDispatch');
+2026-10-28 01:01:37.819 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.819 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.819 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:37.819 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.819 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.819 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'EpochChangedBeforeDispatch');
+2026-10-28 01:01:37.820 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.820 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.820 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'GuardAllowExpiredBeforeDispatch');
+2026-10-28 01:01:37.821 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.821 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.821 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'AuthorizationExpiredBeforeDispatch');
+2026-10-28 01:01:37.821 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.821 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.821 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'OperationCancelled');
+2026-10-28 01:01:37.822 UTC [5778] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:37.822 UTC [5778] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:37.822 UTC [5778] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'OperationSuperseded');
+2026-10-28 01:01:37.940 UTC [5786] ERROR:  cancellation coordinator scope denied
+2026-10-28 01:01:37.940 UTC [5786] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 13 at RAISE
+2026-10-28 01:01:37.940 UTC [5786] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('fdc3f5d9-7397-4e27-b4ba-34e78613e42e',1,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:39.428 UTC [5840] ERROR:  operation is not active deploy
+2026-10-28 01:01:39.428 UTC [5840] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:01:39.428 UTC [5840] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('e51cdb7d-5a84-496e-aa53-b89eaf528a1d','de126bdc-2d35-431b-a07c-c0305061343d','f9c5f2e7-66c2-4689-84b9-abfebf102678');
+2026-10-28 01:01:42.834 UTC [5945] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:42.834 UTC [5945] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:42.834 UTC [5945] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('ffd8808f-d539-4b6f-b4d7-c3b8775d3085',1,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:01:46.663 UTC [6023] ERROR:  reason does not match Attempt source state
+2026-10-28 01:01:46.663 UTC [6023] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 52 at RAISE
+2026-10-28 01:01:46.663 UTC [6023] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('1622e5ad-4a46-4227-891b-d1483c74a7e9',0,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:01:48.763 UTC [6104] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:48.763 UTC [6104] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:48.763 UTC [6104] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('75f68248-8fc4-42d3-9891-d3e1c576cc95',0,1,'OperationSuperseded');
+2026-10-28 01:01:48.923 UTC [6082] ERROR:  intent revision is not current
+2026-10-28 01:01:48.923 UTC [6082] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:01:48.923 UTC [6082] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('e9a37879-46a1-4717-8750-be5837e4b0fe','810d4869-6c07-48fb-be96-5a287d8b9c56','4faf79e2-5257-49dd-bfb2-ed999decf6e2');
+2026-10-28 01:01:50.435 UTC [6189] ERROR:  proposed cancellation reason is not supported by stored facts
+2026-10-28 01:01:50.435 UTC [6189] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 75 at RAISE
+2026-10-28 01:01:50.435 UTC [6189] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('f22b5556-a0b2-4c04-acb3-091b966973ed',1,1,'OperationSuperseded');
+2026-10-28 01:01:50.555 UTC [6168] ERROR:  intent revision is not current
+2026-10-28 01:01:50.555 UTC [6168] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:01:50.555 UTC [6168] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('e383b754-93e3-40c2-82ae-d423acd1977c','2d2b4db6-5243-4c97-af13-2e1a028cd809','f7addcf0-a161-44c9-bb5d-fd848b679003');
+2026-10-28 01:01:53.924 UTC [6253] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:01:53.924 UTC [6253] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:01:53.924 UTC [6253] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('f5620dd6-0971-454d-8981-6a6340bba85c',1,'executing');
+2026-10-28 01:01:54.275 UTC [6291] ERROR:  admitted allow required
+2026-10-28 01:01:54.275 UTC [6291] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:01:54.275 UTC [6291] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('02c43f91-09d3-4ad8-9b83-18385f2bd863',0,'reserved');
+2026-10-28 01:01:58.289 UTC [6348] ERROR:  guard expired
+2026-10-28 01:01:58.289 UTC [6348] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 39 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:01:58.289 UTC [6348] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('d5ff81c5-3419-41f0-b6d4-593a70e589ce',1,'executing');
+2026-10-28 01:01:58.623 UTC [6386] ERROR:  admitted allow required
+2026-10-28 01:01:58.623 UTC [6386] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:01:58.623 UTC [6386] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('53bb2a89-7fe1-4406-8dfd-08d8ff87f0d6',0,'reserved');
+2026-10-28 01:02:00.514 UTC [6464] ERROR:  coordinator epoch conflict
+2026-10-28 01:02:00.514 UTC [6464] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 21 at RAISE
+2026-10-28 01:02:00.514 UTC [6464] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('08602573-c43b-4908-93a5-6b008781a182',1,1,'EpochChangedBeforeDispatch');
+2026-10-28 01:02:00.517 UTC [6443] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:02:00.517 UTC [6443] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:02:00.517 UTC [6443] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('08602573-c43b-4908-93a5-6b008781a182',1,'executing');
+2026-10-28 01:02:00.775 UTC [6486] ERROR:  admitted allow required
+2026-10-28 01:02:00.775 UTC [6486] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 21 at RAISE
+2026-10-28 01:02:00.775 UTC [6486] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('c7e2a51f-6a54-4533-8eb1-914af85ef756',0,'reserved');
+2026-10-28 01:02:04.187 UTC [6561] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-28 01:02:04.187 UTC [6561] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:04.187 UTC [6561] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('3383267e-a02f-422c-b687-96cafd390203',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:08.098 UTC [6641] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-28 01:02:08.098 UTC [6641] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:08.098 UTC [6641] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('5b9f72ee-e6ab-4c22-9eaf-7f68b5c07976',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:11.976 UTC [6723] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-28 01:02:11.976 UTC [6723] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:11.976 UTC [6723] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('a611721a-3a5c-40b4-b58b-817de8400b6c',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:15.870 UTC [6803] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-28 01:02:15.870 UTC [6803] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:15.870 UTC [6803] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('b6f6942a-8cc3-4ef1-8b45-e4cdb3f457f1',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:19.737 UTC [6884] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-28 01:02:19.737 UTC [6884] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:19.737 UTC [6884] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('4b557869-91f1-4cf7-9caa-da3f14eb0284',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:24.647 UTC [6973] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-10-28 01:02:24.647 UTC [6973] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	SQL statement "SELECT pipeline_admission.attempt_session(g.attempt_id,at.executor_epoch,plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 34 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-28 01:02:24.647 UTC [6973] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('c5929a5c-c719-40ff-9283-44db544a5a14',0,'reserved');
+2026-10-28 01:02:24.650 UTC [6966] WARNING:  there is no transaction in progress
+2026-10-28 01:02:29.460 UTC [7058] ERROR:  attempt version conflict
+2026-10-28 01:02:29.460 UTC [7058] CONTEXT:  PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 13 at RAISE
+2026-10-28 01:02:29.460 UTC [7058] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('04396a60-6a36-4c02-b90d-b581112d2e52',0,'reserved');
+2026-10-28 01:02:29.462 UTC [7051] WARNING:  there is no transaction in progress
+2026-10-28 01:02:34.369 UTC [7119] WARNING:  there is no transaction in progress
+2026-10-28 01:02:39.257 UTC [7238] ERROR:  attempt version conflict
+2026-10-28 01:02:39.257 UTC [7238] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 13 at RAISE
+2026-10-28 01:02:39.257 UTC [7238] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('364e46b4-e8c4-4f28-811a-ce196e084677',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:39.259 UTC [7209] WARNING:  there is no transaction in progress
+2026-10-28 01:02:44.200 UTC [7320] WARNING:  there is no transaction in progress
+2026-10-28 01:02:49.124 UTC [7418] ERROR:  new Guard requires proposed Attempt
+2026-10-28 01:02:49.124 UTC [7418] CONTEXT:  PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 20 at RAISE
+2026-10-28 01:02:49.124 UTC [7418] STATEMENT:  SELECT pipeline_api.record_admitted_guard('f21b0f40-5b34-4191-9338-ffa0ff4b026b','36adc3c1-6ed8-4f96-aa59-28019a835ac8','34ef2d34-ac94-444e-b4e8-75cafafaae6b','deny','test:race',600000);
+2026-10-28 01:02:49.127 UTC [7410] WARNING:  there is no transaction in progress
+2026-10-28 01:02:54.060 UTC [7493] WARNING:  there is no transaction in progress
+2026-10-28 01:02:58.978 UTC [7597] ERROR:  saved Deny/NoOp must finish without cancellation
+2026-10-28 01:02:58.978 UTC [7597] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 45 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:02:58.978 UTC [7597] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('70d39acd-fadd-47d8-b7be-96f030d49818',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:02:58.982 UTC [7583] WARNING:  there is no transaction in progress
+2026-10-28 01:03:03.878 UTC [7688] ERROR:  new Guard requires proposed Attempt
+2026-10-28 01:03:03.878 UTC [7688] CONTEXT:  PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 20 at RAISE
+2026-10-28 01:03:03.878 UTC [7688] STATEMENT:  SELECT pipeline_api.record_admitted_guard('ea520fc1-8079-4bb1-b664-ec3f6fa1c2d4','6501985b-34db-4018-94ea-e64af838e3ba','9d8ac568-57fa-4fec-94c7-b67549183c0a','noop','test:race',600000);
+2026-10-28 01:03:03.882 UTC [7680] WARNING:  there is no transaction in progress
+2026-10-28 01:03:04.182 UTC [114] LOG:  checkpoint starting: wal
+2026-10-28 01:03:08.704 UTC [7779] ERROR:  saved Deny/NoOp must finish without cancellation
+2026-10-28 01:03:08.704 UTC [7779] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 45 at RAISE
+	PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 15 at RETURN
+2026-10-28 01:03:08.704 UTC [7779] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('6f2b9338-45df-475d-acab-7039abece8bd',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:03:08.708 UTC [7764] WARNING:  there is no transaction in progress
+2026-10-28 01:03:15.212 UTC [8100] ERROR:  attempt sessions require authority hygiene 011
+2026-10-28 01:03:15.212 UTC [8100] CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+2026-10-28 01:03:15.212 UTC [8100] STATEMENT:  DO $$ BEGIN
+	    IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_attribute
+	        WHERE attrelid=to_regclass('pipeline_admission.principals') AND attname='role_oid' AND NOT attisdropped) THEN
+	        RAISE EXCEPTION 'attempt sessions require authority hygiene 011' USING ERRCODE='23514'; END IF;
+	END $$;
+2026-10-28 01:03:16.755 UTC [8177] ERROR:  attempt sessions require no admitted plans
+2026-10-28 01:03:16.755 UTC [8177] CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE
+2026-10-28 01:03:16.755 UTC [8177] STATEMENT:  DO $$ BEGIN
+	    IF EXISTS(SELECT 1 FROM pipeline_admission.plans) THEN
+	        RAISE EXCEPTION 'attempt sessions require no admitted plans' USING ERRCODE='23514'; END IF;
+	END $$;
+2026-10-28 01:03:17.603 UTC [8218] ERROR:  attempt install fault
+2026-10-28 01:03:17.603 UTC [8218] CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+2026-10-28 01:03:17.603 UTC [8218] STATEMENT:  DO $$ BEGIN RAISE EXCEPTION 'attempt install fault' USING ERRCODE='23514'; END $$;
+2026-10-28 01:03:18.763 UTC [8269] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:03:18.763 UTC [8269] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:03:18.876 UTC [8276] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:03:18.876 UTC [8276] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:03:18.984 UTC [8282] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:03:18.984 UTC [8282] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:03:19.079 UTC [8289] ERROR:  permission denied for table cooldowns
+2026-10-28 01:03:19.079 UTC [8289] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:03:19.189 UTC [8296] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:03:19.189 UTC [8296] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:03:19.269 UTC [8303] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:03:19.269 UTC [8303] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:03:19.357 UTC [8310] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:03:19.357 UTC [8310] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:03:19.476 UTC [8316] ERROR:  permission denied for table cooldowns
+2026-10-28 01:03:19.476 UTC [8316] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:03:19.585 UTC [8323] ERROR:  permission denied for table budget_accounts
+2026-10-28 01:03:19.585 UTC [8323] STATEMENT:  UPDATE pipeline_core.budget_accounts SET state=state WHERE false;
+2026-10-28 01:03:19.695 UTC [8330] ERROR:  permission denied for table budget_reservations
+2026-10-28 01:03:19.695 UTC [8330] STATEMENT:  UPDATE pipeline_core.budget_reservations SET state=state WHERE false;
+2026-10-28 01:03:19.792 UTC [8338] ERROR:  permission denied for table recovery_episodes
+2026-10-28 01:03:19.792 UTC [8338] STATEMENT:  UPDATE pipeline_core.recovery_episodes SET state=state WHERE false;
+2026-10-28 01:03:19.897 UTC [8344] ERROR:  permission denied for table cooldowns
+2026-10-28 01:03:19.897 UTC [8344] STATEMENT:  UPDATE pipeline_core.cooldowns SET action_key=action_key WHERE false;
+2026-10-28 01:03:20.761 UTC [8386] ERROR:  attempt install fault
+2026-10-28 01:03:20.761 UTC [8386] CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+2026-10-28 01:03:20.761 UTC [8386] STATEMENT:  DO $$ BEGIN RAISE EXCEPTION 'attempt install fault' USING ERRCODE='23514'; END $$;
+2026-10-28 01:03:40.439 UTC [9490] ERROR:  worker cannot cancel Attempt
+2026-10-28 01:03:40.439 UTC [9490] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 11 at RAISE
+2026-10-28 01:03:40.439 UTC [9490] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('54e59027-a411-4e81-85f8-915fac3cf6e6',0,'RecoveryBeforeDispatch');
+2026-10-28 01:03:40.482 UTC [9510] ERROR:  attempt version conflict
+2026-10-28 01:03:40.482 UTC [9510] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 31 at RAISE
+2026-10-28 01:03:40.482 UTC [9510] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('54e59027-a411-4e81-85f8-915fac3cf6e6',0,1,'SessionExpiredBeforeDispatch');
+2026-10-28 01:04:51.466 UTC [12770] ERROR:  operation is not active deploy
+2026-10-28 01:04:51.466 UTC [12770] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:04:51.466 UTC [12770] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('a93ffb3e-cfe0-474a-b66d-68b0068f60ef','d58ce114-3762-4870-806f-3650bf32354b','8db9ae90-920b-4812-a67a-fe562c6477b7');
+2026-10-28 01:04:53.153 UTC [12852] ERROR:  intent revision is not current
+2026-10-28 01:04:53.153 UTC [12852] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 11 at assignment
+2026-10-28 01:04:53.153 UTC [12852] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('a9ead028-fd94-4185-8937-a947c7bd1b16',1,'executing');
+2026-10-28 01:04:54.859 UTC [12937] ERROR:  operation is not active deploy
+2026-10-28 01:04:54.859 UTC [12937] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 11 at assignment
+2026-10-28 01:04:54.859 UTC [12937] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('57bc6ff4-63f0-45b3-8fab-a76a053a5486',1,'executing');
+2026-10-28 01:04:57.776 UTC [13070] ERROR:  operation admission is closed
+2026-10-28 01:04:57.776 UTC [13070] CONTEXT:  PL/pgSQL function pipeline_admission.project_operation_request() line 13 at RAISE
+2026-10-28 01:04:57.776 UTC [13070] STATEMENT:  UPDATE pipeline_core.operations SET state='active',terminal_at=NULL WHERE operation_id='1fe21ae7-30a7-4341-83aa-19d9f09057a6';
+2026-10-28 01:04:59.425 UTC [13189] ERROR:  permission denied for schema pipeline_admission at character 13
+2026-10-28 01:04:59.425 UTC [13189] STATEMENT:  INSERT INTO pipeline_admission.operation_closures DEFAULT VALUES;
+2026-10-28 01:04:59.426 UTC [13189] ERROR:  permission denied for schema pipeline_admission at character 8
+2026-10-28 01:04:59.426 UTC [13189] STATEMENT:  SELECT pipeline_admission.step_admitted_attempt_v1('aa5b8414-85bd-4953-b691-fbc5b5cb2ba3',0,'reserved');
+2026-10-28 01:05:03.536 UTC [13400] ERROR:  outcome projection fault
+2026-10-28 01:05:03.536 UTC [13400] CONTEXT:  PL/pgSQL function pipeline_admission.fail_outcome() line 2 at RAISE
+	SQL statement "UPDATE pipeline_core.operations o SET state=projected.projected_state,
+	        result_code=projected.projected_code,state_version=o.state_version+1,updated_at=clock_timestamp(),
+	        terminal_at=CASE WHEN terminal THEN coalesce(o.terminal_at,clock_timestamp()) ELSE NULL END
+	      WHERE o.operation_id=op AND (ROW(o.state,o.result_code) IS DISTINCT FROM
+	        ROW(projected.projected_state,projected.projected_code) OR (o.terminal_at IS NOT NULL)<>terminal)"
+	PL/pgSQL function pipeline_admission.refresh_operation_outcome() line 10 at SQL statement
+	SQL statement "UPDATE pipeline_core.effect_attempts SET state=next_state,state_version=state_version+1,updated_at=clock_timestamp(),
+	        dispatch_status=CASE next_state WHEN 'executing' THEN 'may_have_been_sent' WHEN 'verifying' THEN 'response_received' ELSE dispatch_status END,
+	        dispatched_at=CASE next_state WHEN 'executing' THEN clock_timestamp() ELSE dispatched_at END,
+	        response_at=CASE next_state WHEN 'verifying' THEN clock_timestamp() ELSE response_at END,
+	        terminal_at=CASE WHEN next_state IN ('attention_required','failed_no_effect') THEN clock_timestamp() ELSE terminal_at END,
+	        observed_effect_status=CASE next_state WHEN 'failed_no_effect' THEN 'absence_proven' ELSE observed_effect_status END
+	      WHERE attempt_id=aid"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 24 at SQL statement
+2026-10-28 01:05:03.536 UTC [13400] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('1a68da68-e8f7-4e3e-b578-4e165654a20e',1,'executing');
+2026-10-28 01:05:05.036 UTC [13448] ERROR:  outcome finalizer fault
+2026-10-28 01:05:05.036 UTC [13448] CONTEXT:  PL/pgSQL function pipeline_admission.fail_success() line 2 at RAISE
+	SQL statement "UPDATE pipeline_core.operations o SET state=projected.projected_state,
+	        result_code=projected.projected_code,state_version=o.state_version+1,updated_at=clock_timestamp(),
+	        terminal_at=CASE WHEN terminal THEN coalesce(o.terminal_at,clock_timestamp()) ELSE NULL END
+	      WHERE o.operation_id=op AND (ROW(o.state,o.result_code) IS DISTINCT FROM
+	        ROW(projected.projected_state,projected.projected_code) OR (o.terminal_at IS NOT NULL)<>terminal)"
+	PL/pgSQL function pipeline_admission.refresh_operation_outcome() line 10 at SQL statement
+	SQL statement "UPDATE pipeline_core.effect_attempts ea
+	       SET state = derived_state, state_version = a.state_version + 1,
+	           observed_effect_status = CASE derived_state WHEN 'succeeded' THEN 'effect_observed' ELSE 'currently_absent' END,
+	           terminal_at = clock_timestamp(), updated_at = clock_timestamp()
+	     WHERE ea.attempt_id = p_attempt_id"
+	PL/pgSQL function pipeline_admission.finalize_witness_attempt_v1(uuid,text,bigint,uuid) line 83 at SQL statement
+	SQL statement "SELECT * FROM pipeline_admission.finalize_witness_attempt_v1(
+	        p_attempt_id,p_expected_state,p_expected_version,p_verification_id)"
+	PL/pgSQL function pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) line 7 at RETURN QUERY
+2026-10-28 01:05:05.036 UTC [13448] STATEMENT:  SELECT * FROM pipeline_api.finalize_witness_attempt('c9174896-a515-42dd-91c3-ed978be93b6b','verifying',3,'f8514527-377f-4214-ab4e-7052590a63f1');
+2026-10-28 01:05:06.829 UTC [13528] ERROR:  could not obtain lock on row in relation "heads"
+2026-10-28 01:05:06.829 UTC [13528] STATEMENT:  SELECT 1 FROM pipeline_admission.heads WHERE intent_id='6d0a3d7b-fb44-4841-8f81-1fb5128c6b65' FOR UPDATE NOWAIT;
+2026-10-28 01:05:08.461 UTC [13654] WARNING:  there is no transaction in progress
+2026-10-28 01:05:10.105 UTC [13739] WARNING:  there is no transaction in progress
+2026-10-28 01:05:11.770 UTC [13821] ERROR:  intent revision is not current
+2026-10-28 01:05:11.770 UTC [13821] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 11 at assignment
+2026-10-28 01:05:11.770 UTC [13821] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('79e4c1af-4f26-4696-92b4-bccc23e75cf6',1,'executing');
+2026-10-28 01:05:11.771 UTC [13807] WARNING:  there is no transaction in progress
+2026-10-28 01:05:13.393 UTC [13893] WARNING:  there is no transaction in progress
+2026-10-28 01:05:15.065 UTC [13991] WARNING:  there is no transaction in progress
+2026-10-28 01:05:16.704 UTC [14076] WARNING:  there is no transaction in progress
+2026-10-28 01:05:18.349 UTC [14161] ERROR:  operation is not active deploy
+2026-10-28 01:05:18.349 UTC [14161] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 11 at assignment
+2026-10-28 01:05:18.349 UTC [14161] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('08a3dfeb-29a3-4835-8982-19ac0e6c727c',1,'executing');
+2026-10-28 01:05:18.349 UTC [14147] WARNING:  there is no transaction in progress
+2026-10-28 01:05:19.970 UTC [14233] WARNING:  there is no transaction in progress

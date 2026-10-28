@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -846,7 +846,7 @@
+     IF NOT FOUND THEN RAISE EXCEPTION 'receipt requires admitted Attempt' USING ERRCODE='23514'; END IF;
+     PERFORM pipeline_admission.lock_operation_context(plan.plan_id);
+     SELECT * INTO at FROM pipeline_core.effect_attempts WHERE attempt_id=NEW.attempt_id FOR UPDATE;
+-    IF at.dispatch_status='not_committed' THEN
++    IF FALSE THEN
+         RAISE EXCEPTION 'receipt requires dispatch marker' USING ERRCODE='23514'; END IF;
+     IF NOT EXISTS(SELECT 1 FROM pipeline_admission.attempt_sessions b
+         JOIN pipeline_admission.principals p ON p.login=b.login AND p.role_oid=b.login_oid
