@@ -506,9 +506,18 @@ def mutations(stand,out,report,source):
        'WHERE aa.artifact_authorization_id=auth_id AND aa.valid_until<=clock_timestamp()) THEN',
        'WHERE aa.artifact_authorization_id=auth_id) THEN'),
     ]
+    probes += [
+      ('reject_any_dispatch',no_effect_then_expiry,'proved no-effect Operation rejection unavailable',
+       "WHERE e.operation_id=op AND a.state<>'failed_no_effect' AND (a.dispatch_status<>'not_committed'",
+       "WHERE e.operation_id=op AND (a.dispatch_status<>'not_committed'"),
+    ]
     for i,(name,fn,diagnostic,old,new) in enumerate(probes):
         base.require(source.count(old)==1,'ambiguous mutation: '+name)
         candidate=source.replace(old,new)
+        if name=='reject_any_dispatch':
+            marker="WHERE e.operation_id=op AND a.state<>'failed_no_effect' AND t.to_state IN ('executing','verifying')) THEN"
+            base.require(candidate.count(marker)==1,'ambiguous journal no-effect mutation')
+            candidate=candidate.replace(marker,"WHERE e.operation_id=op AND t.to_state IN ('executing','verifying')) THEN")
         if name=='source_reason':
             candidate=candidate.replace("'OperationCancelled','OperationSuperseded')) THEN", "'OperationCancelled','OperationSuperseded'))) THEN")
             start=candidate.index('    CONSTRAINT termination_source_reason CHECK(')
@@ -1013,8 +1022,52 @@ def rejection_race(c,first,commit):
         if thread:thread.join(timeout=5)
 
 
+def no_effect_then_expiry(c,witness=False,unknown=False):
+    """010 admits retry after definitive no-effect; expiry must instead end admission.
+
+    Receipt and Witness paths use their existing SQL proof checks. Witness valid
+    remains fixture metadata, not an Ed25519 claim. No terminal history is rewritten.
+    """
+    f,authorization=expiry_flow(c,seconds=8 if unknown else 6);f.dispatch()
+    if witness:
+        f.step('verifying',2)
+        scope.witness_proof(f,'no_effect_proven')
+        f.step('failed_no_effect',3)
+    else:
+        f.worker.ok(f"INSERT INTO pipeline_audit.effect_receipts(receipt_id,attempt_id,ordinal,receipt_kind,outcome,observed_effect_status,schema_version,envelope_digest,observed_at) "
+                    f"VALUES('{uuid.uuid4()}','{f.aid}',0,'api_response','rejected','absence_proven','fixture-v1','no-effect-{uuid.uuid4()}',clock_timestamp());")
+        f.step('failed_no_effect',2)
+    base.require(outcome.status(f)=='active|false|','010 did not retain safe-retry eligibility')
+    def history(aid=None):
+        aid=aid or f.aid
+        return c.admin.value(f"SELECT jsonb_build_object('attempt',(SELECT to_jsonb(a) FROM pipeline_core.effect_attempts a WHERE attempt_id='{aid}'),"
+                             f"'journal',(SELECT jsonb_agg(to_jsonb(t) ORDER BY seq) FROM pipeline_audit.attempt_transitions t WHERE attempt_id='{aid}'))::text;")
+    before=history();old=f.aid
+    if unknown:
+        f.sid,f.aid,f.oid,f.gid=[str(uuid.uuid4()) for _ in range(4)]
+        f.issue(f.sid);f.propose();f.allow();f.dispatch()
+        wait_authorization(f,authorization)
+        f.coordinator.expect(reject_call(f),'23514','no dispatch history','one no-effect proof hid another unresolved send')
+        base.require(outcome.status(f)=='indeterminate|false|OutcomePendingClassification','rejection erased sent UNKNOWN')
+        base.require(history(old)==before,'rejection changed earlier no-effect proof')
+        return
+    wait_authorization(f,authorization)
+    sid=str(uuid.uuid4());f.issue(sid)
+    f.worker.expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),sid),'23514','scoped release authorization is not current',
+                    'expired release allowed retry after failed_no_effect')
+    command=reject_call(f);version=operation_version(f)
+    base.require(f.coordinator.accept(command,'proved no-effect Operation rejection unavailable')==[str(version+1)],'wrong rejection version after no effect')
+    base.require(outcome.status(f)=='rejected|true|AuthorizationExpiredBeforeReserve','proved no-effect expiry left Operation active')
+    base.require(history()==before,'Operation refusal rewrote failed_no_effect history')
+    base.require(f.coordinator.value(command)==str(version+1),'no-effect rejection replay lost version')
+    f.worker.expect(sql('propose_admitted_attempt',f.eid,str(uuid.uuid4()),sid),'23514','operation is not active deploy',
+                    'rejected Operation allowed retry after failed_no_effect')
+
+
 def expiry_cases():
-    cases={'authorization_before_attempt':expired_operation,'authorization_after_technical':lambda c:expired_operation(c,True),
+    cases={'no_effect_then_unknown':lambda c:no_effect_then_expiry(c,unknown=True),
+           'no_effect_then_expiry':no_effect_then_expiry,'witness_no_effect_then_expiry':lambda c:no_effect_then_expiry(c,True),
+           'authorization_before_attempt':expired_operation,'authorization_after_technical':lambda c:expired_operation(c,True),
            'terminal_priority_proposed':terminal_priority,'terminal_priority_reserved':lambda c:terminal_priority(c,True),
            'rejection_refusals':rejection_refusals,'rejection_live_proposed':lambda c:rejection_refusals(c,'proposed'),
            'rejection_live_reserved':lambda c:rejection_refusals(c,'reserved'),'rejection_marked':lambda c:rejection_refusals(c,'marker'),
@@ -1077,7 +1130,7 @@ def predecessor_sql():
 def sources():
     paths={**hygiene.sources(),str(HERE.relative_to(base.ROOT)):base.digest(HERE),
            str(HYGIENE.relative_to(base.ROOT)):base.digest(HYGIENE)}
-    paths_to_check=[base.ROOT/'handoff/CANCELLATION-MATRIX-codex-2026-10-28-evidence/raw-runs.tar.gz',base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz',PREDECESSOR_ARCHIVE,VECTORS,GO_TEST,base.ROOT/'handoff/diagrams/09-effect-attempt-state.mmd']
+    paths_to_check=[base.ROOT/'handoff/OPERATION-EXPIRY-codex-2026-10-28-evidence/raw-runs.tar.gz',base.ROOT/'handoff/CANCELLATION-MATRIX-codex-2026-10-28-evidence/raw-runs.tar.gz',base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz',PREDECESSOR_ARCHIVE,VECTORS,GO_TEST,base.ROOT/'handoff/diagrams/09-effect-attempt-state.mmd']
     paths_to_check += list((base.ROOT/'internal/aprime/attempt').glob('*.go'))+list((base.ROOT/'internal/aprime/effect').glob('*.go'))
     for path in paths_to_check:
         paths[str(path.relative_to(base.ROOT))]=base.digest(path)
@@ -1091,6 +1144,7 @@ def main():
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--only',help='run named case(s), comma-separated; never claim the full profile')
     parser.add_argument('--proposed-baseline',action='store_true',help='reproduce the missing coordinator edge on ce202a7')
+    parser.add_argument('--no-effect-baseline',action='store_true',help='reproduce SE-03 on the pinned 8fe1d64 SQL')
     parser.add_argument('--expiry-baseline',action='store_true',help='reproduce SE-02 on the verified 6f265ec snapshot')
     parser.add_argument('--owner-baseline',action='store_true',help='reproduce owner-2/SE-01 gaps on 97e3a56 snapshot')
     parser.add_argument('--baseline',action='store_true',help='reproduce exact AD-03 failures on 011')
@@ -1099,8 +1153,8 @@ def main():
     out.mkdir(parents=True,exist_ok=False)
     stand=hygiene.Stand(out)
     report={'accepted':False,'sources_before':sources(),'red':[],'cases':[],'mutants':[],'installation':[],
-            'regression':[],'image':base.IMAGE,'baseline_only':any((args.baseline,args.proposed_baseline,args.owner_baseline,args.expiry_baseline)),'selected_case':args.only,
-            'scope':'AD-03/AD-04 both owner decisions 26.10 plus SE-01/SE-02; historical SQL profile, global fence, unjoined gate refused'}
+            'regression':[],'image':base.IMAGE,'baseline_only':any((args.baseline,args.proposed_baseline,args.owner_baseline,args.expiry_baseline,args.no_effect_baseline)),'selected_case':args.only,
+            'scope':'AD-03/AD-04 both owner decisions 26.10 plus SE-01/SE-02/SE-03; historical SQL profile, global fence, unjoined gate refused'}
     start=time.monotonic()
     report['source_dependencies']={p:h for p,h in report['sources_before'].items() if p.endswith('.tar.gz')}
     for path in report['sources_before']:
@@ -1155,7 +1209,19 @@ def main():
             record=base.run_case(stand,'tpl_expiry_before',name,fn,out/('red-expiry-'+name))
             report['red'].append(record)
             base.require(not record['accepted'] and diagnostic in record.get('oracle_failure',''),'wrong SE-02 RED: '+name)
-        if not args.baseline and not args.proposed_baseline and not args.owner_baseline and not args.expiry_baseline:
+        no_effect_archive=base.ROOT/'handoff/OPERATION-EXPIRY-codex-2026-10-28-evidence/raw-runs.tar.gz'
+        with tarfile.open(no_effect_archive) as archive:
+            member=archive.getmember('expiry-run1/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
+            if not member.isfile() or member.size>1048576:raise base.SetupFailure('invalid no-effect predecessor member')
+            no_effect_before=archive.extractfile(member).read()
+        if hashlib.sha256(no_effect_before).hexdigest()!='e21b21b3405d8d8fc3d57352f59f9d2a903eddf9246eaf96a0cdc2eb07d6cd6b':raise base.SetupFailure('no-effect predecessor source mismatch')
+        install(stand,'tpl_no_effect_before',no_effect_before.decode())
+        for name,fn in [('receipt',no_effect_then_expiry),('witness',lambda c:no_effect_then_expiry(c,True))]:
+            record=base.run_case(stand,'tpl_no_effect_before',name,fn,out/('red-no-effect-'+name))
+            report['red'].append(record)
+            base.require(not record['accepted'] and 'proved no-effect Operation rejection unavailable: got 23514' in record.get('oracle_failure',''),
+                         'wrong SE-03 RED: '+name)
+        if not args.baseline and not args.proposed_baseline and not args.owner_baseline and not args.expiry_baseline and not args.no_effect_baseline:
             source=MIGRATION.read_text()
             install(stand,'tpl_sessions',source)
             tests=[('happy',lambda c:Flow(c).dispatch()),

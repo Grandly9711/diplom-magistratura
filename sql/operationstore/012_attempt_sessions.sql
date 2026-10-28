@@ -760,7 +760,7 @@ BEGIN
 END $$;
 
 -- SE-02: current coordinator can close expired admission before any Attempt,
--- or after technical cancellation. Never classify a live or possibly sent one.
+-- after technical cancellation, or after proved no-effect. Never reclassify UNKNOWN.
 CREATE FUNCTION pipeline_api.reject_expired_operation(op UUID, expected_version BIGINT, expected_epoch BIGINT)
 RETURNS BIGINT LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE plan pipeline_admission.plans; actor pipeline_admission.principals; operation pipeline_core.operations;
@@ -789,11 +789,13 @@ BEGIN
     END IF;
     IF operation.state_version IS DISTINCT FROM expected_version THEN
         RAISE EXCEPTION 'operation version conflict' USING ERRCODE='23514'; END IF;
+    -- 010 permits retry after proved failed_no_effect. Refusing the next reserve
+    -- on expiry preserves that sent history; every other sent Attempt blocks it.
     IF EXISTS(SELECT 1 FROM pipeline_core.effect_attempts a JOIN pipeline_core.effects e USING(effect_id)
-        WHERE e.operation_id=op AND (a.dispatch_status<>'not_committed' OR a.dispatched_at IS NOT NULL OR a.response_at IS NOT NULL)) OR
+        WHERE e.operation_id=op AND a.state<>'failed_no_effect' AND (a.dispatch_status<>'not_committed' OR a.dispatched_at IS NOT NULL OR a.response_at IS NOT NULL)) OR
        EXISTS(SELECT 1 FROM pipeline_audit.attempt_transitions t JOIN pipeline_core.effect_attempts a USING(attempt_id)
-         JOIN pipeline_core.effects e USING(effect_id) WHERE e.operation_id=op AND t.to_state IN ('executing','verifying')) THEN
-        RAISE EXCEPTION 'Operation rejection requires no dispatch history' USING ERRCODE='23514'; END IF;
+         JOIN pipeline_core.effects e USING(effect_id) WHERE e.operation_id=op AND a.state<>'failed_no_effect' AND t.to_state IN ('executing','verifying')) THEN
+        RAISE EXCEPTION 'Operation rejection requires no dispatch history except failed_no_effect' USING ERRCODE='23514'; END IF;
     IF EXISTS(SELECT 1 FROM pipeline_core.effect_attempts a JOIN pipeline_core.effects e USING(effect_id)
         WHERE e.operation_id=op AND a.state NOT IN ('cancelled','denied','noop','succeeded','failed_no_effect','reconciled_absent','attention_required')) THEN
         RAISE EXCEPTION 'Operation rejection requires no live Attempt' USING ERRCODE='23514'; END IF;
@@ -974,9 +976,9 @@ BEGIN
     END LOOP;
 END $$;
 COMMENT ON FUNCTION pipeline_api.reject_expired_operation(UUID,BIGINT,BIGINT) IS
-'Coordinator/platform-only CAS refusal of an admitted deploy Operation with DB-expired release authority, no live Attempt and no dispatch history. Lock head/Operation/plan then current fence; validate actual LOGIN/OID/scope/epoch. Atomic immutable proof, closure and rejected public projection; no Attempt history is rewritten. False expiry, stale CAS/epoch, active work or any marker fails closed. Replay returns historical version while current-epoch fenced.';
+'Coordinator/platform-only CAS refusal of an admitted deploy Operation with DB-expired release authority, no live Attempt and every previously sent Attempt proved failed_no_effect. Lock head/Operation/plan then current fence; validate actual LOGIN/OID/scope/epoch. Atomic immutable proof, closure and rejected public projection; no Attempt history is rewritten. False expiry, stale CAS/epoch, active work or unresolved/other sent history fails closed. Replay returns historical version while current-epoch fenced.';
 COMMENT ON TABLE pipeline_admission.operation_rejections IS
-'Immutable authorization-expiry proof for one exact admitted Operation, stored release authorization, version and actual coordinator LOGIN/OID/epoch. Written only by reject_expired_operation with closure/projection in the same transaction, before any dispatch and without a live Attempt. Runtime has no direct DML; SQL expiry metadata is not cryptographic proof.';
+'Immutable authorization-expiry proof for one exact admitted Operation, stored release authorization, version and actual coordinator LOGIN/OID/epoch. Written only by reject_expired_operation with closure/projection in the same transaction, refusing a future reservation without a live Attempt. Earlier sent Attempts must be failed_no_effect and remain unchanged. Runtime has no direct DML; SQL expiry metadata is not cryptographic proof.';
 COMMENT ON FUNCTION pipeline_api.cancel_admitted_attempt(UUID,BIGINT,BIGINT,TEXT) IS
 'Coordinator/platform-only cancellation of Proposed/Reserved under head/Operation/plan/Attempt/fence locks. Current caller epoch, no marker, saved Deny/NoOp precedence, reason/source CHECK and DB time/head/epoch predicates are mandatory. Technical cancellation preserves active admission but retries need a fresh session/Guard. Authorization expiry is terminal rejected in public status; cancellation/supersede never reopen admission. Atomic proof, journal and projection.';
 COMMENT ON FUNCTION pipeline_admission.validate_admitted_receipt() IS

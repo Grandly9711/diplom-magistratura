@@ -533,11 +533,13 @@ SE-02: техническая причина отклоняется, если у
 есть закрытие или голова перешла на N+1: требуется явная конечная причина.
 `reject_expired_operation(OperationID, expected_version, expected_epoch)`
 доступна coordinator/platform при истёкшей авторизации и отсутствии живой
-Attempt и любой истории отправки. Под head → Operation → plan → fence locks
+Attempt. Каждая ранее отправленная Attempt должна быть `failed_no_effect`;
+неопределённая или иная отправленная работа блокирует отказ. Под head → Operation → plan → fence locks
 она пишет immutable `operation_rejections`, closure и публичный `rejected`
 атомарно. Отказ до первой Attempt и отказ после технической отмены больше
-не требуют менять историю Attempt. Любой маркер блокирует этот API;
-классифицированные исходы не переписываются. Это API cleanup, а не процесс,
+не требуют менять историю Attempt. Маркер у `failed_no_effect` сохраняется как история; такой отказ прекращает
+право на следующий reserve, не объявляет прошлую Attempt неотправленной.
+При смешанной истории с UNKNOWN отказ запрещён; доказанные исходы не переписываются. Это API cleanup, а не процесс,
 автоматически отслеживающий expiry.
 
 Отмена, доказательство, journal и проекция атомарны. Guard не записывается
@@ -560,3 +562,9 @@ ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA э�
 [Первое решение](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md);
 [матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md);
 [отказ Operation и SE-02](../../handoff/HANDOFF-codex-operation-expiry-2026-10-28.md).
+
+Исторический bootstrap после `012` не перезапускать: он восстанавливает широкие
+права `pipeline_writer`. Native runner проверяет каталог своего одноразового стенда, включая column grants.
+
+SE-03: [отказ после доказанного failed_no_effect](../../handoff/HANDOFF-codex-no-effect-expiry-2026-10-28.md)
+сохраняет прежнюю отправку и доказательство, прекращая только дальнейшую admission.
