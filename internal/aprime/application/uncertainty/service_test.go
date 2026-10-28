@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	app "pipeline-tool/internal/aprime/application"
+	"pipeline-tool/internal/aprime/application/uncertainty"
 	"pipeline-tool/internal/aprime/attempt"
 	"pipeline-tool/internal/aprime/effect"
 	"pipeline-tool/internal/aprime/plan"
 	"pipeline-tool/internal/aprime/target"
-	"pipeline-tool/internal/usecases/uncertainty"
 )
 
 var lost = errors.New("fixture lost completion")

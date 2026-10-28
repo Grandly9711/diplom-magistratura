@@ -83,7 +83,7 @@ func layerOf(path string) string {
 	switch {
 	case within(path, "internal/architecture"):
 		return "check"
-	case within(path, "internal/aprime/application"), within(path, "internal/usecases/uncertainty"):
+	case within(path, "internal/aprime/application"):
 		return "application"
 	case within(path, "internal/adapters"), within(path, "internal/aprime/adapters"):
 		return "adapter"
@@ -157,6 +157,12 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 			return deny()
 		}
 	}
+	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
+		if source == "internal/aprime/adapters/observationstore" && dependency == "github.com/jackc/pgx/v5" {
+			return nil
+		}
+		return deny()
+	}
 	return nil
 }
 
@@ -164,6 +170,10 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	// The observation wire backend reuses the accepted DSSE primitive.
+	if (source == "internal/aprime/adapters/observationcrypto" && destination == "internal/aprime/adapters/dsse") || (source == "internal/aprime/adapters/kubeobserve" && destination == "internal/aprime/adapters/securetls") {
+		return true
+	}
 	for _, base := range []string{"internal/adapters/postgresql/", "internal/aprime/adapters/postgresql/"} {
 		if within(destination, base+"finalizationcodec") || within(destination, base+"codec") {
 			return true

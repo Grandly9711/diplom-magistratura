@@ -1,12 +1,13 @@
 # Прикладной сценарий фиксации неопределённого исхода
 
-AS-IS: `internal/usecases/uncertainty.Service` читает одну точную попытку через
+AS-IS: `internal/aprime/application/uncertainty.Service` читает одну точную попытку через
 существующий `AttemptQueryService`, выводит переход через `Effect.Advance` и
 вызывает свой узкий `Writer` один раз. `uncertaintyport.Adapter` переводит команду
 в уже проверенный `uncertaintywriter.Writer`. Старые пакеты и SQL не изменены.
-Прикладной пакет находится в `internal/usecases`, чтобы не менять закреплённый
-состав исходников предыдущих пакетов evidence. Направление зависимостей прежнее:
-adapter → use case → application ports/domain; use case не импортирует adapter.
+Прикладной пакет перенесён 23.10 в `internal/aprime/application/uncertainty`.
+Предыдущие evidence проверяются на закреплённой Git-ревизии через текущий gate;
+их inventories/hashes не изменены. Направление зависимостей прежнее:
+adapter → application scenario → application ports/domain.
 
 Профиль: только первая попытка `executing`, Effect v3 / Attempt v2, с переходом
 в `indeterminate`, v4 / v3. Версии берутся из чтения. Caller передаёт только
@@ -29,7 +30,7 @@ AttemptKey, AttemptID и GateKey; физический родитель оста
 Повтор `Record` после сохранённого `indeterminate` получает `ErrUnsupported` до
 writer. Это не идемпотентный API выдачи успеха.
 
-## Проверено
+## Историческая приёмка 18.10.2026
 
 - PostgreSQL 18.6, Go 1.27.1, pgx 5.11.0, race binary: 20 сценариев,
   22 PASS receipts (20 подслучаев, родитель, проверка конфигурации bridge).
@@ -64,9 +65,13 @@ python3 -I -B conformance/uncertaintyflowpg/run.py --output /tmp/aprime-uncertai
 python3 -I -B conformance/uncertaintyflowpg/run.py --variant wrong_operation_cas --output /tmp/aprime-uncertainty-flow-op-cas
 python3 -I -B conformance/uncertaintyflowpg/run.py --variant wrong_attempt_cas --output /tmp/aprime-uncertainty-flow-attempt-cas
 python3 -I -B conformance/uncertaintyflowpg/review.py --output /tmp/aprime-uncertainty-flow-controls
-python3 -I -B conformance/uncertaintyflowpg/verify.py --output /tmp/aprime-uncertainty-flow-common
-python3 -I -B handoff/UNCERTAINTY-SERVICE-codex-2026-10-18-evidence/audit.py
+python3 -I -B scripts/check-aprime.py --live-postgres --output /tmp/aprime-uncertainty-flow-current
 ```
+
+Старый `verify.py` и прямой `audit.py` относятся к прежнему layout/evidence.
+Их исторические assertions запускает pinned profile текущего gate; новый layout
+не требует редактирования старых packets. Сравнение переноса — в
+`handoff/HANDOFF-codex-uncertainty-layout-2026-10-23.md`.
 
 Runner для ожидаемого отрицательного контроля возвращает 0 только при точном
 семантическом падении указанного теста; внутренний Go exit при этом 1. Аудитор

@@ -568,3 +568,19 @@ ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA э�
 
 SE-03: [отказ после доказанного failed_no_effect](../../handoff/HANDOFF-codex-no-effect-expiry-2026-10-28.md)
 сохраняет прежнюю отправку и доказательство, прекращая только дальнейшую admission.
+
+
+## Новый runtime collection profile (013)
+
+`013_observation_bytes.sql` добавляет после 012 scoped/OID Witness gateway и
+неизменяемые payload/envelope bytes для настоящих Go-процессов. Старый
+`submit_evidence` сохраняет исторические профили, но отказывает новому профилю
+`deployment-read-v1` / `aprime-observation/v1`; новый gateway проверяет nonce,
+DB expiry, scope/key и атомарно сохраняет bytes и proof. Терминальная
+финализация всего collection profile запрещена до решения FW-04, включая
+legacy-shaped proof без byte row. Это функциональный профиль над исторической
+цепочкой, не единый production installer. Сама SQL не проверяет Ed25519.
+
+Код, проверенные границы и NOT RUN kind/govulncheck — в
+[handoff runtime](../../handoff/HANDOFF-codex-witness-runtime-2026-10-28.md);
+запуск — в [conformance/observation](../../conformance/observation/README.md).

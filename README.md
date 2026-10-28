@@ -111,7 +111,7 @@ proposed → reserved → executing → verifying → succeeded
 | `conformance/attemptstore` | повторно используемые тесты поведения хранилища попыток; текущий адаптер — модель в памяти |
 | `conformance/finalizationstore`, `conformance/finalizationpg` | общий read conformance Witness-финализации; модель и настоящая PostgreSQL factory в отдельном Go-модуле |
 | `internal/adapters/postgresql` | строгий codec, read adapters, узкие initialwriter/uncertaintywriter и прикладной bridge; production store отсутствует |
-| `internal/usecases/uncertainty` | сценарий первой Executing Attempt → Indeterminate с CAS из проверенного чтения |
+| `internal/aprime/application/uncertainty` | сценарий первой Executing Attempt → Indeterminate с CAS из проверенного чтения |
 | `internal/architecture` | проверка границ импортов, включая nested modules и build tags |
 | `conformance/dispatchgate` | тесты и исполнимая модель механизма однократного разрешения на отправку |
 | `formal/dispatchgate` | ограниченная TLA+-модель, проверки TLC и мутанты |

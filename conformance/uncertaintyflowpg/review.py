@@ -14,8 +14,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "internal/usecases/uncertainty/service.go"
-PACKAGE = "./internal/usecases/uncertainty"
+SOURCE = ROOT / "internal/aprime/application/uncertainty/service.go"
+PACKAGE = "./internal/aprime/application/uncertainty"
 ERROR_RETURN = 'return effect.Effect{}, fmt.Errorf("%w: %w", ErrWriteUnconfirmed, err)'
 WRITE_BLOCK = 'if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\t' + ERROR_RETURN + '\n\t}'
 CANCEL_BLOCK = 'if err := ctx.Err(); err != nil {\n\t\t' + ERROR_RETURN + '\n\t}'

@@ -1,0 +1,249 @@
+{
+  "accepted": true,
+  "sources_before": {
+    "internal/usecases/uncertainty/service.go": "679bbad61c1059629751c0e5c8872b7c544bc3d0a5e2a258ebcff8f5f8957f3d",
+    "internal/usecases/uncertainty/service_test.go": "fa6ef89b87bd699741753e49e5d7256b8a2144848b1c64ea3a4847f2adacb9bb",
+    "conformance/uncertaintyflowpg/review.py": "46ddc8cfdd44d5e892b5b38170d3b48289c56dc67ba149d59dae27edb135d0c5"
+  },
+  "controls": [
+    {
+      "name": "foreign_gate_pin",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-h6riiyvh/overlay.json",
+        "-run=^TestInvalidRequestAndCancellationDoNoWrite$/^gate-store$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestInvalidRequestAndCancellationDoNoWrite/gate-store",
+      "message": "invalid input/cancellation reached writer:",
+      "old": "in.Key.Store != s.expected || in.Gate.Store != s.expected",
+      "new": "in.Key.Store != s.expected",
+      "sha256": "f2767c832c1e50e27819bff5a80d2aac75f8dfa05b4b9e7ebaac24d4570dd5cc",
+      "fail": [
+        "TestInvalidRequestAndCancellationDoNoWrite/gate-store",
+        "TestInvalidRequestAndCancellationDoNoWrite",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "later_attempt",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-mujnsj6t/overlay.json",
+        "-run=^TestRejectsUnsupportedHistories$/^second-executing$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestRejectsUnsupportedHistories/second-executing",
+      "message": "unsupported history reached writer:",
+      "old": "if read.Presence != app.AttemptRecorded || len(current.Attempts()) != 1 || current.Version() != 3 ||\n\t\tread.Attempt.Number != 1 || read.Attempt.Version != 2 || read.Attempt.State != attempt.Executing ||\n\t\tread.Attempt.Dispatch != effect.MayHaveBeenSent {",
+      "new": "if false {",
+      "sha256": "c3e57a39717afb9438d51ac55021c143f2a4c18039c342f246a5ebe2dc681427",
+      "fail": [
+        "TestRejectsUnsupportedHistories/second-executing",
+        "TestRejectsUnsupportedHistories",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "wrong_cas",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-5rt9resj/overlay.json",
+        "-run=^TestRecordDerivesOneConditionalTransition$/^active$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestRecordDerivesOneConditionalTransition/active",
+      "message": "wrong conditional command or call count",
+      "old": "ExpectedOperationVersion: read.Snapshot.Operation.Version,",
+      "new": "ExpectedOperationVersion: read.Snapshot.Operation.Version + 1,",
+      "sha256": "af35a133b79d7582bc7202b3fb2f27951d5d5895e36c786183d23a32cf06bd56",
+      "fail": [
+        "TestRecordDerivesOneConditionalTransition/active",
+        "TestRecordDerivesOneConditionalTransition",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "wrong_event",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-r3mlk7tm/overlay.json",
+        "-run=^TestRecordDerivesOneConditionalTransition$/^active$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestRecordDerivesOneConditionalTransition/active",
+      "message": "invalid effect attempt transition",
+      "old": "Event: attempt.DispatchUncertain",
+      "new": "Event: attempt.DispatchCommitted",
+      "sha256": "b4f0fda07e693f1001a63afd46d84ee612bc2b9110e9e02517901c83426f8272",
+      "fail": [
+        "TestRecordDerivesOneConditionalTransition/active",
+        "TestRecordDerivesOneConditionalTransition",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "ignore_write_error",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-lj1a_9lv/overlay.json",
+        "-run=^TestCompletionFailureRequiresSeparateRead$/^before-commit$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestCompletionFailureRequiresSeparateRead/before-commit",
+      "message": "completion failure retried or confirmed:",
+      "old": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\treturn effect.Effect{}, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "new": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\treturn next, nil\n\t}",
+      "sha256": "58d2e9226163871a00d43f1ef1970d0a8d936f922ca0f3502c5d679ec9920f90",
+      "fail": [
+        "TestCompletionFailureRequiresSeparateRead/before-commit",
+        "TestCompletionFailureRequiresSeparateRead",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "retry_write",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-yishlg1a/overlay.json",
+        "-run=^TestCompletionFailureRequiresSeparateRead$/^before-commit$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestCompletionFailureRequiresSeparateRead/before-commit",
+      "message": "completion failure retried or confirmed:",
+      "old": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\treturn effect.Effect{}, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "new": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\t_ = s.writer.RecordDispatchUncertainty(ctx, commit)\n\t\treturn effect.Effect{}, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "sha256": "a44e530bf87d51660b668877757107b15bc4685b80661797b49bbfa360162be0",
+      "fail": [
+        "TestCompletionFailureRequiresSeparateRead/before-commit",
+        "TestCompletionFailureRequiresSeparateRead",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "leak_result",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-_7k4vhi3/overlay.json",
+        "-run=^TestCompletionFailureRequiresSeparateRead$/^after-commit$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestCompletionFailureRequiresSeparateRead/after-commit",
+      "message": "error exposed a result",
+      "old": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\treturn effect.Effect{}, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "new": "if err := s.writer.RecordDispatchUncertainty(ctx, commit); err != nil {\n\t\treturn next, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "sha256": "8311fbd63e3d2ea01160f5838a8c8c698c00aeea864458584449de57296c7a3e",
+      "fail": [
+        "TestCompletionFailureRequiresSeparateRead/after-commit",
+        "TestCompletionFailureRequiresSeparateRead",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "ignore_cancel",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-r5a9ml52/overlay.json",
+        "-run=^TestCompletionFailureRequiresSeparateRead$/^cancel-after-commit$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestCompletionFailureRequiresSeparateRead/cancel-after-commit",
+      "message": "completion failure retried or confirmed:",
+      "old": "if err := ctx.Err(); err != nil {\n\t\treturn effect.Effect{}, fmt.Errorf(\"%w: %w\", ErrWriteUnconfirmed, err)\n\t}",
+      "new": "",
+      "sha256": "fa525fa6d63070bb6e3bcc01ce973c0120fec08c45844bb4ea15e3b065a9fb0c",
+      "fail": [
+        "TestCompletionFailureRequiresSeparateRead/cancel-after-commit",
+        "TestCompletionFailureRequiresSeparateRead",
+        "package"
+      ],
+      "accepted": true
+    },
+    {
+      "name": "reject_cancelled",
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "-overlay=/tmp/aprime-uncertainty-control-qx88zbj_/overlay.json",
+        "-run=^TestRecordDerivesOneConditionalTransition$/^cancelled$",
+        "./internal/usecases/uncertainty"
+      ],
+      "exit_code": 1,
+      "test": "TestRecordDerivesOneConditionalTransition/cancelled",
+      "message": "operation does not permit new attempts",
+      "old": "case app.OperationActive, app.OperationCancelled, app.OperationSuperseded:",
+      "new": "case app.OperationActive:",
+      "sha256": "255bd13d3ddfbf8ec45c0206b5e78fc0cfbc36938805c9f5dc0289cd18ebcbad",
+      "fail": [
+        "TestRecordDerivesOneConditionalTransition/cancelled",
+        "TestRecordDerivesOneConditionalTransition",
+        "package"
+      ],
+      "accepted": true
+    }
+  ],
+  "sources_after": {
+    "internal/usecases/uncertainty/service.go": "679bbad61c1059629751c0e5c8872b7c544bc3d0a5e2a258ebcff8f5f8957f3d",
+    "internal/usecases/uncertainty/service_test.go": "fa6ef89b87bd699741753e49e5d7256b8a2144848b1c64ea3a4847f2adacb9bb",
+    "conformance/uncertaintyflowpg/review.py": "46ddc8cfdd44d5e892b5b38170d3b48289c56dc67ba149d59dae27edb135d0c5"
+  }
+}

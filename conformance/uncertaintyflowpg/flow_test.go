@@ -15,8 +15,8 @@ import (
 	"pipeline-tool/internal/adapters/postgresql/finalizationcodec"
 	"pipeline-tool/internal/adapters/postgresql/uncertaintyport"
 	app "pipeline-tool/internal/aprime/application"
+	"pipeline-tool/internal/aprime/application/uncertainty"
 	"pipeline-tool/internal/aprime/effect"
-	"pipeline-tool/internal/usecases/uncertainty"
 )
 
 // observedReader changes only the interleaving after the real read has finished.
