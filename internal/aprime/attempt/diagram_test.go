@@ -90,8 +90,8 @@ func TestTransitionsMatchCanonicalDiagram(t *testing.T) {
 	if err := sc.Err(); err != nil {
 		t.Fatalf("read canonical FSM: %v", err)
 	}
-	if initial != attempt.Proposed || len(edges) != 19 {
-		t.Fatalf("parsed initial %q and %d edges; want proposed and 19", initial, len(edges))
+	if initial != attempt.Proposed || len(edges) != 20 {
+		t.Fatalf("parsed initial %q and %d edges; want proposed and 20", initial, len(edges))
 	}
 	for _, s := range diagramStates {
 		if s.Terminal() != terminal[s] {

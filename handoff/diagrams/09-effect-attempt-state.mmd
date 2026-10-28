@@ -5,6 +5,7 @@ stateDiagram-v2
 
   Proposed --> Denied: GuardDeny / persist reasons, no effect
   Proposed --> NoOp: GuardNoOp / persist decision
+  Proposed --> Cancelled: CancelBeforeDispatch [coordinator epoch current && no reservation/marker/use && no Deny/NoOp && verified typed reason]
   Proposed --> Reserved: GuardAllow [all invariants] / atomic reserve attempt + budgets
 
   Reserved --> Cancelled: CancelBeforeDispatch [dispatch=not_committed]
@@ -52,3 +53,6 @@ stateDiagram-v2
     Это FSM EffectAttempt,
     управляемый решениями Guard.
   end note
+
+%% Owner 26.10 clarification: both cancellation edges require coordinator/platform;
+%% source-bound reasons are DB-checked; workers finish only saved deny/noop.

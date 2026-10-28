@@ -1,0 +1,75 @@
+{
+  "profile": "author-ad05-operation-outcome-010",
+  "independent_review": false,
+  "checkpoint": "283a811",
+  "accepted": true,
+  "commands": [
+    {
+      "command": "python3 -I -B conformance/operationstore/postgresql/operation_outcome.py --output /tmp/aprime-operation-outcome-run4-20261026",
+      "exit_code": 0
+    },
+    {
+      "command": "env PATH=/tmp/aprime-admission-tools/go/bin:/usr/local/bin:/usr/bin:/bin python3 -I -B scripts/check-aprime.py --output /tmp/aprime-operation-outcome-gate3-20261026",
+      "exit_code": 0
+    },
+    {
+      "command": "actionlint .github/workflows/ci.yml",
+      "exit_code": 0
+    }
+  ],
+  "run4": {
+    "red": {
+      "total": 2,
+      "accepted": 0,
+      "killed": 0
+    },
+    "cases": {
+      "total": 26,
+      "accepted": 26,
+      "killed": 0
+    },
+    "mutants": {
+      "total": 7,
+      "accepted": 0,
+      "killed": 7
+    },
+    "installation": {
+      "total": 3,
+      "accepted": 3,
+      "killed": 0
+    },
+    "installation_mutants": {
+      "total": 3,
+      "accepted": 0,
+      "killed": 3
+    },
+    "regression": {
+      "total": 85,
+      "accepted": 85,
+      "killed": 0
+    }
+  },
+  "cleanup": true,
+  "sources_match_worktree": true,
+  "gate_checks": 11,
+  "fresh_nested_pg_baselines": false,
+  "hosted_workflow_run": false,
+  "archive_file_count": 580,
+  "archive_hashes_verified": true,
+  "artifact_sha256": {
+    "sql/operationstore/010_operation_outcome.sql": "68a13a485360ea20df668642c1ad2e05d1d61c2ebf25f83c92f9b47a22da73e2",
+    "conformance/operationstore/postgresql/operation_outcome.py": "e9aa12b62755cc2274f6a30dcb3047d2a6aaa554548623fab437ebf4fc63d4e5",
+    ".github/workflows/ci.yml": "db0f116e3229566156487a5d1d750a8ce2faf11b166e7ffd3a04dc701cb14dab"
+  },
+  "failed_runs_preserved": {
+    "run3": {
+      "exit_code": 1,
+      "reason": "test mutant removed transaction before LOCK TABLE; wrong SQLSTATE 25P01, not counted as kill"
+    },
+    "gate1": {
+      "exit_code": 1,
+      "reason": "sandbox denied httptest listening socket"
+    }
+  },
+  "superseded_green_gate": "gate2-before-test-fix"
+}

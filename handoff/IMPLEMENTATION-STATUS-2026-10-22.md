@@ -97,10 +97,22 @@ planner, observation и Guard. На окончательных исходник�
 Авторские результаты: 3 RED / 17 GREEN / 6 mutants / 70 регрессий, два
 дополнительных ACL RED/GREEN и два отказа установки; current gate 11/11.
 [Handoff и ограничения](HANDOFF-codex-release-scope-2026-10-26.md).
-Независимое ревью `009` ожидается. SQL записывает metadata внешней проверки,
+Независимое ревью `009` принято в `f0b1b1e`: AU-01…AU-03 и AD-01 закрыты,
+AD-02 закрыт для worker. SQL записывает metadata внешней проверки,
 Go DSSE ещё TARGET. Scoped lease отложен; fence остаётся глобальным.
 AD-03 — отвязать план от session и выдавать session coordinator для worker/epoch;
-AD-05 — отделить допуск от незакрытого исхода; AD-04 — typed denial/cancel.
+AD-05 реализован автором в `010`: admission closure отдельно от исхода,
+sent UNKNOWN остаётся `indeterminate`, selected-proof классификация атомарно
+обновляет Operation. 2 RED / 26 GREEN / 7 mutants / 85 регрессий, 3
+установочные проверки и 3 их мутанта; current gate 11/11, actionlint exit 0.
+AD-05 принят Claude в `afd1b29` на `9a3d123`: авторский runner повторён,
+16 независимых оракулов выполнены. [Handoff](HANDOFF-codex-operation-outcome-2026-10-26.md).
+Новая `011` настраивает pg_catalog/pg_temp для всех функций пяти managed schemas независимо от владельца (поправка HY-01), привязывает
+admission/platform-регистрацию к OID и закрывает private NAME-only обходы.
+TEMP отзывается в bootstrap БД. После HY-01 авторский итог: 4 RED, 7 GREEN, 8 mutants,
+4 установки и 111 регрессий; current gate 11/11. Независимая приёмка ожидается.
+[Границы и evidence](HANDOFF-codex-authority-hygiene-2026-10-26.md).
+AD-04 — typed denial/cancel.
 Прежний worker-issued API `007` ещё действует и не считается принятым решением.
 Перенос uncertainty без изменения поведения подготовлен отдельно, коммит
 `fee30e1`, ветка `codex/uncertainty-application-20261023`, в main не включён:
@@ -108,3 +120,15 @@ AD-05 — отделить допуск от незакрытого исхода
 Сначала завершение и независимое ревью TI-01, затем интеграция переноса;
 затем полноценный функциональный срез ObservationWitness с соответствующими
 TLS/credentials/challenge/sign/submit gates, до заявлений о доверенном результате.
+
+
+26.10, решение владельца Proposed → Cancelled: `012` реализует отдельный
+coordinator/platform API с typed DB predicates, приоритетом Deny/NoOp,
+current epoch/CAS и прежним parent lock order. Технический retry требует
+отдельных session/Guard. Go FSM, diagram 09, SQL FSM и effect.Replay согласованы.
+`001–011` и прежние evidence не переписаны. `011` принята в `2a17128`.
+AD-03/AD-04 реализованы автором; независимая приёмка TI-01 ещё ожидается.
+[Текущий handoff](HANDOFF-codex-attempt-sessions-2026-10-26.md) задаёт точные
+пределы: global fence, отказ при unjoined gate cohosting, metadata-профиль
+без подписанного kind/runtime пути. Решений пользователя по Proposed больше
+не требуется; следующий продуктовый результат после ревью — подпись и эксперимент.

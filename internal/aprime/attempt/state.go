@@ -52,7 +52,10 @@ const (
 	GuardDeny Event = "guard_deny"
 	// GuardNoOp asserts a Guard decision requiring no dispatch.
 	GuardNoOp Event = "guard_noop"
-	// CancelBeforeDispatch asserts cancellation before a dispatch marker exists.
+	// CancelBeforeDispatch asserts a verified cancellation before a dispatch marker.
+	// Both source states require coordinator/platform authority. Proposed also
+	// requires no reservation/use; Reserved cancels only with its source-bound reason;
+	// reason, epoch, Guard precedence and authority are checked at the store API.
 	CancelBeforeDispatch Event = "cancel_before_dispatch"
 	// DispatchCommitted asserts durable marker/reservation and dispatch gates.
 	// Transition itself commits nothing and grants no permission to perform I/O.
@@ -104,6 +107,8 @@ func Transition(state State, event Event) (State, error) {
 	switch state {
 	case Proposed:
 		switch event {
+		case CancelBeforeDispatch:
+			return Cancelled, nil
 		case GuardAllow:
 			return Reserved, nil
 		case GuardDeny:

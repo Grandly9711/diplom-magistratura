@@ -57,6 +57,31 @@ func TestReplayEmptyEffect(t *testing.T) {
 	}
 }
 
+// TestProposedCancellationReplay checks the owner-approved pre-reserve edge:
+// an exact cancellation record replays, opens a fresh Attempt, and grants no
+// reservation or dispatch to that new Attempt. SQL validates reason/authority.
+func TestProposedCancellationReplay(t *testing.T) {
+	first, entries := replayFixture(t, attempt.CancelBeforeDispatch)
+	want := begin(t, first, "attempt-2")
+	entries = append(entries, JournalEntry{Kind: BeginAttemptEntry, AttemptID: "attempt-2", EffectVersion: want.Version()})
+	got, err := Replay(want.Identity(), entries, want.Version())
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("proposed cancellation journal did not replay: %v", err)
+	}
+	if got.Attempts()[0].Dispatch != NotCommitted || got.Attempts()[0].ReservationRef != "" {
+		t.Fatal("pre-reserve cancellation acquired a reservation or marker")
+	}
+	if _, err := got.Advance("attempt-2", fact(got, attempt.DispatchCommitted)); !errors.Is(err, attempt.ErrInvalidTransition) {
+		t.Fatalf("new Attempt reused cancelled approval: %v", err)
+	}
+	for _, decision := range []attempt.Event{attempt.GuardDeny, attempt.GuardNoOp} {
+		terminal := advance(t, begin(t, newEffect(t), "attempt-1"), decision)
+		if _, err := terminal.Advance("attempt-1", fact(terminal, attempt.CancelBeforeDispatch)); !errors.Is(err, attempt.ErrInvalidTransition) {
+			t.Fatalf("cancellation bypassed %s: %v", decision, err)
+		}
+	}
+}
+
 func TestReplayLifecycleProofs(t *testing.T) {
 	for _, test := range []struct {
 		name   string

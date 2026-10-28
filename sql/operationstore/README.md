@@ -434,8 +434,63 @@ python3 -I -B conformance/operationstore/postgresql/release_scope.py --output <�
 `001–009`; два дополнительных ACL RED/GREEN и два отказа установки. Общий
 gate 11/11; GitHub-hosted run не наблюдался из-за отсутствия доступа к API.
 [Handoff и доказательства](../../handoff/HANDOFF-codex-release-scope-2026-10-26.md).
-TI-01 и независимая приёмка `009` открыты. AD-03/AD-04/AD-05, per-Attempt
+Независимая приёмка `009` завершена в `f0b1b1e`: AU-01…AU-03 закрыты.
+TI-01 остаётся открыт. AD-03/AD-04/AD-05, per-Attempt
 coordinator sessions и новый Operation outcome ещё не входят в этот срез.
+
+## 010: закрытие допуска отдельно от исхода Operation (AD-05)
+
+[`010_operation_outcome.sql`](010_operation_outcome.sql) устанавливается после
+`009` без admitted plans. Неизменяемая `operation_closures` хранит первую
+причину отмены/замещения. Возможно отправленная неклассифицированная Attempt
+оставляет публичный статус `indeterminate` без terminal_at. Selected Witness
+finalization атомарно обновляет исход Operation; поздняя отмена не стирает
+успех, а текущее отсутствие не означает историческое NO_EFFECT.
+
+Public step/finalizer wrappers берут head → Operation → plan → Attempt;
+прежние implementations остаются private. Удаляются фактические прямые и
+default ACL, затем public API выдаются только writer/controller capability.
+Ошибка проекции откатывает Attempt, журнал и selected proof в одной транзакции.
+Отказ установки сохраняет исходные определения, OID, owner, ACL и triggers.
+Это offline metadata-профиль, не production upgrade или подписанный outcome.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/operation_outcome.py --output <новый каталог>
+```
+
+Авторский итог: 2 RED на `009`, 26 GREEN, 7 мутантов поведения/прав, 85
+регрессий, 3 проверки установки и 3 их мутанта; current gate 11/11,
+actionlint exit 0. Workflow содержит отдельный шаг runner; hosted run не
+выполнялся. Независимая приёмка AD-05 выполнена Claude в `afd1b29`. AD-03/AD-04 и FSM Attempt
+этим срезом не меняются.
+[Handoff и evidence](../../handoff/HANDOFF-codex-operation-outcome-2026-10-26.md).
+
+## 011: owner search_path и регистрация роли по OID
+
+[`011_authority_hygiene.sql`](011_authority_hygiene.sql) применяется после
+`010` без admitted plans. Оператор квалифицирует текущие principal/platform
+записи по role_oid; это не реконструкция отсутствующей истории. Runtime
+должен совпасть по SESSION_USER name и OID. Переименование закрывает доступ,
+пересозданная роль не наследует прежнюю запись. Platform OID проверяется
+отдельно, а NAME-only legacy session body закрыт private ACL.
+
+Все функции пяти managed schemas независимо от владельца, включая invoker helpers
+и triggers, получают pg_catalog первым,
+pg_temp последним; сохраняются только доверенные managed schemas. Отзыв
+TEMPORARY у PUBLIC — отдельная обязанность bootstrap каждой БД. Shadow-тест
+намеренно возвращает TEMP для усиленного отрицательного сценария.
+
+```sh
+python3 -I -B conformance/operationstore/postgresql/authority_hygiene.py --output <новый каталог>
+```
+
+Авторский итог после поправки HY-01 (`6819f93`): 4 RED на `010`, 7 GREEN,
+8 mutants (включая прежний фильтр pipeline_owner), 4 установки, 111
+регрессий; общий gate 11/11, actionlint exit 0. Новая CI-ступень добавлена;
+hosted run не наблюдался. Независимая приёмка `011` ожидается.
+AD-03/AD-04, новый общий store, crypto и роль OID в отдельном gate-профиле
+этой миграцией не закрываются.
+[Handoff и evidence](../../handoff/HANDOFF-codex-authority-hygiene-2026-10-26.md).
 
 ## Границы
 
@@ -447,3 +502,69 @@ coordinator sessions и новый Operation outcome ещё не входят в
 - Отказ `003` откатывает SQL-оператор; отдельного durable журнала отказов/security incidents здесь нет.
 - `reconciled_absent` в этом профиле всегда требует Witness; ненаблюдённого варианта нет.
 - TRUNCATE новых и прежних журналов закрыт только правами, как в 12.09: триггеры построчные.
+
+## 012: устойчивый план, session Attempt и coordinator cancellation
+
+[`012_attempt_sessions.sql`](012_attempt_sessions.sql) реализует решение
+владельца AD-03/AD-04 от 26.10.2026 поверх принятой `011`.
+План v2 не содержит эфемерную session/epoch; coordinator выдаёт grant с OID
+issuer/beneficiary. Каждая physical Attempt имеет отдельную неизменяемую
+session, новый Guard и привязку к epoch. Один plan на revision сохраняется.
+
+`cancel_admitted_attempt(uuid,bigint,bigint,text)` доступна только
+coordinator/platform для `proposed` и `reserved`. Совместимая
+`cancel_proposed_attempt` остаётся строго для `proposed`. Worker завершает
+только записанные Deny/NoOp через `finish_admitted_attempt`; универсальная
+`RecoveryBeforeDispatch` удалена. Обе отмены проверяют current epoch/CAS,
+`not_committed`, приоритет Deny/NoOp и предикат причины по часам/эпохе/голове БД
+под теми же head → Operation → plan → Attempt → fence locks, что reserve.
+
+| Исходное состояние | Технические причины | Конечные причины |
+|---|---|---|
+| proposed | SessionExpiredBeforeReserve, EpochChangedBeforeReserve, GuardAllowExpiredBeforeReserve | AuthorizationExpiredBeforeReserve, OperationCancelled, OperationSuperseded |
+| reserved | SessionExpiredBeforeDispatch, EpochChangedBeforeDispatch, GuardAllowExpiredBeforeDispatch | AuthorizationExpiredBeforeDispatch, OperationCancelled, OperationSuperseded |
+
+Техническая отмена позволяет fresh Attempt/session/Guard. Конечные причины
+новые Attempt запрещают. `OperationSuperseded` требует голову ревизии N+1;
+одной записи closure недостаточно. Истечение авторизации отображается как
+`rejected` в `pipeline_api.operation_status`; историческая строка Operation
+сохраняет `cancelled` с точной причиной, без изменения старого CHECK.
+SE-02: техническая причина отклоняется, если уже истекла авторизация,
+есть закрытие или голова перешла на N+1: требуется явная конечная причина.
+`reject_expired_operation(OperationID, expected_version, expected_epoch)`
+доступна coordinator/platform при истёкшей авторизации и отсутствии живой
+Attempt. Каждая ранее отправленная Attempt должна быть `failed_no_effect`;
+неопределённая или иная отправленная работа блокирует отказ. Под head → Operation → plan → fence locks
+она пишет immutable `operation_rejections`, closure и публичный `rejected`
+атомарно. Отказ до первой Attempt и отказ после технической отмены больше
+не требуют менять историю Attempt. Маркер у `failed_no_effect` сохраняется как история; такой отказ прекращает
+право на следующий reserve, не объявляет прошлую Attempt неотправленной.
+При смешанной истории с UNKNOWN отказ запрещён; доказанные исходы не переписываются. Это API cleanup, а не процесс,
+автоматически отслеживающий expiry.
+
+Отмена, доказательство, journal и проекция атомарны. Guard не записывается
+после отмены. Go FSM, диаграмма 09 и SQL FSM сохраняют общие переходы;
+`effect.Replay` принимает `proposed → cancelled`.
+
+SE-01: runtime лишён DML на budget_accounts, budget_reservations,
+recovery_episodes и cooldowns, включая прямые LOGIN/column grants. Receipt
+допустим только после маркера и от реального LOGIN/OID привязанного worker.
+Это не доказывает внешний эффект. Решение владельца от 28.10 — вариант 2: резервирование и снятие бюджета
+остаются TARGET. Фикстурный резерв после отмены остаётся reserved;
+reserved_value не уменьшается. Это не заявляется выполненной гарантией.
+
+В CI добавлен attempt_sessions.py. Predecessor RED обоих решений читается
+из неизменяемых evidence-пакетов с проверкой SHA-256; Git history native
+runner не нужна. `--only name[,name]` запускает подмножество, не весь профиль.
+Наличие отдельного aprime_gate отвергается до квалифицированного связывания
+ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция
+не реализует. `001–011` и прежние evidence не переписаны.
+[Первое решение](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md);
+[матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md);
+[отказ Operation и SE-02](../../handoff/HANDOFF-codex-operation-expiry-2026-10-28.md).
+
+Исторический bootstrap после `012` не перезапускать: он восстанавливает широкие
+права `pipeline_writer`. Native runner проверяет каталог своего одноразового стенда, включая column grants.
+
+SE-03: [отказ после доказанного failed_no_effect](../../handoff/HANDOFF-codex-no-effect-expiry-2026-10-28.md)
+сохраняет прежнюю отправку и доказательство, прекращая только дальнейшую admission.
