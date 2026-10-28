@@ -1155,3 +1155,108 @@ handoff. Я рекомендую исправление выше: оно сог�
 после исправления SE-03 или явного решения владельца по ней. Остальное
 (первое и второе решения владельца, SE-01, бюджет по варианту 2) проверено и
 воспроизведено на `8fe1d64`. В main `012` не влита.
+
+---
+
+**Ревью `601b019`: SE-03 в `012`, приёмка `012`.** 28.10.2026. Ветка
+`codex/attempt-session-20261026`. Handoff:
+`handoff/HANDOFF-codex-no-effect-expiry-2026-10-28.md` в ветке. Объём —
+`git diff 422e7aa..601b019`, где `422e7aa` — слияние моего ревью `582482d`.
+Функционально менялись `012_attempt_sessions.sql` (+8/−6), runner и README.
+Go и диаграмма не менялись.
+
+**Что изменилось.** В `reject_expired_operation` обе ветки проверки истории
+отправки пропускают Attempt в `failed_no_effect`: и поля Attempt, и журнал
+`executing`/`verifying`. Любая другая Attempt с маркером или журналом
+отправки по-прежнему даёт `23514 Operation rejection requires no dispatch
+history except failed_no_effect`. Прочие проверки не менялись:
+- нет живой Attempt;
+- Operation — активная deploy без закрытия;
+- авторизация истекла по часам БД;
+- LOGIN/OID, область, эпоха, CAS.
+
+История `failed_no_effect` (маркер, receipt или Witness, журнал) не
+переписывается. В README добавлен запрет перезапускать исторический
+bootstrap после `012` — это моё наблюдение из ревью `6f265ec`.
+
+**Повтор.** Дерево `601b019` распаковано через `git archive`, `manifest.sha256`
+evidence Codex сходится.
+- Runner: exit 0, 542 с. RED 12: оба RED SE-03 на снимке `8fe1d64` падают
+  именно на прежнем отказе по истории. Сценариев 90, мутантов 16 из 16,
+  включая `reject_any_dispatch`. Установка 4, регрессия 21. Cleanup и
+  исходники не изменились
+  ([repro](REVIEW-claude-plan-admission-2026-10-23-evidence/repro-012-601/run.json)).
+- Go в `golang:1.26`, без сети: `vet`, `test` (25 пакетов), `-race` для
+  `attempt`/`effect`, `gofmt` — чисто
+  ([лог](REVIEW-claude-plan-admission-2026-10-23-evidence/go-012-601.txt)).
+- `check-aprime.py` на локальном клоне `601b019`: 11 из 11
+  ([checks.json](REVIEW-claude-plan-admission-2026-10-23-evidence/gate-012-601/checks.json)).
+
+**Probe ревью.**
+- [`probe-012d.py`](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012d.py)
+  (новая, по SE-03; второй шаблон — `012` без проверки истории): 63 из 63,
+  118 с ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012d-601/run.json)).
+- `probe-012c.py`: 39 из 39
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012c-601/run.json)).
+  Трасса `observe_no_effect_then_expiry` теперь такая: новая Attempt
+  `23514 scoped release authorization is not current`, отказ Operation
+  `00000` → `rejected|true|AuthorizationExpiredBeforeReserve`. Intake-отмена
+  после этого статус не меняет.
+- `probe-012b.py`: 26 из 26
+  ([run.json](REVIEW-claude-plan-admission-2026-10-23-evidence/probe-012b-601/run.json)).
+
+| Трасса | `601b019` |
+|---|---|
+| Отправка → receipt `absence_proven` → `failed_no_effect` | Operation `active`. До истечения — `23514 authorization is not expired`. После истечения новая Attempt — `23514`, отказ → `rejected`, CAS и replay сходятся. Attempt, журнал и receipt не меняются, дальше `operation is not active deploy` |
+| Две отправленные Attempt, обе `failed_no_effect` | `rejected`, история не меняется |
+| `failed_no_effect`, затем техническая отмена новой Attempt | `rejected` |
+| `failed_no_effect`, затем живая `reserved` | отказ Operation `requires no live Attempt`; `AuthorizationExpiredBeforeDispatch` по Attempt → `rejected` |
+| `failed_no_effect` без receipt / с receipt `unknown` / с receipt чужого worker | `23514` / `23514` / `receipt worker binding denied`; Operation остаётся `indeterminate` |
+| Отправленная Attempt → `succeeded` / `reconciled_absent` / `attention_required`, затем истечение | `23514 no dispatch history except failed_no_effect`, исход не меняется |
+| То же на `012` без проверки истории | `23514 operation is not active deploy`, исход не меняется |
+| Второй элемент плана: тот же workload / другой ресурс | `23505 plan_resources_plan_id_resource_id_key` / `23514 plan target/container mismatch` |
+
+Путь через Witness и смешанную историю с отправленной UNKNOWN покрывает
+runner Codex (`witness_no_effect_then_expiry`, `no_effect_then_unknown`).
+Повторять их я не стал.
+
+**Об эквивалентном мутанте.** В ревью `8fe1d64` я назвал снятие проверки
+истории целиком эквивалентным мутантом, Codex повторил это в handoff.
+`probe-012d` это подтверждает, но с условием: у Operation один Effect.
+Если бы Effect было два, один `succeeded`, а у второго ещё нет Attempt,
+проекция `010` оставила бы Operation `active` (для `succeeded` нужен успех
+всех Effect). Тогда только проверка истории не даёт отклонить Operation с
+применённым эффектом. Сейчас второй элемент плана невозможен: это
+`UNIQUE(plan_id, resource_id)` и единственный workload в intent, и `probe-012d`
+проверяет это оракулом. Если план станет многоресурсным, проверка истории
+перестанет быть избыточной, и этот мутант нужно будет убивать трассой с двумя
+Effect. Это стоит одной строкой записать в handoff при следующем изменении
+`012`. Не блокирует.
+
+**Наблюдение.** После отказа привязанный worker всё ещё может добавить
+receipt к Attempt в `failed_no_effect` (`unknown`, `00000`). Состояние
+Attempt и статус Operation не меняются. Так было и до SE-03: триггер receipt
+проверяет маркер и привязку, но не состояние. Receipt — это свидетельство, а
+не переход FSM, поэтому дефектом не считаю. Политика receipt после
+терминального исхода понадобится, если receipt начнут использовать для
+переклассификации.
+
+**Пробное слияние.** Ветка DSSE (`b9e5404`) ответвлена от `97e3a56` — предка
+`601b019`. Общий у веток только этот журнал ревью. В scratch-клоне main
+`582482d` + `601b019` + `b9e5404` сливаются без конфликтов, gate на
+результате — 11 из 11
+([checks.json](REVIEW-claude-plan-admission-2026-10-23-evidence/gate-merge-012-dsse/checks.json),
+дерево в `MERGE.txt`). Main я не менял.
+
+**Статус.** SE-03 закрыта. Срез `012` принят на `601b019`. Проверено:
+- первое и второе решения владельца (26.10) и матрица причин;
+- SE-01, SE-02, SE-03;
+- бюджет по варианту 2: TARGET, ограничение записано в handoff.
+
+AD-03 и AD-04 закрыты. Со стороны ревью закрыт и TI-01 в ограниченном объёме
+(AD-03/AD-04, п. 3 `CHECK-claude-external-review-2026-10-26.md`). Остаётся
+слияние `codex/attempt-session-20261026` и `codex/witness-crypto-20261026` в
+main — это решение lead. Приёмка касается только исторического
+SQL-профиля. SQL-метаданные Witness — не криптография. Runtime
+Controller/Executor/ObservationWitness, TLS/PEP и эксперимент на kind
+остаются TARGET.
