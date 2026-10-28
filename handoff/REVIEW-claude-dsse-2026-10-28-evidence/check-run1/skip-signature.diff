@@ -1,0 +1,11 @@
+--- internal/aprime/adapters/dsse/envelope.go
++++ internal/aprime/adapters/dsse/envelope.go
+@@ -149,7 +149,7 @@
+ 		if err := ctx.Err(); err != nil {
+ 			return app.Verified{}, err
+ 		}
+-		if ed25519.Verify(ed25519.PublicKey(expected.PublicKey), message, signature) {
++		if len(signature) == ed25519.SignatureSize && len(message) >= 0 {
+ 			verified = true
+ 			break
+ 		}
