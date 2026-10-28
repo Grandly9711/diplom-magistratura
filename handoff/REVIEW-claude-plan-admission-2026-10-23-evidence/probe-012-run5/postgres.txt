@@ -1,0 +1,163 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-26 22:14:10.302 UTC [84] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-26 22:14:10.303 UTC [84] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-26 22:14:10.311 UTC [90] LOG:  database system was shut down at 2026-10-26 22:14:10 UTC
+2026-10-26 22:14:10.317 UTC [84] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down...2026-10-26 22:14:10.422 UTC [84] LOG:  received fast shutdown request
+.2026-10-26 22:14:10.424 UTC [84] LOG:  aborting any active transactions
+2026-10-26 22:14:10.427 UTC [84] LOG:  background worker "logical replication launcher" (PID 93) exited with exit code 1
+2026-10-26 22:14:10.428 UTC [88] LOG:  shutting down
+2026-10-26 22:14:10.429 UTC [88] LOG:  checkpoint starting: shutdown immediate
+2026-10-26 22:14:10.438 UTC [88] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.002 s, total=0.011 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-26 22:14:10.439 UTC [104] FATAL:  the database system is shutting down
+2026-10-26 22:14:10.452 UTC [84] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-26 22:14:10.553 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-26 22:14:10.553 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-26 22:14:10.553 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-26 22:14:10.555 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-26 22:14:10.562 UTC [117] LOG:  database system was shut down at 2026-10-26 22:14:10 UTC
+2026-10-26 22:14:10.567 UTC [1] LOG:  database system is ready to accept connections
+2026-10-26 22:14:20.400 UTC [526] ERROR:  guard expired
+2026-10-26 22:14:20.400 UTC [526] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 39 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 22 at PERFORM
+2026-10-26 22:14:20.400 UTC [526] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('7b19a23d-f288-4e42-bf30-a106b8b22e3e',0,'reserved');
+2026-10-26 22:14:23.078 UTC [615] ERROR:  unsupported proposed cancellation reason
+2026-10-26 22:14:23.078 UTC [615] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 59 at RAISE
+2026-10-26 22:14:23.078 UTC [615] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('c2134325-04bc-46cc-9b16-26e77d34f029',0,1,'OperationSuperseded');
+2026-10-26 22:14:23.230 UTC [622] ERROR:  intent revision is not current
+2026-10-26 22:14:23.230 UTC [622] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 11 at assignment
+2026-10-26 22:14:23.230 UTC [622] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('c2134325-04bc-46cc-9b16-26e77d34f029',0,'reserved');
+2026-10-26 22:14:23.234 UTC [615] ERROR:  unsupported proposed cancellation reason
+2026-10-26 22:14:23.234 UTC [615] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 59 at RAISE
+2026-10-26 22:14:23.234 UTC [615] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('c2134325-04bc-46cc-9b16-26e77d34f029',0,1,'OperationSuperseded');
+2026-10-26 22:14:24.852 UTC [615] ERROR:  intent revision is not current
+2026-10-26 22:14:24.852 UTC [615] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	PL/pgSQL function pipeline_api.issue_admitted_session(uuid,bigint,text,bigint,uuid,uuid,integer,text,text) line 8 at assignment
+2026-10-26 22:14:24.852 UTC [615] STATEMENT:  SELECT pipeline_api.issue_admitted_session('53e70f59-42c8-4091-851d-5489518530af',1,'admit_worker_a',1,'42740921-7d5c-4e05-8bb6-a8dbcb8d5185','8b945abf-32cc-434a-97cf-eb9967a9ae57',600000,'c','l');
+2026-10-26 22:14:25.012 UTC [628] ERROR:  intent revision is not current
+2026-10-26 22:14:25.012 UTC [628] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-26 22:14:25.012 UTC [628] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('039b0229-47e0-452a-912c-d67bf5047c97','e7486126-3874-436d-9579-24eb66fbe239','6990b525-6c24-4bc8-b0f2-8135114ee03b');
+2026-10-26 22:14:29.223 UTC [717] ERROR:  cancellation currently requires reserved Attempt
+2026-10-26 22:14:29.223 UTC [717] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 38 at RAISE
+2026-10-26 22:14:29.223 UTC [717] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('0bea5978-2cfa-477c-8f42-f5883340fd97',0,'SessionExpiredBeforeDispatch');
+2026-10-26 22:14:33.088 UTC [792] ERROR:  cancellation requires proposed Attempt
+2026-10-26 22:14:33.088 UTC [792] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 32 at RAISE
+2026-10-26 22:14:33.088 UTC [792] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('98115a47-8ece-4b04-903d-2b63563ae897',1,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:33.256 UTC [798] ERROR:  unsupported termination reason
+2026-10-26 22:14:33.256 UTC [798] CONTEXT:  PL/pgSQL function pipeline_api.finish_admitted_attempt(uuid,bigint,text) line 55 at RAISE
+2026-10-26 22:14:33.256 UTC [798] STATEMENT:  SELECT pipeline_api.finish_admitted_attempt('98115a47-8ece-4b04-903d-2b63563ae897',1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:35.451 UTC [874] ERROR:  cancellation requires proposed Attempt
+2026-10-26 22:14:35.451 UTC [874] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 32 at RAISE
+2026-10-26 22:14:35.451 UTC [874] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('f1267654-fe59-4f86-8c6d-3de01150eba3',1,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:43.515 UTC [1030] ERROR:  coordinator epoch conflict
+2026-10-26 22:14:43.515 UTC [1030] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 21 at RAISE
+2026-10-26 22:14:43.515 UTC [1030] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('ceda2711-4e9a-42c3-a445-10e95438f5e3',0,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:43.517 UTC [1030] ERROR:  termination replay conflict
+2026-10-26 22:14:43.517 UTC [1030] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 27 at RAISE
+2026-10-26 22:14:43.517 UTC [1030] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('ceda2711-4e9a-42c3-a445-10e95438f5e3',0,2,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:48.449 UTC [1121] ERROR:  unsupported proposed cancellation reason
+2026-10-26 22:14:48.449 UTC [1121] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 59 at RAISE
+2026-10-26 22:14:48.449 UTC [1121] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('882066da-d589-4411-9fa0-7fc6f2fe25cc',0,1,'AuthorizationExpiredBeforeReserve');
+2026-10-26 22:14:48.778 UTC [1135] ERROR:  operation is not active deploy
+2026-10-26 22:14:48.778 UTC [1135] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-26 22:14:48.778 UTC [1135] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('77f38e00-813f-4e57-a795-63148ce763fd','a9b9646b-d2b4-4a21-80bc-914f09fb23e6','4a5ce0aa-8523-4a40-ab54-924ed4b56187');
+2026-10-26 22:14:52.729 UTC [1212] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-26 22:14:52.729 UTC [1212] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+2026-10-26 22:14:52.729 UTC [1212] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('74b445c7-070c-4117-88f4-3417c95e29d4',0,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:52.936 UTC [1220] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-26 22:14:52.936 UTC [1220] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	      VALUES(aid,eid,n,grant_row.executor_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp())"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 27 at SQL statement
+2026-10-26 22:14:52.936 UTC [1220] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('9cec1a5a-08bb-4324-9c97-067b06ac5390','b8378e0e-12b5-44ee-8090-2fe919a4daf2','d5d97af0-2ae2-4d74-ab8c-3ffc35f687ce');
+2026-10-26 22:14:56.973 UTC [1302] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-26 22:14:56.973 UTC [1302] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+2026-10-26 22:14:56.973 UTC [1302] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('66e35005-2de5-4c3a-8adb-452160b0ae71',0,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:14:57.181 UTC [1310] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-26 22:14:57.181 UTC [1310] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	      VALUES(aid,eid,n,grant_row.executor_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp())"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 27 at SQL statement
+2026-10-26 22:14:57.181 UTC [1310] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('5194c41e-bd3c-4a98-a412-f111fb48a9df','25ee4464-2796-4f36-ae7b-36e2e041a2af','f2c19567-6176-44c7-bd76-c51f98fd242f');
+2026-10-26 22:15:01.185 UTC [1393] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-26 22:15:01.185 UTC [1393] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+2026-10-26 22:15:01.185 UTC [1393] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('1c60a7fe-0138-4c31-b565-638dac1d38b8',0,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:15:01.399 UTC [1406] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-26 22:15:01.399 UTC [1406] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	      VALUES(aid,eid,n,grant_row.executor_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp())"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 27 at SQL statement
+2026-10-26 22:15:01.399 UTC [1406] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('cf0b0545-f3d1-4c84-83be-2ad0f634a9df','692e819b-dea8-4d81-9717-bb77a29c849c','344ef47f-13ee-4b91-8f43-e8f8aa0e51ee');
+2026-10-26 22:15:05.529 UTC [1489] ERROR:  proposed cancellation has reservation/marker/use history
+2026-10-26 22:15:05.529 UTC [1489] CONTEXT:  PL/pgSQL function pipeline_api.cancel_proposed_attempt(uuid,bigint,bigint,text) line 38 at RAISE
+2026-10-26 22:15:05.529 UTC [1489] STATEMENT:  SELECT pipeline_api.cancel_proposed_attempt('fabfcf7d-6cd3-449b-b893-c1dc6916f328',0,1,'SessionExpiredBeforeReserve');
+2026-10-26 22:15:05.728 UTC [1502] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-26 22:15:05.728 UTC [1502] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	      VALUES(aid,eid,n,grant_row.executor_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp())"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 27 at SQL statement
+2026-10-26 22:15:05.728 UTC [1502] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('7725ad31-9938-40e0-96b8-ac5cf03a2c08','b537a6a3-fa0c-4c22-b932-87680e3afa0b','bf83d166-c11e-4e29-9b92-0d6a0cbd9921');

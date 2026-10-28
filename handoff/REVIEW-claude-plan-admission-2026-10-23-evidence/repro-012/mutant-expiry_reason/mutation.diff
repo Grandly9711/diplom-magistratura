@@ -1,0 +1,12 @@
+--- 
++++ 
+@@ -631,8 +631,7 @@
+         desired:='cancelled';
+         CASE reason
+           WHEN 'RecoveryBeforeDispatch' THEN justified:=TRUE;
+-          WHEN 'SessionExpiredBeforeDispatch' THEN
+-            SELECT ks.valid_until<=clock_timestamp() INTO justified FROM pipeline_core.kube_sessions ks WHERE ks.kube_session_id=binding.session_id;
++          WHEN 'SessionExpiredBeforeDispatch' THEN justified:=TRUE;
+           WHEN 'ExecutorEpochChangedBeforeDispatch' THEN
+             SELECT f.current_epoch<>binding.executor_epoch INTO justified FROM pipeline_core.executor_fence f WHERE singleton_id FOR SHARE;
+           WHEN 'GuardExpiredBeforeDispatch' THEN justified:=decision.valid_until<=clock_timestamp();
