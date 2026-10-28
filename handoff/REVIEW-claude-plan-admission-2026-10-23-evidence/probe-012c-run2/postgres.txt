@@ -1,0 +1,131 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-28 01:48:35.856 UTC [83] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-28 01:48:35.858 UTC [83] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-28 01:48:35.866 UTC [95] LOG:  database system was shut down at 2026-10-28 01:48:35 UTC
+2026-10-28 01:48:35.873 UTC [83] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-10-28 01:48:35.967 UTC [83] LOG:  received fast shutdown request
+2026-10-28 01:48:35.969 UTC [83] LOG:  aborting any active transactions
+2026-10-28 01:48:35.972 UTC [83] LOG:  background worker "logical replication launcher" (PID 98) exited with exit code 1
+2026-10-28 01:48:35.972 UTC [93] LOG:  shutting down
+2026-10-28 01:48:35.973 UTC [93] LOG:  checkpoint starting: shutdown immediate
+2026-10-28 01:48:35.983 UTC [93] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.002 s, total=0.011 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-28 01:48:35.997 UTC [83] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-28 01:48:36.109 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-28 01:48:36.109 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-28 01:48:36.109 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-28 01:48:36.112 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-28 01:48:36.120 UTC [116] LOG:  database system was shut down at 2026-10-28 01:48:35 UTC
+2026-10-28 01:48:36.126 UTC [1] LOG:  database system is ready to accept connections
+2026-10-28 01:48:43.454 UTC [529] ERROR:  authorization is not expired
+2026-10-28 01:48:43.454 UTC [529] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 43 at RAISE
+2026-10-28 01:48:43.454 UTC [529] STATEMENT:  SELECT pipeline_api.reject_expired_operation('c6cfabf4-8abe-4369-a8e5-efbfa1df67ab',0,1);
+2026-10-28 01:48:46.977 UTC [542] ERROR:  operation is not active deploy
+2026-10-28 01:48:46.977 UTC [542] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:48:46.977 UTC [542] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('f469465e-24c5-43bb-b1e7-a0ca99f19920','58ba0b37-5181-4c61-9512-10b1f7f298f4','96fd4498-248a-4373-a4d8-dd27b8b0e2b7');
+2026-10-28 01:48:56.480 UTC [654] ERROR:  operation is not active deploy
+2026-10-28 01:48:56.480 UTC [654] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:48:56.480 UTC [654] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('27eef436-702c-4eb2-8cef-f1ca810a5d88','cf6a264c-aeaa-40f5-a0ed-c43637faf1c9','00a713f2-c83c-4985-99a0-28693c2b6b39');
+2026-10-28 01:49:01.510 UTC [737] ERROR:  terminal cause requires final reason
+2026-10-28 01:49:01.510 UTC [737] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 62 at RAISE
+2026-10-28 01:49:01.510 UTC [737] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('189a2037-4080-4bd8-9b60-7a51affc89cc',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:49:01.514 UTC [737] ERROR:  Operation rejection requires no live Attempt
+2026-10-28 01:49:01.514 UTC [737] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 35 at RAISE
+2026-10-28 01:49:01.514 UTC [737] STATEMENT:  SELECT pipeline_api.reject_expired_operation('bee089cd-24e5-4165-996b-4bafe4df0ecb',0,1);
+2026-10-28 01:49:01.828 UTC [750] ERROR:  operation is not active deploy
+2026-10-28 01:49:01.828 UTC [750] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 9 at assignment
+2026-10-28 01:49:01.828 UTC [750] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('ce16e2a2-6aa9-4955-b136-8228451abc05','05115556-2e3a-4d1a-8069-f00ce218c513','43c4b9c1-f531-4a65-bd3a-f8d79b3ee6f4');
+2026-10-28 01:49:05.636 UTC [827] ERROR:  terminal cause requires final reason
+2026-10-28 01:49:05.636 UTC [827] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 62 at RAISE
+2026-10-28 01:49:05.636 UTC [827] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('19d9adb4-61f2-44f0-93b4-46a40ac5ca3a',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:49:09.711 UTC [911] ERROR:  terminal cause requires final reason
+2026-10-28 01:49:09.711 UTC [911] CONTEXT:  PL/pgSQL function pipeline_api.cancel_admitted_attempt(uuid,bigint,bigint,text) line 62 at RAISE
+2026-10-28 01:49:09.711 UTC [911] STATEMENT:  SELECT pipeline_api.cancel_admitted_attempt('4d3e83d7-fa56-416f-a811-c0fa7d3f88e2',0,1,'SessionExpiredBeforeReserve');
+2026-10-28 01:49:15.827 UTC [1001] ERROR:  Operation rejection requires no live Attempt
+2026-10-28 01:49:15.827 UTC [1001] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 35 at RAISE
+2026-10-28 01:49:15.827 UTC [1001] STATEMENT:  SELECT pipeline_api.reject_expired_operation('43bc5f30-363b-4f78-89c3-2635ce615c0f',0,1);
+2026-10-28 01:49:21.992 UTC [1099] ERROR:  Operation rejection requires no live Attempt
+2026-10-28 01:49:21.992 UTC [1099] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 35 at RAISE
+2026-10-28 01:49:21.992 UTC [1099] STATEMENT:  SELECT pipeline_api.reject_expired_operation('a92a5319-c62a-45e5-99d0-5dd8a65e849f',0,1);
+2026-10-28 01:49:28.044 UTC [1196] ERROR:  Operation rejection requires no dispatch history
+2026-10-28 01:49:28.044 UTC [1196] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 32 at RAISE
+2026-10-28 01:49:28.044 UTC [1196] STATEMENT:  SELECT pipeline_api.reject_expired_operation('89703088-9eb7-496c-a90e-e0ebe8411b32',1,1);
+2026-10-28 01:49:33.082 UTC [1274] ERROR:  permission denied for function reject_expired_operation
+2026-10-28 01:49:33.082 UTC [1274] STATEMENT:  SELECT pipeline_api.reject_expired_operation('f75aa8a2-d3d8-4515-b803-8fcf85391d6d',0,1);
+2026-10-28 01:49:33.251 UTC [1302] ERROR:  rejection coordinator scope denied
+2026-10-28 01:49:33.251 UTC [1302] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 10 at RAISE
+2026-10-28 01:49:33.251 UTC [1302] STATEMENT:  SELECT pipeline_api.reject_expired_operation('f75aa8a2-d3d8-4515-b803-8fcf85391d6d',0,1);
+2026-10-28 01:49:33.256 UTC [1295] ERROR:  coordinator epoch conflict
+2026-10-28 01:49:33.256 UTC [1295] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 18 at RAISE
+2026-10-28 01:49:33.256 UTC [1295] STATEMENT:  SELECT pipeline_api.reject_expired_operation('f75aa8a2-d3d8-4515-b803-8fcf85391d6d',0,2);
+2026-10-28 01:49:33.258 UTC [1295] ERROR:  operation version conflict
+2026-10-28 01:49:33.258 UTC [1295] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 27 at RAISE
+2026-10-28 01:49:33.258 UTC [1295] STATEMENT:  SELECT pipeline_api.reject_expired_operation('f75aa8a2-d3d8-4515-b803-8fcf85391d6d',1,1);
+2026-10-28 01:49:46.041 UTC [1515] ERROR:  scoped release authorization is not current
+2026-10-28 01:49:46.041 UTC [1515] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(accepted.artifact_authorization_id,plan.scope_id,accepted.artifact_digest)"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid,uuid) line 11 at PERFORM
+2026-10-28 01:49:46.041 UTC [1515] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('774aebac-c17f-419c-88df-9817219ec86b','28145382-478d-485f-badd-2e0c22738782','338f58c4-928a-4e26-9403-a1fce64599c9');
+2026-10-28 01:49:46.048 UTC [1500] ERROR:  Operation rejection requires no dispatch history
+2026-10-28 01:49:46.048 UTC [1500] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 32 at RAISE
+2026-10-28 01:49:46.048 UTC [1500] STATEMENT:  SELECT pipeline_api.reject_expired_operation('30bb81cd-3e93-456f-aac3-c0448af42b7d',2,1);
+2026-10-28 01:49:51.600 UTC [1611] ERROR:  coordinator epoch conflict
+2026-10-28 01:49:51.600 UTC [1611] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 18 at RAISE
+2026-10-28 01:49:51.600 UTC [1611] STATEMENT:  SELECT pipeline_api.reject_expired_operation('768941b8-20b8-42ad-aba2-3563fa45ccc3',0,1);
+2026-10-28 01:49:51.602 UTC [1611] ERROR:  operation rejection replay conflict
+2026-10-28 01:49:51.602 UTC [1611] CONTEXT:  PL/pgSQL function pipeline_api.reject_expired_operation(uuid,bigint,bigint) line 23 at RAISE
+2026-10-28 01:49:51.602 UTC [1611] STATEMENT:  SELECT pipeline_api.reject_expired_operation('768941b8-20b8-42ad-aba2-3563fa45ccc3',0,2);
