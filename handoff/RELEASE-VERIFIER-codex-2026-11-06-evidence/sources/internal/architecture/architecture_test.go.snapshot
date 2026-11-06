@@ -1,0 +1,186 @@
+package architecture_test
+
+import (
+	"fmt"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const module = "pipeline-tool/"
+
+// TestPackageBoundaries checks production dependencies and test isolation across
+// the repository, without loading dependencies or ignoring build-tagged files.
+// Integration fixtures may compose A′ adapters. Legacy remains isolated even in
+// tests. This guard intentionally lives outside frozen internal/aprime inventories.
+func TestPackageBoundaries(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil || !strings.HasPrefix(string(mod), "module pipeline-tool\n") {
+		t.Fatalf("repository root not found: %v", err)
+	}
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if entry.IsDir() {
+			if rel != "." && !strings.Contains(rel, "/") && rel != "internal" && rel != "cmd" && rel != "conformance" {
+				return filepath.SkipDir
+			}
+			if entry.Name() == "vendor" || entry.Name() == "testdata" || strings.HasPrefix(entry.Name(), ".") && rel != "." {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(rel, ".go") {
+			return nil
+		}
+		layer := layerOf(filepath.ToSlash(filepath.Dir(rel)))
+		if layer == "" {
+			t.Errorf("%s: unclassified package; update the architecture policy explicitly", rel)
+			return nil
+		}
+		files := token.NewFileSet()
+		parsed, err := parser.ParseFile(files, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		isTest := strings.HasSuffix(rel, "_test.go")
+		for _, spec := range parsed.Imports {
+			dependency, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			if err := checkImport(filepath.ToSlash(filepath.Dir(rel)), layer, dependency, isTest); err != nil {
+				t.Errorf("%s: %v", files.Position(spec.Pos()), err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func within(path, prefix string) bool {
+	return path == prefix || strings.HasPrefix(path, prefix+"/")
+}
+
+func layerOf(path string) string {
+	switch {
+	case within(path, "internal/architecture"):
+		return "check"
+	case within(path, "internal/aprime/application"):
+		return "application"
+	case within(path, "internal/adapters"), within(path, "internal/aprime/adapters"):
+		return "adapter"
+	case within(path, "internal/aprime/bootstrap"), strings.HasPrefix(path, "cmd/aprime-"):
+		return "composition"
+	case within(path, "conformance"):
+		return "fixture"
+	case path == ".", within(path, "internal/legacy"), within(path, "cmd/pipeline-tool"):
+		return "legacy"
+	}
+	for _, name := range []string{"attempt", "effect", "plan", "target", "coordination", "evidence", "intake", "operation"} {
+		if within(path, "internal/aprime/"+name) {
+			return "domain"
+		}
+	}
+	for _, name := range []string{"cli", "analyzer", "generator", "integration", "domain", "dora", "k8sruntime", "projectfs"} {
+		if within(path, "internal/"+name) {
+			return "legacy"
+		}
+	}
+	return ""
+}
+
+func checkImport(source, layer, dependency string, isTest bool) error {
+	deny := func() error { return fmt.Errorf("%s must not import %s", layer, dependency) }
+	if strings.HasPrefix(dependency, module) {
+		destination := strings.TrimPrefix(dependency, module)
+		target := layerOf(destination)
+		if target == "" {
+			return deny()
+		}
+		if layer == "legacy" {
+			if target != "legacy" {
+				return deny()
+			}
+			return nil
+		}
+		if target == "legacy" || target == "check" {
+			return deny()
+		}
+		if isTest || layer == "fixture" {
+			return nil
+		}
+		switch layer {
+		case "domain":
+			if target == "domain" {
+				return nil
+			}
+		case "application":
+			if target == "domain" || target == "application" {
+				return nil
+			}
+		case "adapter":
+			if target == "domain" || target == "application" || target == "adapter" && adapterBridge(source, destination) {
+				return nil
+			}
+		case "composition":
+			if target == "domain" || target == "application" || target == "adapter" || target == "composition" {
+				return nil
+			}
+		}
+		return deny()
+	}
+	if (layer == "domain" || layer == "application") && !isTest {
+		// ARC-01: stdlib also contains filesystem, logging, randomness and
+		// dynamic-loading entry points. New core dependencies require review.
+		switch dependency {
+		case "context", "errors", "fmt", "math", "regexp", "slices", "strings", "time":
+			return nil
+		default:
+			return deny()
+		}
+	}
+	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
+		if source == "internal/aprime/adapters/observationstore" && dependency == "github.com/jackc/pgx/v5" {
+			return nil
+		}
+		return deny()
+	}
+	return nil
+}
+
+// adapterBridge permits shared wire codecs and the existing capability bridge,
+// rather than allowing arbitrary infrastructure coupling. New bridges require
+// an explicit policy change alongside their actual consumer.
+func adapterBridge(source, destination string) bool {
+	// Observation and release wire backends reuse the accepted DSSE primitive.
+	if ((source == "internal/aprime/adapters/observationcrypto" || source == "internal/aprime/adapters/releasecrypto") && destination == "internal/aprime/adapters/dsse") || (source == "internal/aprime/adapters/kubeobserve" && destination == "internal/aprime/adapters/securetls") {
+		return true
+	}
+	for _, base := range []string{"internal/adapters/postgresql/", "internal/aprime/adapters/postgresql/"} {
+		if within(destination, base+"finalizationcodec") || within(destination, base+"codec") {
+			return true
+		}
+		if source == base+"uncertaintyport" && destination == base+"uncertaintywriter" {
+			return true
+		}
+	}
+	return false
+}

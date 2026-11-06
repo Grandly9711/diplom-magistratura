@@ -174,3 +174,16 @@ terminal collection finalization запрещена. В этой копии от
 `.git`: создана новая локальная история, начиная с `3a41695f`; прежняя не
 восстановлена. Это саморевью одного Codex, без общего аудита.
 [Текущий handoff и воспроизведение](HANDOFF-codex-observation-docker-2026-11-06.md).
+
+06.11.2026, следующий основной срез одним Codex: `8ab6178c` добавляет настоящий
+deploy-only release authorization checker (application + DSSE adapter + CLI).
+Проверяется подпись exact frozen bytes и binding независимого домена, версии
+spec projection, principal/key policy, artifact/CR/target/request/transport,
+signed config revision и срока. Root build/vet/race прошли: 33 пакета PASS.
+Docker Debian Go 1.27.3/OpenSSL 3.5.7: 28/28 случаев, 10/10 semantic mutants,
+cleanup true. Саморевью, без независимой приёмки и общего аудита. Это отдельный
+checker прототипного wire profile, не принятие всех К4/К12 и не cryptographic
+admission: SQL `008–009` остаётся metadata-профилем. Подлинность/currentness
+внешней policy, upstream CR canonicalization и context-preserving admission/PEP
+bridge ещё OPEN; FW-03/FW-04 не менялись.
+[Реализация, команды и границы](HANDOFF-codex-release-verifier-2026-11-06.md).
