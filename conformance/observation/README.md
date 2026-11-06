@@ -111,6 +111,31 @@ Signed observation использует иной payloadType:
 python3 -I -B conformance/observation/check.py --unit --postgres --output /absolute/new-output
 ```
 
+По решению владельца от 06.11.2026 разрешена подготовка актуальных обычных
+официальных Docker-образов; Alpine не используется. Выбор образов задаётся явно:
+
+```sh
+docker pull postgres:latest
+docker pull golang:latest
+python3 -I -B conformance/observation/check.py --unit --postgres \
+  --postgres-image postgres:latest --process-image golang:latest \
+  --output /absolute/new-latest-output
+```
+
+До создания стенда runner проверяет **оба** локальных образа, фиксирует image ID
+и RepoDigests в отчёте, затем запускает контейнеры по ID с `--pull=never`.
+Отсутствующий process image отказывает до создания PostgreSQL. Подготовка/pull
+выполняется отдельно оператором; повторное перемещение тега не меняет уже
+выбранный image ID. PostgreSQL пока ограничен major 18. Старые значения
+`postgres:18` / `golang:1.26` остаются defaults для повторения прежнего профиля.
+Образ процесса должен содержать `go`, `sh` и `cat`; проверенный executable profile
+использует официальный Go image. Версия Go внутри контейнера записывается отдельно
+от host compiler. Это новое окружение проверки; прежние evidence не переписываются.
+
+`python3 -I -B conformance/observation/test_images.py` проверяет подготовку без
+настоящего Docker: отказ при недостающем образе и запуск по сохранённому ID после
+разрешения mutable tag. Эти проверки также входят в `--unit`.
+
 `--unit` запускает race/TLS/parser/crypto/application проверки и шесть Go-мутантов
 на отдельных копиях. `--postgres` создаёт owned PostgreSQL 18, устанавливает
 исторические входы и 001–013, проверяет SQL admission и мутант eligibility,

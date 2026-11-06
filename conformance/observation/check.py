@@ -12,8 +12,10 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 
@@ -25,8 +27,29 @@ def run(command, cwd, env=None):
     p=subprocess.run(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=180)
     return {'command':command,'exit':p.returncode,'output':p.stdout}
 
+def local_images(postgres_ref,process_ref):
+    """Freeze two operator-selected cached images before creating any stand.
+
+    Mutable tags, including latest, are inspected once and then replaced by
+    immutable local IDs. Missing images fail preparation; this runner never pulls.
+    Only public image identifiers are recorded, not image environment variables.
+    """
+    images={}
+    for purpose,reference in [('postgres',postgres_ref),('process',process_ref)]:
+        try:
+            result=subprocess.run(['docker','image','inspect',reference],capture_output=True,text=True,timeout=20)
+            if result.returncode:raise ValueError('image unavailable')
+            info=json.loads(result.stdout)
+            if len(info)!=1 or not re.fullmatch(r'sha256:[0-9a-f]{64}',info[0]['Id']):raise ValueError('invalid image ID')
+            images[purpose]={'requested':reference,'Id':info[0]['Id'],'RepoDigests':info[0].get('RepoDigests',[])}
+        except (OSError,subprocess.SubprocessError,ValueError,KeyError,TypeError) as error:
+            raise RuntimeError('local Docker image unavailable: '+reference) from error
+    return images
+
 def unit(out):
     env=dict(os.environ,GOTOOLCHAIN='local',GOPROXY='off',GOSUMDB='off',GOMODCACHE='/tmp/aprime-pg-modcache',GOCACHE=str(ROOT/'tmp/go-cache'))
+    image_tests=run([sys.executable,'-I','-B',str(ROOT/'conformance/observation/test_images.py')],ROOT,env)
+    (out/'image-unit.json').write_text(json.dumps(image_tests,indent=2));assert image_tests['exit']==0,image_tests['output']
     green=run([GO,'test','-count=1','-race','./conformance/observation','./internal/aprime/application/observation','./internal/aprime/adapters/observationstore','./internal/aprime/bootstrap/observation','./internal/architecture'],ROOT,env)
     (out/'unit.json').write_text(json.dumps(green,indent=2));assert green['exit']==0,green['output']
     mutants=[
@@ -59,7 +82,7 @@ def imports():
     return module
 
 class LocalStand:
-    """Mixin: explicitly cached PG image, loopback publication, no pull fallback."""
+    """Mixin: preflight-frozen PG image ID, loopback publication, no pull fallback."""
     def script(self,database,text):
         result=super().script(database,text)
         # Bind live fixture endpoints before 007 freezes cluster provenance.
@@ -70,7 +93,6 @@ class LocalStand:
             super().script(database,f"UPDATE pipeline_core.cluster_identities SET endpoint_digest='{endpoint}',ca_or_spki_digest='{pin}';")
         return result
     def up(self):
-        self.image=json.loads(self.run(['docker','image','inspect','postgres:18']))[0]
         self.created=True
         self.run(['docker','run','--pull=never','--detach','--name',self.name,'--publish','127.0.0.1::5432','--label','aprime.disposable=observation','-e','POSTGRES_HOST_AUTH_METHOD=reject','-e','POSTGRES_PASSWORD=unused-fixture-password',self.image['Id']])
         deadline=time.monotonic()+45
@@ -83,10 +105,10 @@ class LocalStand:
         self.version=self.script('postgres','SELECT version();').strip()
         assert 'PostgreSQL 18.' in self.version,self.version
 
-def postgres(out,kind=None):
+def postgres(out,images,kind=None):
     m=imports();base=m.base
     class Stand(LocalStand,m.hygiene.Stand):pass
-    stand=Stand(out);report={'accepted':False}
+    stand=Stand(out);stand.image=images['postgres'];report={'accepted':False,'images':images}
     try:
         stand.up();report['postgres']=stand.version;report['image']=stand.image['Id']
         m.install(stand,'observation_before',m.MIGRATION.read_text())
@@ -135,7 +157,7 @@ def postgres(out,kind=None):
             c2=base.Case(stand,'observation_before','actual-processes')
             try:
                 spec=importlib.util.spec_from_file_location('observation_processes',Path(__file__).with_name('processes.py'));processes=importlib.util.module_from_spec(spec);spec.loader.exec_module(processes)
-                report['processes']=processes.run(c2,stand,m,out,ROOT,kind)
+                report['processes']=processes.run(c2,stand,m,out,ROOT,images['process']['Id'],kind)
             finally:c2.dispose()
             report['accepted']=True
         finally:
@@ -146,9 +168,19 @@ def postgres(out,kind=None):
     return report
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',required=True,type=Path);p.add_argument('--unit',action='store_true');p.add_argument('--postgres',action='store_true');p.add_argument('--kind',action='store_true');p.add_argument('--kind-bin',default='/home/pc/go/bin/kind');p.add_argument('--kubectl-bin',default='/usr/local/bin/kubectl');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',required=True,type=Path);p.add_argument('--unit',action='store_true');p.add_argument('--postgres',action='store_true');p.add_argument('--kind',action='store_true');p.add_argument('--kind-bin',default='/home/pc/go/bin/kind');p.add_argument('--kubectl-bin',default='/usr/local/bin/kubectl')
+    p.add_argument('--postgres-image',default='postgres:18',help='already cached PostgreSQL 18 reference; resolved once to its image ID')
+    p.add_argument('--process-image',default='golang:1.26',help='already cached process container image; resolved once to its image ID')
+    a=p.parse_args()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     report={}
+    images=None
+    if a.postgres or a.kind:
+        try:images=local_images(a.postgres_image,a.process_image)
+        except RuntimeError as error:
+            report['preparation']={'accepted':False,'reason':str(error),'download_attempted':False}
+            (out/'report.json').write_text(json.dumps(report,indent=2));print(str(error));raise SystemExit(2)
+        report['images']=images
     if a.unit:report['unit']=unit(out)
     kind=None
     if a.kind:
@@ -160,6 +192,6 @@ def main():
         except ks.MissingPreparation as error:
             report['kind']={'tested':False,'reason':str(error),'download_attempted':False}
             (out/'report.json').write_text(json.dumps(report,indent=2));print(str(error));raise SystemExit(2)
-    if a.postgres or a.kind:report['postgres']=postgres(out,kind)
+    if a.postgres or a.kind:report['postgres']=postgres(out,images,kind)
     (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
 if __name__=='__main__':main()
