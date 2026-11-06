@@ -1,0 +1,11 @@
+--- check.py
++++ mutable-tag.py
+@@ -93,7 +93,7 @@
+         return result
+     def up(self):
+         self.created=True
+-        self.run(['docker','run','--pull=never','--detach','--name',self.name,'--publish','127.0.0.1::5432','--label','aprime.disposable=observation','-e','POSTGRES_HOST_AUTH_METHOD=reject','-e','POSTGRES_PASSWORD=unused-fixture-password',self.image['Id']])
++        self.run(['docker','run','--pull=never','--detach','--name',self.name,'--publish','127.0.0.1::5432','--label','aprime.disposable=observation','-e','POSTGRES_HOST_AUTH_METHOD=reject','-e','POSTGRES_PASSWORD=unused-fixture-password',self.image['requested']])
+         deadline=time.monotonic()+45
+         while time.monotonic()<deadline:
+             p=subprocess.run(['docker','exec',self.name,'pg_isready','-U','postgres'],capture_output=True,timeout=5)

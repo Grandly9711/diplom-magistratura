@@ -1,0 +1,59 @@
+{
+  "profile": "observation-docker-internal-v1",
+  "accepted": true,
+  "independent_review": false,
+  "general_audit": "deferred by owner",
+  "source_revision": "80547f12",
+  "core_go_sql_changed": false,
+  "host_go_checks": true,
+  "container_race_exit": 0,
+  "postgres": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "runtime_go": "go version go1.27.3 linux/amd64",
+  "kubernetes": "v1.37.0",
+  "sql_named_cases": 18,
+  "legacy_metadata_regressions": 2,
+  "rbac": [
+    {
+      "action": "create",
+      "http": 403
+    },
+    {
+      "action": "update",
+      "http": 403
+    },
+    {
+      "action": "patch",
+      "http": 403
+    },
+    {
+      "action": "delete",
+      "http": 403
+    },
+    {
+      "action": "secret",
+      "http": 403
+    }
+  ],
+  "witness_audit_events": 2,
+  "kind_create_external_export_failure": {
+    "exit_code": 1,
+    "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-observation-f61c3a6d66b9\" ...\n • Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) 🖼️  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n ✓ Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) 🖼️\n • Preparing nodes 📦   ...\n ✓ Preparing nodes 📦 \n • Writing configuration 📜  ...\n ✓ Writing configuration 📜\n • Starting control-plane 🕹️  ...\n ✓ Starting control-plane 🕹️\n • Installing CNI 🔌  ...\n ✓ Installing CNI 🔌\n • Installing StorageClass 💾  ...\n ✓ Installing StorageClass 💾\n • Waiting ≤ 1m30s for control-plane = Ready ⏳  ...\n ✓ Waiting ≤ 1m30s for control-plane = Ready ⏳\n • Ready after 18s 💚\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-observation-f61c3a6d66b9-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+  },
+  "endpoint_profile": "owned-docker-internal-ip",
+  "cleanup": {
+    "postgres": true,
+    "kind": true,
+    "private_files_removed": true
+  },
+  "open": [
+    "FW-03",
+    "FW-04",
+    "terminal collection finalization",
+    "full Controller/Executor/PEP",
+    "KMS/HSM",
+    "Argo",
+    "HA/restore",
+    "general historical audit",
+    "govulncheck"
+  ]
+}

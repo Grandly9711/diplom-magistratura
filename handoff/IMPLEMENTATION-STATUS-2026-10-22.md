@@ -160,3 +160,17 @@ WR-CFG-01: повторы ключей, case/Unicode aliases, null и невал
 исторического аудита; 28 доступных пакетов прошли race. Полные процессы,
 live PG/kind и govulncheck повторно не приняты. Это авторское саморевью.
 [Отчёт, команды и ограничения](SELF-REVIEW-observation-config-codex-2026-11-06.md).
+
+06.11.2026, следующий срез по прямому указанию владельца: разрешены Docker pulls
+актуальных обычных образов; общий аудит отложен. Недостающий module cache
+подготовлен без смены dependency versions. Root build/vet/race и race внутри
+Debian `golang:latest` (Go 1.27.3) прошли; 30 пакетов PASS. Observation collection
+повторена над PostgreSQL 18.6 и настоящим Kubernetes v1.37.0 в kind v0.33.0,
+в отдельных Witness/Checker контейнерах. Два valid и три invalid, OpenSSL,
+пять реальных RBAC 403 и два exact GET audit events наблюдались. Cleanup true.
+Проверен явный internal-IP профиль Docker; штатный внешний kubeconfig-export
+kind сохранил exit 1 и не объявлен успешным. FW-03/FW-04 остаются открытыми;
+terminal collection finalization запрещена. В этой копии отсутствовала
+`.git`: создана новая локальная история, начиная с `3a41695f`; прежняя не
+восстановлена. Это саморевью одного Codex, без общего аудита.
+[Текущий handoff и воспроизведение](HANDOFF-codex-observation-docker-2026-11-06.md).
