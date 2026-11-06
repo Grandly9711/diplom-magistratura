@@ -50,6 +50,8 @@ def unit(out):
     env=dict(os.environ,GOTOOLCHAIN='local',GOPROXY='off',GOSUMDB='off',GOMODCACHE='/tmp/aprime-pg-modcache',GOCACHE=str(ROOT/'tmp/go-cache'))
     image_tests=run([sys.executable,'-I','-B',str(ROOT/'conformance/observation/test_images.py')],ROOT,env)
     (out/'image-unit.json').write_text(json.dumps(image_tests,indent=2));assert image_tests['exit']==0,image_tests['output']
+    network_tests=run([sys.executable,'-I','-B',str(ROOT/'conformance/observation/test_kind_stand.py')],ROOT,env)
+    (out/'kind-unit.json').write_text(json.dumps(network_tests,indent=2));assert network_tests['exit']==0,network_tests['output']
     green=run([GO,'test','-count=1','-race','./conformance/observation','./internal/aprime/application/observation','./internal/aprime/adapters/observationstore','./internal/aprime/bootstrap/observation','./internal/architecture'],ROOT,env)
     (out/'unit.json').write_text(json.dumps(green,indent=2));assert green['exit']==0,green['output']
     mutants=[
@@ -171,6 +173,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',required=True,type=Path);p.add_argument('--unit',action='store_true');p.add_argument('--postgres',action='store_true');p.add_argument('--kind',action='store_true');p.add_argument('--kind-bin',default='/home/pc/go/bin/kind');p.add_argument('--kubectl-bin',default='/usr/local/bin/kubectl')
     p.add_argument('--postgres-image',default='postgres:18',help='already cached PostgreSQL 18 reference; resolved once to its image ID')
     p.add_argument('--process-image',default='golang:1.26',help='already cached process container image; resolved once to its image ID')
+    p.add_argument('--kind-subnet',help='explicit unused private IPv4 /24 for the owned internal Docker network')
+    p.add_argument('--kind-internal-endpoint',action='store_true',help='use the owned node IP on Linux; preserve a known external kubeconfig-export failure and verify API readiness independently')
     a=p.parse_args()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     report={}
@@ -185,7 +189,7 @@ def main():
     kind=None
     if a.kind:
         spec=importlib.util.spec_from_file_location('owned_observation_kind',Path(__file__).with_name('kind_stand.py'));ks=importlib.util.module_from_spec(spec);spec.loader.exec_module(ks)
-        kind=ks.Stand(out/'private-runtime'/'kind',a.kind_bin,a.kubectl_bin)
+        kind=ks.Stand(out/'private-runtime'/'kind',a.kind_bin,a.kubectl_bin,a.kind_subnet,a.kind_internal_endpoint)
         # Preflight happens before creating PG or cluster. A missing image never
         # falls through to kind's implicit pull.
         try:kind.preflight()

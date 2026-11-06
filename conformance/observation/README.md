@@ -145,24 +145,44 @@ Controller-key, чужой payloadType и изменённая подпись д
 SQL-only fixture `valid` с нарочно неверными bytes используется отдельно только
 для SQL guard oracle; она не считается криптографическим результатом.
 
-Режим kind подготовлен, но пока **NOT RUN**:
+Режим kind проверен 06.11.2026 на обычных Docker-образах PostgreSQL 18.6 и
+Go 1.27.3, kind v0.33.0 / node v1.37.0 и kubectl v1.37.1. Использован явный
+Linux-профиль внутреннего IP node:
 
 ```sh
 python3 -I -B conformance/observation/check.py --kind \
-  --kind-bin /absolute/kind --kubectl-bin /absolute/kubectl --output /absolute/new-kind-output
+  --kind-bin /absolute/kind --kubectl-bin /absolute/kubectl \
+  --kind-subnet 172.30.221.0/24 --kind-internal-endpoint \
+  --postgres-image postgres:latest --process-image golang:latest \
+  --output /absolute/new-kind-output
 ```
 
 Preflight требует kind v0.33.0 и уже имеющийся образ
 `kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5`.
 Если образа нет, exit 2 **до создания** PG/cluster, без скачивания. При наличии
-используется локальный image ID и отдельная internal Docker network без внешнего egress.
+используется локальный image ID и отдельная internal Docker network.
+`--kind-subnet` обязателен: оператор выбирает незанятый private IPv4 /24; указанный
+пример был свободен на машине прогона. Меняется только сеть этого стенда. Её
+gateway закрепляется через read-only `/etc/hosts` собственного node: это устраняет
+пустой DNS IP в entrypoint kind при отсутствии default route у internal bridge.
+Настройки Docker daemon, host DNS и существующие сети не изменяются.
+
+Docker 26 не публикует API-порт из этой internal-сети. В явном профиле
+`--kind-internal-endpoint` единственная распознаваемая ошибка kind — финальный
+export внешнего kubeconfig после готовности control-plane. Её exit 1 и причина
+сохраняются в отчёте. Другие ошибки по-прежнему останавливают прогон. Для работы
+экспортируется собственный internal kubeconfig; адрес берётся только из exact
+live Docker node нужного image/cluster label/сети, затем независимо проверяются
+TLS, `/readyz`, server version, RBAC и apiserver audit. Endpoint фиксируется до
+выдачи challenge и остаётся единственным в Witness config. Это отдельный
+проверенный профиль; успешный stock `kind create` с loopback-export здесь не заявлен.
+
 Если в node image не хватает встроенных Kubernetes images, запуск должен упасть,
 а не докачать их. Kubeconfig/CSR/namespace/кластер принадлежат
-только стенду. Запланированы реальные RBAC 403, metadata audit GET URI и cleanup;
-до успешного прогона это TARGET, не evidence live Kubernetes. Рабочий kubeconfig
-владельца не читается. Реплики workload равны нулю; запуска Pod/эффекта это
-не доказывает. Следующий необходимый шаг — прогон этого режима после подготовки
-образа владельцем; готовность инструмента не равна приёмке стенда.
+только стенду; рабочий kubeconfig владельца не читается. Реальные пять RBAC 403, exact GET URI,
+подписи/проверка двух наблюдений и cleanup прошли в указанном internal-профиле.
+Реплики workload равны нулю; запуска Pod/эффекта это не доказывает. Результаты и
+оставшиеся границы — в [отчёте 06.11](../../handoff/HANDOFF-codex-observation-docker-2026-11-06.md).
 
 Операторские credentials, signing keys и TLS keys удаляются в cleanup, binary
 artifacts и приватные state directories не входят в handoff. Отчёты и точная
