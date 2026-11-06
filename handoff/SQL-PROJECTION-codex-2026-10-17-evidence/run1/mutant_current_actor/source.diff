@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/projection.sql
++++ mutant_current_actor.sql
+@@ -142,7 +142,7 @@
+     'SignatureCheckRef',sc.check_id,'CheckedVerificationRef',sc.verification_id,
+     'ContentDigest',v.content_digest,'CheckedContentDigest',sc.checked_content_digest,
+     'State',c.state,'EffectVersion',c.version,'AttemptVersion',c.attempt_version,
+-    'WorkerID',c.actor_worker_id,'Epoch',c.actor_epoch,
++    'WorkerID',p_worker,'Epoch',p_epoch,
+     'CommittedAt',pg_catalog.to_char(c.committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) INTO record_value
+     FROM read_core.completions c
+     LEFT JOIN read_core.projection_verifications v ON v.domain_id=c.domain_id AND v.placement_id=c.placement_id

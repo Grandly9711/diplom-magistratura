@@ -1,0 +1,12 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -53,6 +53,9 @@
+ 		return app.AttemptSnapshot{}, err
+ 	}
+ 	record.Effect = replayed
++	if s.expired[slot(key)] {
++		return app.AttemptSnapshot{}, app.ErrConflict
++	}
+ 	if record.Key != key {
+ 		return app.AttemptSnapshot{}, app.ErrSnapshot
+ 	}

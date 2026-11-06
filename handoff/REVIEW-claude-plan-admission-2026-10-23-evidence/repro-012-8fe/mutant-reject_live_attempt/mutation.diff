@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -794,7 +794,7 @@
+        EXISTS(SELECT 1 FROM pipeline_audit.attempt_transitions t JOIN pipeline_core.effect_attempts a USING(attempt_id)
+          JOIN pipeline_core.effects e USING(effect_id) WHERE e.operation_id=op AND t.to_state IN ('executing','verifying')) THEN
+         RAISE EXCEPTION 'Operation rejection requires no dispatch history' USING ERRCODE='23514'; END IF;
+-    IF EXISTS(SELECT 1 FROM pipeline_core.effect_attempts a JOIN pipeline_core.effects e USING(effect_id)
++    IF FALSE AND EXISTS(SELECT 1 FROM pipeline_core.effect_attempts a JOIN pipeline_core.effects e USING(effect_id)
+         WHERE e.operation_id=op AND a.state NOT IN ('cancelled','denied','noop','succeeded','failed_no_effect','reconciled_absent','attention_required')) THEN
+         RAISE EXCEPTION 'Operation rejection requires no live Attempt' USING ERRCODE='23514'; END IF;
+     IF operation.state<>'active' OR operation.action<>'deploy' OR

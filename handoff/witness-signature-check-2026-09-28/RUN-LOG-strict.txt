@@ -1,0 +1,242 @@
+Test DB: a_prime_test_witness
+Source: /var/tmp/pgstrict
+PostgreSQL 16.13 (Ubuntu 16.13-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+== apply operation-store-target.postgresql.sql
+== apply postgres-role-bootstrap.patched-12-09-snapshot.sql
+== apply research-logging-extension.postgresql.sql
+== apply migration-2026-09-22-witness-freshness.postgresql.sql
+psql:migration-2026-09-22-witness-freshness.postgresql.sql:188: NOTICE:  constraint "witness_evidence_complete" of relation "verification_evidence" does not exist, skipping
+psql:migration-2026-09-22-witness-freshness.postgresql.sql:209: NOTICE:  trigger "verification_evidence_received_at" for relation "pipeline_audit.verification_evidence" does not exist, skipping
+== apply migration-2026-09-28-witness-roles-signature-check.postgresql.sql
+psql:migration-2026-09-28-witness-roles-signature-check.postgresql.sql:80: NOTICE:  trigger "evidence_signature_checks_append_only" for relation "pipeline_audit.evidence_signature_checks" does not exist, skipping
+psql:migration-2026-09-28-witness-roles-signature-check.postgresql.sql:95: NOTICE:  trigger "evidence_signature_checks_checked_at" for relation "pipeline_audit.evidence_signature_checks" does not exist, skipping
+psql:migration-2026-09-28-witness-roles-signature-check.postgresql.sql:242: NOTICE:  trigger "resource_bindings_require_signature_check" for relation "pipeline_core.resource_bindings" does not exist, skipping
+psql:migration-2026-09-28-witness-roles-signature-check.postgresql.sql:263: NOTICE:  trigger "witness_trust_events_append_only" for relation "pipeline_security.witness_trust_events" does not exist, skipping
+== test 22.09 (Witness/freshness)
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ expect_ok 
+-----------
+ 
+(1 row)
+
+ expect_ok 
+-----------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+ pg_sleep 
+----------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.323364+03
+(1 row)
+
+ record_evidence_signature_check 
+---------------------------------
+ 2026-09-28 18:56:04.325008+03
+(1 row)
+
+ pg_sleep 
+----------
+ 
+(1 row)
+
+ expect_fail 
+-------------
+ 
+(1 row)
+
+NOTICE:  ALL 11 WITNESS/FRESHNESS CHECKS PASSED
+== test 28.09 (signature-check metadata)
+       submit_evidence        
+------------------------------
+ 2026-09-28 18:56:04.86436+03
+(1 row)
+
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.866474+03
+(1 row)
+
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.867225+03
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ rotate_witness_trust_bundle 
+-----------------------------
+ bundle-v1
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_fail 
+----------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+ sig_ok 
+--------
+ 
+(1 row)
+
+NOTICE:  ALL 22 SIGNATURE-CHECK TESTS PASSED
+== mutant: drop binding trigger; expect the precise test to fail
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.937426+03
+(1 row)
+
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.939648+03
+(1 row)
+
+        submit_evidence        
+-------------------------------
+ 2026-09-28 18:56:04.940584+03
+(1 row)
+
+ERROR:  FAIL binding_without_signature_check: statement was accepted
+CONTEXT:  PL/pgSQL function pg_temp_3.sig_fail(text,text,text,text) line 6 at RAISE
+MUTANT KILLED by binding_without_signature_check

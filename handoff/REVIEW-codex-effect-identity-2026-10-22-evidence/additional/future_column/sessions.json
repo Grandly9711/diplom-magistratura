@@ -1,0 +1,80 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('650cc7ad-7fe1-483f-b781-38e33b68f93c', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-650cc7ad-7fe1-483f-b781-38e33b68f93c', 'v1', 'fp-650cc7ad-7fe1-483f-b781-38e33b68f93c', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_core.effects ADD COLUMN future_identity TEXT;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effects SET future_identity='other' WHERE effect_id='650cc7ad-7fe1-483f-b781-38e33b68f93c';",
+    "sqlstate": "23514",
+    "error": "effect identity is immutable",
+    "output": [
+      "ERROR:  23514: effect identity is immutable",
+      "DETAIL:  changed: future_identity",
+      "CONTEXT:  PL/pgSQL function pipeline_core.reject_effect_identity_change() line 11 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT future_identity IS NULL FROM pipeline_core.effects WHERE effect_id='650cc7ad-7fe1-483f-b781-38e33b68f93c';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_core.effects SET future_identity=NULL, state='active', state_version=state_version+1 WHERE effect_id='650cc7ad-7fe1-483f-b781-38e33b68f93c';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  }
+]

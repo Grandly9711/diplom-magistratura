@@ -1,0 +1,92 @@
+{
+  "started_at_utc": "2026-10-08T11:51:52.229070+00:00",
+  "stand": "bare",
+  "go_version": "go version go1.27.1 linux/amd64",
+  "rounds": 200,
+  "source_hashes_before": {
+    "conformance/b08ext/admission_test.go": "a9dedb465c42189c91662aa92552fa3541596a7701234d62afcecec8f96a1b7f",
+    "conformance/b08ext/ambiguity_test.go": "1ab34b764bf58eb1d1ddae813adb7cf2e51c8a5d6141cb8ff5253eb2dde2ef55",
+    "conformance/b08ext/api_test.go": "39c586d91e0c526e9aaedd8c544b23af7633b0116f27a4c3f63aaa343e3794b1",
+    "conformance/b08ext/concurrency_test.go": "587cdfc0e48e119b2c8dc738b35a0d6ba22ca48a24c10ca59066fbca4c430292",
+    "conformance/b08ext/controllers_test.go": "c874cb4a06c9a06b309afeb92f587e5fcaf044b3c15020ca7949f32da4554d22",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "stand_up": {
+    "command": [
+      "bash",
+      "scripts/b08-disposable-stand.sh",
+      "up"
+    ],
+    "exit": 0,
+    "log": "stand-up.txt",
+    "wall_seconds": 5.2,
+    "monotonic_seconds": 5.2,
+    "suspended": false
+  },
+  "baseline": {
+    "command": [
+      "/home/user/.local/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "-timeout",
+      "150m",
+      "-skip",
+      "^TestAdmission",
+      "./conformance/b08ext"
+    ],
+    "exit": 0,
+    "log": "baseline.txt",
+    "wall_seconds": 229.7,
+    "monotonic_seconds": 229.7,
+    "suspended": false,
+    "pass": 11,
+    "fail": 0,
+    "skip": 3,
+    "summary": [
+      "ambiguity_test.go:128: 200 rounds, timeouts [1ms 2ms 5ms 10ms 20ms]: outcome classes map[B 200, A 409:116 B 504 but applied, A 409:2 B 504 not applied, A 200:81 B untyped 500 not applied, A 200:1]",
+      "ambiguity_test.go:182: 200 Create/Delete rounds: map[Create AlreadyExists then Delete:115 Delete then Create:85]",
+      "ambiguity_test.go:217: 200 concurrent Create rounds of 4: winners by request index [56 46 37 61]",
+      "ambiguity_test.go:255: 200 concurrent K13 Update rounds of 4: winners by request index [68 48 36 48]",
+      "concurrency_test.go:115: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [91 109]",
+      "concurrency_test.go:157: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [94 106]"
+    ]
+  },
+  "stand_down": {
+    "command": [
+      "bash",
+      "scripts/b08-disposable-stand.sh",
+      "down",
+      "--purge"
+    ],
+    "exit": 0,
+    "log": "stand-down.txt",
+    "wall_seconds": 1.3,
+    "monotonic_seconds": 1.3,
+    "suspended": false
+  },
+  "state_dir_removed": true,
+  "source_hashes_after": {
+    "conformance/b08ext/admission_test.go": "a9dedb465c42189c91662aa92552fa3541596a7701234d62afcecec8f96a1b7f",
+    "conformance/b08ext/ambiguity_test.go": "1ab34b764bf58eb1d1ddae813adb7cf2e51c8a5d6141cb8ff5253eb2dde2ef55",
+    "conformance/b08ext/api_test.go": "39c586d91e0c526e9aaedd8c544b23af7633b0116f27a4c3f63aaa343e3794b1",
+    "conformance/b08ext/concurrency_test.go": "587cdfc0e48e119b2c8dc738b35a0d6ba22ca48a24c10ca59066fbca4c430292",
+    "conformance/b08ext/controllers_test.go": "c874cb4a06c9a06b309afeb92f587e5fcaf044b3c15020ca7949f32da4554d22",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "sources_unchanged": true,
+  "host_suspended": false,
+  "finished_at_utc": "2026-10-08T11:55:48.559205+00:00"
+}

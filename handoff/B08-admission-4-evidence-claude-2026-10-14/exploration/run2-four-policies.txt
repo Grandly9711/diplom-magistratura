@@ -1,0 +1,42 @@
+ns: HTTP 201 kind=Namespace reason=None msg=None rv=943 ann=None warn=None
+
+=== a07-marker-only: [JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-marker: HTTP 201 kind=Deployment reason=None msg=None rv=946 ann=None warn=None
+advance p-marker: HTTP 200 kind=Deployment reason=None msg=None rv=1012 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=1014 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=1015 ann=None warn=None
+activation dry-run: HTTP 200 kind=Deployment reason=None msg=None rv=1016 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale rv apply: HTTP 409 kind=Status reason=Conflict msg='Operation cannot be fulfilled on deployments.apps "p-marker": the object has been modified; please apply your changes to the latest version and try again' rv=None ann=None warn=None
+after image: registry.k8s.io/pause:3.10 uid 9ec8e63e-eb5a-45b5-b7b6-77c13ec89518 ann {'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-remove-rv: [JSONPatch{op: "remove", path: "/metadata/resourceVersion"}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-norv: HTTP 201 kind=Deployment reason=None msg=None rv=1024 ann=None warn=None
+advance p-norv: HTTP 200 kind=Deployment reason=None msg=None rv=1048 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=1050 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=1051 ann=None warn=None
+activation dry-run: HTTP 200 kind=Deployment reason=None msg=None rv=1052 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale rv apply: HTTP 200 kind=Deployment reason=None msg=None rv=1054 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+after image: registry.k8s.io/pause:3.9 uid 88a6f535-af3c-4832-9600-5b9555eed8a9 ann {'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-uid-from-old: [JSONPatch{op: "replace", path: "/metadata/uid", value: oldObject.metadata.uid}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-uid: HTTP 201 kind=Deployment reason=None msg=None rv=1075 ann=None warn=None
+advance p-uid: HTTP 200 kind=Deployment reason=None msg=None rv=1098 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=1100 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=1101 ann=None warn=None
+activation dry-run: HTTP 200 kind=Deployment reason=None msg=None rv=1102 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale uid apply: HTTP 200 kind=Deployment reason=None msg=None rv=1104 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+after image: registry.k8s.io/pause:3.9 uid 4afccede-d342-4c47-9733-7ff9408c7e6d ann {'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-rv-from-old: [JSONPatch{op: "replace", path: "/metadata/resourceVersion", value: oldObject.metadata.resourceVersion}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-rvold: HTTP 201 kind=Deployment reason=None msg=None rv=1126 ann=None warn=None
+advance p-rvold: HTTP 200 kind=Deployment reason=None msg=None rv=1168 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=1170 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=1171 ann=None warn=None
+activation dry-run: HTTP 200 kind=Deployment reason=None msg=None rv=1172 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale rv apply: HTTP 200 kind=Deployment reason=None msg=None rv=1177 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+after image: registry.k8s.io/pause:3.9 uid 2447e3b8-4d79-4e66-a2d9-7f8c4a3db2b7 ann {'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== control, no policy
+create p-control: HTTP 201 kind=Deployment reason=None msg=None rv=1235 ann=None warn=None
+advance p-control: HTTP 200 kind=Deployment reason=None msg=None rv=1257 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale rv apply (control): HTTP 409 kind=Status reason=Conflict msg='Operation cannot be fulfilled on deployments.apps "p-control": the object has been modified; please apply your changes to the latest version and try again' rv=None ann=None warn=None

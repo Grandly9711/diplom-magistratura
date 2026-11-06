@@ -1,0 +1,14 @@
+--- baseline.sql
++++ mutant.sql
+@@ -513,9 +513,9 @@
+     a aprime_gate.prepared_attempts%ROWTYPE; claim aprime_gate.claims%ROWTYPE; worker text;
+ BEGIN
+     PERFORM aprime_gate.lock_store(p_store,p_schema,p_canonical);
+-    -- Consume parent lock precedes every child check and stays through COMMIT.
++    -- Mutant: checks stale parent before terminal-use UPDATE waits.
+     SELECT * INTO g FROM aprime_gate.gates
+-      WHERE store_uuid=p_store AND cluster_id=p_cluster FOR UPDATE;
++      WHERE store_uuid=p_store AND cluster_id=p_cluster;
+     IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='unknown gate'; END IF;
+     SELECT * INTO m FROM aprime_gate.markers WHERE store_uuid=p_store AND cluster_id=p_cluster AND marker_id=p_marker;
+     IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='PGA01', MESSAGE='unknown marker'; END IF;

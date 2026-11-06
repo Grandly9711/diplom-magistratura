@@ -1,0 +1,137 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"e50c021c-3bef-46dc-86ad-c8c9ae5df6e3\", \"revision\": 1, \"stream\": \"stream-e50c021c-3bef-46dc-86ad-c8c9ae5df6e3\", \"request_key\": \"request-e50c021c-3bef-46dc-86ad-c8c9ae5df6e3\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"aaaaaaa9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "e50c021c-3bef-46dc-86ad-c8c9ae5df6e3"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.admit_session('e50c021c-3bef-46dc-86ad-c8c9ae5df6e3',1,'285a3333-f8d2-4625-883c-7fba39249d87','2e594240-421b-423c-ae25-5cec41673d1c',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "285a3333-f8d2-4625-883c-7fba39249d87"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.admit_session('e50c021c-3bef-46dc-86ad-c8c9ae5df6e3',1,'f4511ccd-4b4b-49e7-b23d-47e0dee9d353','0e0a2c97-5cbb-4982-9a5f-b563bd8a4a58',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "f4511ccd-4b4b-49e7-b23d-47e0dee9d353"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('e50c021c-3bef-46dc-86ad-c8c9ae5df6e3',1,'285a3333-f8d2-4625-883c-7fba39249d87','8c67b190-0eec-4353-a405-f8468da85dee');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "f40ac635-0f1a-428c-8315-ed5364a89d7f"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_core.resource_identities(resource_id, cluster_identity_id, api_resource, namespace, name) VALUES ('57c458c1-0acb-4561-b2d0-3dbcf5c82e61', '00000000-0000-0000-0000-000000000301', 'deployments', 'test-ns', 'other-57c458c1');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('8c67b190-0eec-4353-a405-f8468da85dee',1,'57c458c1-0acb-4561-b2d0-3dbcf5c82e61','create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "23514",
+    "error": "plan target/container mismatch",
+    "output": [
+      "ERROR:  23514: plan target/container mismatch",
+      "CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 26 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

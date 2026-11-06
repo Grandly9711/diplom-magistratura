@@ -1,0 +1,10 @@
+--- internal/aprime/application/finalization_queries.go
++++ closed_gate_hides_history.go
+@@ -65,6 +65,7 @@
+ 	if snapshot.Gate.Key != gate {
+ 		return WitnessFinalizationReadResult{}, ErrSnapshot
+ 	}
++	if snapshot.Gate.Stage != GateOpen { return WitnessFinalizationReadResult{}, ErrSnapshot }
+ 	snapshot.Journal = slices.Clone(snapshot.Journal)
+ 	replayed, err := effect.Replay(key.Identity, snapshot.Journal, snapshot.Work.Effect.Version())
+ 	if err != nil {

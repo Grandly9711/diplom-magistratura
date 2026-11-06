@@ -1,0 +1,11 @@
+--- baseline.sql
++++ mutant.sql
+@@ -52,7 +52,7 @@
+     -- Credential-free endpoint syntax only; this is not a network/roster verifier.
+     IF p_observation->>'endpoint' !~ '^https://[^[:space:]]+$'
+        OR p_observation->>'endpoint' ~ '[@?#]'
+-       OR p_observation->>'observed_at' !~ '^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?Z$' THEN RETURN false; END IF;
++       OR p_observation->>'observed_at' !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$' THEN RETURN false; END IF;
+     BEGIN
+         PERFORM (p_observation->>'observed_at')::timestamptz;
+     EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN RETURN false;

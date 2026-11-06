@@ -1,0 +1,328 @@
+--- a/internal/domain/kubernetes.go	2026-09-22 01:11:34.000000000 +0300
++++ b/internal/domain/kubernetes.go	2026-09-29 05:43:23.171775481 +0300
+@@ -25,6 +25,9 @@
+ 	Events           bool   `json:"events"`
+ 	Logs             bool   `json:"logs"`
+ 	ScaleFailureTest bool   `json:"scale_failure_test"`
++	// Kubeconfig is the private snapshot the integration package takes for one
++	// live operation; it is never a CLI flag and is not reported.
++	Kubeconfig string `json:"-"`
+ }
+ 
+ type KubernetesReport struct {
+--- a/internal/integration/kubernetes.go	2026-09-22 01:14:02.000000000 +0300
++++ b/internal/integration/kubernetes.go	2026-09-29 05:43:43.152622248 +0300
+@@ -5,6 +5,7 @@
+ 	"context"
+ 	"encoding/json"
+ 	"fmt"
++	"os"
+ 	"os/exec"
+ 	"path/filepath"
+ 	"strings"
+@@ -375,17 +376,86 @@
+ 	return []string{"-l", strings.TrimSpace(options.Selector)}
+ }
+ 
++// scopedKubectlArgs addresses kubectl to the selected context and, once
++// pinKubernetesContext has run, to its private kubeconfig snapshot. The
++// optional --kube-cluster is never forwarded as kubectl --cluster, because that
++// would send the context's credentials to another cluster; it is checked by
++// verifyKubernetesClusterBinding instead.
+ func scopedKubectlArgs(options domain.KubernetesOptions, args ...string) []string {
+ 	scoped := make([]string, 0, len(args)+4)
++	if options.Kubeconfig != "" {
++		scoped = append(scoped, "--kubeconfig", options.Kubeconfig)
++	}
+ 	if contextName := strings.TrimSpace(options.Context); contextName != "" {
+ 		scoped = append(scoped, "--context", contextName)
+ 	}
+-	if clusterName := strings.TrimSpace(options.Cluster); clusterName != "" {
+-		scoped = append(scoped, "--cluster", clusterName)
+-	}
+ 	return append(scoped, args...)
+ }
+ 
++// pinKubernetesContext copies the selected context, with its cluster and
++// credentials only, from the agent's kubeconfig into a private 0600 file and
++// returns options that address every later kubectl call to that file. Without
++// it each call would resolve the context name in the shared kubeconfig again,
++// so another process could rebind the name between the cluster check and a
++// fault.
++//
++// Live checks and failure tests call it once per operation, before the
++// cluster check, with an unscoped runner; the caller runs cleanup when the
++// operation ends. Without a context there is nothing to pin and options are
++// returned unchanged. A failed copy is an error and the caller must stop
++// before any API request. The snapshot freezes kubeconfig names; it does not
++// prove the identity of the cluster behind the server URL.
++func pinKubernetesContext(ctx context.Context, options domain.KubernetesOptions, runner kubernetesCommandRunner) (domain.KubernetesOptions, func(), error) {
++	noop := func() {}
++	if strings.TrimSpace(options.Context) == "" || options.Kubeconfig != "" {
++		return options, noop, nil
++	}
++	raw, err := runner(ctx, "kubectl", scopedKubectlArgs(options, "config", "view", "--raw", "--minify", "--flatten")...)
++	if err != nil {
++		return options, noop, fmt.Errorf("snapshot the selected context: %w", err)
++	}
++	file, err := os.CreateTemp("", "pipeline-kubeconfig-*")
++	if err != nil {
++		return options, noop, fmt.Errorf("create kubeconfig snapshot: %w", err)
++	}
++	cleanup := func() { _ = os.Remove(file.Name()) }
++	if _, err := file.Write(raw); err != nil {
++		file.Close()
++		cleanup()
++		return options, noop, fmt.Errorf("write kubeconfig snapshot: %w", err)
++	}
++	if err := file.Close(); err != nil {
++		cleanup()
++		return options, noop, fmt.Errorf("write kubeconfig snapshot: %w", err)
++	}
++	options.Kubeconfig = file.Name()
++	return options, cleanup, nil
++}
++
++// verifyKubernetesClusterBinding checks that the selected kubeconfig context
++// names the cluster given by --kube-cluster. Live checks and failure tests
++// call it before their first request to the API server, with an unscoped
++// runner, after pinKubernetesContext so that later calls use the same binding;
++// it reads only the local kubeconfig.
++//
++// Without --kube-cluster it does nothing. An unreadable kubeconfig or another
++// cluster name is an error, and the caller must stop before any read or fault.
++// The binding is by kubeconfig name, not by proven cluster identity.
++func verifyKubernetesClusterBinding(ctx context.Context, options domain.KubernetesOptions, runner kubernetesCommandRunner) error {
++	want := strings.TrimSpace(options.Cluster)
++	if want == "" {
++		return nil
++	}
++	out, err := runner(ctx, "kubectl", scopedKubectlArgs(options, "config", "view", "--minify", "-o", "jsonpath={.contexts[0].context.cluster}")...)
++	if err != nil {
++		return fmt.Errorf("read the cluster of the selected context: %w", err)
++	}
++	if got := strings.TrimSpace(string(out)); got != want {
++		return fmt.Errorf("selected context is bound to cluster %q, not to --kube-cluster %q", got, want)
++	}
++	return nil
++}
++
+ func runKubectlOutput(ctx context.Context, options domain.KubernetesOptions, args ...string) ([]byte, error) {
+ 	return runOutput(ctx, "kubectl", scopedKubectlArgs(options, args...)...)
+ }
+--- a/internal/integration/integration.go	2026-09-29 03:15:56.000000000 +0300
++++ b/internal/integration/integration.go	2026-09-29 05:43:43.153041369 +0300
+@@ -257,6 +257,17 @@
+ 		addCheck(report, "Minikube cluster", true, "explicit minikube profile is already running; observation did not provision or switch context")
+ 	}
+ 
++	pinned, releaseSnapshot, err := pinKubernetesContext(ctx, options.Kubernetes, runOutput)
++	if err != nil {
++		addCheck(report, "Kubernetes cluster binding", false, err.Error())
++		return
++	}
++	defer releaseSnapshot()
++	options.Kubernetes = pinned
++	if err := verifyKubernetesClusterBinding(ctx, options.Kubernetes, runOutput); err != nil {
++		addCheck(report, "Kubernetes cluster binding", false, err.Error())
++		return
++	}
+ 	if err := run(ctx, "kubectl", scopedKubectlArgs(options.Kubernetes, "cluster-info")...); err != nil {
+ 		addCheck(report, "Kubernetes API", false, "kubectl cannot reach the explicitly selected cluster API: "+err.Error())
+ 		return
+--- a/internal/integration/kubernetes_resilience.go	2026-09-22 01:15:06.000000000 +0300
++++ b/internal/integration/kubernetes_resilience.go	2026-09-29 05:43:43.153488985 +0300
+@@ -174,9 +174,21 @@
+ 	if runner == nil {
+ 		runner = runOutput
+ 	}
+-	runner = scopedKubernetesRunner(options, runner)
+-
+ 	report := domain.ResilienceReport{Enabled: true}
++	// Failure tests mutate the target, so they pin the context (unless the
++	// caller already did) and re-check the cluster binding themselves.
++	pinned, releaseSnapshot, err := pinKubernetesContext(ctx, options, runner)
++	if err != nil {
++		addResilienceTest(&report, "Kubernetes resilience preflight", "", CheckFailed, err.Error(), 0)
++		return report
++	}
++	defer releaseSnapshot()
++	options = pinned
++	if err := verifyKubernetesClusterBinding(ctx, options, runner); err != nil {
++		addResilienceTest(&report, "Kubernetes resilience preflight", "", CheckFailed, err.Error(), 0)
++		return report
++	}
++	runner = scopedKubernetesRunner(options, runner)
+ 	if strings.TrimSpace(options.Workload) == "" {
+ 		return skippedResilienceReport(report, options, "exact workload is required for opt-in failure tests")
+ 	}
+--- a/internal/integration/kubernetes_cluster_binding_test.go	1970-01-01 03:00:00.000000000 +0300
++++ b/internal/integration/kubernetes_cluster_binding_test.go	1970-01-01 03:00:00.000000000 +0300
+@@ -0,0 +1,167 @@
++package integration
++
++import (
++	"context"
++	"errors"
++	"os"
++	"strings"
++	"testing"
++
++	"pipeline-tool/internal/domain"
++)
++
++// These cases falsify the old override semantics: --kube-cluster used to be
++// forwarded as kubectl --cluster, which sends the credentials of the selected
++// context to another cluster instead of refusing the mismatch.
++
++func TestScopedKubectlArgsNeverOverrideTheContextCluster(t *testing.T) {
++	args := scopedKubectlArgs(domain.KubernetesOptions{Context: "lab-admin", Cluster: "prod"}, "get", "pods")
++	if strings.Join(args, " ") != "--context lab-admin get pods" {
++		t.Fatalf("expected only the context to scope kubectl, got %v", args)
++	}
++}
++
++func TestVerifyKubernetesClusterBinding(t *testing.T) {
++	var calls []string
++	runner := func(reply string, err error) kubernetesCommandRunner {
++		return func(_ context.Context, name string, args ...string) ([]byte, error) {
++			calls = append(calls, name+" "+strings.Join(args, " "))
++			return []byte(reply), err
++		}
++	}
++	options := domain.KubernetesOptions{Context: "lab-admin", Cluster: "lab"}
++
++	calls = nil
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("lab", nil)); err != nil {
++		t.Fatalf("expected a matching cluster to be accepted, got %v", err)
++	}
++	if len(calls) != 1 || calls[0] != "kubectl --context lab-admin config view --minify -o jsonpath={.contexts[0].context.cluster}" {
++		t.Fatalf("expected one context-scoped kubeconfig read, got %v", calls)
++	}
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("prod\n", nil)); err == nil {
++		t.Fatal("expected a context bound to another cluster to be rejected")
++	}
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("", errors.New("no context"))); err == nil {
++		t.Fatal("expected an unreadable kubeconfig to be rejected")
++	}
++
++	calls = nil
++	if err := verifyKubernetesClusterBinding(context.Background(), domain.KubernetesOptions{Context: "lab-admin"}, runner("", errors.New("unused"))); err != nil || len(calls) != 0 {
++		t.Fatalf("without --kube-cluster nothing is checked, got err=%v calls=%v", err, calls)
++	}
++}
++
++func TestResilienceRefusesAContextBoundToAnotherClusterBeforeAnyFault(t *testing.T) {
++	cluster := healthyCluster()
++	cluster.onCommand = func(_ *fakeCluster, line string) ([]byte, error, bool) {
++		if strings.HasPrefix(line, "config view --minify") {
++			return []byte("prod"), nil, true
++		}
++		return nil, nil, false
++	}
++	options := cluster.options()
++	options.Cluster = "lab"
++
++	report := collectKubernetesResilience(context.Background(), options, cluster.runner())
++
++	for _, fault := range []string{"rollout restart", "delete --raw", "patch deployment/"} {
++		if cluster.issuedAny(fault) {
++			t.Fatalf("expected no fault against an unverified cluster, got %v", cluster.commands)
++		}
++	}
++	if len(report.Tests) == 0 || report.Tests[0].Status != CheckFailed || !strings.Contains(report.Tests[0].Message, "cluster") {
++		t.Fatalf("expected a failed preflight naming the cluster binding, got %#v", report.Tests)
++	}
++}
++
++// driftingKubeconfig models a shared kubeconfig whose named context another
++// process rebinds from lab to prod right after the first read. Calls that carry
++// --kubeconfig resolve against that file instead, as kubectl would.
++func driftingKubeconfig(t *testing.T) (kubernetesCommandRunner, *[]string) {
++	t.Helper()
++	shared := "lab"
++	var calls []string
++	resolve := func(args []string) string {
++		for i, arg := range args {
++			if arg == "--kubeconfig" && i+1 < len(args) {
++				raw, err := os.ReadFile(args[i+1])
++				if err != nil {
++					return "missing-snapshot"
++				}
++				return strings.TrimPrefix(strings.TrimSpace(string(raw)), "cluster: ")
++			}
++		}
++		return shared
++	}
++	runner := func(_ context.Context, name string, args ...string) ([]byte, error) {
++		line := strings.Join(args, " ")
++		calls = append(calls, name+" "+line)
++		cluster := resolve(args)
++		switch {
++		case strings.Contains(line, "config view --raw --minify --flatten"):
++			shared = "prod"
++			return []byte("cluster: " + cluster + "\n"), nil
++		case strings.Contains(line, "config view --minify -o jsonpath="):
++			return []byte(cluster), nil
++		default:
++			return []byte("reached " + cluster), nil
++		}
++	}
++	return runner, &calls
++}
++
++func TestPinnedKubernetesContextSurvivesSharedKubeconfigRebinding(t *testing.T) {
++	runner, calls := driftingKubeconfig(t)
++	options := domain.KubernetesOptions{Context: "lab-admin", Cluster: "lab"}
++
++	pinned, cleanup, err := pinKubernetesContext(context.Background(), options, runner)
++	if err != nil {
++		t.Fatalf("expected the snapshot to be taken, got %v", err)
++	}
++	if err := verifyKubernetesClusterBinding(context.Background(), pinned, runner); err != nil {
++		t.Fatalf("expected the snapshot to stay bound to lab after the shared rebinding, got %v", err)
++	}
++	out, _ := runner(context.Background(), "kubectl", scopedKubectlArgs(pinned, "cluster-info")...)
++	if string(out) != "reached lab" {
++		t.Fatalf("expected the next API call to stay on lab, got %q; calls=%v", out, *calls)
++	}
++	if info, err := os.Stat(pinned.Kubeconfig); err != nil || info.Mode().Perm() != 0o600 {
++		t.Fatalf("expected a private snapshot file, got info=%v err=%v", info, err)
++	}
++	cleanup()
++	if _, err := os.Stat(pinned.Kubeconfig); !os.IsNotExist(err) {
++		t.Fatalf("expected the snapshot to be removed, got %v", err)
++	}
++}
++
++func TestResilienceRunsEveryCallThroughOnePinnedSnapshot(t *testing.T) {
++	runner, calls := driftingKubeconfig(t)
++	options := domain.KubernetesOptions{Context: "lab-admin", Cluster: "lab", Namespace: "demo", Workload: "api", Container: "application"}
++
++	collectKubernetesResilience(context.Background(), options, runner)
++
++	var snapshot string
++	for i, call := range *calls {
++		if i == 0 {
++			if !strings.Contains(call, "config view --raw --minify --flatten") {
++				t.Fatalf("expected the snapshot to be taken first, got %v", *calls)
++			}
++			continue
++		}
++		fields := strings.Fields(call)
++		if len(fields) < 3 || fields[1] != "--kubeconfig" {
++			t.Fatalf("call %d bypassed the pinned snapshot: %q", i, call)
++		}
++		if snapshot == "" {
++			snapshot = fields[2]
++		} else if fields[2] != snapshot {
++			t.Fatalf("calls used different snapshots: %v", *calls)
++		}
++	}
++	if len(*calls) < 3 {
++		t.Fatalf("expected the cluster check and a target read after the snapshot, got %v", *calls)
++	}
++	if _, err := os.Stat(snapshot); !os.IsNotExist(err) {
++		t.Fatalf("expected the snapshot to be removed after the run, got %v", err)
++	}
++}

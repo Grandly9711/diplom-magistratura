@@ -1,0 +1,11 @@
+--- kernel.sql
++++ mutant_no_sync_profile
+@@ -64,7 +64,7 @@
+   IF pg_catalog.pg_is_in_recovery() OR
+      pg_catalog.current_setting('transaction_isolation')<>'read committed' OR
+      pg_catalog.current_setting('transaction_read_only')<>'off' OR
+-     pg_catalog.current_setting('synchronous_commit')<>'on' THEN
++     false THEN
+     RAISE EXCEPTION 'write context requires primary READ COMMITTED READ WRITE synchronous_commit=on' USING ERRCODE='PWC01';
+   END IF;
+   IF p_store IS NULL OR p_schema IS NULL OR p_schema<=0 OR p_canonicalization IS NULL OR p_canonicalization<=0 OR

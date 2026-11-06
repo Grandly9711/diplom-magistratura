@@ -1,0 +1,161 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure||' '||coalesce(array_to_string(p.proconfig,','),'-')\n  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_admission.attempt_row() search_path=pg_catalog",
+      "pipeline_admission.finalize_witness_attempt_v1(uuid,text,bigint,uuid) search_path=pg_catalog, pg_temp",
+      "pipeline_admission.guard_row() search_path=pg_catalog",
+      "pipeline_admission.manage_platform_epoch_v1(uuid,bigint,text,text,integer) search_path=pg_catalog",
+      "pipeline_admission.operation_row() search_path=pg_catalog",
+      "pipeline_admission.plan_row() search_path=pg_catalog",
+      "pipeline_admission.project_operation_request() search_path=pg_catalog",
+      "pipeline_admission.refresh_operation_outcome() search_path=pg_catalog",
+      "pipeline_admission.require_intent_release_scope() search_path=pg_catalog",
+      "pipeline_admission.step_admitted_attempt_v1(uuid,bigint,text) search_path=pg_catalog",
+      "pipeline_api.admit_intent(jsonb,bigint) search_path=pg_catalog",
+      "pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) search_path=pg_catalog",
+      "pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) search_path=pg_catalog",
+      "pipeline_api.cancel_admitted_operation(uuid) search_path=pg_catalog",
+      "pipeline_api.create_admitted_effect(uuid,integer) search_path=pg_catalog",
+      "pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid) search_path=pg_catalog",
+      "pipeline_api.issue_observation_request(uuid,uuid,uuid,text,text,bigint) search_path=pg_catalog, pipeline_core, pipeline_audit, pipeline_security",
+      "pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) search_path=pg_catalog",
+      "pipeline_api.observe_admitted_item(uuid,integer,uuid,uuid,text,text,integer) search_path=pg_catalog",
+      "pipeline_api.prepare_admitted_plan(uuid,bigint,uuid,uuid) search_path=pg_catalog",
+      "pipeline_api.propose_admitted_attempt(uuid,uuid) search_path=pg_catalog",
+      "pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) search_path=pg_catalog",
+      "pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text) search_path=pg_catalog, pipeline_core, pipeline_audit, pipeline_security",
+      "pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) search_path=pg_catalog",
+      "pipeline_api.seal_admitted_plan(uuid,bigint) search_path=pg_catalog",
+      "pipeline_api.step_admitted_attempt(uuid,bigint,text) search_path=pg_catalog",
+      "pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone) search_path=pg_catalog, pipeline_core, pipeline_audit, pipeline_security",
+      "pipeline_audit.record_attempt_transition() search_path=pg_catalog, pg_temp",
+      "pipeline_core.require_attempt_verdict_proof() search_path=pg_catalog, pg_temp",
+      "pipeline_security.declare_key_compromise(uuid,uuid,text,timestamp with time zone,timestamp with time zone,text,text,uuid,text) search_path=pg_catalog, pipeline_core, pipeline_audit, pipeline_security",
+      "pipeline_security.revoke_witness_key(uuid,text,text,text) search_path=pg_catalog, pipeline_core, pipeline_audit, pipeline_security",
+      "pipeline_security.rotate_witness_trust_bundle(text,text,text) search_path=pg_catalog, pipeline_core, pipeline_security"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure FROM pg_proc p\n  WHERE p.prosecdef AND NOT EXISTS (\n    SELECT 1 FROM unnest(p.proconfig) c WHERE c ~ '^search_path=.*\\mpg_temp$');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_security.declare_key_compromise(uuid,uuid,text,timestamp with time zone,timestamp with time zone,text,text,uuid,text)",
+      "pipeline_api.issue_observation_request(uuid,uuid,uuid,text,text,bigint)",
+      "pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text)",
+      "pipeline_security.revoke_witness_key(uuid,text,text,text)",
+      "pipeline_security.rotate_witness_trust_bundle(text,text,text)",
+      "pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone)",
+      "pipeline_admission.manage_platform_epoch_v1(uuid,bigint,text,text,integer)",
+      "pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone)",
+      "pipeline_admission.guard_row()",
+      "pipeline_admission.attempt_row()",
+      "pipeline_admission.require_intent_release_scope()",
+      "pipeline_admission.plan_row()",
+      "pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer)",
+      "pipeline_admission.operation_row()",
+      "pipeline_api.admit_intent(jsonb,bigint)",
+      "pipeline_api.cancel_admitted_operation(uuid)",
+      "pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text)",
+      "pipeline_api.prepare_admitted_plan(uuid,bigint,uuid,uuid)",
+      "pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text)",
+      "pipeline_api.seal_admitted_plan(uuid,bigint)",
+      "pipeline_api.create_admitted_effect(uuid,integer)",
+      "pipeline_api.propose_admitted_attempt(uuid,uuid)",
+      "pipeline_api.observe_admitted_item(uuid,integer,uuid,uuid,text,text,integer)",
+      "pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer)",
+      "pipeline_admission.refresh_operation_outcome()",
+      "pipeline_admission.project_operation_request()",
+      "pipeline_admission.step_admitted_attempt_v1(uuid,bigint,text)",
+      "pipeline_api.step_admitted_attempt(uuid,bigint,text)",
+      "pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT count(*) FILTER (WHERE NOT p.prosecdef)||'|'||count(*) FILTER (WHERE NOT p.prosecdef AND NOT\n  EXISTS (SELECT 1 FROM unnest(p.proconfig) x WHERE x ~ '^search_path=.*\\mpg_temp'))\n  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('pipeline_core','pipeline_audit','pipeline_security','pipeline_api','pipeline_admission');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "29|28"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT r.rolname||':'||has_database_privilege(r.oid, current_database(), 'TEMP')\n  FROM pg_roles r WHERE r.rolcanlogin AND NOT r.rolsuper ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_a:true",
+      "admit_authorizer_b:true",
+      "admit_coordinator_a:true",
+      "admit_coordinator_b:true",
+      "admit_guard_a:true",
+      "admit_guard_b:true",
+      "admit_intake_a:true",
+      "admit_intake_b:true",
+      "admit_observer_a:true",
+      "admit_observer_b:true",
+      "admit_planner_a:true",
+      "admit_planner_b:true",
+      "admit_platform:true",
+      "admit_status_reader:true",
+      "admit_worker_a:true",
+      "admit_worker_b:true",
+      "opstore_controller:true",
+      "opstore_security:true",
+      "opstore_witness:true",
+      "opstore_writer:true"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT coalesce((SELECT bool_or(a.grantee=0 AND a.privilege_type='TEMPORARY')\n  FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a\n  WHERE d.datname=current_database()), false);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  }
+]

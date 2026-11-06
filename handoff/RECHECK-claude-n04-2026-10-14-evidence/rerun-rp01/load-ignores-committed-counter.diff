@@ -1,0 +1,11 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -48,7 +48,7 @@
+ 	if record.Key.Store != key.Store {
+ 		return app.AttemptSnapshot{}, app.ErrStoreIdentity
+ 	}
+-	replayed, err := effect.Replay(record.Key.Identity, s.journal[slot(key)], record.Effect.Version())
++	replayed, err := effect.Replay(record.Key.Identity, s.journal[slot(key)], int64(len(s.journal[slot(key)])))
+ 	if err != nil {
+ 		return app.AttemptSnapshot{}, err
+ 	}

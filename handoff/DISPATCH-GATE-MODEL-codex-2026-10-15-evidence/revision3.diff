@@ -1,0 +1,107 @@
+diff --git a/handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md b/handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md
+index 1db2bce..04d9967 100644
+--- a/handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md
++++ b/handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md
+@@ -3,18 +3,23 @@
+ Дата: 15.10.2026. Автор и владелец среза: Codex. База `94e1238`.
+ Редакция 2 — ответ на DGR-01…04 из
+ [ревью Claude](REVIEW-claude-dispatch-gate-store-boundary-2026-10-15.md).
++Редакция 3 — DGR-05 из [перепроверки Claude](RECHECK-claude-dispatch-gate-store-boundary-2026-10-15.md):
++отказ непотреблённого marker после вытеснения claim, DG-28; ссылки на отдельный
++срез типов/портов и reference model. Изменения ред. 3 ещё не рассмотрены независимо.
+ **TARGET / спецификация для повторного независимого ревью перед реализацией.**
+ Приняты [ADR gate](ADR-2026-10-15-ADMISSION-CHANGE-GATE.md) и К20
+ [контракта ред. 5.9](DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md).
+-Предлагаемые здесь поля, операции и порядок блокировок ещё не являются
+-реализованным портом или принятой миграцией PostgreSQL.
++Часть операций теперь объявлена как [Go-порты](../internal/aprime/application/gate_ports.go)
++и проверяется [reference model](../conformance/dispatchgate/README.md).
++Это не runtime adapter или принятая миграция PostgreSQL.
+ 
+ Это следующий документальный срез после
+ [ревью Claude](REVIEW-claude-adr-admission-change-gate-2026-10-15.md).
+ Он уточняет store-границу принятого
+ [протокола ред. 5](B3-ADMISSION-CHANGE-PROTOCOL-codex-2026-10-15.md),
+ не заменяет AR-01…10 и не принимает фактическое основание непрерывности.
+-**DG-01…27, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
++**Полная приёмка DG-01…28, AC-01…15, CT-01…07 и B3-01…14 — NOT RUN; B3 выключен.**
++Частичное модельное покрытие учитывается [отдельно](HANDOFF-codex-dispatch-gate-model-2026-10-15.md).
+ 
+ ## 1. Где заканчивается существующий код
+ 
+@@ -115,8 +120,10 @@ Plan/Effect/Guard цикл по актуальному профилю; исто
+ 
+ ## 4. Входы портов и граница полномочий
+ 
+-Имена операций ниже — проект интерфейса. Они не добавлены в Go как заглушки
+-и не должны создавать доступный runtime до готовности своих зависимостей.
++Имена операций ниже — проект интерфейса. Для marker/consume/refusal/close/abort
++и чтения добавлены отдельные Go-декларации без runtime adapter или wiring.
++Membership, incident, B3 release и обычные advance/resume пока не объявлены;
++доступный runtime до готовности зависимостей не создаётся.
+ 
+ | Операция | Кто вызывает и что разрешается |
+ |---|---|
+@@ -124,7 +131,7 @@ Plan/Effect/Guard цикл по актуальному профилю; исто
+ | `CloseForChange` | Сервис принимает аутентифицированный change request от platform principal вне runtime A′, закрепляет `change_id`, область, P0/P1 и ожидаемые версии. В одной транзакции устанавливает Quiescing и closure checkpoint. Данные actor в DTO не заменяют полномочия. |
+ | `CommitDispatch` | Executor просит marker для exact существующего Attempt, с expected Operation/Effect/claim/gate/profile versions и ссылками на сохранённые Guard/command/reservation. Store сам разрешает связи и выводит переход из журнала. Caller не передаёт готовый aggregate, новый body, `allowed=true` или право игнорировать hold. |
+ | `ConsumeDispatchUse` | PEP в транзакции под gate/marker locks повторяет authoritative use-site проверки и ровно один раз переводит Unused в UseAuthorized. Только свежий положительный результат подтверждённого consume передаёт управление одному вызову transport. Повтор, включая тот же request ID, restart и потерю ответа, не выдаёт разрешение снова. |
+-| `RefuseUnusedDispatch` | Уполномоченный coordinator/drainer окончательно блокирует exact Unused marker после закрытия/инвалидации его поколения и сохраняет NeverAuthorizedProof. Executor не может своим сообщением обратить UseAuthorized в Refused. Процедура не требует живого lease исчезнувшего worker и не присваивает coordinator его полномочия. |
++| `RefuseUnusedDispatch` | Уполномоченный coordinator/drainer окончательно блокирует exact Unused marker после закрытия/инвалидации его поколения **либо вытеснения его claim текущим более новым epoch** и сохраняет NeverAuthorizedProof. Истечение lease само по себе не является вытеснением. Executor не может своим сообщением обратить UseAuthorized в Refused. Процедура не требует живого lease исчезнувшего worker и не присваивает coordinator его полномочия. |
+ | `CommitB3Release` | Будущий release use-case использует собственные принятые proof/hold/CAS правила и дополнительно проверяет актуальный Open под тем же gate lock. Пока B3 выключен, операция недоступна. Gate не является достаточным основанием release. |
+ | `SuspendUntrusted` | Уполномоченный detector/coordinator сохраняет incident и закрывает текущий gate атомарно. Старый snapshot detector не является поводом отбросить ещё не разобранное свидетельство: проверяется его cluster/интервал и связь с текущей историей, при неопределённости текущая работа остаётся закрытой. |
+ | `ChangeMembership` | Авторизованный registration/lifecycle use-case под общим parent lock разрешает exact physical cluster, меняет membership и scope_set_version вместе. Активация требует текущего Open/generation и readiness; в паузе разрешены только инертные записи без права I/O. |
+@@ -247,7 +254,9 @@ profile epochs, terminal/released Attempt и прежних holder. Исключ
+ 3. **UseAuthorized и Refused никогда не выдают разрешение снова** — ни другому
+    worker, ни тому же holder/epoch, ни exact повтору invocation ID. Результат
+    старого consume нельзя восстановить из journal как новое право I/O.
+-4. При закрытом gate либо отменённом поколении аутентифицированный caller
++4. При закрытом gate, отменённом поколении либо вытесненном claim marker
++   (authoritative более новый claim epoch в той же exact области)
++   аутентифицированный caller
+    с правом окончательной блокировки может вместо разрешения сохранить
+    `Unused → Refused` и typed результат Refused. Ошибка авторизации, неполная
+    история, недоступность БД или потеря ответа не считаются таким результатом.
+@@ -255,7 +264,11 @@ profile epochs, terminal/released Attempt и прежних holder. Исключ
+    `RefuseUnusedDispatch` выполняет coordinator/drainer со **своей** scoped ролью.
+ 
+ `RefuseUnusedDispatch` берёт те же locks и подтверждает, что старое поколение
+-закрыто/инвалидировано и marker всё ещё Unused. Поэтому после close не нужно
++закрыто/инвалидировано **либо claim marker вытеснен более новым по протоколу
++claim**, а marker всё ещё Unused. Вытеснение проверяется под тем же parent и
++claim lock, что consume: пропавшая строка claim, expiry, слово нового worker или
++ошибка чтения не считаются достаточными. При Open и всё ещё текущем claim
++такой отказ запрещён. Поэтому после close или failover не нужно
+ ждать возвращения каждого worker: coordinator может окончательно заблокировать
+ его неиспользованные markers. Событие, use state, proof и use_ledger_version
+ коммитятся вместе. Для UseAuthorized такое преобразование запрещено, даже
+@@ -469,6 +482,7 @@ receipt не восстанавливается startup-путём как пра
+ | DG-25 | Два consume одного marker последовательно/конкурентно; затем restart с тем же holder/epoch и действующим lease; отдельно потеря ответа на первый commit и replay того же invocation ID. | Не более одного свежего положительного разрешения; UseAuthorized не сбрасывается, reload/replay не даёт нового I/O. При lost response I/O отсутствует, статус консервативен. Мутант делает consume читающим/идемпотентно возвращает permit или transport посылает два раза после одного consume. | Model/port + PostgreSQL + PEP/transport, DGR-01 |
+ | DG-26 | Close первым блокирует Unused, worker не возвращается; drainer сохраняет Refused/proof. Отдельно consume первым, затем close и запрос Refused; fault/неполная история/подмена proof. | В первом случае typed NeverAuthorizedProof допускает completion этой записи без ответа API, при непрерывности и полном наборе Drained достижим. Во втором UseAuthorized остаётся late, Refused запрещён. Ошибка/чужой proof не считаются неотправкой; marker/hold/verdict не стираются. Мутант требует ответ API для непотреблённого marker либо разрешает Refused после consume. | Model/port + PostgreSQL + будущий B09 verifier, DGR-02 |
+ | DG-27 | Abort из Quiescing/Draining/Drained при неизменном P0 и одном UseAuthorized UNKNOWN; отдельно гонка Abort/Changing, stale change ID/CAS, incident, разрыв непрерывности, старые команды после отмены. | Допустимая отмена открывает только P0 с новыми gate/admission generations, без completion всех UNKNOWN и без снятия hold/очистки late-set; новый dispatch проходит остальные gates. Abort первым инвалидирует cert/permit, Changing первым запрещает Abort. Все отрицательные варианты отказывают, старые команды не оживают. Мутант требует полный drain для отмены, открывает после Changing/incident либо очищает UNKNOWN/hold. | Model/port + PostgreSQL + verifier/interlock, DGR-02 |
++| DG-28 | Gate Open, marker Unused; claim вытесняется holder/epoch+1 до consume. Обе очередности consume/failover; новый epoch того же holder; отдельно текущий живой или просто истёкший claim. | После вытеснения drainer со своими полномочиями сохраняет Refused/NeverAuthorizedProof без несвязанного close. Старый holder не потребляет marker. Если consume первым, UseAuthorized остаётся late, отказ невозможен. Expiry без вытеснения не даёт такого основания. Hold/marker/verdict сохраняются. Мутант запрещает отказ после failover либо считает expiry вытеснением. | Model/port + PostgreSQL claim/consume/refusal race, DGR-05 |
+ 
+ Evidence каждой строки: source hashes, версия слоя/БД, точные роли/session
+ и barrier trace, before/after gate/claim/Operation/Effect/hold/budget/journal,
+@@ -481,7 +495,7 @@ mutant diff и RED oracle. Ключи/credentials в evidence не сохран
+    lock map, closure/version bindings, consume/refusal и отмену в P0.
+ 2. Узкий исполнимый срез: типы/порты и reference/conformance модель закрытия
+    против marker/consume/refusal, exact key/epoch/CAS, restart и AbortChange
+-   с общим durable state fixture, включая DG-25…27.
++   с общим state fixture, включая DG-25…28.
+    Начать с RED отрицательных случаев. Модель не подключается к runtime CLI
+    и не реализует криптографию флагом `valid`. Начальный Open задаётся только
+    явно названным test fixture, не runtime-bootstrap. Реальный resume пока закрыт.
+@@ -493,6 +507,11 @@ mutant diff и RED oracle. Ключи/credentials в evidence не сохран
+    можно обсуждать runtime и включение B3. CT проверяют admission-зависимости,
+    но не заменяют ни SQL, ни основание непрерывности.
+ 
++Типы/порты и конечный набор model litmus-тестов вынесены в
++[отдельный срез](HANDOFF-codex-dispatch-gate-model-2026-10-15.md).
++Его общая память не доказывает durable state, SQL-сериализацию или верификацию
++синтетических оснований fixture. Обычные advance/resume остаются закрыты.
++
+ Решение владельца повторно не требуется: механизм и цена К20 уже приняты.
+ Этот срез конкретизирует их для технического ревью, не ослабляя К15/AR-02,
+-К16, К18, К19 или отложенный К17. Реализации и пройденных gates пока нет.
++К16, К18, К19 или отложенный К17. Runtime реализации и пройденных полных gates пока нет.

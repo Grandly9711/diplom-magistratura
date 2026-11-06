@@ -1,0 +1,17 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -93,10 +93,12 @@
+ // uncertain work remains inspectable. Any mismatch returns an error before a
+ // caller can expose the snapshot or derive a new Attempt.
+ func validateAttemptSnapshot(key AttemptKey, snapshot AttemptSnapshot) error {
+-	if snapshot.Key.Store != key.Store {
++	if false {
+ 		return ErrStoreIdentity
+ 	}
+-	if snapshot.Key != key || snapshot.Operation.ID != key.Identity.OperationID ||
++	loadedKey := snapshot.Key
++	loadedKey.Store = key.Store
++	if loadedKey != key || snapshot.Operation.ID != key.Identity.OperationID ||
+ 		snapshot.Operation.Version < 0 || snapshot.Effect.Identity() != key.Identity {
+ 		return ErrSnapshot
+ 	}

@@ -1,0 +1,138 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "366"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 366,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "380"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "387"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 387,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "SELECT 1 FROM aprime_gate.gates WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='70292294-3972-5bf8-bed6-dcec2803dcae' FOR UPDATE;",
+    "sqlstate": "00000",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 387,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 387,
+    "sql": "SELECT transaction_timestamp()::text;",
+    "sqlstate": "00000",
+    "output": [
+      "2026-10-15 22:19:57.320452+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "UPDATE aprime_gate.claims SET lease_until='2026-10-15 22:19:57.320452+00'::timestamptz+interval '1 microsecond' WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='70292294-3972-5bf8-bed6-dcec2803dcae';",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "SELECT bool_and(lease_until < clock_timestamp()) FROM aprime_gate.claims WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='70292294-3972-5bf8-bed6-dcec2803dcae';",
+    "sqlstate": "00000",
+    "output": [
+      "t"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 366,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(387),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=387;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": null, \"blockers\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 366,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(387),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=387;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": \"Lock\", \"blockers\": [380]}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 380,
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 387,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'70292294-3972-5bf8-bed6-dcec2803dcae','domain','placement-1','coord-1','attempt-1','worker-a',7,1,1,3,5,'command-1','guard-1','reservation-1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 1, \"marker_id\": \"038d6db6-a600-4969-8bb6-e47e99f080b3\", \"gate_version\": 1, \"admission_epoch\": 1}"
+    ]
+  }
+]

@@ -1,0 +1,78 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT r.rolname, t.tbl, p.priv FROM pg_roles r\n  CROSS JOIN (VALUES ('pipeline_core.operations'),('pipeline_core.effect_attempts'),\n                     ('pipeline_admission.operation_closures')) t(tbl)\n  CROSS JOIN (VALUES ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)\n  WHERE NOT r.rolsuper AND r.rolname NOT IN ('pipeline_owner') AND r.rolname NOT LIKE 'pg\\_%'\n    AND has_table_privilege(r.oid, t.tbl, p.priv) ORDER BY 1,2,3;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT tgrelid::regclass||':'||tgname FROM pg_trigger\n  WHERE tgrelid IN ('pipeline_core.operations'::regclass,'pipeline_core.effect_attempts'::regclass) AND NOT tgisinternal\n  ORDER BY tgrelid::regclass::text, tgname;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_core.effect_attempts:admission_attempt_context",
+      "pipeline_core.effect_attempts:effect_attempt_fsm",
+      "pipeline_core.effect_attempts:effect_attempt_record_transition",
+      "pipeline_core.effect_attempts:effect_attempt_refresh_operation",
+      "pipeline_core.effect_attempts:effect_attempt_requires_current_dispatch_context",
+      "pipeline_core.effect_attempts:effect_attempt_requires_guard_before_reserve",
+      "pipeline_core.effect_attempts:effect_attempt_verdict_proof",
+      "pipeline_core.effect_attempts:effect_attempt_witness_finalize_api",
+      "pipeline_core.effect_attempts:retry_requires_safe_previous_attempt",
+      "pipeline_core.operations:admission_operation_identity",
+      "pipeline_core.operations:operation_request_projection"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT r.rolname||':'||p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\n  CROSS JOIN pg_roles r WHERE NOT r.rolsuper AND r.rolname<>'pipeline_owner' AND r.rolname NOT LIKE 'pg\\_%'\n    AND ((n.nspname='pipeline_admission' AND p.proname IN ('operation_projection','project_operation_request',\n      'refresh_operation_outcome','lock_operation_context','step_admitted_attempt_v1','finalize_witness_attempt_v1'))\n     OR (n.nspname='pipeline_api' AND p.proname IN ('step_admitted_attempt','finalize_witness_attempt')))\n    AND has_function_privilege(r.oid, p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a:pipeline_api.step_admitted_attempt(uuid,bigint,text)",
+      "admit_worker_b:pipeline_api.step_admitted_attempt(uuid,bigint,text)",
+      "opstore_controller:pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid)",
+      "opstore_writer:pipeline_api.step_admitted_attempt(uuid,bigint,text)",
+      "pipeline_controller:pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid)",
+      "pipeline_writer:pipeline_api.step_admitted_attempt(uuid,bigint,text)"
+    ]
+  }
+]

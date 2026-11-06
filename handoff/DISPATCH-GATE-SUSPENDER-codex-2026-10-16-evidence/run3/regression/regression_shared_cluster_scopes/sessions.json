@@ -1,0 +1,156 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2095"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 2095,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2117"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2117,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2124"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2124,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "2131"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 2131,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_platform"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2117,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2117,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'40e2d74b-03fe-5694-bfbf-6e5419983d66','domain','placement-1','coord-1','attempt-1','worker-a',7,1,1,3,5,'command-1','guard-1','reservation-1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 1, \"marker_id\": \"3b19ab59-bc32-47d2-9708-a0092b2e3896\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2124,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 2095,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(2124),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=2124;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": null, \"blockers\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 2095,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(2124),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=2124;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": \"Lock\", \"blockers\": [2117]}"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2117,
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2124,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'40e2d74b-03fe-5694-bfbf-6e5419983d66','domain','placement-2','coord-2','attempt-2','worker-a',7,1,1,3,5,'command-2','guard-2','reservation-2');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 2, \"marker_id\": \"e3a404e7-95a3-4b0c-99cc-698c030206a8\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 2124,
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_platform",
+    "pid": 2131,
+    "sql": "SELECT aprime_gate_api.close_for_change('00000000-0000-4000-8000-000000000001',1,1,'40e2d74b-03fe-5694-bfbf-6e5419983d66',1,1,'change-1','P0','P1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"quiescing\", \"change_id\": \"change-1\", \"marker_tail\": 2, \"gate_version\": 2, \"admission_epoch\": 1, \"barrier_version\": 2, \"scope_set_version\": 2, \"use_ledger_version\": 2}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 2095,
+    "sql": "SELECT jsonb_build_object(\n 'gate',(SELECT to_jsonb(g) FROM aprime_gate.gates g WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66'),\n 'markers',(SELECT count(*) FROM aprime_gate.markers WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66'),\n 'uses',(SELECT count(*) FROM aprime_gate.use_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66'),\n 'holds',(SELECT count(*) FROM aprime_gate.holds WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66'),\n 'closures',(SELECT count(*) FROM aprime_gate.closures WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66'),\n 'held',(SELECT count(*) FROM aprime_gate.reservations WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66' AND held),\n 'dispatched',(SELECT count(*) FROM aprime_gate.prepared_attempts WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='40e2d74b-03fe-5694-bfbf-6e5419983d66' AND dispatch_status='may_have_been_sent'));",
+    "sqlstate": "00000",
+    "output": [
+      "{\"gate\": {\"stage\": \"quiescing\", \"cluster_id\": \"40e2d74b-03fe-5694-bfbf-6e5419983d66\", \"store_uuid\": \"00000000-0000-4000-8000-000000000001\", \"marker_tail\": 2, \"profile_ref\": \"P0\", \"gate_version\": 2, \"incident_ref\": null, \"roster_version\": 1, \"admission_epoch\": 1, \"qualification_ref\": \"synthetic-qualified-P0\", \"scope_set_version\": 2, \"cluster_generation\": 1, \"use_ledger_version\": 2}, \"held\": 2, \"uses\": 2, \"holds\": 2, \"markers\": 2, \"closures\": 1, \"dispatched\": 2}"
+    ]
+  }
+]

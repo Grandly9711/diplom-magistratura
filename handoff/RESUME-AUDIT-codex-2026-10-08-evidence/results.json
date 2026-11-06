@@ -1,0 +1,153 @@
+[
+  {
+    "name": "go-build",
+    "command": [
+      "go",
+      "build",
+      "-buildvcs=false",
+      "./..."
+    ],
+    "exit": 0,
+    "seconds": 8.48
+  },
+  {
+    "name": "go-vet",
+    "command": [
+      "go",
+      "vet",
+      "-buildvcs=false",
+      "./..."
+    ],
+    "exit": 0,
+    "seconds": 1.73
+  },
+  {
+    "name": "gofmt",
+    "command": [
+      "gofmt",
+      "-l",
+      "."
+    ],
+    "exit": 0,
+    "seconds": 0.03,
+    "unformatted_files": []
+  },
+  {
+    "name": "go-test-race",
+    "command": [
+      "go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-count=1",
+      "./..."
+    ],
+    "exit": 1,
+    "seconds": 22.84
+  },
+  {
+    "name": "go-test-b08-offline",
+    "command": [
+      "go",
+      "test",
+      "-buildvcs=false",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "./conformance/kubernetes",
+      "./conformance/b08ext"
+    ],
+    "exit": 0,
+    "seconds": 3.25
+  },
+  {
+    "name": "shell-syntax",
+    "command": [
+      "bash",
+      "-c",
+      "for script in demo-tests.sh minikube.sh scripts/*.sh; do bash -n \"$script\" || exit \"$?\"; done"
+    ],
+    "exit": 0,
+    "seconds": 0.03
+  },
+  {
+    "name": "minikube-context",
+    "command": [
+      "bash",
+      "scripts/test-minikube-context-isolation.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.06
+  },
+  {
+    "name": "pipeline-context",
+    "command": [
+      "bash",
+      "scripts/test-check-pipeline-context-isolation.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.14
+  },
+  {
+    "name": "pipeline-live-target",
+    "command": [
+      "bash",
+      "scripts/test-check-pipeline-live-target.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.09
+  },
+  {
+    "name": "b08-bare-stand",
+    "command": [
+      "bash",
+      "scripts/test-b08-disposable-stand.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.94
+  },
+  {
+    "name": "b08-kind-stand",
+    "command": [
+      "bash",
+      "scripts/test-b08-kind-stand.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.44
+  },
+  {
+    "name": "go-test-race-outside-sandbox",
+    "command": [
+      "/usr/local/go/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-count=1",
+      "./..."
+    ],
+    "exit": 0,
+    "reason": "Sandbox blocks httptest loopback listener; rerun outside sandbox passed."
+  },
+  {
+    "name": "go-vet-b08",
+    "command": [
+      "/usr/local/go/bin/go",
+      "vet",
+      "-buildvcs=false",
+      "-tags",
+      "b08",
+      "./conformance/..."
+    ],
+    "exit": 0
+  },
+  {
+    "name": "direct-script-help",
+    "command": [
+      "./scripts/check-pipeline-on-project.sh",
+      "--help"
+    ],
+    "exit": 126,
+    "result": "zsh: permission denied: ./scripts/check-pipeline-on-project.sh"
+  }
+]

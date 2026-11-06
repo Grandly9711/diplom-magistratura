@@ -1,0 +1,11 @@
+--- writer.sql
++++ mutant_wrong_actor_epoch
+@@ -94,7 +94,7 @@
+   IF NOT FOUND THEN RAISE EXCEPTION 'initial attempt conflict' USING ERRCODE='PIA03'; END IF;
+   INSERT INTO read_core.journal(domain_id,placement_id,operation_id,effect_id,attempt_id,seq,payload,kind,attempt_version,input_value)
+     VALUES(p_domain,p_placement,p_operation,p_effect,p_attempt,1,
+-      jsonb_build_object('actor_worker_id',p_worker,'actor_epoch',p_epoch,'actor_role_oid',SESSION_USER::pg_catalog.regrole::oid,'recorded_at',clock_timestamp()),
++      jsonb_build_object('actor_worker_id',p_worker,'actor_epoch',p_epoch+1,'actor_role_oid',SESSION_USER::pg_catalog.regrole::oid,'recorded_at',clock_timestamp()),
+       'begin_attempt',0,jsonb_build_object('Event','','Basis',zero_basis,'ReservationRef',''));
+   -- Unique-index/FK/trigger waits can occur AFTER the initial lease check.
+   -- Repeat the protected checks after the last DML; an expiry rolls it ALL back.

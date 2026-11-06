@@ -1,0 +1,97 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-26 00:33:27.138 UTC [78] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-26 00:33:27.139 UTC [78] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-26 00:33:27.144 UTC [84] LOG:  database system was shut down at 2026-10-26 00:33:27 UTC
+2026-10-26 00:33:27.147 UTC [78] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-10-26 00:33:27.248 UTC [78] LOG:  received fast shutdown request
+2026-10-26 00:33:27.249 UTC [78] LOG:  aborting any active transactions
+2026-10-26 00:33:27.251 UTC [78] LOG:  background worker "logical replication launcher" (PID 87) exited with exit code 1
+2026-10-26 00:33:27.251 UTC [82] LOG:  shutting down
+2026-10-26 00:33:27.252 UTC [82] LOG:  checkpoint starting: shutdown immediate
+2026-10-26 00:33:27.255 UTC [98] FATAL:  the database system is shutting down
+2026-10-26 00:33:27.259 UTC [82] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.004 s, sync=0.001 s, total=0.009 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-26 00:33:27.267 UTC [78] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-26 00:33:27.368 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-26 00:33:27.368 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-26 00:33:27.368 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-26 00:33:27.370 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-26 00:33:27.375 UTC [111] LOG:  database system was shut down at 2026-10-26 00:33:27 UTC
+2026-10-26 00:33:27.378 UTC [1] LOG:  database system is ready to accept connections
+2026-10-26 00:33:33.195 UTC [491] ERROR:  intent revision is not current
+2026-10-26 00:33:33.195 UTC [491] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 7 at assignment
+2026-10-26 00:33:33.195 UTC [491] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('14c2f868-da06-4f28-9593-26da094ac5bc','b013ab5f-937e-4440-9457-c4cac7dca75b');
+2026-10-26 00:33:34.437 UTC [568] ERROR:  operation is not active deploy
+2026-10-26 00:33:34.437 UTC [568] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 7 at assignment
+2026-10-26 00:33:34.437 UTC [568] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('37bf62b1-ceea-46f4-bec4-abf628e10627','3b36d937-1278-4247-b1fe-5e203e9285e5');
+2026-10-26 00:33:35.526 UTC [645] ERROR:  operation is not active deploy
+2026-10-26 00:33:35.526 UTC [645] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 7 at assignment
+2026-10-26 00:33:35.526 UTC [645] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('c4e3e0cc-da49-4cc5-9687-eb8f5dda0ff1','93507823-8562-4ba2-af5b-72bd1477e78f');
+2026-10-26 00:33:37.657 UTC [771] ERROR:  intent revision is not current
+2026-10-26 00:33:37.657 UTC [771] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(p.intent_id,p.revision)"
+	PL/pgSQL function pipeline_api.cancel_admitted_operation(uuid) line 6 at PERFORM
+2026-10-26 00:33:37.657 UTC [771] STATEMENT:  SELECT pipeline_api.cancel_admitted_operation('c4674834-acde-4d43-9484-3aaaee450c8a');
+2026-10-26 00:33:40.880 UTC [995] ERROR:  unsupported admission step
+2026-10-26 00:33:40.880 UTC [995] CONTEXT:  PL/pgSQL function pipeline_admission.step_admitted_attempt_v1(uuid,bigint,text) line 14 at RAISE
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 10 at RETURN
+2026-10-26 00:33:40.880 UTC [995] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('4762a8ad-ff97-4d7d-9c1a-5868486ae545',1,'cancelled');
+2026-10-26 00:33:45.722 UTC [1345] ERROR:  operation outcome requires no admitted plans
+2026-10-26 00:33:45.722 UTC [1345] CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE
+2026-10-26 00:33:45.722 UTC [1345] STATEMENT:  DO $$ BEGIN
+	    IF EXISTS(SELECT 1 FROM pipeline_admission.plans) THEN
+	        RAISE EXCEPTION 'operation outcome requires no admitted plans' USING ERRCODE='23514'; END IF;
+	END $$;

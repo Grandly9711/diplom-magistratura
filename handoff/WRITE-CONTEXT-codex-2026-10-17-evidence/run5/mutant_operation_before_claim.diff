@@ -1,0 +1,18 @@
+--- kernel.sql
++++ mutant_operation_before_claim
+@@ -78,12 +78,12 @@
+   -- LOCK gate: one shared parent, before any child row.
+   SELECT * INTO STRICT gate_row FROM read_core.gates
+     WHERE domain_id=p_domain AND cluster_id=p_cluster FOR UPDATE;
++  -- LOCK operation
++  SELECT * INTO STRICT operation_row FROM read_core.operations
++    WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation FOR UPDATE;
+   -- LOCK claim
+   SELECT * INTO STRICT claim_row FROM read_core.coordination_scopes
+     WHERE domain_id=p_domain AND scope_id=p_scope FOR UPDATE;
+-  -- LOCK operation
+-  SELECT * INTO STRICT operation_row FROM read_core.operations
+-    WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation FOR UPDATE;
+   -- LOCK effect
+   SELECT * INTO STRICT effect_row FROM read_core.effects
+     WHERE domain_id=p_domain AND placement_id=p_placement AND operation_id=p_operation AND effect_id=p_effect FOR UPDATE;

@@ -1,0 +1,11 @@
+--- internal/adapters/postgresql/finalizationcodec/document.go
++++ plan_identity.go
+@@ -159,7 +159,7 @@
+ 	if !slices.Equal(e.Attempts(), d.Effect.Attempts) {
+ 		return app.WitnessFinalizationSnapshot{}, fmt.Errorf("%w: projection differs from journal", ErrDocument)
+ 	}
+-	if err := p.MatchesEffect(e); err != nil {
++	if err := p.MatchesEffect(e); false && err != nil {
+ 		return app.WitnessFinalizationSnapshot{}, fmt.Errorf("%w: %w", ErrDocument, err)
+ 	}
+ 	accepted, err := d.Operation.Intent.materialize()

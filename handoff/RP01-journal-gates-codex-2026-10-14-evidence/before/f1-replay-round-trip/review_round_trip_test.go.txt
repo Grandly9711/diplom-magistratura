@@ -1,0 +1,98 @@
+package effect_test
+
+import (
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"reflect"
+	"testing"
+
+	"pipeline-tool/internal/aprime/attempt"
+	"pipeline-tool/internal/aprime/effect"
+)
+
+// Live BeginAttempt/Advance journals replay to the live value; a deleted or
+// swapped entry fails closed with ErrJournal and a zero Effect.
+func TestReviewReplayRoundTrip(t *testing.T) {
+	events := []attempt.Event{attempt.GuardAllow, attempt.GuardDeny, attempt.GuardNoOp, attempt.CancelBeforeDispatch,
+		attempt.DispatchCommitted, attempt.ResponseReceived, attempt.NoEffectProven, attempt.DispatchUncertain,
+		attempt.EffectObserved, attempt.CurrentAbsenceObserved, attempt.EvidenceUnavailable, attempt.ReconciliationStarted,
+		attempt.ObserveOrWait, attempt.StillUnknown, attempt.EscalateReconciliation}
+	kinds := map[attempt.Event]effect.BasisKind{
+		attempt.GuardAllow: effect.GuardDecisionRecord, attempt.GuardDeny: effect.GuardDecisionRecord,
+		attempt.GuardNoOp: effect.GuardDecisionRecord, attempt.CancelBeforeDispatch: effect.CancellationRecord,
+		attempt.DispatchCommitted: effect.AuthorizedCommandRecord, attempt.ResponseReceived: effect.ReceiptRecord,
+		attempt.NoEffectProven: effect.NoEffectProofRecord, attempt.EffectObserved: effect.WitnessEffectRecord,
+		attempt.CurrentAbsenceObserved: effect.WitnessAbsenceRecord, attempt.EscalateReconciliation: effect.EscalationRecord}
+	id := effect.Identity{OperationID: "operation", EffectID: "effect", PlanID: "plan"}
+	random := rand.New(rand.NewPCG(14, 10))
+	applied, attempts, entriesTotal, mutated := map[attempt.Event]int{}, 0, 0, 0
+	for walk := range 1000 {
+		e, err := effect.New(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var entries []effect.JournalEntry
+		ref := 0
+		for range 30 {
+			ref++
+			if len(e.Attempts()) == 0 || random.IntN(5) == 0 {
+				attemptID := fmt.Sprintf("attempt-%d", ref)
+				next, err := e.BeginAttempt(attemptID)
+				if err != nil {
+					continue
+				}
+				e, attempts = next, attempts+1
+				entries = append(entries, effect.JournalEntry{Kind: effect.BeginAttemptEntry, AttemptID: attemptID, EffectVersion: e.Version()})
+				continue
+			}
+			current := e.Attempts()[len(e.Attempts())-1]
+			event := events[random.IntN(len(events))]
+			input := effect.Input{Event: event}
+			if kind := kinds[event]; kind != "" {
+				input.Basis = effect.Basis{Kind: kind, Reference: fmt.Sprintf("ref-%d", ref),
+					Binding: effect.Binding{Identity: id, AttemptID: current.ID}}
+			}
+			if event == attempt.GuardAllow {
+				input.ReservationRef = fmt.Sprintf("reservation-%d", ref)
+			}
+			next, err := e.Advance(current.ID, input)
+			if err != nil {
+				continue
+			}
+			e = next
+			applied[event]++
+			latest := e.Attempts()[len(e.Attempts())-1]
+			entries = append(entries, effect.JournalEntry{Kind: effect.AdvanceEntry, AttemptID: current.ID,
+				EffectVersion: e.Version(), AttemptVersion: latest.Version, Input: input})
+		}
+		entriesTotal += len(entries)
+		got, err := effect.Replay(id, entries, e.Version())
+		if err != nil || !reflect.DeepEqual(e, got) {
+			t.Fatalf("walk %d: a live journal did not replay to the live value: %v", walk, err)
+		}
+		bad := func(label string, journal []effect.JournalEntry) {
+			t.Helper()
+			mutated++
+			got, err := effect.Replay(id, journal, e.Version())
+			if err == nil || !errors.Is(err, effect.ErrJournal) || !reflect.DeepEqual(got, effect.Effect{}) {
+				t.Fatalf("walk %d: %s was accepted or returned a usable value: %v", walk, label, err)
+			}
+		}
+		for i := range entries {
+			bad(fmt.Sprintf("deleting entry %d", i), append(append([]effect.JournalEntry(nil), entries[:i]...), entries[i+1:]...))
+			if i+1 < len(entries) {
+				swapped := append([]effect.JournalEntry(nil), entries...)
+				swapped[i], swapped[i+1] = swapped[i+1], swapped[i]
+				bad(fmt.Sprintf("swapping entries %d and %d", i, i+1), swapped)
+			}
+		}
+	}
+	for _, event := range events {
+		if applied[event] == 0 {
+			t.Fatalf("NOT EXERCISED: no walk applied %s", event)
+		}
+	}
+	t.Logf("OBSERVED: replay round-trip of 1000 live journals (%d entries, %d attempts); %d deleted/swapped variants failed closed; events applied %v",
+		entriesTotal, attempts, mutated, applied)
+}

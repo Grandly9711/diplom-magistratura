@@ -1,0 +1,104 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('20820595-527d-429d-b985-620e51d0f05a', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-20820595-527d-429d-b985-620e51d0f05a', 'v1', 'fp-20820595-527d-429d-b985-620e51d0f05a', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('ebf824d5-60dd-46b4-90f3-ab9bfc75b548', '20820595-527d-429d-b985-620e51d0f05a', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('c36df047-5b55-4b3a-8893-45cdfca5ac59', 'ebf824d5-60dd-46b4-90f3-ab9bfc75b548', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-c36df047-5b55-4b3a-8893-45cdfca5ac59', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('eabf157c-227b-4830-8b49-f7cad378d1bc', 'ebf824d5-60dd-46b4-90f3-ab9bfc75b548', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "7aea3b9acf9744b4a64f931b69e464fe1f3e133085454236a46a0d28b12d89fa"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('752cc201-6d42-4f56-a5ad-81d83869e76f', 'target_snapshot', 'v1', 'content-268856d4525244909005e8b3a2cf4efe', 'test://752cc201-6d42-4f56-a5ad-81d83869e76f');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('527094b7-6715-41df-9528-243b73c82cc5','eabf157c-227b-4830-8b49-f7cad378d1bc','00000000-0000-0000-0000-00000000c0c1','7aea3b9acf9744b4a64f931b69e464fe1f3e133085454236a46a0d28b12d89fa','00000000-0000-0000-0000-000000000701','ebf824d5-60dd-46b4-90f3-ab9bfc75b548','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','752cc201-6d42-4f56-a5ad-81d83869e76f','content-268856d4525244909005e8b3a2cf4efe','sig-527094b7-6715-41df-9528-243b73c82cc5','test://sig-527094b7-6715-41df-9528-243b73c82cc5', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-22 14:10:14.845472+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT status FROM pipeline_api.observation_request_status WHERE observation_request_id = 'eabf157c-227b-4830-8b49-f7cad378d1bc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "answered"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('729694a9-668b-43cd-bad2-514920fc1cb2', 'target_snapshot', 'v1', 'content-544a2bdd76f249dfbcd4e5745686dcc6', 'test://729694a9-668b-43cd-bad2-514920fc1cb2');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('4335ff42-c2f9-4723-aadd-69c68298c06b','eabf157c-227b-4830-8b49-f7cad378d1bc','00000000-0000-0000-0000-00000000c0c1','7aea3b9acf9744b4a64f931b69e464fe1f3e133085454236a46a0d28b12d89fa','00000000-0000-0000-0000-000000000701','ebf824d5-60dd-46b4-90f3-ab9bfc75b548','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000104','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','729694a9-668b-43cd-bad2-514920fc1cb2','content-544a2bdd76f249dfbcd4e5745686dcc6','sig-4335ff42-c2f9-4723-aadd-69c68298c06b','test://sig-4335ff42-c2f9-4723-aadd-69c68298c06b', clock_timestamp());",
+    "sqlstate": "23514",
+    "error": "observation request already answered or expired",
+    "output": [
+      "ERROR:  23514: observation request already answered or expired",
+      "CONTEXT:  PL/pgSQL function pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone) line 29 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+--- conformance/attemptstore/commit_recovery_test.go
++++ conformance/attemptstore/commit_recovery_test.go (overlay)
+@@ -45,7 +45,7 @@
+ 	if fault == contracts.FailBeforeCommit {
+ 		return failure
+ 	}
+-	if err := s.AttemptStore.CommitAttempt(ctx, c); err != nil {
++	if fault == contracts.LoseCommitResponse { return failure }; if err := s.AttemptStore.CommitAttempt(ctx, c); err != nil {
+ 		return err
+ 	}
+ 	if fault == contracts.LoseCommitResponse {

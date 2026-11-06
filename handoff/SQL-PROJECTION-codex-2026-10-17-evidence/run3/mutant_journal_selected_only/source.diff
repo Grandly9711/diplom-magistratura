@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/projection.sql
++++ mutant_journal_selected_only.sql
+@@ -131,7 +131,7 @@
+     'Kind',j.kind,'AttemptID',j.attempt_id,'EffectVersion',j.seq,'AttemptVersion',j.attempt_version,'Input',j.input_value)
+     ORDER BY j.seq),'[]'::jsonb) INTO journal_value
+     FROM read_core.journal j
+-   WHERE j.domain_id=p_domain AND j.placement_id=p_placement AND j.operation_id=p_operation AND j.effect_id=p_effect;
++   WHERE j.domain_id=p_domain AND j.placement_id=p_placement AND j.operation_id=p_operation AND j.effect_id=p_effect AND j.attempt_id=p_attempt;
+   SELECT pg_catalog.jsonb_build_object(
+     'Command',pg_catalog.jsonb_build_object('ID',c.completion_id,'Gate',doc->'gate'->'Key','Scope',doc->'key'->'Scope',
+       'Identity',doc->'effect'->'Identity','AttemptID',c.attempt_id,'ExpectedOperationVersion',c.expected_operation_version,

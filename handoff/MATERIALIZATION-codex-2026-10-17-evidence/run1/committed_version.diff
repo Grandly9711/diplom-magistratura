@@ -1,0 +1,11 @@
+--- internal/adapters/postgresql/finalizationcodec/document.go
++++ committed_version.go
+@@ -152,7 +152,7 @@
+ 	if p.Precondition() != pc {
+ 		return app.WitnessFinalizationSnapshot{}, fmt.Errorf("%w: plan precondition", ErrDocument)
+ 	}
+-	e, err := effect.Replay(d.Effect.Identity, d.Journal, d.Effect.Version)
++	e, err := effect.Replay(d.Effect.Identity, d.Journal, int64(len(d.Journal)))
+ 	if err != nil {
+ 		return app.WitnessFinalizationSnapshot{}, fmt.Errorf("%w: %w", ErrDocument, err)
+ 	}

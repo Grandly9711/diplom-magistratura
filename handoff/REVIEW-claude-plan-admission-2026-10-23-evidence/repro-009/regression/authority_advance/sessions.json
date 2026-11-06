@@ -1,0 +1,122 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "admit_platform",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_platform"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_platform",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('790ec9db-0f27-4589-ac7a-a7d179541712',1,'advance','platform-holder',60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT lease_expires_at FROM pipeline_core.executor_epochs WHERE epoch=2;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-25 23:26:40.146851+00"
+    ]
+  },
+  {
+    "role": "admit_platform",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('790ec9db-0f27-4589-ac7a-a7d179541712',1,'advance','platform-holder',60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT lease_expires_at FROM pipeline_core.executor_epochs WHERE epoch=2;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-25 23:26:40.146851+00"
+    ]
+  },
+  {
+    "role": "admit_platform",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('4be6838d-53f8-4b25-9cf5-3efd1012b1a1',1,'advance','other',60000);",
+    "sqlstate": "40001",
+    "error": "coordinator fence conflict",
+    "output": [
+      "ERROR:  40001: coordinator fence conflict",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.manage_platform_epoch_v1(uuid,bigint,text,text,integer) line 17 at RAISE",
+      "PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 6 at RETURN",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "admit_platform",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('e64e843b-b1f9-4c10-98c0-c61949dc5b4d',2,'renew','platform-holder',120000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT count(*) FROM pipeline_admission.coordinator_events;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  }
+]

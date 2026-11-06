@@ -1,0 +1,13 @@
+Observed on 2026-10-08 Europe/Moscow.
+WSL2: Linux 6.18.40.1-microsoft-standard-WSL2, Debian 13.7 (trixie).
+Go: /usr/local/go/bin/go and /home/user/go/go1.27.1/bin/go report go1.27.1 linux/amd64.
+Go is absent from the default PATH of the agent shell (go version -> exit 127).
+go.mod: go 1.26. CI reads go.mod; Dockerfile builder is golang:1.25-alpine.
+Local checks use PATH=/usr/local/go/bin:$PATH and GOCACHE=/tmp/diplom-resume-go-cache.
+Docker client/server: 26.1.5+dfsg1; docker version outside sandbox exit 0.
+k3s binary/client: v1.36.5+k3s1, compiled with go1.26.8.
+systemctl is-active docker k3s outside sandbox: active, active.
+kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml get --raw /version: exit 1, permission denied reading kubeconfig.
+Actual k3s API version was not obtained; no cluster resources were created or changed.
+kind, psql, setup-envtest are not found in this shell PATH.
+Historical B08 kind evidence uses kind v0.33.0 / Kubernetes v1.37.0 / Docker 29.7.2; it is a different environment.

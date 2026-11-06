@@ -1,0 +1,465 @@
+diff --git a/conformance/attemptstore/README.md b/conformance/attemptstore/README.md
+index 6ac39d9..ecf2d25 100644
+--- a/conformance/attemptstore/README.md
++++ b/conformance/attemptstore/README.md
+@@ -20,6 +20,7 @@ reservation, Guard, marker и разрешение внешнего I/O не п
+ | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
+ | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
+ | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
++| Перенаправленный Placement при неизменных Operation/Effect versions | Отказ по cluster/namespace/Deployment, без изменения соседнего scope |
+ | Stale Operation/Effect versions | Отказ `ErrConflict`, без записи |
+ | Чужие store metadata, scope, identity, worker/epoch | Отказ load и commit, без изменения исходных записей |
+ | Смена worker/epoch, истечение lease | Отказ старому владельцу в commit |
+@@ -36,11 +37,34 @@ synthetic refs и зарегистрировать cleanup через `t.Cleanup
+ authoritative записи даже после потери worker claim, без возврата cached proposal.
+ `SetOperation` нужен также для намеренно противоречивых projection fixtures:
+ это fault injection проверки контекста, не разрешение runtime менять accepted
+-intent. При интеграции реальной схемы нужно согласовать такие fixtures с её
+-immutable constraints; нельзя незаметно отключать constraints или подменять
++intent. `SetPlacement` аналогично меняет только Placement projection, сохраняя
++Plan и версии Operation/Effect; hook обязателен для всех factories. Это не
++решение о разрешённой изменяемости placement в будущей схеме. При интеграции
++реальной схемы нужно согласовать такие fixtures с её immutable constraints;
++нельзя незаметно отключать constraints или подменять
+ реальный `CommitAttempt` моделью ради зелёного результата.
+-`ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Числа версий
+-в seed — условные значения, не решение о новой SQL schema/canonicalization.
++`ReplaceClaim`/`ExpireClaim` используют lease/clock самого adapter. Версии
++Operation в seed условны; версии Effect и его Attempt выводятся из числа
++успешных `BeginAttempt`/`Advance`, а не задаются произвольно при replay.
++Версии store schema/canonicalization в fixtures не выбирают новую SQL-схему.
++
++`Run` пока не содержит отдельных отрицательных fixtures для внутреннего
++расхождения `Operation.ID` с key и `Plan.MatchesEffect(Effect)`. Модель
++проверяет их при commit, но удаление этих проверок текущий набор не обнаруживает.
++Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
++проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
++
++**Открытый контракт восстановления Effect (AP-02).** Текущая `Factory` получает
++готовые value snapshots. Они сохраняют проекцию Attempt и счётчики версий,
++но не определяют фактическую последовательность basis-free событий: два разных
++журнала могут давать одинаковый `Effect`. Mutex-модель сохраняет значение
++непосредственно; настоящего DB-backed восстановления по этому API пока нет.
++Перед реализацией adapter нужно передать factories точные event seeds и
++согласовать хранение и replay исходных `effect.Input`, включая BeginAttempt,
++порядок событий без basis и проверку версий. Нельзя сочинять прежние события по
++одному snapshot или объявлять этот набор доказательством готовой rehydration.
++Исправление AP-01 и открытый AP-02 описаны в
++[ответе владельца](../../handoff/REVIEW-RESPONSE-codex-ap01-ap02-2026-10-14.md).
+ 
+ Отказ по **известному** gate в этих сценариях не должен менять записи.
+ Потеря ответа после возможного commit — другой случай: ошибка не доказывает
+@@ -121,3 +145,53 @@ Recovery runner использует Go overlays для 12 нарушений se
+ требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
+ и неизменные source hashes. Никакие repository Go-исходники не переписываются.
+ Статус **unreviewed**; [отдельный handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
++
++## Чтение после перезапуска клиента
++
++`RunQueryRecovery(t, recoveryFactory)` подключает `AttemptQueryService` к
++reopened runtime port той же factory. Это отдельный adapter contract из
++28 сценариев; production-код query и новые fixture hooks не добавляются.
++`Inspect` проверяет фактические записи независимо от результата query.
++
++- 18 комбинаций двух исходов proposal commit, трёх одинаково возвращаемых
++  ошибок и трёх вариантов предыстории. Ошибка первой recovery load остаётся
++  ошибкой с полностью нулевым результатом; следующая load различает записанную
++  и незаписанную Attempt, сохраняя контекст и всю историю. Проверяется также
++  чтение прежней Attempt и независимого соседнего scope.
++- Восемь изменений Operation после первого успешного чтения: пять неактивных
++  состояний, неизвестное состояние, cancellation и supersession flags.
++  Тот же клиент и второй reopened client читают новую версию; старый detached
++  результат не меняется. UNKNOWN и `may_have_been_sent` сохраняются, missing ID
++  не удаляет эту историю.
++- После смены worker/epoch старый полный key не возвращает usable snapshot;
++  свежий key читает прежнюю UNKNOWN Attempt. Это проверка metadata binding,
++  а не доказательство read authorization, lease expiry или Kubernetes fencing.
++- Намеренно противоречивый accepted context после первоначального успешного
++  чтения даёт ошибку и нулевой результат. Используется уже существующий
++  привилегированный `SetOperation`, с прежними ограничениями fixture.
++
++Каждый query выполняет одну service-to-port load; commit вызовов нет.
++Проверяется неизменность полных сохранённых записей после чтений. Внутренние
++SQL statements, промежуточные записи или adapter retries требуют отдельного
++tracing настоящего adapter. `NotRecorded` не разрешает retry и не является
++доказательством отсутствия внешнего эффекта.
++
++```go
++func TestDatabaseAttemptQueries(t *testing.T) {
++    attemptstore.RunQueryRecovery(t, newDatabaseRecoveryFixture)
++}
++```
++
++Factory в примере пока отсутствует; текущий прогон использует mutex-модель и
++переоткрытые wrappers над общей памятью. Process crash и DB durability этим
++не испытаны. Нет implicit migration, reset seed или fallback на модель.
++
++```sh
++GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/attemptstore -run '^TestReferenceModelSatisfiesQueryRecoveryContract$'
++python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output /tmp/aprime-store-query-mutants-new
++```
++
++Runner проверяет 12 нарушений query/runtime model через overlays: требуется
++named semantic FAIL, зелёная база, отсутствие data race и совпадение source
++hashes. Выходной каталог должен быть новым. Статус среза **unreviewed**;
++[handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+diff --git a/conformance/attemptstore/doc.go b/conformance/attemptstore/doc.go
+index ab22cb5..1611e42 100644
+--- a/conformance/attemptstore/doc.go
++++ b/conformance/attemptstore/doc.go
+@@ -7,8 +7,12 @@
+ // Operation/scope/claim/accepted-context gates, store-wide AttemptID uniqueness
+ // and preserve Plan and attempt history. Known rejection must not write; loss of
+ // the commit response can still be ambiguous and needs adapter-specific faults.
+-// The included test-only mutex model validates the suite, not PostgreSQL isolation, durability,
+-// credentials, a trusted clock, proof verification or Kubernetes fencing. A real
+-// adapter needs its own explicit disposable database and accepted schema/clock
++// RunCommitRecovery tests proposal ambiguity; RunQueryRecovery inspects the
++// stored outcome and closed/uncertain history through a reopened runtime client
++// and read-only query, without hidden repeat calls or new proposals.
++// The included test-only mutex model validates the suite, not PostgreSQL
++// isolation, durability, credentials, a trusted clock, proof verification or
++// Kubernetes fencing. A real adapter needs an explicit disposable database,
++// an Effect rehydration/event-seed contract and an accepted schema/clock
+ // contract; no database version or durable Operation FSM is selected here.
+ package attemptstore
+diff --git a/conformance/attemptstore/suite.go b/conformance/attemptstore/suite.go
+index 14f1a93..b0e4433 100644
+--- a/conformance/attemptstore/suite.go
++++ b/conformance/attemptstore/suite.go
+@@ -22,6 +22,9 @@ import (
+ // original worker loses its claim; it must not echo a cached application proposal.
+ // SetOperation changes only the projection/version specified by a scenario,
+ // including accepted-context mismatches used to test commit-time revalidation.
++// SetPlacement changes only the scoped placement projection, leaving Plan and
++// Operation/Effect versions intact for the commit-time mismatch cases. It is a
++// privileged fault fixture, not permission to reassign a runtime placement.
+ // ReplaceClaim installs a fresh live worker/epoch using the store's lease protocol.
+ // ExpireClaim makes the current lease expired under the store's own clock, without
+ // changing the key's epoch. These hooks grant no runtime service authority and
+@@ -30,6 +33,7 @@ type Fixture struct {
+ 	Store        app.AttemptStore
+ 	Inspect      func(context.Context, app.AttemptKey) (app.AttemptSnapshot, error)
+ 	SetOperation func(context.Context, app.AttemptKey, app.OperationSnapshot) error
++	SetPlacement func(context.Context, app.AttemptKey, app.Placement) error
+ 	ReplaceClaim func(context.Context, app.AttemptKey, string, int64) error
+ 	ExpireClaim  func(context.Context, app.AttemptKey) error
+ }
+@@ -59,6 +63,33 @@ func Run(t *testing.T, factory Factory) {
+ 		f, ctx := open(t, factory, s)
+ 		commitAndCheck(t, ctx, f, s, "new-attempt")
+ 	})
++	t.Run("placement-at-commit", func(t *testing.T) {
++		for _, change := range []struct {
++			name   string
++			change func(*app.Placement)
++		}{
++			{"cluster", func(p *app.Placement) { p.ClusterIdentity = "another-cluster" }},
++			{"namespace", func(p *app.Placement) { p.Namespace = "another-namespace" }},
++			{"deployment", func(p *app.Placement) { p.Deployment = "another-deployment" }},
++		} {
++			t.Run(change.name, func(t *testing.T) {
++				s, neighbor := seed(t, 1), seed(t, 2)
++				f, ctx := open(t, factory, s, neighbor)
++				want := s
++				change.change(&want.Placement)
++				mustSetup(t, f.SetPlacement(ctx, s.Key, want.Placement))
++				current := inspect(t, ctx, f, s.Key)
++				if !reflect.DeepEqual(want, current) {
++					t.Fatal("placement fixture changed versions or immutable context")
++				}
++				// Fresh CAS tokens leave only the Placement/Plan mismatch to refuse.
++				rejected(t, ctx, f, s.Key, command(current, "new-attempt"), nil, "placement")
++				if !reflect.DeepEqual(neighbor, inspect(t, ctx, f, neighbor.Key)) {
++					t.Fatal("placement fault or rejected commit changed the neighboring scope")
++				}
++			})
++		}
++	})
+ 	t.Run("retry-preserves-history", func(t *testing.T) {
+ 		s := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.CancelBeforeDispatch)
+ 		f, ctx := open(t, factory, s)
+@@ -383,7 +414,7 @@ func Run(t *testing.T, factory Factory) {
+ func open(t *testing.T, factory Factory, records ...app.AttemptSnapshot) (Fixture, context.Context) {
+ 	t.Helper()
+ 	f := factory(t, records)
+-	if f.Store == nil || f.Inspect == nil || f.SetOperation == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
++	if f.Store == nil || f.Inspect == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
+ 		t.Fatal("attemptstore: complete runtime/administrative fixture required")
+ 	}
+ 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+diff --git a/conformance/attemptstore/suite_test.go b/conformance/attemptstore/suite_test.go
+index 5412630..5c1d6ea 100644
+--- a/conformance/attemptstore/suite_test.go
++++ b/conformance/attemptstore/suite_test.go
+@@ -148,6 +148,20 @@ func modelFixture(t *testing.T, records []app.AttemptSnapshot) contracts.Fixture
+ 			s.records[slot(key)] = record
+ 			return nil
+ 		},
++		SetPlacement: func(ctx context.Context, key app.AttemptKey, placement app.Placement) error {
++			s.mu.Lock()
++			defer s.mu.Unlock()
++			if contextError := ctx.Err(); contextError != nil {
++				return contextError
++			}
++			record, ok := s.records[slot(key)]
++			if !ok {
++				return app.ErrSnapshot
++			}
++			record.Placement = placement
++			s.records[slot(key)] = record
++			return nil
++		},
+ 		ReplaceClaim: func(ctx context.Context, key app.AttemptKey, worker string, epoch int64) error {
+ 			s.mu.Lock()
+ 			defer s.mu.Unlock()
+diff --git a/conformance/attemptstore/query_recovery.go b/conformance/attemptstore/query_recovery.go
+new file mode 100644
+index 0000000..e15eeb6
+--- /dev/null
++++ b/conformance/attemptstore/query_recovery.go
+@@ -0,0 +1,224 @@
++package attemptstore
++
++import (
++	"context"
++	"errors"
++	"reflect"
++	"testing"
++
++	app "pipeline-tool/internal/aprime/application"
++	"pipeline-tool/internal/aprime/attempt"
++	"pipeline-tool/internal/aprime/effect"
++)
++
++// RunQueryRecovery exercises AttemptQueryService against a reopened runtime
++// adapter, with Inspect as the independent record oracle. Adapter tests supply
++// an isolated RecoveryFactory; all setup/fault hooks are required, never skipped.
++// Reads must expose the actual proposal outcome and full historical context,
++// including closed Operations and UNKNOWN attempts, without writes or retries.
++// NotRecorded is only a scoped read observation. The suite grants no retry,
++// dispatch or proof authority and does not demonstrate real crash/WAL durability.
++func RunQueryRecovery(t *testing.T, factory RecoveryFactory) {
++	t.Helper()
++	if factory == nil {
++		t.Fatal("attemptstore: query recovery fixture factory required")
++	}
++	t.Run("ambiguous-proposal", func(t *testing.T) {
++		for _, fault := range []CommitFault{FailBeforeCommit, LoseCommitResponse} {
++			for _, failure := range []struct {
++				name string
++				err  error
++			}{
++				{"transport", errors.New("fixture: lost proposal acknowledgement")},
++				{"cancelled", context.Canceled},
++				{"deadline", context.DeadlineExceeded},
++			} {
++				for _, prior := range []struct {
++					name   string
++					events []attempt.Event
++				}{
++					{"first", nil},
++					{"cancelled-child", []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch}},
++					{"no-effect-child", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven}},
++				} {
++					t.Run(string(fault)+"/"+failure.name+"/"+prior.name, func(t *testing.T) {
++						before, neighbor := seed(t, 1), seed(t, 2)
++						if prior.events != nil {
++							before = withHistory(t, before, prior.events...)
++						}
++						f, ctx := openQueryRecovery(t, factory, before, neighbor)
++						mustSetup(t, f.InjectCommitFault(ctx, fault, failure.err))
++						proposalCalls := &countedStore{AttemptStore: f.Store}
++						requestCtx, requestCancel := context.WithCancel(ctx)
++						defer requestCancel()
++						got, err := recoveryService(t, proposalCalls, before.Key.Store).BeginAttempt(requestCtx, before.Key, "uncertain-proposal")
++						requestCancel()
++						if !errors.Is(err, failure.err) || errors.Is(err, app.ErrConflict) {
++							t.Fatalf("query setup lost the ambiguous commit error: %v", err)
++						}
++						noRecoveryResult(t, got)
++						if proposalCalls.loads != 1 || proposalCalls.commits != 1 {
++							t.Fatal("query setup retried the ambiguous proposal")
++						}
++						want := before
++						presence, recorded := app.AttemptNotRecorded, effect.AttemptSnapshot{}
++						if fault == LoseCommitResponse {
++							want.Effect, err = before.Effect.BeginAttempt("uncertain-proposal")
++							mustSetup(t, err)
++							presence = app.AttemptRecorded
++							history := want.Effect.Attempts()
++							recorded = history[len(history)-1]
++						}
++						checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++						query, calls := reopenQuery(t, ctx, f, before.Key.Store)
++						mustSetup(t, f.InjectLoadError(ctx, failure.err))
++						result, err := query.ReadAttempt(ctx, before.Key, "uncertain-proposal")
++						if !errors.Is(err, failure.err) {
++							t.Fatalf("query converted a failed read into presence/absence: %v", err)
++						}
++						zeroQueryResult(t, result)
++						queryCalls(t, calls, 1)
++						checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++						checkQueryRead(t, ctx, query, want, "uncertain-proposal", presence, recorded)
++						checkQueryRead(t, ctx, query, want, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
++						loads := 3
++						if prior.events != nil {
++							checkQueryRead(t, ctx, query, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++							loads++
++						}
++						checkQueryRead(t, ctx, query, neighbor, "uncertain-proposal", app.AttemptNotRecorded, effect.AttemptSnapshot{})
++						queryCalls(t, calls, loads+1)
++						checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++					})
++				}
++			}
++		}
++	})
++	t.Run("closed-work", func(t *testing.T) {
++		for _, lifecycle := range []struct {
++			name   string
++			change func(*app.OperationSnapshot)
++		}{
++			{"accepted", func(o *app.OperationSnapshot) { o.State = app.OperationAccepted }},
++			{"completed", func(o *app.OperationSnapshot) { o.State = app.OperationCompleted }},
++			{"rejected", func(o *app.OperationSnapshot) { o.State = app.OperationRejected }},
++			{"cancelled", func(o *app.OperationSnapshot) { o.State = app.OperationCancelled }},
++			{"superseded", func(o *app.OperationSnapshot) { o.State = app.OperationSuperseded }},
++			{"unknown-state", func(o *app.OperationSnapshot) { o.State = "future-state" }},
++			{"cancel-requested", func(o *app.OperationSnapshot) { o.CancelRequested = true }},
++			{"superseded-flag", func(o *app.OperationSnapshot) { o.Superseded = true }},
++		} {
++			t.Run(lifecycle.name, func(t *testing.T) {
++				before := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain)
++				neighbor := seed(t, 2)
++				f, ctx := openQueryRecovery(t, factory, before, neighbor)
++				query, calls := reopenQuery(t, ctx, f, before.Key.Store)
++				old := checkQueryRead(t, ctx, query, before, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++				want := before
++				want.Operation.Version++
++				lifecycle.change(&want.Operation)
++				mustSetup(t, f.SetOperation(ctx, before.Key, want.Operation))
++				checkQueryRead(t, ctx, query, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++				checkQueryRead(t, ctx, query, want, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
++				queryCalls(t, calls, 3)
++				if !reflect.DeepEqual(old.Snapshot, before) {
++					t.Fatal("later lifecycle change mutated a detached query snapshot")
++				}
++				// A second client must observe the lifecycle change as well.
++				fresh, freshCalls := reopenQuery(t, ctx, f, before.Key.Store)
++				checkQueryRead(t, ctx, fresh, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++				queryCalls(t, freshCalls, 1)
++				checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++			})
++		}
++	})
++	t.Run("claim-change", func(t *testing.T) {
++		before := withHistory(t, seed(t, 1), attempt.GuardAllow, attempt.DispatchCommitted, attempt.DispatchUncertain)
++		neighbor := seed(t, 2)
++		f, ctx := openQueryRecovery(t, factory, before, neighbor)
++		query, calls := reopenQuery(t, ctx, f, before.Key.Store)
++		checkQueryRead(t, ctx, query, before, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++		want := before
++		want.Key.WorkerID, want.Key.Epoch = "controller-2", before.Key.Epoch+1
++		mustSetup(t, f.ReplaceClaim(ctx, before.Key, want.Key.WorkerID, want.Key.Epoch))
++		result, err := query.ReadAttempt(ctx, before.Key, "old-attempt")
++		if err == nil {
++			t.Fatal("query exposed records under a stale scoped claim key")
++		}
++		zeroQueryResult(t, result)
++		checkQueryRead(t, ctx, query, want, "old-attempt", app.AttemptRecorded, before.Effect.Attempts()[0])
++		queryCalls(t, calls, 3)
++		checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++	})
++	t.Run("inconsistent-context", func(t *testing.T) {
++		before, neighbor := seed(t, 1), seed(t, 2)
++		f, ctx := openQueryRecovery(t, factory, before, neighbor)
++		query, calls := reopenQuery(t, ctx, f, before.Key.Store)
++		checkQueryRead(t, ctx, query, before, "missing-attempt", app.AttemptNotRecorded, effect.AttemptSnapshot{})
++		want := before
++		want.Operation.Version++
++		want.Operation.Intent.ClientRequestID = "foreign-request"
++		mustSetup(t, f.SetOperation(ctx, before.Key, want.Operation))
++		result, err := query.ReadAttempt(ctx, before.Key, "missing-attempt")
++		if err == nil {
++			t.Fatal("query exposed inconsistent accepted context")
++		}
++		zeroQueryResult(t, result)
++		queryCalls(t, calls, 2)
++		checkRecoveryRecords(t, ctx, f.Fixture, want, neighbor)
++	})
++}
++
++func openQueryRecovery(t *testing.T, factory RecoveryFactory, records ...app.AttemptSnapshot) (RecoveryFixture, context.Context) {
++	t.Helper()
++	var recovery RecoveryFixture
++	_, ctx := open(t, func(t *testing.T, records []app.AttemptSnapshot) Fixture {
++		recovery = factory(t, records)
++		return recovery.Fixture
++	}, records...)
++	if recovery.InjectCommitFault == nil || recovery.InjectLoadError == nil || recovery.Reopen == nil {
++		t.Fatal("attemptstore: complete query recovery hooks required")
++	}
++	return recovery, ctx
++}
++
++func reopenQuery(t *testing.T, ctx context.Context, f RecoveryFixture, identity app.StoreIdentity) (*app.AttemptQueryService, *countedStore) {
++	t.Helper()
++	store, err := f.Reopen(ctx)
++	mustSetup(t, err)
++	if store == nil {
++		t.Fatal("query reopen returned no runtime store")
++	}
++	calls := &countedStore{AttemptStore: store}
++	query, err := app.NewAttemptQueryService(calls, identity)
++	mustSetup(t, err)
++	return query, calls
++}
++
++func checkQueryRead(t *testing.T, ctx context.Context, query *app.AttemptQueryService, snapshot app.AttemptSnapshot,
++	id string, presence app.AttemptPresence, recorded effect.AttemptSnapshot) app.AttemptReadResult {
++	t.Helper()
++	got, err := query.ReadAttempt(ctx, snapshot.Key, id)
++	if err != nil {
++		t.Fatalf("query refused inspectable records: %v", err)
++	}
++	want := app.AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: presence, Attempt: recorded}
++	if !reflect.DeepEqual(got, want) {
++		t.Fatalf("query lost stored presence/history/context: %s", id)
++	}
++	return got
++}
++
++func queryCalls(t *testing.T, calls *countedStore, loads int) {
++	t.Helper()
++	if calls.loads != loads || calls.commits != 0 {
++		t.Fatalf("query retried or wrote through the runtime port: loads=%d commits=%d; want loads=%d commits=0", calls.loads, calls.commits, loads)
++	}
++}
++
++func zeroQueryResult(t *testing.T, got app.AttemptReadResult) {
++	t.Helper()
++	if !reflect.DeepEqual(got, app.AttemptReadResult{}) {
++		t.Fatal("query failure exposed a usable result")
++	}
++}
+diff --git a/conformance/attemptstore/query_recovery_test.go b/conformance/attemptstore/query_recovery_test.go
+new file mode 100644
+index 0000000..8913a3d
+--- /dev/null
++++ b/conformance/attemptstore/query_recovery_test.go
+@@ -0,0 +1,14 @@
++package attemptstore_test
++
++import (
++	"testing"
++
++	contracts "pipeline-tool/conformance/attemptstore"
++)
++
++// TestReferenceModelSatisfiesQueryRecoveryContract runs the read contract against
++// reopened wrappers over shared model records. It tests the suite's oracles, not
++// an installed database, real process recovery, authorization or lease expiry.
++func TestReferenceModelSatisfiesQueryRecoveryContract(t *testing.T) {
++	contracts.RunQueryRecovery(t, recoveryModelFixture)
++}

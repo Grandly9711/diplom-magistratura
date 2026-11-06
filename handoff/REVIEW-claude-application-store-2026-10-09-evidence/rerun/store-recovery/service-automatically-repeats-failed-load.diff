@@ -1,0 +1,10 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -47,6 +47,7 @@
+ 	}
+ 	snapshot, err := s.store.LoadAttempt(ctx, key)
+ 	if err != nil {
++		_, _ = s.store.LoadAttempt(ctx, key)
+ 		return effect.Effect{}, fmt.Errorf("load attempt: %w", err)
+ 	}
+ 	next, err := ProposeAttempt(key, snapshot, id)

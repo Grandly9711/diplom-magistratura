@@ -1,0 +1,10 @@
+--- migration.sql
++++ mutant.sql
+@@ -182,7 +182,6 @@
+        CASE
+            WHEN a.observation_request_id IS NOT NULL THEN 'answered'
+            WHEN r.trust_epoch <> ts.current_epoch THEN 'stale_epoch'
+-           WHEN statement_timestamp() >= r.expires_at THEN 'expired'
+            ELSE 'issued'
+        END AS status
+   FROM pipeline_audit.observation_requests r

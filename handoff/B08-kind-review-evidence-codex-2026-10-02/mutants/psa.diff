@@ -1,0 +1,11 @@
+--- a/conformance/b08ext/controllers_test.go
++++ b/conformance/b08ext/controllers_test.go
+@@ -99,7 +99,7 @@
+ func restrictedTemplate(namespace, name, appImage string) map[string]any {
+ 	body := template(namespace, name, appImage)
+ 	podSpec := body["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
+-	podSpec["securityContext"] = map[string]any{"runAsNonRoot": true, "seccompProfile": map[string]any{"type": "RuntimeDefault"}}
++	podSpec["securityContext"] = map[string]any{"runAsNonRoot": false, "seccompProfile": map[string]any{"type": "RuntimeDefault"}}
+ 	for _, item := range podSpec["containers"].([]any) {
+ 		item.(map[string]any)["securityContext"] = map[string]any{
+ 			"allowPrivilegeEscalation": false,

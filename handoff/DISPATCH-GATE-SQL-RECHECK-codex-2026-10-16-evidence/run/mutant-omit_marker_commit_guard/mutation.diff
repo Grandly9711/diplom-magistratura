@@ -1,0 +1,12 @@
+--- baseline.sql
++++ mutant.sql
+@@ -216,8 +216,7 @@
+ END $$;
+ COMMENT ON FUNCTION aprime_gate.require_commit_profile() IS
+ 'Deferred error guard for new marker/closure rows, not a security boundary: SET CONSTRAINTS can run it early. The trusted adapter must retain synchronous_commit=on through confirmed COMMIT and keep transaction controls private.';
+-CREATE CONSTRAINT TRIGGER marker_commit_profile AFTER INSERT ON aprime_gate.markers
+-    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION aprime_gate.require_commit_profile();
++
+ CREATE CONSTRAINT TRIGGER closure_commit_profile AFTER INSERT ON aprime_gate.closures
+     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION aprime_gate.require_commit_profile();
+ 

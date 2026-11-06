@@ -1,0 +1,15 @@
+ns: HTTP 201 kind=Namespace reason=None msg=None rv=1429 ann=None warn=None
+create p-json: HTTP 201 kind=Deployment reason=None msg=None rv=1432 ann=None warn=None
+advance p-json: HTTP 200 kind=Deployment reason=None msg=None rv=1454 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+create p-recreated: HTTP 201 kind=Deployment reason=None msg=None rv=1456 ann=None warn=None
+advance p-recreated: HTTP 200 kind=Deployment reason=None msg=None rv=1480 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=1482 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=1483 ann=None warn=None
+activation: HTTP 200 kind=Deployment reason=None msg=None rv=1458 ann={'b08.example.test/advance': '1', 'b08.example.test/mutated': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+json-patch test stale RV: HTTP 422 kind=Status reason=Invalid msg='the server rejected our request due to an error in our request' rv=None ann=None warn=None
+json-patch test stale UID: HTTP 422 kind=Status reason=Invalid msg='the server rejected our request due to an error in our request' rv=None ann=None warn=None
+p-json image after: registry.k8s.io/pause:3.10
+delete: HTTP 200 kind=Status reason=None msg=None rv=None ann=None warn=None
+recreate: HTTP 201 kind=Deployment reason=None msg=None rv=1487 ann=None warn=None
+apply with old UID/RV on recreated: HTTP 403 kind=Status reason=Invalid msg='policy \'a07-both\' with binding \'a07-both-b\' denied request: JSON Patch: add operation does not apply: doc is missing path: "/metadata/annotations/b08.example.test~1mutated": missing value' rv=None ann=None warn=None
+recreated: image registry.k8s.io/pause:3.10 uid 8717ee57-8670-4c11-9703-041ddbf429a0 old uid e9665bda-ec77-4efb-8bd4-629b6cbdd93c

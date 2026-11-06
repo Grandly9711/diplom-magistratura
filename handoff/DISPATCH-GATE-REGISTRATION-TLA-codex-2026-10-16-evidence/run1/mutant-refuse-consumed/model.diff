@@ -1,0 +1,11 @@
+--- DispatchGate.tla
++++ DispatchGate.tla (mutant)
+@@ -142,7 +142,7 @@
+ \* newer authoritative claim suffices at Open; lease expiry alone does not.
+ Refuse(a) ==
+     LET c == ClusterOf[a] IN
+-    /\ marker[a].state = "Unused"
++    /\ marker[a].state \in {"Unused", "UseAuthorized"}
+     /\ \/ gate[c].stage # "Open"
+        \/ marker[a].version # gate[c].version
+        \/ marker[a].epoch # gate[c].epoch

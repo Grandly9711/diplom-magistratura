@@ -1,0 +1,11 @@
+--- migration.sql
++++ mutant.sql
+@@ -43,7 +43,7 @@
+            -- FW-01: the challenge was issued after the Attempt left executing
+            -- (response received or uncertainty recorded). The journal time is
+            -- trigger-owned; writer-supplied dispatched_at is not trusted.
+-           AND r.issued_at > (
++           AND r.issued_at > '-infinity' OR r.issued_at > (
+                SELECT min(t.at_time)
+                  FROM pipeline_audit.attempt_transitions t
+                 WHERE t.attempt_id = p_attempt_id

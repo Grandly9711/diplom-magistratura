@@ -1,0 +1,47 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_object(\n      'enabled', t.tgenabled, 'type', t.tgtype, 'owner', p.proowner::regrole::text, 'definer', p.prosecdef,\n      'config', p.proconfig,\n      'public_execute', EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x\n                                WHERE x.grantee = 0 AND x.privilege_type = 'EXECUTE'))::text\n      FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid\n     WHERE t.tgrelid = 'pipeline_core.effects'::regclass AND t.tgname = 'effect_identity_immutable';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"type\": 19, \"owner\": \"pipeline_owner\", \"config\": [\"search_path=pg_catalog\"], \"definer\": false, \"enabled\": \"O\", \"public_execute\": false}"
+    ]
+  }
+]

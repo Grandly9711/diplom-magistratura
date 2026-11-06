@@ -1,0 +1,11 @@
+--- DispatchGate.tla
++++ DispatchGate.tla (mutant)
+@@ -101,7 +101,7 @@
+ \* COMMIT response: durable use remains, while the caller receives no permit.
+ Consume(a, reply) ==
+     LET c == ClusterOf[a] IN
+-    /\ marker[a].state = "Unused"
++    /\ marker[a].state \in {"Unused", "UseAuthorized"}
+     /\ gate[c].stage = "Open"
+     /\ marker[a].version = gate[c].version /\ marker[a].epoch = gate[c].epoch
+     /\ worker[a].live /\ marker[a].claim = worker[a].claim

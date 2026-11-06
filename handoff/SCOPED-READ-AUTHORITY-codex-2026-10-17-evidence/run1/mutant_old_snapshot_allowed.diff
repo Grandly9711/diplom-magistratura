@@ -1,0 +1,12 @@
+--- conformance/finalizationstore/postgresql/authority.sql
++++ mutant_old_snapshot_allowed.sql
+@@ -168,8 +168,7 @@
+ BEGIN
+   -- This single-call profile refuses caller-owned old RR snapshots. STABLE
+   -- makes every internal SELECT share the fresh invoking RC statement snapshot.
+-  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' OR
+-     pg_catalog.current_setting('transaction_read_only') <> 'on' OR pg_catalog.pg_is_in_recovery() THEN
++  IF pg_catalog.current_setting('transaction_read_only') <> 'on' OR pg_catalog.pg_is_in_recovery() THEN
+     RAISE EXCEPTION 'read profile requires primary read-only READ COMMITTED' USING ERRCODE='PRA02';
+   END IF;
+   IF p_store IS NULL OR p_schema IS NULL OR p_canonicalization IS NULL OR p_domain IS NULL OR

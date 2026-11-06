@@ -1,0 +1,115 @@
+--- a/Jenkinsfile.k3s.example
++++ b/Jenkinsfile.k3s.example
+@@ -9,7 +9,7 @@
+     booleanParam(name: 'RUN_K3S_CHECKS', defaultValue: true, description: 'Run live Kubernetes checks against K8S_CONTEXT')
+     string(name: 'K8S_CONTEXT', defaultValue: '', description: 'Required: exact kubeconfig context of the k3s cluster; the shared current context is never used')
+     string(name: 'K8S_CLUSTER', defaultValue: '', description: 'Optional: refuse unless K8S_CONTEXT is bound to this kubeconfig cluster')
+-    string(name: 'K8S_NAMESPACE', defaultValue: 'default', description: 'K3s namespace for live checks')
++    string(name: 'K8S_NAMESPACE', defaultValue: '', description: 'Exact namespace for live checks (required when RUN_K3S_CHECKS; no implicit default)')
+     string(name: 'K8S_WORKLOAD', defaultValue: '', description: 'Exact Deployment name for live checks (required when RUN_K3S_CHECKS)')
+     string(name: 'K8S_CONTAINER', defaultValue: '', description: 'Exact container in K8S_WORKLOAD (required when RUN_K3S_CHECKS)')
+     string(name: 'K8S_SELECTOR', defaultValue: '', description: 'Optional selector for workload checks, for example app=myapp')
+@@ -41,6 +41,7 @@
+     stage('Check K3s Context') {
+       steps {
+         sh '[ -n "$K8S_CONTEXT" ] || { echo "K8S_CONTEXT is required; refusing to use the shared current context"; exit 1; }'
++        sh '[ -z "${K8S_CLUSTER:-}" ] || [ "$(kubectl config view --minify --context "$K8S_CONTEXT" -o \'jsonpath={.contexts[0].context.cluster}\')" = "$K8S_CLUSTER" ] || { echo "K8S_CONTEXT is not bound to K8S_CLUSTER"; exit 1; }'
+         sh 'kubectl --context "$K8S_CONTEXT" cluster-info'
+         sh 'kubectl --context "$K8S_CONTEXT" get nodes -o wide'
+       }
+@@ -70,7 +71,7 @@
+     stage('Integration Test Jenkins Pipeline') {
+       steps {
+         script {
+-          def namespace = (params.K8S_NAMESPACE ?: 'default').trim()
++          def namespace = (params.K8S_NAMESPACE ?: '').trim()
+           def kubeContext = (params.K8S_CONTEXT ?: '').trim()
+           def kubeCluster = (params.K8S_CLUSTER ?: '').trim()
+           def workload = (params.K8S_WORKLOAD ?: '').trim()
+@@ -94,15 +95,17 @@
+               --benchmarks \
+               --dora
+           '''
+-          command += " --namespace ${shellQuote(namespace)}"
++          if (namespace) {
++            command += " --namespace ${shellQuote(namespace)}"
++          }
+           command += " --kube-context ${shellQuote(kubeContext)}"
+           if (kubeCluster) {
+             command += " --kube-cluster ${shellQuote(kubeCluster)}"
+           }
+ 
+           if (params.RUN_K3S_CHECKS) {
+-            if (!workload || !container) {
+-              error('RUN_K3S_CHECKS requires K8S_WORKLOAD and K8S_CONTAINER; --selector does not replace the exact target')
++            if (!namespace || !workload || !container) {
++              error('RUN_K3S_CHECKS requires K8S_NAMESPACE, K8S_WORKLOAD and K8S_CONTAINER; --selector does not replace the exact target')
+             }
+             command += " --workload ${shellQuote(workload)} --container ${shellQuote(container)}"
+             command += " --run-kubernetes-checks --watch --metrics --events --logs"
+@@ -125,8 +128,11 @@
+       }
+       steps {
+         script {
+-          def namespace = (params.K8S_NAMESPACE ?: 'default').trim()
++          def namespace = (params.K8S_NAMESPACE ?: '').trim()
+           def service = (params.K8S_SERVICE ?: '').trim()
++          if (!namespace) {
++            error('Realtime Snapshot requires an explicit K8S_NAMESPACE')
++          }
+           def shellQuote = { value -> "'" + value.replace("'", "'\"'\"'") + "'" }
+           def command = "./scripts/realtime-service-watch.sh -n ${shellQuote(namespace)} --once --fail-on-degraded"
+           if (service) {
+@@ -142,6 +148,9 @@
+             kubectl config view --raw --minify --flatten --context="$K8S_CONTEXT" > "$watch_kubeconfig"
+             export KUBECONFIG="$watch_kubeconfig"
+             [ "$(kubectl config current-context)" = "$K8S_CONTEXT" ] || { echo "watch kubeconfig is not bound to $K8S_CONTEXT"; exit 1; }
++            if [ -n "${K8S_CLUSTER:-}" ]; then
++              [ "$(kubectl config view --minify -o 'jsonpath={.contexts[0].context.cluster}')" = "$K8S_CLUSTER" ] || { echo "watch context $K8S_CONTEXT is not bound to cluster $K8S_CLUSTER"; exit 1; }
++            fi
+           ''' + command
+         }
+       }
+--- a/K3S_IOT_SETUP.md
++++ b/K3S_IOT_SETUP.md
+@@ -52,12 +52,15 @@
+ export APP_IMAGE=registry.local/demo/app
+ ```
+ 
+-Сгенерируйте Jenkinsfile:
++Сгенерируйте Jenkinsfile (`k3s-edge` — пример имени context из kubeconfig
++агента; без `--kube-context` Deploy работает как legacy demo на текущем
++контексте):
+ 
+ ```bash
+ go run . generate ./demo-app \
+   --deploy \
+   --kubernetes-runtime k3s \
++  --kube-context k3s-edge \
+   --image "$APP_IMAGE"
+ ```
+ 
+@@ -78,6 +81,7 @@
+ go run . generate ./demo-app \
+   --deploy \
+   --kubernetes-runtime k3s \
++  --kube-context k3s-edge \
+   --image registry.local/demo/app \
+   --observability \
+   --prometheus \
+@@ -207,6 +211,7 @@
+ go run . generate ./demo-app \
+   --deploy \
+   --kubernetes-runtime k3s \
++  --kube-context k3s-edge \
+   --image registry.local/demo/app \
+   --kube-bench \
+   --kube-bench-benchmark k3s-cis-1.24
+@@ -232,6 +237,7 @@
+ ./scripts/check-pipeline-on-project.sh \
+   --project ./demo-app \
+   --kubernetes-runtime k3s \
++  --kube-context k3s-edge \
+   --kube-bench --kube-bench-benchmark k3s-cis-1.24 \
+   --kubescape --kubescape-framework nsa,cis --kubescape-threshold 75
+ ```

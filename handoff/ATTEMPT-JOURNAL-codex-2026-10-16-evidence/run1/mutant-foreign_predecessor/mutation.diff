@@ -1,0 +1,11 @@
+--- migration.sql
++++ mutant.sql
+@@ -46,7 +46,7 @@
+     -- immutable for runtime; another Attempt can advance independently.
+     IF NOT EXISTS (
+         SELECT 1 FROM pipeline_audit.attempt_transitions previous
+-         WHERE previous.attempt_id = NEW.attempt_id
++         WHERE TRUE
+            AND previous.seq = OLD.state_version
+            AND previous.to_state = OLD.state) THEN
+         RAISE EXCEPTION 'attempt journal predecessor mismatch'

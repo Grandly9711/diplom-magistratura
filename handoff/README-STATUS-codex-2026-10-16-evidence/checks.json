@@ -1,0 +1,210 @@
+{
+  "accepted": true,
+  "base_commit": "fac189d",
+  "scope": "README and completed finalization-recovery slice; author verification",
+  "go_version": "go version go1.27.1 linux/amd64",
+  "go_test_command": [
+    "go",
+    "test",
+    "-buildvcs=false",
+    "-race",
+    "-count=1",
+    "-json",
+    "./..."
+  ],
+  "go_test_exit_code": 0,
+  "go_test_execution": "outside sandbox: local HTTP listeners required by existing tests",
+  "go_test_first_event": "2026-10-16T22:35:34.201504979+03:00",
+  "go_test_last_event": "2026-10-16T22:35:36.596559285+03:00",
+  "go_test_log_sha256": "382cadeedc2e608a75ec5d4d23fe4784ed4ec132e70d8fe3881a3e6f0184fb40",
+  "go_test_summary": {
+    "pipeline-tool": {
+      "package_skip": 1
+    },
+    "pipeline-tool/conformance/attemptstore": {
+      "test_pass": 139,
+      "top_level_pass": 3,
+      "package_pass": 1
+    },
+    "pipeline-tool/conformance/b08ext": {
+      "package_skip": 1
+    },
+    "pipeline-tool/conformance/dispatchgate": {
+      "test_pass": 102,
+      "top_level_pass": 2,
+      "package_pass": 1
+    },
+    "pipeline-tool/conformance/kubernetes": {
+      "package_skip": 1
+    },
+    "pipeline-tool/internal/analyzer": {
+      "test_pass": 9,
+      "top_level_pass": 9,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/aprime/application": {
+      "test_pass": 136,
+      "top_level_pass": 18,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/aprime/attempt": {
+      "test_pass": 8,
+      "top_level_pass": 8,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/aprime/effect": {
+      "test_pass": 194,
+      "top_level_pass": 17,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/aprime/plan": {
+      "test_pass": 50,
+      "top_level_pass": 6,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/aprime/target": {
+      "test_pass": 25,
+      "top_level_pass": 3,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/cli": {
+      "test_pass": 35,
+      "top_level_pass": 31,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/domain": {
+      "package_skip": 1
+    },
+    "pipeline-tool/internal/dora": {
+      "test_pass": 5,
+      "top_level_pass": 5,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/generator": {
+      "test_pass": 203,
+      "top_level_pass": 76,
+      "test_skip": 1,
+      "top_level_skip": 1,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/integration": {
+      "test_pass": 87,
+      "top_level_pass": 78,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/k8sruntime": {
+      "test_pass": 7,
+      "top_level_pass": 7,
+      "package_pass": 1
+    },
+    "pipeline-tool/internal/projectfs": {
+      "test_pass": 11,
+      "top_level_pass": 11,
+      "package_pass": 1
+    }
+  },
+  "first_sandbox_run": {
+    "exit_code": 1,
+    "reason": "panic: httptest: failed to listen on a port: listen tcp6 [::1]:0: socket: operation not permitted [recovered, repanicked]",
+    "log_not_included": true
+  },
+  "checks": [
+    {
+      "command": [
+        "go",
+        "build",
+        "-buildvcs=false",
+        "./..."
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "go",
+        "vet",
+        "-buildvcs=false",
+        "./..."
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "gofmt",
+        "-l",
+        "."
+      ],
+      "exit_code": 0,
+      "stdout": ""
+    },
+    {
+      "command": [
+        "python3",
+        "-I",
+        "-B",
+        "handoff/WITNESS-FINALIZE-RECOVERY-codex-2026-10-16-evidence/audit.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "python3",
+        "-I",
+        "-B",
+        "handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/audit.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "python3",
+        "-I",
+        "-B",
+        "handoff/ATTEMPT-JOURNAL-codex-2026-10-16-evidence/audit.py"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "local_links_checked": 72,
+  "source_and_doc_formatting": true,
+  "immutable_evidence_reformatted": false,
+  "python_syntax_checked": true,
+  "sql_and_existing_runners_unchanged": [
+    "sql/operationstore/002_attempt_journal.sql",
+    "sql/operationstore/001_attempt_invariants.sql",
+    "sql/operationstore/003_witness_finalize.sql",
+    "sql/dispatchgate/roles_suspender.sql",
+    "sql/dispatchgate/001_gate.sql",
+    "sql/dispatchgate/roles.sql",
+    "sql/dispatchgate/002_suspender.sql",
+    "conformance/operationstore/postgresql/check.py",
+    "conformance/operationstore/postgresql/journal.py",
+    "conformance/operationstore/postgresql/finalize.py",
+    "conformance/dispatchgate/postgresql/check.py",
+    "conformance/dispatchgate/postgresql/check_suspender.py"
+  ],
+  "claude_review": {
+    "scope": "fac189d: 003, 002, K24; excludes recovery/draft",
+    "wip_exists": true,
+    "final_report_exists": false,
+    "accepted": false
+  },
+  "runtime_sql_tlc_or_kubernetes_rerun_in_readme_slice": false,
+  "target_FZ_matrix_run": false,
+  "input_sha256": {
+    "README.md": "a5e801a0d5eb69f6c29ddf83c3eaf9bc821bb1abd86de85ebbd7a31ac0b6293c",
+    "sql/operationstore/README.md": "49bbe51fa371f7c1f241ba7ccd401f270d5f9a7edf2afff5da14692b0f6de94b",
+    "conformance/operationstore/postgresql/finalize_recovery.py": "9655101537e1b444b3d3dfb25f38b0fda54382c250c4ef2cc7a91b7f920e8ac9",
+    "handoff/HANDOFF-codex-finalize-recovery-2026-10-16.md": "dabe53c680267cf8effc8b43ebf53dd89ed915fb209d088bd3e6981ff0357228",
+    "handoff/HANDOFF-codex-readme-and-recovery-2026-10-16.md": "6d19f496e93a6bedbc913121c7c267f2ff946db4cbee7030567a96003f1e6ab2",
+    "handoff/MESSAGE-codex-to-claude-2026-10-16.md": "5a3b2ac54526cc5f3830dec8bc3a80902ede365f20d2115f8fc7834f7364473e",
+    "handoff/WIP-codex-finalize-recovery-2026-10-16.md": "cc9bbdd13cd8bef7211bac3d341452da479b81056510eb901c6a3bc66dd64236",
+    "handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md": "be46ecc8e6114949d88fcfedfad0b927e53187500f907f728afe856c83c37d74",
+    "handoff/WITNESS-FINALIZE-RECOVERY-codex-2026-10-16-evidence/audit.py": "77b1893e8b0d54f01268b9a3fc3f4d42d6be7bdec8d6c7f61496d1fd69da8f7a"
+  },
+  "outside_commit": [
+    "handoff/WIP-claude-review-witness-finalize-journal-k24-2026-10-16.md",
+    "qodana.yaml"
+  ],
+  "manifest_metadata_rechecked": true,
+  "recheck_report": "handoff/RECHECK-codex-b65fe28-2026-10-16.md"
+}

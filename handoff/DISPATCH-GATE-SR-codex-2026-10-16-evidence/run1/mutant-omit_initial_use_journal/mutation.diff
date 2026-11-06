@@ -1,0 +1,11 @@
+--- baseline.sql
++++ mutant.sql
+@@ -336,7 +336,7 @@
+         'roster_version', a.roster_version, 'cluster_generation', a.cluster_generation);
+     INSERT INTO aprime_gate.markers VALUES (p_store, p_cluster, marker_id, p_attempt,
+         g.marker_tail + 1, to_jsonb(a) - 'dispatch_status', receipt, a.roster_version, a.cluster_generation);
+-    INSERT INTO aprime_gate.use_events VALUES (p_store, p_cluster, marker_id, g.use_ledger_version + 1, 'unused');
++    PERFORM 1;
+     INSERT INTO aprime_gate.holds VALUES (p_store, p_cluster, marker_id, p_attempt, p_reservation);
+     UPDATE aprime_gate.reservations SET held = true
+       WHERE store_uuid = p_store AND cluster_id = p_cluster AND reservation_ref = p_reservation;

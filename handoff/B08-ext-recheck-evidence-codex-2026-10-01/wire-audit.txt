@@ -1,0 +1,15 @@
+=== RUN   TestCreateAcrossDeletion
+    create_test.go:16: API gitVersion=v1.37.0
+    create_test.go:17: fixture namespace=aprime-b08x-ea1e8c4a63f4 UID=339a3239-2654-4633-8efb-981eaacd65ee
+=== RUN   TestCreateAcrossDeletion/late_create_after_replacement
+REVIEW WIRE: PATCH /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments/replaced?fieldManager=a-prime-executor sha256=afcd9d696b34c21669525d19faa4bcc409ed00c5469ed1d186040112a64aa3d6 bytes=1358
+    create_test.go:30: API GET /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments/replaced HTTP 404 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" not found","reason":"NotFound","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":404}
+REVIEW WIRE: PATCH /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments/replaced?fieldManager=a-prime-executor sha256=99ab9388ad14d6b4e5c0bc7743df8afd3ca98a64d5764d15f00da3535e52ec98 bytes=1358
+    create_test.go:36: UID history observed by this client: A=ccf0d105-01db-4314-821e-90cb15d498a1, then absent, then B=f894d0cd-c5e1-4e15-af42-5d962fc3331c
+    create_test.go:38: API POST /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments?fieldManager=a-prime-executor HTTP 409 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"deployments.apps \"replaced\" already exists","reason":"AlreadyExists","details":{"name":"replaced","group":"apps","kind":"deployments"},"code":409}
+REVIEW WIRE: PATCH /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments/replaced?fieldManager=a-prime-executor sha256=afcd9d696b34c21669525d19faa4bcc409ed00c5469ed1d186040112a64aa3d6 bytes=1358
+    create_test.go:42: API PATCH /apis/apps/v1/namespaces/aprime-b08x-ea1e8c4a63f4/deployments/replaced?fieldManager=a-prime-executor HTTP 422 raw body={"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server rejected our request due to an error in our request","reason":"Invalid","details":{},"code":422}
+--- PASS: TestCreateAcrossDeletion (0.08s)
+    --- PASS: TestCreateAcrossDeletion/late_create_after_replacement (0.06s)
+PASS
+ok  	pipeline-tool/conformance/b08ext	1.100s

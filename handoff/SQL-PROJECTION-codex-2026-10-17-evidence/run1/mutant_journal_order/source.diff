@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/postgresql/projection.sql
++++ mutant_journal_order.sql
+@@ -129,7 +129,7 @@
+    WHERE a.domain_id=p_domain AND a.placement_id=p_placement AND a.operation_id=p_operation AND a.effect_id=p_effect;
+   SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+     'Kind',j.kind,'AttemptID',j.attempt_id,'EffectVersion',j.seq,'AttemptVersion',j.attempt_version,'Input',j.input_value)
+-    ORDER BY j.seq),'[]'::jsonb) INTO journal_value
++    ORDER BY j.seq DESC),'[]'::jsonb) INTO journal_value
+     FROM read_core.journal j
+    WHERE j.domain_id=p_domain AND j.placement_id=p_placement AND j.operation_id=p_operation AND j.effect_id=p_effect;
+   SELECT pg_catalog.jsonb_build_object(

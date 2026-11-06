@@ -1,0 +1,11 @@
+--- conformance/finalizationstore/model_test.go
++++ read_error_leaks_snapshot.go
+@@ -57,7 +57,7 @@
+ 	if m.readErr != nil {
+ 		err := m.readErr
+ 		m.readErr = nil
+-		return app.WitnessFinalizationSnapshot{}, err
++		return cloneSnapshot(m.rows[workKey(key)].Snapshot), err
+ 	}
+ 	state, found := m.rows[workKey(key)]
+ 	if !found || state.Snapshot.Work.Key != key || state.Snapshot.Gate.Key != gate || c.principal != key.WorkerID {

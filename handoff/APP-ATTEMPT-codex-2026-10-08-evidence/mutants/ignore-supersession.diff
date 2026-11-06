@@ -1,0 +1,11 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -93,7 +93,7 @@
+ 		return effect.Effect{}, ErrSnapshot
+ 	}
+ 	// Operation eligibility is enforced here before any new attempt is proposed.
+-	if snapshot.Operation.State != OperationActive || snapshot.Operation.CancelRequested || snapshot.Operation.Superseded {
++	if snapshot.Operation.State != OperationActive || snapshot.Operation.CancelRequested {
+ 		return effect.Effect{}, ErrOperationInactive
+ 	}
+ 	next, err := snapshot.Effect.BeginAttempt(id)

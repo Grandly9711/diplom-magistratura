@@ -1,0 +1,11 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -57,7 +57,7 @@
+ 		return effect.Effect{}, err
+ 	}
+ 	commit := AttemptCommit{Key: key, ExpectedOperationVersion: snapshot.Operation.Version,
+-		ExpectedEffectVersion: snapshot.Effect.Version(), AttemptID: id}
++		ExpectedEffectVersion: 0, AttemptID: id}
+ 	if err := s.store.CommitAttempt(ctx, commit); err != nil {
+ 		return effect.Effect{}, fmt.Errorf("commit attempt: %w", err)
+ 	}

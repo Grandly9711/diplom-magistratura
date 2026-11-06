@@ -1,0 +1,262 @@
+{
+  "kind": {
+    "top_pass": [
+      "TestAdmissionA01Invocation",
+      "TestAdmissionA02ValidatingDeny",
+      "TestAdmissionA03WebhookCallFailure",
+      "TestAdmissionA06MutatingSidecar",
+      "TestAdmissionA09PreconditionsUnderProfile",
+      "TestAdmissionA11MigrationDenied",
+      "TestPreconditionRefusalPredicate",
+      "TestTimedOutUpdateThenLateA",
+      "TestEtcdTimeoutPredicate",
+      "TestConcurrentCreateDelete",
+      "TestWideConcurrentCreate",
+      "TestWideConcurrentK13Update",
+      "TestConcurrentCreate",
+      "TestConcurrentK13Update",
+      "TestWrittenDiffOracle",
+      "TestControllerScopeRevision",
+      "TestReplicaSetPodSecurity",
+      "TestHPAKeepsReplicasAcrossK13Update",
+      "TestGarbageCollectionOwnerReference",
+      "TestCreateAcrossDeletion",
+      "TestPodSecurityRestricted"
+    ],
+    "sub_pass": [
+      "TestWrittenDiffOracle/kind_recorded_Create_then_controller_revision_and_status_(WD-01)",
+      "TestWrittenDiffOracle/kind_revision_only_on_the_written_side",
+      "TestWrittenDiffOracle/bare_recorded_Create_then_controller_writes",
+      "TestWrittenDiffOracle/bare_identical",
+      "TestWrittenDiffOracle/bare_resourceVersion_only",
+      "TestWrittenDiffOracle/kind_identical",
+      "TestWrittenDiffOracle/kind_controller_status_and_resourceVersion",
+      "TestWrittenDiffOracle/kind_revision_value",
+      "TestWrittenDiffOracle/kind_kube-controller-manager_entry",
+      "TestWrittenDiffOracle/kind_foreign_status_entry_with_unchanged_scope",
+      "TestWrittenDiffOracle/kind_own_entry_changed",
+      "TestWrittenDiffOracle/kind_spec_changed",
+      "TestWrittenDiffOracle/kind_label_changed",
+      "TestWrittenDiffOracle/kind_UID_changed",
+      "TestWrittenDiffOracle/kind_other_annotation_added",
+      "TestWrittenDiffOracle/kind_other_annotation_kept_while_revision_is_added",
+      "TestWrittenDiffOracle/kind_other_annotation_lost_while_revision_stays",
+      "TestControllerScopeRevision/controllers=true",
+      "TestControllerScopeRevision/controllers=false",
+      "TestCreateAcrossDeletion/late_create_after_replacement",
+      "TestCreateAcrossDeletion/late_create_on_absent_name_creates"
+    ],
+    "skip": [],
+    "baseline_command": [
+      "/home/user/.local/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "-timeout",
+      "150m",
+      "./conformance/b08ext"
+    ],
+    "rounds": 200,
+    "summary": [
+      "ambiguity_test.go:149: 200 rounds, timeouts [1ms 2ms 5ms 10ms 20ms]: outcome classes map[B 200, A 409:89 B 504 but applied, A 409:30 B 504 not applied, A 200:80 B untyped 500 but applied, A 409:1]",
+      "ambiguity_test.go:154: NOTE: no typed 500 etcd timeout was sampled; that branch is covered offline by TestEtcdTimeoutPredicate only",
+      "ambiguity_test.go:254: 200 Create/Delete rounds: map[Create AlreadyExists then Delete:154 Delete then Create:46]",
+      "ambiguity_test.go:289: 200 concurrent Create rounds of 4: winners by request index [53 52 47 48]",
+      "ambiguity_test.go:327: 200 concurrent K13 Update rounds of 4: winners by request index [48 59 44 49]",
+      "concurrency_test.go:115: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [89 111]",
+      "concurrency_test.go:159: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [100 100]"
+    ],
+    "mutants": [
+      {
+        "name": "m1-late-a-unconditional",
+        "exit": 1,
+        "diagnostics": [
+          "ambiguity_test.go:119: round 2: B and late A both succeeded on one UID/RV"
+        ]
+      },
+      {
+        "name": "m2-create-as-apply",
+        "exit": 1,
+        "diagnostics": [
+          "ambiguity_test.go:251: round 0: Create HTTP 409 reason \"Conflict\", want 201 or 409 AlreadyExists; body={\"kind\":\"Status\",\"apiVersion\":\"v1\",\"metadata\":{},\"status\":\"Failure\",\"message\":\"Apply failed with 1 conflict: conflict with \\\"a-prime-executor\\\" using apps/v1: .spec.template.spec.containers[name=\\\"app\\\"].image\",\"reason\":\"Conflict\",\"details\":{\"causes\":[{\"reason\":\"FieldManagerConflict\",\"message\":\"conflict with \\\"a-prime-executor\\\" using apps/v1\",\"field\":\".spec.template.spec.containers[name=\\\"app\\\"].image\"}]},\"code\":409}"
+        ]
+      },
+      {
+        "name": "m3-wide-update-no-rv",
+        "exit": 1,
+        "diagnostics": [
+          "ambiguity_test.go:314: two requests succeeded: 0 and 1"
+        ]
+      }
+    ],
+    "memory_kB_min": {
+      "MemAvailable": 3610692,
+      "SwapFree": 2093920
+    },
+    "source_hashes_match": true,
+    "cleanup_passed": true,
+    "host_suspended": false
+  },
+  "bare": {
+    "top_pass": [
+      "TestPreconditionRefusalPredicate",
+      "TestTimedOutUpdateThenLateA",
+      "TestEtcdTimeoutPredicate",
+      "TestConcurrentCreateDelete",
+      "TestWideConcurrentCreate",
+      "TestWideConcurrentK13Update",
+      "TestConcurrentCreate",
+      "TestConcurrentK13Update",
+      "TestWrittenDiffOracle",
+      "TestControllerScopeRevision",
+      "TestCreateAcrossDeletion",
+      "TestPodSecurityRestricted"
+    ],
+    "sub_pass": [
+      "TestWrittenDiffOracle/kind_recorded_Create_then_controller_revision_and_status_(WD-01)",
+      "TestWrittenDiffOracle/kind_revision_only_on_the_written_side",
+      "TestWrittenDiffOracle/bare_recorded_Create_then_controller_writes",
+      "TestWrittenDiffOracle/bare_identical",
+      "TestWrittenDiffOracle/bare_resourceVersion_only",
+      "TestWrittenDiffOracle/kind_identical",
+      "TestWrittenDiffOracle/kind_controller_status_and_resourceVersion",
+      "TestWrittenDiffOracle/kind_revision_value",
+      "TestWrittenDiffOracle/kind_kube-controller-manager_entry",
+      "TestWrittenDiffOracle/kind_foreign_status_entry_with_unchanged_scope",
+      "TestWrittenDiffOracle/kind_own_entry_changed",
+      "TestWrittenDiffOracle/kind_spec_changed",
+      "TestWrittenDiffOracle/kind_label_changed",
+      "TestWrittenDiffOracle/kind_UID_changed",
+      "TestWrittenDiffOracle/kind_other_annotation_added",
+      "TestWrittenDiffOracle/kind_other_annotation_kept_while_revision_is_added",
+      "TestWrittenDiffOracle/kind_other_annotation_lost_while_revision_stays",
+      "TestControllerScopeRevision/controllers=true",
+      "TestControllerScopeRevision/controllers=false",
+      "TestCreateAcrossDeletion/late_create_after_replacement",
+      "TestCreateAcrossDeletion/late_create_on_absent_name_creates"
+    ],
+    "skip": [
+      "TestReplicaSetPodSecurity",
+      "TestHPAKeepsReplicasAcrossK13Update",
+      "TestGarbageCollectionOwnerReference"
+    ],
+    "baseline_command": [
+      "/home/user/.local/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "-timeout",
+      "150m",
+      "-skip",
+      "^TestAdmission",
+      "./conformance/b08ext"
+    ],
+    "rounds": 200,
+    "summary": [
+      "ambiguity_test.go:149: 200 rounds, timeouts [1ms 2ms 5ms 10ms 20ms]: outcome classes map[B 200, A 409:130 B 504 but applied, A 409:19 B 504 not applied, A 200:44 B untyped 500 but applied, A 409:7]",
+      "ambiguity_test.go:154: NOTE: no typed 500 etcd timeout was sampled; that branch is covered offline by TestEtcdTimeoutPredicate only",
+      "ambiguity_test.go:254: 200 Create/Delete rounds: map[Create AlreadyExists then Delete:96 Delete then Create:104]",
+      "ambiguity_test.go:289: 200 concurrent Create rounds of 4: winners by request index [56 52 49 43]",
+      "ambiguity_test.go:327: 200 concurrent K13 Update rounds of 4: winners by request index [59 53 40 48]",
+      "concurrency_test.go:115: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [95 105]",
+      "concurrency_test.go:159: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [98 102]"
+    ],
+    "mutants": [],
+    "memory_kB_min": {
+      "MemAvailable": 4718816,
+      "SwapFree": 2094328
+    },
+    "source_hashes_match": true,
+    "cleanup_passed": true,
+    "host_suspended": false
+  },
+  "admission": {
+    "accepted_checks": true,
+    "cleanup_passed": true,
+    "exits": {
+      "baseline": 0,
+      "a09-malformed-kind": 1,
+      "a01-retained-replicas": 1,
+      "author-a01-selector": 1,
+      "author-a02-warn": 1,
+      "author-a03-ignore": 1,
+      "author-a06-image-only": 1,
+      "author-a09-no-preconditions": 1,
+      "author-a11-warn": 1
+    },
+    "author_six": [
+      {
+        "name": "author-a01-selector",
+        "killed_for_expected_reason": true
+      },
+      {
+        "name": "author-a02-warn",
+        "killed_for_expected_reason": true
+      },
+      {
+        "name": "author-a03-ignore",
+        "killed_for_expected_reason": true
+      },
+      {
+        "name": "author-a06-image-only",
+        "killed_for_expected_reason": true
+      },
+      {
+        "name": "author-a09-no-preconditions",
+        "killed_for_expected_reason": true
+      },
+      {
+        "name": "author-a11-warn",
+        "killed_for_expected_reason": true
+      }
+    ],
+    "current_hashes_match": true
+  },
+  "peer_fixtures_identical_to_first_review": true,
+  "gate_command_exits": [
+    [
+      "go version",
+      "0"
+    ],
+    [
+      "go build ./...",
+      "0"
+    ],
+    [
+      "go vet ./...",
+      "0"
+    ],
+    [
+      "go vet -tags b08 ./...",
+      "0"
+    ],
+    [
+      "gofmt -l .",
+      "0"
+    ],
+    [
+      "go test -count=1 ./...",
+      "1"
+    ],
+    [
+      "go test -race -count=1 ./...",
+      "1"
+    ],
+    [
+      "go test -tags b08 -race -count=1 ./conformance/b08ext",
+      "0"
+    ]
+  ],
+  "peer_gate_failure_packages": [
+    "pipeline-tool/internal/aprime/application",
+    "pipeline-tool/internal/aprime/application"
+  ]
+}

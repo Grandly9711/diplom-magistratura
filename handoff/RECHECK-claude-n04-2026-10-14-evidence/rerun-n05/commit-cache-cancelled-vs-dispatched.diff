@@ -1,0 +1,38 @@
+--- conformance/attemptstore/suite_test.go
++++ conformance/attemptstore/suite_test.go (overlay)
+@@ -21,6 +21,14 @@
+ 	records map[recordKey]app.AttemptSnapshot
+ 	journal map[recordKey][]effect.JournalEntry
+ 	expired map[recordKey]bool
++	replays map[replayKey]effect.Effect
++}
++
++// replayKey is a probe-only cache key: same version and length means "unchanged".
++type replayKey struct {
++	slot    recordKey
++	version int64
++	length  int
+ }
+ 
+ // recordKey deliberately includes the ControlDomain and both scoped IDs. Two
+@@ -76,9 +84,17 @@
+ 	if record.Key.Scope != c.Key.Scope || record.Key.Identity != c.Key.Identity {
+ 		return app.ErrSnapshot
+ 	}
+-	replayed, err := effect.Replay(record.Key.Identity, s.journal[index], record.Effect.Version())
+-	if err != nil {
+-		return err
++	ck := replayKey{slot(record.Key), record.Effect.Version(), len(s.journal[index])}
++	replayed, hit := s.replays[ck]
++	if !hit {
++		var err error
++		if replayed, err = effect.Replay(record.Key.Identity, s.journal[index], record.Effect.Version()); err != nil {
++			return err
++		}
++		if s.replays == nil {
++			s.replays = make(map[replayKey]effect.Effect)
++		}
++		s.replays[ck] = replayed
+ 	}
+ 	record.Effect = replayed
+ 	if record.Key.WorkerID != c.Key.WorkerID || record.Key.Epoch != c.Key.Epoch || s.expired[index] {

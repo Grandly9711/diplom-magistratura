@@ -1,0 +1,194 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"revision\": 1, \"stream\": \"stream-52b6aa42-4312-41bb-a623-f7cee78e380e\", \"request_key\": \"request-52b6aa42-4312-41bb-a623-f7cee78e380e\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"00000000-0000-0000-0000-000000000104\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "52b6aa42-4312-41bb-a623-f7cee78e380e"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.admit_session('52b6aa42-4312-41bb-a623-f7cee78e380e',1,'9d228f4b-84a0-4045-a371-860128ff3ce9','39289139-a5d6-4b68-8562-e8f77df9af0e',600000,'worker-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "9d228f4b-84a0-4045-a371-860128ff3ce9"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.admit_session('52b6aa42-4312-41bb-a623-f7cee78e380e',1,'997e96f0-7448-406a-b94b-4de95fb6929e','cdf4138f-234e-4952-8e54-4200f10b90a3',600000,'observer-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "997e96f0-7448-406a-b94b-4de95fb6929e"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('52b6aa42-4312-41bb-a623-f7cee78e380e',1,'9d228f4b-84a0-4045-a371-860128ff3ce9','96fa1a3d-6e3c-4b04-83c6-51009ac47eef');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0031af54-7c92-446a-8114-5ed4706b91ed"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('96fa1a3d-6e3c-4b04-83c6-51009ac47eef',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_array(to_jsonb(h),to_jsonb(p),to_jsonb(o))::text FROM\n      pipeline_admission.plans p JOIN pipeline_core.deployment_plans h USING(plan_id)\n      JOIN pipeline_core.operations o ON o.operation_id=p.operation_id WHERE p.plan_id='96fa1a3d-6e3c-4b04-83c6-51009ac47eef';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "[{\"plan_id\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"plan_ref\": null, \"strategy\": \"kubernetes_ssa\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"created_at\": \"2026-10-23T12:51:15.315957+00:00\", \"plan_digest\": \"draft:96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"intent_revision\": 1, \"kube_session_id\": \"9d228f4b-84a0-4045-a371-860128ff3ce9\", \"digest_algorithm\": \"sha256\", \"inventory_digest\": \"draft\", \"canonicalization_version\": \"admission-v1\"}, {\"stage\": \"draft\", \"plan_id\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"version\": 1, \"revision\": 1, \"scope_id\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"container\": \"app\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"operation_id\": \"0031af54-7c92-446a-8114-5ed4706b91ed\"}, {\"state\": \"active\", \"action\": \"deploy\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"created_at\": \"2026-10-23T12:51:15.315568+00:00\", \"episode_id\": null, \"result_ref\": null, \"updated_at\": \"2026-10-23T12:51:15.315568+00:00\", \"result_code\": null, \"terminal_at\": null, \"operation_id\": \"0031af54-7c92-446a-8114-5ed4706b91ed\", \"created_epoch\": 1, \"result_digest\": null, \"state_version\": 0, \"request_digest\": \"sha256:226ed6fc65f5fc5fe90105eae8fec159680fda0435c742845c0bfce750e4ca39\", \"idempotency_key\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"intent_revision\": 1, \"kube_session_id\": \"9d228f4b-84a0-4045-a371-860128ff3ce9\", \"idempotency_version\": \"admission-v1\", \"desired_effect_digest\": \"draft:96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"result_schema_version\": null}]"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_core.deployment_plans ADD CONSTRAINT seal_test_fault CHECK(plan_digest NOT LIKE 'sha256:%');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('96fa1a3d-6e3c-4b04-83c6-51009ac47eef',1);",
+    "sqlstate": "23514",
+    "error": "new row for relation \"deployment_plans\" violates check constraint \"seal_test_fault\"",
+    "output": [
+      "ERROR:  23514: new row for relation \"deployment_plans\" violates check constraint \"seal_test_fault\"",
+      "DETAIL:  Failing row contains (96fa1a3d-6e3c-4b04-83c6-51009ac47eef, 52b6aa42-4312-41bb-a623-f7cee78e380e, 1, 9d228f4b-84a0-4045-a371-860128ff3ce9, kubernetes_ssa, sha256:97e7789eb71f292a323b078a9807b4ee94fdd44fd01a79b61863a642a..., sha256, admission-v1, sha256:d1ca10d903e6ec21acf0e38f1b7ea338694d90d6b4787b1d6de75197d..., null, 2026-10-23 12:51:15.315957+00).",
+      "CONTEXT:  SQL statement \"UPDATE pipeline_core.deployment_plans SET inventory_digest=inv,plan_digest=digest WHERE plan_id=pid\"",
+      "PL/pgSQL function pipeline_api.seal_admitted_plan(uuid,bigint) line 38 at SQL statement",
+      "SCHEMA NAME:  pipeline_core",
+      "TABLE NAME:  deployment_plans",
+      "CONSTRAINT NAME:  seal_test_fault",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_array(to_jsonb(h),to_jsonb(p),to_jsonb(o))::text FROM\n      pipeline_admission.plans p JOIN pipeline_core.deployment_plans h USING(plan_id)\n      JOIN pipeline_core.operations o ON o.operation_id=p.operation_id WHERE p.plan_id='96fa1a3d-6e3c-4b04-83c6-51009ac47eef';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "[{\"plan_id\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"plan_ref\": null, \"strategy\": \"kubernetes_ssa\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"created_at\": \"2026-10-23T12:51:15.315957+00:00\", \"plan_digest\": \"draft:96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"intent_revision\": 1, \"kube_session_id\": \"9d228f4b-84a0-4045-a371-860128ff3ce9\", \"digest_algorithm\": \"sha256\", \"inventory_digest\": \"draft\", \"canonicalization_version\": \"admission-v1\"}, {\"stage\": \"draft\", \"plan_id\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"version\": 1, \"revision\": 1, \"scope_id\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"container\": \"app\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"operation_id\": \"0031af54-7c92-446a-8114-5ed4706b91ed\"}, {\"state\": \"active\", \"action\": \"deploy\", \"intent_id\": \"52b6aa42-4312-41bb-a623-f7cee78e380e\", \"created_at\": \"2026-10-23T12:51:15.315568+00:00\", \"episode_id\": null, \"result_ref\": null, \"updated_at\": \"2026-10-23T12:51:15.315568+00:00\", \"result_code\": null, \"terminal_at\": null, \"operation_id\": \"0031af54-7c92-446a-8114-5ed4706b91ed\", \"created_epoch\": 1, \"result_digest\": null, \"state_version\": 0, \"request_digest\": \"sha256:226ed6fc65f5fc5fe90105eae8fec159680fda0435c742845c0bfce750e4ca39\", \"idempotency_key\": \"96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"intent_revision\": 1, \"kube_session_id\": \"9d228f4b-84a0-4045-a371-860128ff3ce9\", \"idempotency_version\": \"admission-v1\", \"desired_effect_digest\": \"draft:96fa1a3d-6e3c-4b04-83c6-51009ac47eef\", \"result_schema_version\": null}]"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_core.deployment_plans DROP CONSTRAINT seal_test_fault;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('96fa1a3d-6e3c-4b04-83c6-51009ac47eef',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:97e7789eb71f292a323b078a9807b4ee94fdd44fd01a79b61863a642a1725a66"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.create_admitted_effect('96fa1a3d-6e3c-4b04-83c6-51009ac47eef',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "75bcab8b-93bc-48d5-af5f-fa83e881eb90"
+    ]
+  }
+]

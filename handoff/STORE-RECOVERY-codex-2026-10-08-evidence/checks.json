@@ -1,0 +1,139 @@
+{
+  "go_version": "go version go1.27.1 linux/amd64",
+  "checks": {
+    "after-response-error-race": {
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-v",
+        "./conformance/attemptstore",
+        "./internal/aprime/..."
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-08T20:27:48.315409+00:00",
+      "monotonic_seconds": 1.4804989269998714,
+      "wall_seconds": 1.4805080890655518,
+      "log": "after-response-error-race.txt"
+    },
+    "before-response-error": {
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-v",
+        "-run=^TestReferenceModelSatisfiesCommitRecoveryContract$",
+        "./conformance/attemptstore"
+      ],
+      "exit_code": 1,
+      "started_at": "2026-10-08T20:27:15.391808+00:00",
+      "monotonic_seconds": 1.4068430120000812,
+      "wall_seconds": 1.4068546295166016,
+      "log": "before-response-error.txt",
+      "phase": "red model acknowledges a lost response",
+      "source_sha256": "3cc98901816fc4f70383dda358c842647fb51773348fc4ff5daedcd9c378e39f"
+    },
+    "build-final": {
+      "command": [
+        "go",
+        "build",
+        "-buildvcs=false",
+        "./..."
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-08T20:30:55.433982+00:00",
+      "monotonic_seconds": 0.9370186950000061,
+      "wall_seconds": 0.937028169631958,
+      "host_suspended": false,
+      "log": "build-final.txt"
+    },
+    "diff-check": {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-08T20:30:55.470104+00:00",
+      "monotonic_seconds": 0.00550971299981029,
+      "wall_seconds": 0.005519866943359375,
+      "host_suspended": false,
+      "log": "diff-check.txt"
+    },
+    "full-race-outside-sandbox": {
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "./..."
+      ],
+      "environment": {
+        "GOCACHE": "/tmp/diplom-resume-go-cache"
+      },
+      "requested_at": "2026-10-08 20:31:21 UTC",
+      "completed_at": "2026-10-08 20:32:20 UTC",
+      "exit_code": 0,
+      "execution": "outside sandbox after legacy local TCP listener denial",
+      "log": "full-race-outside-sandbox.txt"
+    },
+    "full-race-sandbox": {
+      "command": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "./..."
+      ],
+      "exit_code": 1,
+      "started_at": "2026-10-08T20:30:55.435152+00:00",
+      "monotonic_seconds": 2.343300336000084,
+      "wall_seconds": 2.34330677986145,
+      "host_suspended": false,
+      "log": "full-race-sandbox.txt"
+    },
+    "gofmt-final": {
+      "command": [
+        "gofmt",
+        "-l",
+        "conformance/attemptstore"
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-08T20:30:55.435192+00:00",
+      "monotonic_seconds": 0.007236098000021229,
+      "wall_seconds": 0.007244586944580078,
+      "host_suspended": false,
+      "log": "gofmt-final.txt"
+    },
+    "vet-final": {
+      "command": [
+        "go",
+        "vet",
+        "-buildvcs=false",
+        "./..."
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-08T20:30:55.435137+00:00",
+      "monotonic_seconds": 0.485591611000018,
+      "wall_seconds": 0.48560023307800293,
+      "host_suspended": false,
+      "log": "vet-final.txt"
+    }
+  },
+  "mutants": {
+    "runner_exit_code": 0,
+    "killed": 12,
+    "accepted": true,
+    "report": "mutants-final/run.json"
+  },
+  "final_go_sources_match_mutation_evidence": true,
+  "previous_core_application_base_suite_unchanged": true,
+  "added_text_whitespace_clean": true,
+  "limits": "Test model and service port only; real DB transaction/WAL durability, process crash, network faults, lease clock and dispatch remain untested; B08 tag not run."
+}

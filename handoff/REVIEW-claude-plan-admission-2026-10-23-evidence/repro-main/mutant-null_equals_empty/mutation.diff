@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -123,7 +123,7 @@
+     IF domain IS NULL OR domain='' THEN RAISE EXCEPTION 'codec domain required' USING ERRCODE='22023'; END IF;
+     result:=convert_to(octet_length(convert_to(domain,'UTF8'))::TEXT||':'||domain,'UTF8');
+     FOREACH field IN ARRAY coalesce(fields,ARRAY[]::TEXT[]) LOOP
+-        result:=result||CASE WHEN field IS NULL THEN convert_to('-:','UTF8')
++        result:=result||CASE WHEN field IS NULL THEN convert_to('0:','UTF8')
+             ELSE convert_to(octet_length(convert_to(field,'UTF8'))::TEXT||':'||field,'UTF8') END;
+     END LOOP;
+     RETURN result;

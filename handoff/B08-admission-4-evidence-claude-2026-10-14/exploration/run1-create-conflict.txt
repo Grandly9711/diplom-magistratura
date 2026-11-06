@@ -1,0 +1,42 @@
+ns: HTTP 201 kind=Namespace reason=None msg=None rv=551 ann=None warn=None
+
+=== a07-marker-only: [JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-marker: HTTP 201 kind=Deployment reason=None msg=None rv=554 ann=None warn=None
+advance p-marker: HTTP 200 kind=Deployment reason=None msg=None rv=577 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=579 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=581 ann=None warn=None
+activation NOT OBSERVED: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+stale rv apply: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+after image: registry.k8s.io/pause:3.10 uid 09fc0539-a08c-4830-943d-b7f8f1973530 ann {'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-remove-rv: [JSONPatch{op: "remove", path: "/metadata/resourceVersion"}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-norv: HTTP 201 kind=Deployment reason=None msg=None rv=629 ann=None warn=None
+advance p-norv: HTTP 200 kind=Deployment reason=None msg=None rv=651 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=653 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=654 ann=None warn=None
+activation NOT OBSERVED: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+stale rv apply: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+after image: registry.k8s.io/pause:3.10 uid 7355b1d4-f17b-42ae-9c0c-ce3df62d37bc ann {'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-uid-from-old: [JSONPatch{op: "replace", path: "/metadata/uid", value: oldObject.metadata.uid}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-uid: HTTP 201 kind=Deployment reason=None msg=None rv=705 ann=None warn=None
+advance p-uid: HTTP 200 kind=Deployment reason=None msg=None rv=729 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=731 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=733 ann=None warn=None
+activation NOT OBSERVED: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+stale uid apply: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+after image: registry.k8s.io/pause:3.10 uid 6ba263be-eb8e-44b1-abbd-358ab71afc48 ann {'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== a07-rv-from-old: [JSONPatch{op: "replace", path: "/metadata/resourceVersion", value: oldObject.metadata.resourceVersion}, JSONPatch{op: "add", path: "/metadata/annotations/b08.example.test~1mutated", value: "1"}]
+create p-rvold: HTTP 201 kind=Deployment reason=None msg=None rv=781 ann=None warn=None
+advance p-rvold: HTTP 200 kind=Deployment reason=None msg=None rv=803 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+policy: HTTP 201 kind=MutatingAdmissionPolicy reason=None msg=None rv=805 ann=None warn=None
+binding: HTTP 201 kind=MutatingAdmissionPolicyBinding reason=None msg=None rv=807 ann=None warn=None
+activation NOT OBSERVED: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+stale rv apply: HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None
+after image: registry.k8s.io/pause:3.10 uid 2f16edf7-9714-4b56-8868-2e5c7f26d388 ann {'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'}
+
+=== control, no policy
+create p-control: HTTP 201 kind=Deployment reason=None msg=None rv=858 ann=None warn=None
+advance p-control: HTTP 200 kind=Deployment reason=None msg=None rv=881 ann={'b08.example.test/advance': '1', 'deployment.kubernetes.io/revision': '1'} warn=None
+stale rv apply (control): HTTP 409 kind=Status reason=Conflict msg='Apply failed with 1 conflict: conflict with "a-prime-executor" using apps/v1: .spec.template.spec.containers[name="app"].image' rv=None ann=None warn=None

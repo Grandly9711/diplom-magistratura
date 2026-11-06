@@ -1,0 +1,129 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-25 23:26:16.948 UTC [91] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-25 23:26:16.949 UTC [91] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-25 23:26:16.956 UTC [97] LOG:  database system was shut down at 2026-10-25 23:26:16 UTC
+2026-10-25 23:26:16.961 UTC [91] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down...2026-10-25 23:26:17.062 UTC [91] LOG:  received fast shutdown request
+.2026-10-25 23:26:17.063 UTC [91] LOG:  aborting any active transactions
+2026-10-25 23:26:17.066 UTC [91] LOG:  background worker "logical replication launcher" (PID 100) exited with exit code 1
+2026-10-25 23:26:17.066 UTC [95] LOG:  shutting down
+2026-10-25 23:26:17.068 UTC [95] LOG:  checkpoint starting: shutdown immediate
+2026-10-25 23:26:17.075 UTC [95] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.002 s, total=0.009 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-25 23:26:17.087 UTC [91] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-25 23:26:17.196 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-25 23:26:17.196 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-25 23:26:17.196 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-25 23:26:17.199 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-25 23:26:17.206 UTC [118] LOG:  database system was shut down at 2026-10-25 23:26:17 UTC
+2026-10-25 23:26:17.206 UTC [119] FATAL:  the database system is starting up
+2026-10-25 23:26:17.211 UTC [1] LOG:  database system is ready to accept connections
+2026-10-25 23:26:23.066 UTC [434] ERROR:  permission denied for table evidence_objects
+2026-10-25 23:26:23.066 UTC [434] STATEMENT:  INSERT INTO pipeline_audit.evidence_objects(
+	  evidence_id, evidence_kind, schema_version, content_digest, storage_ref) VALUES ('62caa0b3-0c33-4582-b2ae-78d5e95f7ece',
+	  'artifact_verification', 'v1', 'forged-222dda2f-cf0f-455e-8c0a-18813a2e7333', 'test://forged');
+2026-10-25 23:26:23.067 UTC [434] ERROR:  permission denied for table artifact_authorizations
+2026-10-25 23:26:23.067 UTC [434] STATEMENT:  INSERT INTO
+	  pipeline_security.artifact_authorizations(artifact_authorization_id, artifact_digest, trust_policy_id,
+	  trust_policy_version, trust_epoch, signer_set_digest, signature_count, required_signature_count, verdict, reason_code,
+	  evidence_id, authorized_at, valid_until, authorization_digest) SELECT '222dda2f-cf0f-455e-8c0a-18813a2e7333', 'sha256:forged', '00000000-0000-0000-0000-000000000101', 1,
+	  current_epoch, 'forged', 1, 1, 'allow', 'forged', '00000000-0000-0000-0000-00000000e002', clock_timestamp(),
+	  clock_timestamp() + interval '1 hour', 'forged-222dda2f-cf0f-455e-8c0a-18813a2e7333' FROM pipeline_security.trust_state;
+2026-10-25 23:26:24.643 UTC [509] ERROR:  permission denied for table executor_epochs
+2026-10-25 23:26:24.643 UTC [509] STATEMENT:  UPDATE pipeline_core.executor_epochs SET lease_expires_at = lease_expires_at + interval '1 day' WHERE state = 'active';
+2026-10-25 23:26:24.643 UTC [509] ERROR:  permission denied for table executor_fence
+2026-10-25 23:26:24.643 UTC [509] STATEMENT:  UPDATE pipeline_core.executor_fence SET updated_at = clock_timestamp();
+2026-10-25 23:26:24.747 UTC [516] ERROR:  global platform coordinator required
+2026-10-25 23:26:24.747 UTC [516] CONTEXT:  PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 5 at RAISE
+2026-10-25 23:26:24.747 UTC [516] STATEMENT:  SELECT pipeline_api.manage_admission_epoch('383c3d23-b64d-4317-82ed-8d9589af207d',1,'advance','coordinator-a',600000);
+2026-10-25 23:26:25.491 UTC [564] ERROR:  release verification scope mismatch
+2026-10-25 23:26:25.491 UTC [564] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 13 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)"
+	PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM
+	SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement
+2026-10-25 23:26:25.491 UTC [564] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "966dfd3d-2160-4c0d-8b20-258e52dd4f22", "revision": 1, "stream": "s-966dfd3d-2160-4c0d-8b20-258e52dd4f22", "request_key": "r-966dfd3d-2160-4c0d-8b20-258e52dd4f22", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:scope-b-only", "authorization": "8793c4af-e48e-4c6d-a3b0-58dce50ef98f", "policy": "guard-policy-v1", "template_hex": "74"}'::jsonb,0);
+2026-10-25 23:26:25.603 UTC [571] ERROR:  release verification missing
+2026-10-25 23:26:25.603 UTC [571] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)"
+	PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM
+	SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement
+2026-10-25 23:26:25.603 UTC [571] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "7c2e8af2-5769-4d6d-9fe8-4623322355e3", "revision": 1, "stream": "s-7c2e8af2-5769-4d6d-9fe8-4623322355e3", "request_key": "r-7c2e8af2-5769-4d6d-9fe8-4623322355e3", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:artifact-v1", "authorization": "00000000-0000-0000-0000-000000000104", "policy": "guard-policy-v1", "template_hex": "74"}'::jsonb,0);
+2026-10-25 23:26:35.361 UTC [640] ERROR:  guard artifact authorization mismatch
+2026-10-25 23:26:35.361 UTC [640] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 25 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:26:35.361 UTC [640] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('9c6479d1-f13b-4e8a-9dde-b3f701165adf',0,'reserved');
+2026-10-25 23:26:38.752 UTC [779] ERROR:  release verification pin is not current
+2026-10-25 23:26:38.752 UTC [779] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 15 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:26:38.752 UTC [779] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('20f71543-40a1-4103-9894-39a66dee8ad4',0,'reserved');
+2026-10-25 23:26:39.472 UTC [834] ERROR:  duplicate key value violates unique constraint "artifact_signature_evidence_artifact_digest_signer_id_signa_key"
+2026-10-25 23:26:39.472 UTC [834] DETAIL:  Key (artifact_digest, signer_id, signature_bundle_digest)=(sha256:same-envelope, 00000000-0000-0000-0000-000000000102, sha256:e7a602c2aafeb4564033559f0e0584c6b366b380673dbf1e9cebacf90ef147fe) already exists.
+2026-10-25 23:26:39.472 UTC [834] CONTEXT:  SQL statement "INSERT INTO pipeline_security.artifact_signature_evidence(signature_evidence_id,artifact_digest,signer_id,
+	        signature_bundle_digest,evidence_id)
+	      VALUES(signature_id,artifact,signer.signer_id,envelope_hash,eid)"
+	PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 44 at SQL statement
+2026-10-25 23:26:39.472 UTC [834] STATEMENT:  SELECT pipeline_api.record_release_authorization('1865661b-48e9-42dc-9be1-1993a60cf110','sha256:same-envelope',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:31:39.464779+00');

@@ -1,0 +1,162 @@
+--- a/internal/integration/kubernetes.go	2026-09-22 01:14:02.000000000 +0300
++++ b/internal/integration/kubernetes.go	2026-09-29 05:37:12.316978601 +0300
+@@ -375,17 +375,41 @@
+ 	return []string{"-l", strings.TrimSpace(options.Selector)}
+ }
+ 
++// scopedKubectlArgs addresses kubectl to the selected context only. The
++// optional --kube-cluster is never forwarded as kubectl --cluster, because that
++// would send the context's credentials to another cluster; it is checked by
++// verifyKubernetesClusterBinding instead.
+ func scopedKubectlArgs(options domain.KubernetesOptions, args ...string) []string {
+-	scoped := make([]string, 0, len(args)+4)
++	scoped := make([]string, 0, len(args)+2)
+ 	if contextName := strings.TrimSpace(options.Context); contextName != "" {
+ 		scoped = append(scoped, "--context", contextName)
+ 	}
+-	if clusterName := strings.TrimSpace(options.Cluster); clusterName != "" {
+-		scoped = append(scoped, "--cluster", clusterName)
+-	}
+ 	return append(scoped, args...)
+ }
+ 
++// verifyKubernetesClusterBinding checks that the selected kubeconfig context
++// names the cluster given by --kube-cluster. Live checks and failure tests
++// call it before their first request to the API server, with an unscoped
++// runner; it reads only the local kubeconfig.
++//
++// Without --kube-cluster it does nothing. An unreadable kubeconfig or another
++// cluster name is an error, and the caller must stop before any read or fault.
++// The binding is by kubeconfig name, not by proven cluster identity.
++func verifyKubernetesClusterBinding(ctx context.Context, options domain.KubernetesOptions, runner kubernetesCommandRunner) error {
++	want := strings.TrimSpace(options.Cluster)
++	if want == "" {
++		return nil
++	}
++	out, err := runner(ctx, "kubectl", scopedKubectlArgs(options, "config", "view", "--minify", "-o", "jsonpath={.contexts[0].context.cluster}")...)
++	if err != nil {
++		return fmt.Errorf("read the cluster of the selected context: %w", err)
++	}
++	if got := strings.TrimSpace(string(out)); got != want {
++		return fmt.Errorf("selected context is bound to cluster %q, not to --kube-cluster %q", got, want)
++	}
++	return nil
++}
++
+ func runKubectlOutput(ctx context.Context, options domain.KubernetesOptions, args ...string) ([]byte, error) {
+ 	return runOutput(ctx, "kubectl", scopedKubectlArgs(options, args...)...)
+ }
+--- a/internal/integration/integration.go	2026-09-29 03:15:56.000000000 +0300
++++ b/internal/integration/integration.go	2026-09-29 05:37:12.345978455 +0300
+@@ -257,6 +257,10 @@
+ 		addCheck(report, "Minikube cluster", true, "explicit minikube profile is already running; observation did not provision or switch context")
+ 	}
+ 
++	if err := verifyKubernetesClusterBinding(ctx, options.Kubernetes, runOutput); err != nil {
++		addCheck(report, "Kubernetes cluster binding", false, err.Error())
++		return
++	}
+ 	if err := run(ctx, "kubectl", scopedKubectlArgs(options.Kubernetes, "cluster-info")...); err != nil {
+ 		addCheck(report, "Kubernetes API", false, "kubectl cannot reach the explicitly selected cluster API: "+err.Error())
+ 		return
+--- a/internal/integration/kubernetes_resilience.go	2026-09-22 01:15:06.000000000 +0300
++++ b/internal/integration/kubernetes_resilience.go	2026-09-29 05:37:12.390978229 +0300
+@@ -174,9 +174,14 @@
+ 	if runner == nil {
+ 		runner = runOutput
+ 	}
+-	runner = scopedKubernetesRunner(options, runner)
+-
+ 	report := domain.ResilienceReport{Enabled: true}
++	// Failure tests mutate the target, so they re-check the cluster binding
++	// themselves instead of relying on the caller's earlier check.
++	if err := verifyKubernetesClusterBinding(ctx, options, runner); err != nil {
++		addResilienceTest(&report, "Kubernetes resilience preflight", "", CheckFailed, err.Error(), 0)
++		return report
++	}
++	runner = scopedKubernetesRunner(options, runner)
+ 	if strings.TrimSpace(options.Workload) == "" {
+ 		return skippedResilienceReport(report, options, "exact workload is required for opt-in failure tests")
+ 	}
+--- a/internal/integration/kubernetes_cluster_binding_test.go	1970-01-01 03:00:00.000000000 +0300
++++ b/internal/integration/kubernetes_cluster_binding_test.go	1970-01-01 03:00:00.000000000 +0300
+@@ -0,0 +1,74 @@
++package integration
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"testing"
++
++	"pipeline-tool/internal/domain"
++)
++
++// These cases falsify the old override semantics: --kube-cluster used to be
++// forwarded as kubectl --cluster, which sends the credentials of the selected
++// context to another cluster instead of refusing the mismatch.
++
++func TestScopedKubectlArgsNeverOverrideTheContextCluster(t *testing.T) {
++	args := scopedKubectlArgs(domain.KubernetesOptions{Context: "lab-admin", Cluster: "prod"}, "get", "pods")
++	if strings.Join(args, " ") != "--context lab-admin get pods" {
++		t.Fatalf("expected only the context to scope kubectl, got %v", args)
++	}
++}
++
++func TestVerifyKubernetesClusterBinding(t *testing.T) {
++	var calls []string
++	runner := func(reply string, err error) kubernetesCommandRunner {
++		return func(_ context.Context, name string, args ...string) ([]byte, error) {
++			calls = append(calls, name+" "+strings.Join(args, " "))
++			return []byte(reply), err
++		}
++	}
++	options := domain.KubernetesOptions{Context: "lab-admin", Cluster: "lab"}
++
++	calls = nil
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("lab", nil)); err != nil {
++		t.Fatalf("expected a matching cluster to be accepted, got %v", err)
++	}
++	if len(calls) != 1 || calls[0] != "kubectl --context lab-admin config view --minify -o jsonpath={.contexts[0].context.cluster}" {
++		t.Fatalf("expected one context-scoped kubeconfig read, got %v", calls)
++	}
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("prod\n", nil)); err == nil {
++		t.Fatal("expected a context bound to another cluster to be rejected")
++	}
++	if err := verifyKubernetesClusterBinding(context.Background(), options, runner("", errors.New("no context"))); err == nil {
++		t.Fatal("expected an unreadable kubeconfig to be rejected")
++	}
++
++	calls = nil
++	if err := verifyKubernetesClusterBinding(context.Background(), domain.KubernetesOptions{Context: "lab-admin"}, runner("", errors.New("unused"))); err != nil || len(calls) != 0 {
++		t.Fatalf("without --kube-cluster nothing is checked, got err=%v calls=%v", err, calls)
++	}
++}
++
++func TestResilienceRefusesAContextBoundToAnotherClusterBeforeAnyFault(t *testing.T) {
++	cluster := healthyCluster()
++	cluster.onCommand = func(_ *fakeCluster, line string) ([]byte, error, bool) {
++		if strings.HasPrefix(line, "config view --minify") {
++			return []byte("prod"), nil, true
++		}
++		return nil, nil, false
++	}
++	options := cluster.options()
++	options.Cluster = "lab"
++
++	report := collectKubernetesResilience(context.Background(), options, cluster.runner())
++
++	for _, fault := range []string{"rollout restart", "delete --raw", "patch deployment/"} {
++		if cluster.issuedAny(fault) {
++			t.Fatalf("expected no fault against an unverified cluster, got %v", cluster.commands)
++		}
++	}
++	if len(report.Tests) == 0 || report.Tests[0].Status != CheckFailed || !strings.Contains(report.Tests[0].Message, "cluster") {
++		t.Fatalf("expected a failed preflight naming the cluster binding, got %#v", report.Tests)
++	}
++}
+--- a/internal/cli/run.go (help line)
++++ b/internal/cli/run.go (help line)
+@@ -1 +1 @@
+-877:	fmt.Println("  --kube-cluster <name>    Optional explicit kubeconfig cluster override")
++877:	fmt.Println("  --kube-cluster <name>    Optional: refuse unless --kube-context is bound to this kubeconfig cluster")

@@ -1,0 +1,12 @@
+--- conformance/finalizationstore/model_test.go
++++ lease_renewed_on_read.go
+@@ -69,6 +69,9 @@
+ 	if err != nil || !reflect.DeepEqual(replayed, state.Snapshot.Work.Effect) {
+ 		return app.WitnessFinalizationSnapshot{}, effect.ErrJournal
+ 	}
++	state.LeaseLive = true
++	state.LeaseExpiresAt = state.LeaseExpiresAt.Add(time.Hour)
++	m.rows[workKey(key)] = state
+ 	snapshot := cloneSnapshot(state.Snapshot)
+ 	if snapshot.Record.Command.AttemptID != id {
+ 		snapshot.Record = app.WitnessFinalizationRecord{}

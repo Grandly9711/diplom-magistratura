@@ -1,0 +1,154 @@
+--- a/Jenkinsfile.k3s.example
++++ b/Jenkinsfile.k3s.example
+@@ -6,8 +6,12 @@
+   }
+ 
+   parameters {
+-    booleanParam(name: 'RUN_K3S_CHECKS', defaultValue: true, description: 'Run live Kubernetes checks through the current kubectl context')
++    booleanParam(name: 'RUN_K3S_CHECKS', defaultValue: true, description: 'Run live Kubernetes checks against K8S_CONTEXT')
++    string(name: 'K8S_CONTEXT', defaultValue: '', description: 'Required: exact kubeconfig context of the k3s cluster; the shared current context is never used')
++    string(name: 'K8S_CLUSTER', defaultValue: '', description: 'Optional: refuse unless K8S_CONTEXT is bound to this kubeconfig cluster')
+     string(name: 'K8S_NAMESPACE', defaultValue: 'default', description: 'K3s namespace for live checks')
++    string(name: 'K8S_WORKLOAD', defaultValue: '', description: 'Exact Deployment name for live checks (required when RUN_K3S_CHECKS)')
++    string(name: 'K8S_CONTAINER', defaultValue: '', description: 'Exact container in K8S_WORKLOAD (required when RUN_K3S_CHECKS)')
+     string(name: 'K8S_SELECTOR', defaultValue: '', description: 'Optional selector for workload checks, for example app=myapp')
+     string(name: 'K8S_SERVICE', defaultValue: '', description: 'Optional service name for realtime service snapshot')
+     string(name: 'SMOKE_URL', defaultValue: '', description: 'Optional real HTTP smoke URL')
+@@ -36,9 +40,9 @@
+ 
+     stage('Check K3s Context') {
+       steps {
+-        sh 'kubectl config current-context'
+-        sh 'kubectl cluster-info'
+-        sh 'kubectl get nodes -o wide'
++        sh '[ -n "$K8S_CONTEXT" ] || { echo "K8S_CONTEXT is required; refusing to use the shared current context"; exit 1; }'
++        sh 'kubectl --context "$K8S_CONTEXT" cluster-info'
++        sh 'kubectl --context "$K8S_CONTEXT" get nodes -o wide'
+       }
+     }
+ 
+@@ -49,7 +53,8 @@
+             --platform jenkins \
+             --deploy \
+             --kubernetes-runtime k3s \
+-            --image-injection workloads \
++            --kube-context "$K8S_CONTEXT" \
++            ${K8S_CLUSTER:+--kube-cluster "$K8S_CLUSTER"} \
+             --image "$APP_IMAGE" \
+             --observability \
+             --prometheus \
+@@ -66,6 +71,10 @@
+       steps {
+         script {
+           def namespace = (params.K8S_NAMESPACE ?: 'default').trim()
++          def kubeContext = (params.K8S_CONTEXT ?: '').trim()
++          def kubeCluster = (params.K8S_CLUSTER ?: '').trim()
++          def workload = (params.K8S_WORKLOAD ?: '').trim()
++          def container = (params.K8S_CONTAINER ?: '').trim()
+           def selector = (params.K8S_SELECTOR ?: '').trim()
+           def smokeUrl = (params.SMOKE_URL ?: '').trim()
+           def shellQuote = { value -> "'" + value.replace("'", "'\"'\"'") + "'" }
+@@ -74,7 +83,6 @@
+             ./pipeline-tool test-pipeline . \
+               --deploy \
+               --kubernetes-runtime k3s \
+-              --image-injection workloads \
+               --image "$APP_IMAGE" \
+               --output "$PIPELINE_OUTPUT" \
+               --keep-output \
+@@ -87,8 +95,16 @@
+               --dora
+           '''
+           command += " --namespace ${shellQuote(namespace)}"
++          command += " --kube-context ${shellQuote(kubeContext)}"
++          if (kubeCluster) {
++            command += " --kube-cluster ${shellQuote(kubeCluster)}"
++          }
+ 
+           if (params.RUN_K3S_CHECKS) {
++            if (!workload || !container) {
++              error('RUN_K3S_CHECKS requires K8S_WORKLOAD and K8S_CONTAINER; --selector does not replace the exact target')
++            }
++            command += " --workload ${shellQuote(workload)} --container ${shellQuote(container)}"
+             command += " --run-kubernetes-checks --watch --metrics --events --logs"
+           }
+           if (selector) {
+@@ -117,7 +133,16 @@
+             command += " --service ${shellQuote(service)}"
+           }
+           sh 'chmod +x ./scripts/realtime-service-watch.sh'
+-          sh command
++          // The watch script uses plain kubectl, so it runs against a private
++          // kubeconfig holding only K8S_CONTEXT instead of the shared one.
++          sh '''
++            set -eu
++            watch_kubeconfig=$(umask 077 && mktemp "${TMPDIR:-/tmp}/k3s-watch-kubeconfig.XXXXXX")
++            trap 'rm -f -- "$watch_kubeconfig"' 0
++            kubectl config view --raw --minify --flatten --context="$K8S_CONTEXT" > "$watch_kubeconfig"
++            export KUBECONFIG="$watch_kubeconfig"
++            [ "$(kubectl config current-context)" = "$K8S_CONTEXT" ] || { echo "watch kubeconfig is not bound to $K8S_CONTEXT"; exit 1; }
++          ''' + command
+         }
+       }
+     }
+--- a/K3S_IOT_SETUP.md
++++ b/K3S_IOT_SETUP.md
+@@ -4,8 +4,10 @@
+ как k3s.
+ 
+ В отличие от minikube, pipeline-tool не ставит и не запускает k3s. Он
+-использует текущий kubectl-контекст, генерирует пайплайны для runtime k3s и
+-проверяет состояние кластера через kubectl.
++генерирует пайплайны для runtime k3s и проверяет состояние кластера через
++kubectl. Контекст кластера передавайте явно через `--kube-context`: без него
++сгенерированный Deploy работает как legacy demo на текущем контексте, а живые
++проверки отказывают.
+ 
+ Ссылки:
+ 
+@@ -93,7 +95,10 @@
+   --kubernetes-runtime k3s \
+   --image registry.local/demo/app \
+   --run-kubernetes-checks \
++  --kube-context k3s-edge \
+   --namespace default \
++  --workload api \
++  --container application \
+   --watch \
+   --metrics \
+   --events \
+@@ -105,9 +110,13 @@
+ 
+ ```bash
+ export KUBERNETES_RUNTIME=k3s
+-go run . test-pipeline ./demo-app --deploy --image registry.local/demo/app --run-kubernetes-checks
++go run . test-pipeline ./demo-app --deploy --image registry.local/demo/app --run-kubernetes-checks \
++  --kube-context k3s-edge --namespace default --workload api --container application
+ ```
+ 
++`k3s-edge`, `api` и `application` — пример имён context, Deployment и
++контейнера; замените их своими. `--selector` не заменяет точную цель.
++
+ ## 4. Пример Jenkinsfile
+ 
+ ```bash
+@@ -117,13 +126,17 @@
+ Пример рассчитан на то, что:
+ 
+ - на Jenkins есть `go`, `docker` и `kubectl`;
+-- `KUBECONFIG` указывает на доступный кластер k3s;
++- kubeconfig агента содержит context кластера k3s, его имя передаётся
++  параметром `K8S_CONTEXT` (общий current-context не используется);
++- для `RUN_K3S_CHECKS` заданы `K8S_WORKLOAD` и `K8S_CONTAINER`;
+ - `APP_IMAGE` это registry-qualified образ, например `registry.local/demo/app`;
+ - узлы k3s могут скачать `APP_IMAGE:latest`.
+ 
+ ## 5. Проверки сервисов
+ 
+-Монитор сервисов работает с любым текущим kubectl-контекстом, включая k3s:
++Монитор сервисов использует текущий kubectl-контекст; убедитесь, что он
++указывает на нужный кластер (в `Jenkinsfile.k3s.example` монитор запускается
++через приватный kubeconfig с одним `K8S_CONTEXT`):
+ 
+ ```bash
+ ./scripts/realtime-service-watch.sh \

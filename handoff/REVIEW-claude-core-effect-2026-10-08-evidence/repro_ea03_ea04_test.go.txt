@@ -1,0 +1,42 @@
+package effect
+
+// Reproducers for Claude's review EA-03 and EA-04. They PASS on the reviewed code
+// and record accepted behaviour; they are loaded only through `go test -overlay`.
+
+import (
+	"testing"
+
+	"pipeline-tool/internal/aprime/attempt"
+)
+
+// EA-03: a CancellationRecord carries no reason, so a cancellation that the
+// contract treats as the end of the Operation still makes the Effect retryable.
+func TestReviewEA03AnyCancellationPermitsSameEffectRetry(t *testing.T) {
+	e := advance(t, begin(t, newEffect(t), "attempt-1"), attempt.GuardAllow)
+	input := fact(e, attempt.CancelBeforeDispatch)
+	input.Basis.Reference = "cancellation/AuthorizationExpiredBeforeDispatch"
+	e, err := e.Advance("attempt-1", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.BeginAttempt("attempt-2"); err != nil {
+		t.Fatalf("NOT REPRODUCED: retry refused: %v", err)
+	}
+	t.Log("OBSERVED: same-Effect retry accepted after cancellation for an expired authorization")
+}
+
+// EA-04: reuse is checked per (kind, reference), so the receipt's own reference
+// relabelled as a no-effect proof finalizes FailedNoEffect and permits a retry.
+func TestReviewEA04ReceiptReferenceRelabelledAsNoEffect(t *testing.T) {
+	e := advance(t, begin(t, newEffect(t), "attempt-1"), attempt.GuardAllow, attempt.DispatchCommitted, attempt.ResponseReceived)
+	proof := fact(e, attempt.NoEffectProven)
+	proof.Basis.Reference = e.Attempts()[0].Receipt.Reference
+	e, err := e.Advance("attempt-1", proof)
+	if err != nil {
+		t.Fatalf("NOT REPRODUCED: relabelled reference refused: %v", err)
+	}
+	if _, err := e.BeginAttempt("attempt-2"); err != nil {
+		t.Fatalf("NOT REPRODUCED: retry refused: %v", err)
+	}
+	t.Logf("OBSERVED: receipt reference %q accepted as %s; retry eligible", proof.Basis.Reference, proof.Basis.Kind)
+}

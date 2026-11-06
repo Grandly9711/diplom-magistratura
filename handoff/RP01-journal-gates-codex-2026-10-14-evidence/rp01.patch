@@ -1,0 +1,178 @@
+--- a/conformance/attemptstore/suite.go
++++ b/conformance/attemptstore/suite.go
+@@ -23,6 +23,10 @@
+ // original worker loses its claim; it must not echo a cached application proposal.
+ // InspectJournal independently reads exact persisted entries in their committed
+ // order, not an invented log reconstructed from the aggregate projection.
++// SetJournal replaces only entries behind the unchanged projection/version for
++// corruption tests. It is privileged fault injection, not a runtime journal
++// rewrite API. Restoring the exact journal must restore valid load/commit;
++// setup must not mask the history gate by changing claim or other records.
+ // SetOperation changes only the projection/version specified by a scenario,
+ // including accepted-context mismatches used to test commit-time revalidation.
+ // SetPlacement changes only the scoped placement projection, leaving Plan and
+@@ -36,6 +40,7 @@
+ 	Store          app.AttemptStore
+ 	Inspect        func(context.Context, app.AttemptKey) (app.AttemptSnapshot, error)
+ 	InspectJournal func(context.Context, app.AttemptKey) ([]effect.JournalEntry, error)
++	SetJournal     func(context.Context, app.AttemptKey, []effect.JournalEntry) error
+ 	SetOperation   func(context.Context, app.AttemptKey, app.OperationSnapshot) error
+ 	SetPlacement   func(context.Context, app.AttemptKey, app.Placement) error
+ 	ReplaceClaim   func(context.Context, app.AttemptKey, string, int64) error
+@@ -93,6 +98,44 @@
+ 		loaded, err := f.Store.LoadAttempt(ctx, s.Key)
+ 		if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
+ 			t.Fatalf("journal inspection view changed runtime records: %v", err)
++		}
++	})
++	t.Run("truncated-journal-at-use", func(t *testing.T) {
++		for _, prior := range []struct {
++			name   string
++			events []attempt.Event
++		}{
++			{"cancelled", []attempt.Event{attempt.GuardAllow, attempt.CancelBeforeDispatch}},
++			{"no-effect", []attempt.Event{attempt.GuardAllow, attempt.DispatchCommitted, attempt.NoEffectProven}},
++		} {
++			t.Run(prior.name, func(t *testing.T) {
++				// The projection permits retry; its unchanged committed counter
++				// contradicts the journal after removal of the terminal event.
++				s := withHistory(t, seed(t, 1), prior.events...)
++				neighbor := seed(t, 2)
++				f, ctx := open(t, factory, s, neighbor)
++				corrupt := s
++				corrupt.journal = append([]effect.JournalEntry(nil), s.journal[:len(s.journal)-1]...)
++				mustSetup(t, f.SetJournal(ctx, s.Key, corrupt.journal))
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				loaded, err := f.Store.LoadAttempt(ctx, s.Key)
++				if err == nil || !reflect.DeepEqual(loaded, app.AttemptSnapshot{}) {
++					t.Fatalf("load admitted a projection with truncated journal or exposed a result: %v", err)
++				}
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), nil, "truncated journal")
++				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
++				// Positive control detects a fault hook that also expired the
++				// claim or changed hidden eligibility while corrupting history.
++				mustSetup(t, f.SetJournal(ctx, s.Key, s.journal))
++				checkRecoveryRecords(t, ctx, f, s, neighbor)
++				loaded, err = f.Store.LoadAttempt(ctx, s.Key)
++				if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
++					t.Fatalf("restored journal did not restore valid load: %v", err)
++				}
++				commitAndCheck(t, ctx, f, s, "new-attempt")
++				checkRecoveryRecords(t, ctx, f, neighbor)
++			})
+ 		}
+ 	})
+ 	t.Run("placement-at-commit", func(t *testing.T) {
+@@ -455,7 +498,7 @@
+ 		seeds[index] = record.seed()
+ 	}
+ 	f := factory(t, seeds)
+-	if f.Store == nil || f.Inspect == nil || f.InspectJournal == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
++	if f.Store == nil || f.Inspect == nil || f.InspectJournal == nil || f.SetJournal == nil || f.SetOperation == nil || f.SetPlacement == nil || f.ReplaceClaim == nil || f.ExpireClaim == nil {
+ 		t.Fatal("attemptstore: complete runtime/administrative fixture required")
+ 	}
+ 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+--- a/conformance/attemptstore/suite_test.go
++++ b/conformance/attemptstore/suite_test.go
+@@ -147,6 +147,18 @@
+ 		s.journal[slot(record.Key)] = append([]effect.JournalEntry(nil), seed.Journal...)
+ 	}
+ 	return contracts.Fixture{Store: s,
++		SetJournal: func(ctx context.Context, key app.AttemptKey, entries []effect.JournalEntry) error {
++			s.mu.Lock()
++			defer s.mu.Unlock()
++			if err := ctx.Err(); err != nil {
++				return err
++			}
++			if _, ok := s.journal[slot(key)]; !ok {
++				return app.ErrSnapshot
++			}
++			s.journal[slot(key)] = append([]effect.JournalEntry(nil), entries...)
++			return nil
++		},
+ 		InspectJournal: func(ctx context.Context, key app.AttemptKey) ([]effect.JournalEntry, error) {
+ 			s.mu.Lock()
+ 			defer s.mu.Unlock()
+--- a/conformance/attemptstore/doc.go
++++ b/conformance/attemptstore/doc.go
+@@ -14,6 +14,9 @@
+ // Effect snapshot. Loads replay authoritative entries with committed versions;
+ // InspectJournal independently checks original inputs/order and append-only
+ // preservation after commits, known rejection and recovery reads.
++// A privileged SetJournal fault leaves the retryable projection/version intact
++// while truncating history: runtime load must fail with a zero snapshot and
++// commit must refuse without writing. Restoring history permits both again.
+ // The included test-only mutex model validates the suite, not PostgreSQL
+ // isolation, durability, credentials, a trusted clock, proof verification or
+ // Kubernetes fencing. A real adapter needs an explicit disposable database,
+--- a/conformance/attemptstore/README.md
++++ b/conformance/attemptstore/README.md
+@@ -19,6 +19,7 @@
+ | Первый proposal, Update с UID/opaque RV | Сохранение immutable контекста и preconditions |
+ | Два разных журнала с равными Effect snapshots | Сохранение точных событий без basis, их порядка и версий, без восстановления журнала из snapshot |
+ | Detached journal inspection | Изменение возвращённого view не меняет записи или результат runtime load |
++| Усечённый журнал за retryable проекцией | Load отказывает с нулевым snapshot; прямой commit не доверяет проекции; возврат журнала восстанавливает load/commit |
+ | Retry после отмены до dispatch или `NO_EFFECT` | Сохранение всей истории, включая прежний marker и typed basis |
+ | Закрытая, неизвестная Operation; cancel/supersede flags | Отказ даже при локально retryable child |
+ | Изменённый accepted context с актуальными CAS | Отказ по Target (cluster/namespace/Deployment/container) и остальным восьми полям intent |
+@@ -40,6 +41,17 @@
+ `InspectJournal` обязателен: независимо читает точные сохранённые записи в
+ порядке commit, включая события без basis. Возвращённый slice должен быть
+ отделён от записей; пустой slice и nil одинаково обозначают отсутствие событий.
++`SetJournal` обязателен для corruption fixtures RP-01: заменяет только журнал,
++сохраняя полную проекцию, committed version и claim. Это привилегированная
++инъекция рассогласования, не runtime API изменения append-only истории.
++`truncated-journal-at-use/{cancelled,no-effect}` удаляет terminal entry за
++проекцией, разрешающей retry. Runtime load должен отказать с нулевым snapshot,
++прямой commit — отказать без изменения всех записей/entries, включая соседний
++scope. После возврата исходного журнала load и обычный commit должны пройти.
++Так набор обнаруживает adapter, доверяющий проекции вместо replay, и fixture,
++маскирующую refusal потерей lease. Если принятая схема исключит рассогласование
++по построению, нужны отдельные tests её constraint и согласование fault
++boundary; нельзя отключать constraints или незаметно подменять runtime model.
+ `SetOperation` нужен также для намеренно противоречивых projection fixtures:
+ это fault injection проверки контекста, не разрешение runtime менять accepted
+ intent. `SetPlacement` аналогично меняет только Placement projection, сохраняя
+@@ -63,7 +75,9 @@
+ Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
+ проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
+ 
+-**Event seeds/replay (AP-02): реализовано, ожидает независимого ревью.**
++**Event seeds/replay (AP-02): принят независимым ревью Claude.**
++Новые cases RP-01 для replay при runtime load/commit **unreviewed**;
++[ответ владельца и evidence](../../handoff/REVIEW-RESPONSE-codex-rp01-2026-10-14.md).
+ `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
+ `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
+ `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
+@@ -119,7 +133,8 @@
+ kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
+ неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
+ Предыдущий контракт принят в заявленных модельных границах;
+-новые event seeds/replay и N-3 **unreviewed**. Исторические evidence и пределы —
++event seeds/replay и Placement control N-3 приняты Claude; новый RP-01 diff
++**unreviewed**. Исторические evidence и пределы —
+ в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
+ 
+ ## Потеря ответа после proposal commit
+@@ -178,7 +193,8 @@
+ требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
+ и неизменные source hashes. Никакие repository Go-исходники не переписываются.
+ Предыдущий recovery набор принят как спецификация модели; перевод factory на
+-event seeds и journal checks **unreviewed**.
++event seeds и journal checks принят Claude; добавление обязательного SetJournal
++в factory boundary **unreviewed**.
+ [Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+ 
+ ## Чтение после перезапуска клиента
+@@ -229,7 +245,9 @@
+ Runner проверяет 12 нарушений query/runtime model через overlays: требуется
+ named semantic FAIL, зелёная база, отсутствие data race и совпадение source
+ hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
+-Claude; новый перевод на event seeds/journal checks **unreviewed**.
++Claude; перевод на event seeds/journal checks тоже принят в
++[ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
++Новое расширение factory для RP-01 **unreviewed**.
+ [Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+ 
+ Проверка нового replay и чувствительности journal oracles:

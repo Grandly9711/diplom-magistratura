@@ -1,0 +1,151 @@
+[
+ {
+  "role": "postgres",
+  "pid": null,
+  "sql": "SELECT pg_backend_pid();",
+  "sqlstate": "00000",
+  "output": [
+   "219"
+  ]
+ },
+ {
+  "role": "postgres",
+  "pid": 219,
+  "sql": "SELECT session_user;",
+  "sqlstate": "00000",
+  "output": [
+   "postgres"
+  ]
+ },
+ {
+  "role": "postgres",
+  "pid": 219,
+  "sql": "INSERT INTO aprime_gate.suspender_clusters VALUES ('gate_suspender_other','00000000-0000-4000-8000-000000000001','68d9bbc5-894c-5810-bb2f-0df71773d031');",
+  "sqlstate": "00000",
+  "output": []
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": null,
+  "sql": "SELECT pg_backend_pid();",
+  "sqlstate": "00000",
+  "output": [
+   "254"
+  ]
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "SELECT session_user;",
+  "sqlstate": "00000",
+  "output": [
+   "gate_suspender_other"
+  ]
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "SHOW idle_in_transaction_session_timeout;",
+  "sqlstate": "00000",
+  "output": [
+   "0"
+  ]
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "SET idle_in_transaction_session_timeout = 0;",
+  "sqlstate": "00000",
+  "output": []
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "BEGIN;",
+  "sqlstate": "00000",
+  "output": []
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'8173abae-394d-5981-ae1f-bf77e88ce455','foreign','{\"schema_version\": 1, \"physical_cluster_id\": \"8173abae-394d-5981-ae1f-bf77e88ce455\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+  "sqlstate": "PGA03",
+  "output": [
+   "ERROR:  PGA03: suspender identity or cluster denied",
+   "CONTEXT:  PL/pgSQL function aprime_gate.require_suspender(uuid,uuid) line 6 at RAISE",
+   "SQL statement \"SELECT aprime_gate.require_suspender(p_store,p_cluster)\"",
+   "PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 7 at PERFORM",
+   "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+  ]
+ },
+ {
+  "role": "postgres",
+  "pid": 219,
+  "sql": "SELECT 1 FROM aprime_gate.gates WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='8173abae-394d-5981-ae1f-bf77e88ce455' FOR UPDATE NOWAIT;",
+  "sqlstate": "00000",
+  "output": [
+   "1"
+  ]
+ },
+ {
+  "role": "gate_suspender",
+  "pid": null,
+  "sql": "SELECT pg_backend_pid();",
+  "sqlstate": "00000",
+  "output": [
+   "261"
+  ]
+ },
+ {
+  "role": "gate_suspender",
+  "pid": 261,
+  "sql": "SELECT session_user;",
+  "sqlstate": "00000",
+  "output": [
+   "gate_suspender"
+  ]
+ },
+ {
+  "role": "gate_suspender",
+  "pid": 261,
+  "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'8173abae-394d-5981-ae1f-bf77e88ce455','legit-gate_suspender_other','{\"schema_version\": 1, \"physical_cluster_id\": \"8173abae-394d-5981-ae1f-bf77e88ce455\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+  "sqlstate": "00000",
+  "output": [
+   "{\"stage\": \"suspended_untrusted\", \"request_id\": \"legit-gate_suspender_other\", \"gate_version\": 2, \"incident_ref\": \"legit-gate_suspender_other\"}"
+  ]
+ },
+ {
+  "role": "postgres",
+  "pid": 219,
+  "sql": "SELECT 1 FROM aprime_gate.gates WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='8173abae-394d-5981-ae1f-bf77e88ce455' FOR UPDATE NOWAIT;",
+  "sqlstate": "00000",
+  "output": [
+   "1"
+  ]
+ },
+ {
+  "role": "gate_suspender_other",
+  "pid": 254,
+  "sql": "ROLLBACK;",
+  "sqlstate": "00000",
+  "output": []
+ },
+ {
+  "role": "postgres",
+  "pid": 219,
+  "sql": "SELECT 1 FROM aprime_gate.gates WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='8173abae-394d-5981-ae1f-bf77e88ce455' FOR UPDATE NOWAIT;",
+  "sqlstate": "00000",
+  "output": [
+   "1"
+  ]
+ },
+ {
+  "role": "gate_suspender",
+  "pid": 261,
+  "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'8173abae-394d-5981-ae1f-bf77e88ce455','legit-gate_suspender_other','{\"schema_version\": 1, \"physical_cluster_id\": \"8173abae-394d-5981-ae1f-bf77e88ce455\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+  "sqlstate": "00000",
+  "output": [
+   "{\"stage\": \"suspended_untrusted\", \"request_id\": \"legit-gate_suspender_other\", \"gate_version\": 2, \"incident_ref\": \"legit-gate_suspender_other\"}"
+  ]
+ }
+]

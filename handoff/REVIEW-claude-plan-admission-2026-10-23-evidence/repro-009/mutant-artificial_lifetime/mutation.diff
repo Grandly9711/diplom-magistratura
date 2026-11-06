@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -111,7 +111,7 @@
+        policy.effective_at>clock_timestamp() OR signer.status IS DISTINCT FROM 'active' OR
+        (signer.not_before IS NOT NULL AND signer.not_before>clock_timestamp()) OR
+        (signer.not_after IS NOT NULL AND signer.not_after<not_after) OR
+-       not_after<=clock_timestamp() THEN
++       not_after<=clock_timestamp() OR not_after>clock_timestamp()+interval '10 minutes' THEN
+         RAISE EXCEPTION 'release verification trust or lifetime mismatch' USING ERRCODE='23514'; END IF;
+     INSERT INTO pipeline_audit.evidence_objects(evidence_id,evidence_kind,schema_version,content_digest,storage_ref)
+       VALUES(gen_random_uuid(),'artifact_verification','admission-authority-v1',envelope_hash,'stored:release-check')

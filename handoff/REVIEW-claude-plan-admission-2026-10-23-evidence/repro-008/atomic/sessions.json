@@ -1,0 +1,95 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-23 12:55:09.96563+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "CREATE FUNCTION pipeline_admission.fail_release() RETURNS trigger LANGUAGE plpgsql AS $$\n      BEGIN RAISE EXCEPTION 'release journal fault' USING ERRCODE='23514'; END $$;\n      CREATE TRIGGER fail_release BEFORE INSERT ON pipeline_admission.release_checks\n      FOR EACH ROW EXECUTE FUNCTION pipeline_admission.fail_release();",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_a"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT pipeline_api.record_release_authorization('70c41949-2155-4f85-b750-c29af15c76e7','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-23 12:55:09.96563+00');",
+    "sqlstate": "23514",
+    "error": "release journal fault",
+    "output": [
+      "ERROR:  23514: release journal fault",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.fail_release() line 2 at RAISE",
+      "SQL statement \"INSERT INTO pipeline_admission.release_checks(authorization_id,scope_id,login,bundle_version,bundle_digest,",
+      "        envelope,payload,request_digest) VALUES(id,a.scope_id,SESSION_USER,$5,$6,$3,$4,request)\"",
+      "PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 54 at SQL statement",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT count(*) FROM pipeline_security.artifact_authorizations WHERE artifact_authorization_id='70c41949-2155-4f85-b750-c29af15c76e7';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT count(*) FROM pipeline_audit.evidence_objects WHERE schema_version='admission-authority-v1';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0"
+    ]
+  }
+]

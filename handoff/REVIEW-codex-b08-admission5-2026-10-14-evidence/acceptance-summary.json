@@ -1,0 +1,125 @@
+{
+  "head": "6a9576e3d0f86d9cc0914a58c3a7e07139c9c490",
+  "accepted_for_review": true,
+  "scope": [
+    "conformance/b08ext/admission_test.go",
+    "handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md",
+    "handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md"
+  ],
+  "peer_and_reviewer_inputs_equal": true,
+  "baseline": {
+    "exit": 0,
+    "top_level_pass": 31,
+    "subtest_pass": 30,
+    "fail": 0,
+    "skip": 0,
+    "race": true,
+    "rounds": 20
+  },
+  "mutants": [
+    {
+      "name": "a13-keeps-rv",
+      "test": "TestAdmissionA13WebhookPreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the webhook the stale SSA Update was refused for \\[stale_rv recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a13-keeps-uid",
+      "test": "TestAdmissionA13WebhookPreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the webhook the stale SSA Update was refused for \\[stale_uid recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a13-marker-only",
+      "test": "TestAdmissionA13WebhookPreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT REFUTED: under the webhook the stale SSA Update was refused for \\[stale_rv stale_uid recreated\\]",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "a13-json-without-test",
+      "test": "TestAdmissionA13WebhookPreconditionStripping",
+      "exit": 1,
+      "diagnostic": "A-13 json_rv in \\S+ \\(webhook=true\\): the webhook server saw [1-9]\\d* real calls \\(want some: false\\)",
+      "killed_for_expected_reason": true
+    },
+    {
+      "name": "neg-a13-no-marker",
+      "test": "TestAdmissionA13WebhookPreconditionStripping",
+      "exit": 1,
+      "diagnostic": "NOT EXERCISED: A-13 webhook mutates the Update not observed",
+      "killed_for_expected_reason": true
+    }
+  ],
+  "state_dir_removed": true,
+  "host_suspended": false,
+  "run": {
+    "wall_seconds": 669.0,
+    "monotonic_seconds": 669.0,
+    "suspended": false
+  },
+  "min_memory_kB": {
+    "MemAvailable": 3553944,
+    "SwapFree": 2096396
+  },
+  "live_manifest_sha256": "01eb0c74ffe6ef74acf1bddffe233d7a39d62b65a681cccbb34226fb68b7576b",
+  "peer_live_manifest_sha256": "98c3c7ece78f07ef84185c1e07f48642c7ca1975a3a73a3f78e8643799c489f1",
+  "matrix_sha256": "b96eb13eaac6497e6e4e2024550e5d5aa0d3e1a2790100319c6ee81b71dbf938",
+  "reviewed_diff_sha256": "cf257a2874a18cf8624e2c557989aadbeb1aacb7cfeb664d2ef8dd20469a935e",
+  "gates": [
+    {
+      "name": "vet-b08",
+      "command": [
+        "go",
+        "vet",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "./..."
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-14T20:24:15.540376+00:00",
+      "monotonic_seconds": 0.15053705500031356,
+      "wall_seconds": 0.15054059028625488,
+      "passed": true
+    },
+    {
+      "name": "gofmt",
+      "command": [
+        "gofmt",
+        "-l",
+        "."
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-14T20:24:15.691361+00:00",
+      "monotonic_seconds": 0.034577555999931064,
+      "wall_seconds": 0.03457951545715332,
+      "passed": true
+    },
+    {
+      "name": "diff-check",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "started_at": "2026-10-14T20:24:15.726395+00:00",
+      "monotonic_seconds": 0.008032318000005034,
+      "wall_seconds": 0.008034467697143555,
+      "passed": true
+    }
+  ],
+  "contract_status": {
+    "K15": "existing accepted prerequisite; stronger tested rationale",
+    "K16": "candidate, not accepted; enforcement not implemented"
+  },
+  "limits": [
+    "Only the tested kind/Kubernetes v1.37.0 host/profile",
+    "Single webhook, Never reinvocation, non-system users",
+    "No production Guard/PEP, B3/B09 or effective runtime grants tested",
+    "N-4 remains separate, pending independent review"
+  ]
+}

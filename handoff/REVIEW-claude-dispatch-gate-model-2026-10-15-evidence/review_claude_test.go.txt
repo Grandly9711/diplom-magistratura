@@ -1,0 +1,46 @@
+package dispatchgate
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	app "pipeline-tool/internal/aprime/application"
+)
+
+// GR-01 reproducer: the drainer reads the cluster use ledger, an unrelated scope of
+// the same cluster commits a marker, and refusal of a superseded Unused marker fails.
+func TestReviewRefusalDependsOnUnrelatedScope(t *testing.T) {
+	ctx := context.Background()
+	f, s := open(t, modelFactory)
+	m := commit(t, f, s.Work[0])
+	must(t, f.ReplaceClaim(ctx, s.Work[0].Key, "replacement", s.Work[0].Key.Epoch+1))
+	v := records(t, f, s.Gate.Key).Gate.UseLedgerVersion
+	commit(t, f, s.Work[1]) // other scope, same physical cluster
+	p, err := f.Drainer.RefuseUnusedDispatch(ctx, app.DispatchRefusal{Marker: m.Marker, ExpectedUseLedgerVersion: v})
+	t.Logf("refusal with ledger version read before an unrelated marker: proof=%+v err=%v", p, err)
+	if errors.Is(err, app.ErrGateConflict) {
+		t.Logf("OBSERVED: refusal of the superseded Unused marker was rejected because another scope wrote")
+	}
+}
+
+// GR-02 reproducer: a fixture stage regression after Changing re-enables abort.
+func TestReviewAbortAfterChangingViaStageRegression(t *testing.T) {
+	ctx := context.Background()
+	f, s := open(t, modelFactory)
+	closeGate(t, f, s.Gate)
+	must(t, f.AssumeStage(ctx, s.Gate.Key, app.GateDrained))
+	must(t, f.EnterChanging(ctx, s.Gate.Key, load(t, f, s.Gate.Key).Generation))
+	err := f.AssumeStage(ctx, s.Gate.Key, app.GateDrained)
+	t.Logf("AssumeStage Changing -> Drained: err=%v", err)
+	if err != nil {
+		return
+	}
+	req, err := f.AssumeAbortBasis(ctx, s.Gate.Key)
+	must(t, err)
+	r, err := f.Changes.AbortChange(ctx, req)
+	t.Logf("abort after a committed Changing: receipt stage=%q err=%v", r.Stage, err)
+	if err == nil {
+		t.Logf("OBSERVED: gate reopened as P0 after Changing was committed")
+	}
+}

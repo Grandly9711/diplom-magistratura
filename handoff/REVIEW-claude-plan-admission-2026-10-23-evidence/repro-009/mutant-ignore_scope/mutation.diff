@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -24,7 +24,7 @@
+         RAISE EXCEPTION 'release authority root missing' USING ERRCODE='23514'; END IF;
+     SELECT * INTO checked FROM pipeline_admission.release_checks WHERE authorization_id=id;
+     IF NOT FOUND THEN RAISE EXCEPTION 'release verification missing' USING ERRCODE='23514'; END IF;
+-    IF checked.scope_id IS DISTINCT FROM scope THEN
++    IF FALSE THEN
+         RAISE EXCEPTION 'release verification scope mismatch' USING ERRCODE='23514'; END IF;
+     IF ROW(checked.bundle_version,checked.bundle_digest) IS DISTINCT FROM ROW(root.bundle_version,root.bundle_digest) THEN
+         RAISE EXCEPTION 'release verification pin is not current' USING ERRCODE='23514'; END IF;

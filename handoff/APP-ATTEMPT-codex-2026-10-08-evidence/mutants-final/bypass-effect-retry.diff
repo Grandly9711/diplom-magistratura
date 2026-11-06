@@ -1,0 +1,12 @@
+--- internal/aprime/application/attempts.go
++++ internal/aprime/application/attempts.go (overlay)
+@@ -96,7 +96,8 @@
+ 	if snapshot.Operation.State != OperationActive || snapshot.Operation.CancelRequested || snapshot.Operation.Superseded {
+ 		return effect.Effect{}, ErrOperationInactive
+ 	}
+-	next, err := snapshot.Effect.BeginAttempt(id)
++	fresh, _ := effect.New(key.Identity)
++	next, err := fresh.BeginAttempt(id)
+ 	if err != nil {
+ 		return effect.Effect{}, err
+ 	}

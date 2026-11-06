@@ -1,0 +1,325 @@
+{
+  "accepted": true,
+  "started_at": "2026-10-16T12:51:00.960947+00:00",
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "container": "aprime-opstore-2619e569f36742c5",
+  "sources_before": {
+    "sql/operationstore/001_attempt_invariants.sql": "48e18def8daf9a77cb32b8f6710d2444530467b511b23b5b0234160c7d502aac",
+    "conformance/operationstore/postgresql/check.py": "7e1da306257cf49efdbc72e935f7239530e14c9da99142e936b9a7fdcae1ddb9",
+    "handoff/witness-signature-check-2026-09-28/fixtures-conformance-v1-subset.sql": "80e990a986a64b394adc0d3d703d042f7ab7ea7c280dd17d70a9f0ca19ac2c03",
+    "handoff/witness-signature-check-2026-09-28/operation-store-target.postgresql.sql": "115bc09ae253cf7516b3e8a1d3072f550cc01111c901b1a3a8224fe68c1eb073",
+    "handoff/witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql": "23108afdf1b87e012eb0c6ed4d27be899226b5b2ed984c86d17ef11dc3b89a85",
+    "handoff/witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql": "7af9c229d4f2283b91d1f05500e2bea9e8c6d1d524806580bdb0fba186687a9b",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-22-witness-freshness.postgresql.sql": "5c7ba59666f3ccaad531cdb9d550b3b7eff2fa87898cb6aa8059a2a9226399ec",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-28-witness-roles-signature-check.postgresql.sql": "0cebf981efbfa60c8c8c646b327be5d170479236800dba583a2db8b4a50667ae",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-22-witness-freshness.postgresql.sql": "8ab95fb9acb96b5c99de69b28474b82034a63062cb00b8922cbd15ee15194a0d",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-28-signature-check.postgresql.sql": "a8b6b5e5953ff180b6f2859f70a506b491963c3b730e1e52d958a617003523de"
+  },
+  "red": [
+    {
+      "name": "inv1_skip_dispatch",
+      "accepted": false,
+      "oracle_failure": "illegal transition accepted: expected 23514 'illegal attempt transition', got 00000: []",
+      "seconds": 1.0887058170010278,
+      "red": true
+    },
+    {
+      "name": "inv1_insert_terminal",
+      "accepted": false,
+      "oracle_failure": "attempt inserted past proposed: expected 23514 'attempt must start as proposed', got 00000: []",
+      "seconds": 1.0145779970007425,
+      "red": true
+    },
+    {
+      "name": "inv1_no_effect_proof",
+      "accepted": false,
+      "oracle_failure": "failed_no_effect without proof accepted: expected 23514 'failed_no_effect requires', got 00000: []",
+      "seconds": 1.0823653890001879,
+      "red": true
+    },
+    {
+      "name": "inv2_succeeded_evidence",
+      "accepted": false,
+      "oracle_failure": "succeeded without valid evidence accepted: expected 23514 'succeeded requires', got 00000: []",
+      "seconds": 1.023779185998137,
+      "red": true
+    },
+    {
+      "name": "inv2_absent_evidence",
+      "accepted": false,
+      "oracle_failure": "reconciled_absent without evidence accepted: expected 23514 'reconciled_absent requires', got 00000: []",
+      "seconds": 0.9927918790017429,
+      "red": true
+    },
+    {
+      "name": "fsm_projection_frozen",
+      "accepted": false,
+      "oracle_failure": "dispatch marker erased without transition: expected 23514 'projection changed without a transition', got 00000: []",
+      "seconds": 1.0551869919981982,
+      "red": true
+    },
+    {
+      "name": "fsm_marker_kept",
+      "accepted": false,
+      "oracle_failure": "dispatch marker withdrawn by transition: expected 23514 'dispatch marker cannot be withdrawn', got 00000: []",
+      "seconds": 1.0290359989994613,
+      "red": true
+    },
+    {
+      "name": "fsm_version_step",
+      "accepted": false,
+      "oracle_failure": "transition without state_version increment accepted: expected 23514 'must increment state_version', got 00000: []",
+      "seconds": 1.040413915998215,
+      "red": true
+    },
+    {
+      "name": "epoch_challenge",
+      "accepted": false,
+      "oracle_failure": "previous-epoch challenge accepted: expected 23514 'previous trust epoch', got 00000: ['2026-10-16 12:51:14.559881+00']",
+      "seconds": 0.9811142309990828,
+      "red": true
+    },
+    {
+      "name": "requests_immutable",
+      "accepted": false,
+      "oracle_failure": "observation request mutated: expected 55000 'append-only', got 00000: []",
+      "seconds": 0.9553434539993759,
+      "red": true
+    },
+    {
+      "name": "expiry_derived",
+      "accepted": false,
+      "oracle_failure": "expired request not reported expired",
+      "seconds": 2.353356772000552,
+      "red": true
+    }
+  ],
+  "mutants": [
+    {
+      "name": "inv1_skip_dispatch",
+      "accepted": false,
+      "oracle_failure": "illegal transition accepted: expected 23514 'illegal attempt transition', got 00000: []",
+      "seconds": 1.0618958120030584,
+      "mutant": "fsm_any_transition",
+      "diagnostic": "illegal transition accepted",
+      "killed": true
+    },
+    {
+      "name": "inv1_insert_terminal",
+      "accepted": false,
+      "oracle_failure": "attempt inserted past proposed: expected 23514 'attempt must start as proposed', got 00000: []",
+      "seconds": 1.0854444849974243,
+      "mutant": "fsm_insert_any_state",
+      "diagnostic": "attempt inserted past proposed",
+      "killed": true
+    },
+    {
+      "name": "inv1_no_effect_proof",
+      "accepted": false,
+      "oracle_failure": "failed_no_effect without proof accepted: expected 23514 'failed_no_effect requires', got 00000: []",
+      "seconds": 1.102679645002354,
+      "mutant": "proof_no_effect_free",
+      "diagnostic": "failed_no_effect without proof accepted",
+      "killed": true
+    },
+    {
+      "name": "inv1_no_effect_witness",
+      "accepted": false,
+      "oracle_failure": "witness no-effect evidence refused: got 23514 'failed_no_effect requires an absence-proven receipt or witness no-effect evidence of this attempt'",
+      "seconds": 1.1015777590000653,
+      "mutant": "no_effect_witness_ignored",
+      "diagnostic": "witness no-effect evidence refused",
+      "killed": true
+    },
+    {
+      "name": "inv2_succeeded_evidence",
+      "accepted": false,
+      "oracle_failure": "succeeded without valid evidence accepted: expected 23514 'succeeded requires', got 00000: []",
+      "seconds": 0.9565013449973776,
+      "mutant": "proof_succeeded_free",
+      "diagnostic": "succeeded without valid evidence accepted",
+      "killed": true
+    },
+    {
+      "name": "inv2_absent_evidence",
+      "accepted": false,
+      "oracle_failure": "reconciled_absent without evidence accepted: expected 23514 'reconciled_absent requires', got 00000: []",
+      "seconds": 0.8809020199987572,
+      "mutant": "proof_absent_free",
+      "diagnostic": "reconciled_absent without evidence accepted",
+      "killed": true
+    },
+    {
+      "name": "fsm_projection_frozen",
+      "accepted": false,
+      "oracle_failure": "dispatch marker erased without transition: expected 23514 'projection changed without a transition', got 00000: []",
+      "seconds": 0.9627422120029223,
+      "mutant": "fsm_projection_free",
+      "diagnostic": "dispatch marker erased without transition",
+      "killed": true
+    },
+    {
+      "name": "fsm_marker_kept",
+      "accepted": false,
+      "oracle_failure": "dispatch marker withdrawn by transition: expected 23514 'dispatch marker cannot be withdrawn', got 00000: []",
+      "seconds": 0.8208315779993427,
+      "mutant": "fsm_marker_free",
+      "diagnostic": "dispatch marker withdrawn by transition",
+      "killed": true
+    },
+    {
+      "name": "fsm_version_step",
+      "accepted": false,
+      "oracle_failure": "transition without state_version increment accepted: expected 23514 'must increment state_version', got 00000: []",
+      "seconds": 0.7850495659986336,
+      "mutant": "fsm_version_free",
+      "diagnostic": "transition without state_version increment accepted",
+      "killed": true
+    },
+    {
+      "name": "epoch_challenge",
+      "accepted": false,
+      "oracle_failure": "previous-epoch challenge accepted: expected 23514 'previous trust epoch', got 00000: ['2026-10-16 12:51:45.547419+00']",
+      "seconds": 0.8561168750020443,
+      "mutant": "submit_any_epoch",
+      "diagnostic": "previous-epoch challenge accepted",
+      "killed": true
+    },
+    {
+      "name": "requests_immutable",
+      "accepted": false,
+      "oracle_failure": "observation request mutated: expected 55000 'append-only', got 00000: []",
+      "seconds": 0.9585701690011774,
+      "mutant": "requests_mutable",
+      "diagnostic": "observation request mutated",
+      "killed": true
+    },
+    {
+      "name": "answer_journal",
+      "accepted": false,
+      "oracle_failure": "answer not journaled",
+      "seconds": 0.8686725950028631,
+      "mutant": "answer_not_journaled",
+      "diagnostic": "answer not journaled",
+      "killed": true
+    },
+    {
+      "name": "expiry_derived",
+      "accepted": false,
+      "oracle_failure": "expired request not reported expired",
+      "seconds": 2.2044568540004548,
+      "mutant": "expiry_not_derived",
+      "diagnostic": "expired request not reported expired",
+      "killed": true
+    }
+  ],
+  "green": [
+    {
+      "name": "inv1_skip_dispatch",
+      "accepted": true,
+      "seconds": 1.0692035450010735
+    },
+    {
+      "name": "inv1_insert_terminal",
+      "accepted": true,
+      "seconds": 1.1013712740023038
+    },
+    {
+      "name": "inv1_no_effect_proof",
+      "accepted": true,
+      "seconds": 1.05015824399743
+    },
+    {
+      "name": "inv1_no_effect_witness",
+      "accepted": true,
+      "seconds": 1.0758535689965356
+    },
+    {
+      "name": "inv2_succeeded_evidence",
+      "accepted": true,
+      "seconds": 1.0599782460012648
+    },
+    {
+      "name": "inv2_absent_evidence",
+      "accepted": true,
+      "seconds": 0.9087895260017831
+    },
+    {
+      "name": "fsm_projection_frozen",
+      "accepted": true,
+      "seconds": 0.890369714001281
+    },
+    {
+      "name": "fsm_marker_kept",
+      "accepted": true,
+      "seconds": 0.9255143180016603
+    },
+    {
+      "name": "fsm_version_step",
+      "accepted": true,
+      "seconds": 0.9423814549991221
+    },
+    {
+      "name": "epoch_challenge",
+      "accepted": true,
+      "seconds": 0.9027770380016591
+    },
+    {
+      "name": "requests_immutable",
+      "accepted": true,
+      "seconds": 0.8982066220014531
+    },
+    {
+      "name": "answer_journal",
+      "accepted": true,
+      "seconds": 0.865309568001976
+    },
+    {
+      "name": "expiry_derived",
+      "accepted": true,
+      "seconds": 2.221308701002272
+    },
+    {
+      "name": "runtime_privileges",
+      "accepted": true,
+      "seconds": 0.9928821199973754
+    }
+  ],
+  "regression": [
+    {
+      "test": "test-2026-09-22-witness-freshness.postgresql.sql",
+      "exit_code": 0,
+      "marker": "ALL 11 WITNESS/FRESHNESS CHECKS PASSED",
+      "passed": true,
+      "output_tail": "\n\n\n\n\n\n\n\n\n\n\n2026-10-16 12:52:13.658415+00\n2026-10-16 12:52:13.65979+00\n\n\nNOTICE:  00000: ALL 11 WITNESS/FRESHNESS CHECKS PASSED\nLOCATION:  exec_stmt_raise, pl_exec.c:3909\n"
+    },
+    {
+      "test": "test-2026-09-28-signature-check.postgresql.sql",
+      "exit_code": 0,
+      "marker": "SIGNATURE-CHECK TESTS PASSED",
+      "passed": true,
+      "output_tail": "2026-10-16 12:52:14.393729+00\n2026-10-16 12:52:14.395574+00\n2026-10-16 12:52:14.396229+00\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nbundle-v1\n\n\n\n\n\nNOTICE:  00000: ALL 22 SIGNATURE-CHECK TESTS PASSED\nLOCATION:  exec_stmt_raise, pl_exec.c:3909\n"
+    }
+  ],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "image_repo_digests": [
+    "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+  ],
+  "cleanup": true,
+  "sources_after": {
+    "sql/operationstore/001_attempt_invariants.sql": "48e18def8daf9a77cb32b8f6710d2444530467b511b23b5b0234160c7d502aac",
+    "conformance/operationstore/postgresql/check.py": "7e1da306257cf49efdbc72e935f7239530e14c9da99142e936b9a7fdcae1ddb9",
+    "handoff/witness-signature-check-2026-09-28/fixtures-conformance-v1-subset.sql": "80e990a986a64b394adc0d3d703d042f7ab7ea7c280dd17d70a9f0ca19ac2c03",
+    "handoff/witness-signature-check-2026-09-28/operation-store-target.postgresql.sql": "115bc09ae253cf7516b3e8a1d3072f550cc01111c901b1a3a8224fe68c1eb073",
+    "handoff/witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql": "23108afdf1b87e012eb0c6ed4d27be899226b5b2ed984c86d17ef11dc3b89a85",
+    "handoff/witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql": "7af9c229d4f2283b91d1f05500e2bea9e8c6d1d524806580bdb0fba186687a9b",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-22-witness-freshness.postgresql.sql": "5c7ba59666f3ccaad531cdb9d550b3b7eff2fa87898cb6aa8059a2a9226399ec",
+    "handoff/witness-signature-check-2026-09-28/migration-2026-09-28-witness-roles-signature-check.postgresql.sql": "0cebf981efbfa60c8c8c646b327be5d170479236800dba583a2db8b4a50667ae",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-22-witness-freshness.postgresql.sql": "8ab95fb9acb96b5c99de69b28474b82034a63062cb00b8922cbd15ee15194a0d",
+    "handoff/witness-signature-check-2026-09-28/test-2026-09-28-signature-check.postgresql.sql": "a8b6b5e5953ff180b6f2859f70a506b491963c3b730e1e52d958a617003523de"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 75.38570761680603,
+  "monotonic_seconds": 75.38569277399802,
+  "host_suspended": false
+}

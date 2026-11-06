@@ -1,0 +1,125 @@
+{
+  "author_self_review": true,
+  "sources_before": {
+    "internal/adapters/postgresql/finalizationreader/reader.go": "0a2891c472682d5df9fdc32189f650dc3f13f67d9645d8729445d4b7ed2b0016",
+    "internal/adapters/postgresql/finalizationreader/reader_test.go": "5e4bfcbaf089c63542014060950781656c8221d393b17fd763aa1e07790fef82",
+    "conformance/finalizationpg/review.py": "4f1290e85c61424932974b18f0e4225cf436d4d1b8c621d05a5099f8a9fd0730"
+  },
+  "cases": [
+    {
+      "name": "baseline",
+      "command": [
+        "go",
+        "test",
+        "-overlay=/tmp/aprime-reader-review-9lz2xmkm/overlay.json",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "./internal/adapters/postgresql/finalizationreader"
+      ],
+      "exit_code": 0,
+      "sha256": "0a2891c472682d5df9fdc32189f650dc3f13f67d9645d8729445d4b7ed2b0016",
+      "fail": [],
+      "pass_count": 22,
+      "skip": [],
+      "accepted": true
+    },
+    {
+      "name": "unchecked_metadata",
+      "command": [
+        "go",
+        "test",
+        "-overlay=/tmp/aprime-reader-review-9lz2xmkm/overlay.json",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "./internal/adapters/postgresql/finalizationreader"
+      ],
+      "exit_code": 1,
+      "sha256": "ef40f1e9970f3a8e51e107df05e3fbef217b9a73942fc323c47c708e06a432ed",
+      "fail": [
+        "TestReadErrorsReturnZeroWithoutRetry/context_metadata",
+        "TestReadErrorsReturnZeroWithoutRetry",
+        "package"
+      ],
+      "pass_count": 20,
+      "skip": [],
+      "accepted": true
+    },
+    {
+      "name": "ignored_commit_error",
+      "command": [
+        "go",
+        "test",
+        "-overlay=/tmp/aprime-reader-review-9lz2xmkm/overlay.json",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "./internal/adapters/postgresql/finalizationreader"
+      ],
+      "exit_code": 1,
+      "sha256": "2c3b33a100d9a9343df38b1a5b6650b08a3e946a288751ad982c8fee08df9734",
+      "fail": [
+        "TestReadErrorsReturnZeroWithoutRetry/commit",
+        "TestReadErrorsReturnZeroWithoutRetry/commit_bad_connection",
+        "TestReadErrorsReturnZeroWithoutRetry",
+        "package"
+      ],
+      "pass_count": 19,
+      "skip": [],
+      "accepted": true
+    },
+    {
+      "name": "ignored_final_cancellation",
+      "command": [
+        "go",
+        "test",
+        "-overlay=/tmp/aprime-reader-review-9lz2xmkm/overlay.json",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "./internal/adapters/postgresql/finalizationreader"
+      ],
+      "exit_code": 1,
+      "sha256": "47665d4f207735b96eb35dcc07789394c3fca5d6dd7e33da44512b3d8cdd89cb",
+      "fail": [
+        "TestReadErrorsReturnZeroWithoutRetry/cancel_after_commit",
+        "TestReadErrorsReturnZeroWithoutRetry",
+        "package"
+      ],
+      "pass_count": 20,
+      "skip": [],
+      "accepted": true
+    },
+    {
+      "name": "unchecked_cardinality",
+      "command": [
+        "go",
+        "test",
+        "-overlay=/tmp/aprime-reader-review-9lz2xmkm/overlay.json",
+        "-buildvcs=false",
+        "-race",
+        "-count=1",
+        "-json",
+        "./internal/adapters/postgresql/finalizationreader"
+      ],
+      "exit_code": 1,
+      "sha256": "afab00624e4c5cb9947c22ce971ed44c24264c625d0ca2f2bf9bc5a9078b5976",
+      "fail": [
+        "TestReadErrorsReturnZeroWithoutRetry/extra_rows",
+        "TestReadErrorsReturnZeroWithoutRetry/late_row_error",
+        "TestReadErrorsReturnZeroWithoutRetry",
+        "package"
+      ],
+      "pass_count": 19,
+      "skip": [],
+      "accepted": true
+    }
+  ],
+  "sources_unchanged": true,
+  "accepted": true
+}

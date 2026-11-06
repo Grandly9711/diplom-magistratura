@@ -1,0 +1,105 @@
+{
+ "go": "go version go1.27.1 linux/amd64",
+ "sources_before": {
+  "conformance/attemptstore/commit_recovery_test.go": "62e2fbd59d6c17dfa3403f503b9821df1eedceb6fe96b97db325da7298799e92",
+  "conformance/attemptstore/suite_test.go": "8e63d2bd9f993293264d42bb9e45e16f1d18393fdb9ad3b00754c8a2033489ba",
+  "conformance/attemptstore/suite.go": "0d3831f228ef671b79579d02496f31f7c6b3e0ae2288228447d057310d16f47a",
+  "conformance/attemptstore/commit_recovery.go": "090387f0c22aef24f0db8fe976b511d6ade3444d7b0dfde3c734ddf3d461e01f",
+  "conformance/attemptstore/query_recovery.go": "2ff6a68e1f1d77b04d4f46ac4922ced39c61f834e95c21d62132fd8a2570779e",
+  "conformance/attemptstore/query_recovery_test.go": "2a960b8aaefa0b34151dd641a20aeb2e1faa1d278f3e0135ca664ea39bf62859",
+  "conformance/attemptstore/README.md": "5d8243fba2b100bcd11bac283f5f11f40c808514c8c42afd4196d0a3993adef4",
+  "conformance/attemptstore/doc.go": "a6184657053b5edf63dcad7bb9ee3d7eb5ca1fc92ac86412fcb4efd8d8ecd5b9",
+  "internal/aprime/application/ports.go": "3afc0b46187488b481910d8bf44eff24df0b09b8d0636fe588440a0ca03a5619",
+  "internal/aprime/application/attempts.go": "8e4021731bf86216bcdb1530e78618e23fda1a36db52d6699ca2e6fc9c02dd6f",
+  "internal/aprime/application/queries.go": "177cb2424ec13d7159cb704f54d2bd3b3fa86b3f4584751f029b90071da4fd8a",
+  "internal/aprime/effect/aggregate.go": "384acc54b34704f0789959598fbb781b027941e232e01242179f83f5c60be01a"
+ },
+ "sources_after": {
+  "conformance/attemptstore/commit_recovery_test.go": "62e2fbd59d6c17dfa3403f503b9821df1eedceb6fe96b97db325da7298799e92",
+  "conformance/attemptstore/suite_test.go": "8e63d2bd9f993293264d42bb9e45e16f1d18393fdb9ad3b00754c8a2033489ba",
+  "conformance/attemptstore/suite.go": "0d3831f228ef671b79579d02496f31f7c6b3e0ae2288228447d057310d16f47a",
+  "conformance/attemptstore/commit_recovery.go": "090387f0c22aef24f0db8fe976b511d6ade3444d7b0dfde3c734ddf3d461e01f",
+  "conformance/attemptstore/query_recovery.go": "2ff6a68e1f1d77b04d4f46ac4922ced39c61f834e95c21d62132fd8a2570779e",
+  "conformance/attemptstore/query_recovery_test.go": "2a960b8aaefa0b34151dd641a20aeb2e1faa1d278f3e0135ca664ea39bf62859",
+  "conformance/attemptstore/README.md": "5d8243fba2b100bcd11bac283f5f11f40c808514c8c42afd4196d0a3993adef4",
+  "conformance/attemptstore/doc.go": "a6184657053b5edf63dcad7bb9ee3d7eb5ca1fc92ac86412fcb4efd8d8ecd5b9",
+  "internal/aprime/application/ports.go": "3afc0b46187488b481910d8bf44eff24df0b09b8d0636fe588440a0ca03a5619",
+  "internal/aprime/application/attempts.go": "8e4021731bf86216bcdb1530e78618e23fda1a36db52d6699ca2e6fc9c02dd6f",
+  "internal/aprime/application/queries.go": "177cb2424ec13d7159cb704f54d2bd3b3fa86b3f4584751f029b90071da4fd8a",
+  "internal/aprime/effect/aggregate.go": "384acc54b34704f0789959598fbb781b027941e232e01242179f83f5c60be01a"
+ },
+ "sources_unchanged": true,
+ "results": [
+  {
+   "name": "q0-current",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-run",
+    "^TestReferenceModelSatisfiesQueryRecoveryContract$",
+    "./conformance/attemptstore"
+   ],
+   "exit": 0,
+   "expected_exit": 0,
+   "diagnostics": [],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 0,
+   "pass_lines": 31,
+   "seconds": 1.42
+  },
+  {
+   "name": "q1-caching-reopened-client",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-overlay",
+    "/home/user/code/university/magistr/diplom/handoff/N04-expired-read-codex-2026-10-14-evidence/before/q1-caching-reopened-client/overlay.json",
+    "-run",
+    "^TestReferenceModelSatisfiesQueryRecoveryContract$",
+    "./conformance/attemptstore"
+   ],
+   "exit": 1,
+   "expected_exit": 1,
+   "diagnostics": [
+    "query lost stored presence/history/context",
+    "query exposed records under a stale scoped claim key"
+   ],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 12,
+   "pass_lines": 19,
+   "seconds": 0.38
+  },
+  {
+   "name": "q2-load-refuses-expired-lease",
+   "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-overlay",
+    "/home/user/code/university/magistr/diplom/handoff/N04-expired-read-codex-2026-10-14-evidence/before/q2-load-refuses-expired-lease/overlay.json",
+    "-run",
+    "^TestReferenceModelSatisfies",
+    "./conformance/attemptstore"
+   ],
+   "exit": 0,
+   "expected_exit": 0,
+   "diagnostics": [],
+   "missing": [],
+   "as_expected": true,
+   "fail_lines": 0,
+   "pass_lines": 129,
+   "seconds": 1.46
+  }
+ ],
+ "accepted": true
+}

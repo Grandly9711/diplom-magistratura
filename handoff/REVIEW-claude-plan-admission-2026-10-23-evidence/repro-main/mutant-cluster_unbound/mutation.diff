@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -370,7 +370,7 @@
+     END IF;
+     IF container_name IS DISTINCT FROM ai.container_name OR NOT EXISTS(
+         SELECT 1 FROM pipeline_core.resource_identities r WHERE r.resource_id=resource
+-          AND r.cluster_identity_id=ai.cluster_identity_id AND r.api_group=ai.workload_api_group
++          AND r.api_group=ai.workload_api_group
+           AND r.api_resource=ai.workload_resource AND r.namespace=ai.namespace AND r.name=ai.workload_name) THEN
+         RAISE EXCEPTION 'plan target/container mismatch' USING ERRCODE='23514'; END IF;
+     IF kind='ssa_update' AND NOT EXISTS(

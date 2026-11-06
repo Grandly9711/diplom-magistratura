@@ -1,0 +1,134 @@
+//go:build b08
+
+package b08ext_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// reviewA15Event supplies paired nonzero-index webhook annotations independent
+// of the production helper's output. Corruptions must not be accepted as proof
+// that the expected webhook removed the request's resourceVersion.
+func reviewA15Event() auditEvent {
+	return auditEvent{Annotations: map[string]string{
+		"authorization.k8s.io/decision":                     "allow",
+		"mutation.webhook.admission.k8s.io/round_0_index_7": `{"configuration":"config","webhook":"hook","mutated":true}`,
+		"patch.webhook.admission.k8s.io/round_0_index_7":    `{"configuration":"config","webhook":"hook","patchType":"JSONPatch","patch":[{"op":"remove","path":"/metadata/resourceVersion"}]}`,
+	}}
+}
+
+func TestReviewA15WebhookTrace(t *testing.T) {
+	for _, name := range []string{"positive", "missing-mutation", "missing-patch", "different-index", "wrong-config", "wrong-hook", "not-mutated", "bad-json", "wrong-patch-type", "different-remove", "extra-annotation"} {
+		t.Run(name, func(t *testing.T) {
+			ev := reviewA15Event()
+			const mutation = "mutation.webhook.admission.k8s.io/round_0_index_7"
+			const patch = "patch.webhook.admission.k8s.io/round_0_index_7"
+			switch name {
+			case "missing-mutation":
+				delete(ev.Annotations, mutation)
+			case "missing-patch":
+				delete(ev.Annotations, patch)
+			case "different-index":
+				ev.Annotations[strings.Replace(patch, "index_7", "index_8", 1)] = ev.Annotations[patch]
+				delete(ev.Annotations, patch)
+			case "wrong-config":
+				ev.Annotations[mutation] = strings.Replace(ev.Annotations[mutation], `"config"`, `"other-config"`, 1)
+			case "wrong-hook":
+				ev.Annotations[patch] = strings.Replace(ev.Annotations[patch], `"hook"`, `"other-hook"`, 1)
+			case "not-mutated":
+				ev.Annotations[mutation] = strings.Replace(ev.Annotations[mutation], "true", "false", 1)
+			case "bad-json":
+				ev.Annotations[patch] = "{"
+			case "wrong-patch-type":
+				ev.Annotations[patch] = strings.Replace(ev.Annotations[patch], "JSONPatch", "MergePatch", 1)
+			case "different-remove":
+				ev.Annotations[patch] = strings.Replace(ev.Annotations[patch], "/metadata/resourceVersion", "/metadata/uid", 1)
+			case "extra-annotation":
+				ev.Annotations["unknown.admission/trace"] = "new evidence"
+			}
+			err := webhookTrace(ev, "config", "hook")
+			if (err == nil) != (name == "positive") {
+				t.Fatalf("webhook trace accepted corrupt attribution or rejected positive control: %v", err)
+			}
+		})
+	}
+}
+
+func TestReviewA15MapTrace(t *testing.T) {
+	for _, name := range []string{"authorization-only", "policy-name", "binding-name", "new-annotation", "marker-in-response"} {
+		t.Run(name, func(t *testing.T) {
+			ev := auditEvent{Annotations: map[string]string{"authorization.k8s.io/decision": "allow"}, line: `{"responseObject":{"metadata":{"annotations":{"fixture-marker":"written"}}}}`}
+			needles := []string{"policy-name", "binding-name"}
+			switch name {
+			case "policy-name", "binding-name":
+				ev.line = `{"extra":"` + name + `"}`
+			case "new-annotation":
+				ev.Annotations["mutation.policy.admission/trace"] = "policy-name"
+			case "marker-in-response":
+				needles = []string{"fixture-marker"}
+			}
+			found := mapTrace(ev, needles...)
+			if (len(found) == 0) != (name == "authorization-only") {
+				t.Fatalf("policy trace search missed injected evidence: %v", found)
+			}
+		})
+	}
+}
+
+type reviewA15RoundTrip func(*http.Request) (*http.Response, error)
+
+func (f reviewA15RoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// TestReviewA15LogSelection feeds bytes through a synthetic HTTP transport:
+// there is no listener, proxy, Kubernetes credential or network request.
+func TestReviewA15LogSelection(t *testing.T) {
+	for _, name := range []string{"positive", "duplicates", "missing", "bad-json", "http-error"} {
+		t.Run(name, func(t *testing.T) {
+			line := `{"kind":"Event","auditID":"wanted","stage":"ResponseComplete","level":"RequestResponse"}`
+			body, status := "klog: unrelated text\n"+line+"\n", http.StatusOK
+			switch name {
+			case "duplicates":
+				body += line + "\n"
+			case "missing":
+				body = strings.ReplaceAll(body, "wanted", "another-id")
+			case "bad-json":
+				body = `{"kind":"Event","auditID":`
+			case "http-error":
+				status = http.StatusForbidden
+			}
+			api := &probeAPI{endpoint: "http://fixture.invalid", client: &http.Client{Transport: reviewA15RoundTrip(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+			})}}
+			got, err := api.readAudit("/fixture-log", []string{"wanted"})
+			if name == "bad-json" || name == "http-error" {
+				if err == nil {
+					t.Fatal("malformed or refused audit read became absence evidence")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := 1
+			if name == "duplicates" {
+				want = 2
+			}
+			if name == "missing" {
+				want = 0
+			}
+			if len(got["wanted"]) != want {
+				t.Fatalf("audit selection lost identity or duplicates: %+v", got)
+			}
+			for _, ev := range got["wanted"] {
+				var raw map[string]any
+				if json.Unmarshal([]byte(ev.line), &raw) != nil || raw["auditID"] != "wanted" {
+					t.Fatal("audit evidence lost original event bytes")
+				}
+			}
+		})
+	}
+}

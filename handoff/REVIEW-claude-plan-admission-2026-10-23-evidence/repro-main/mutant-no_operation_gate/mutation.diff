@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -190,7 +190,7 @@
+     IF NOT FOUND THEN RAISE EXCEPTION 'plan is not admitted' USING ERRCODE='23514'; END IF;
+     PERFORM pipeline_admission.lock_head(plan.intent_id,plan.revision);
+     SELECT * INTO operation FROM pipeline_core.operations o WHERE o.operation_id=plan.operation_id FOR SHARE;
+-    IF operation.state<>'active' OR operation.action<>'deploy' THEN
++    IF FALSE THEN
+         RAISE EXCEPTION 'operation is not active deploy' USING ERRCODE='23514'; END IF;
+     SELECT * INTO plan FROM pipeline_admission.plans p WHERE p.plan_id=pid FOR UPDATE;
+     SELECT * INTO header FROM pipeline_core.deployment_plans WHERE plan_id=pid;

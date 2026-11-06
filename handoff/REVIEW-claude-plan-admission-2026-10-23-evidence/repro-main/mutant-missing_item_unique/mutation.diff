@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -91,7 +91,7 @@
+     effect_id UUID PRIMARY KEY REFERENCES pipeline_core.effects DEFERRABLE INITIALLY DEFERRED,
+     plan_id UUID NOT NULL, ordinal INTEGER NOT NULL, container TEXT NOT NULL,
+     action_digest TEXT NOT NULL, precondition_digest TEXT NOT NULL,
+-    UNIQUE(plan_id,ordinal), FOREIGN KEY(plan_id,ordinal) REFERENCES pipeline_admission.items
++    FOREIGN KEY(plan_id,ordinal) REFERENCES pipeline_admission.items
+ );
+ ALTER TABLE pipeline_core.effects ADD UNIQUE(effect_id,plan_id,effect_no);
+ ALTER TABLE pipeline_admission.effects ADD FOREIGN KEY(effect_id,plan_id,ordinal)

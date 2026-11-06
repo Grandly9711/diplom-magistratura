@@ -1,0 +1,132 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('d8d9ad15-12f3-4f23-8768-a56a8ad14e1a', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-d8d9ad15-12f3-4f23-8768-a56a8ad14e1a', 'v1', 'fp-d8d9ad15-12f3-4f23-8768-a56a8ad14e1a', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('6cdcce14-f03e-4438-8d5d-f408731861b4', 'd8d9ad15-12f3-4f23-8768-a56a8ad14e1a', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('b19e4679-4065-45d8-8729-30ab62802543', '6cdcce14-f03e-4438-8d5d-f408731861b4', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-b19e4679-4065-45d8-8729-30ab62802543', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "UPDATE pipeline_audit.attempt_transitions SET reason_code='forged' WHERE attempt_id='6cdcce14-f03e-4438-8d5d-f408731861b4';",
+    "sqlstate": "42501",
+    "error": "permission denied for table attempt_transitions",
+    "output": [
+      "ERROR:  42501: permission denied for table attempt_transitions",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "DELETE FROM pipeline_audit.attempt_transitions WHERE attempt_id='6cdcce14-f03e-4438-8d5d-f408731861b4';",
+    "sqlstate": "42501",
+    "error": "permission denied for table attempt_transitions",
+    "output": [
+      "ERROR:  42501: permission denied for table attempt_transitions",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "TRUNCATE pipeline_audit.attempt_transitions;",
+    "sqlstate": "42501",
+    "error": "permission denied for table attempt_transitions",
+    "output": [
+      "ERROR:  42501: permission denied for table attempt_transitions",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "UPDATE pipeline_audit.attempt_transitions SET reason_code='forged' WHERE attempt_id='6cdcce14-f03e-4438-8d5d-f408731861b4';",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.attempt_transitions is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.attempt_transitions is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "DELETE FROM pipeline_audit.attempt_transitions WHERE attempt_id='6cdcce14-f03e-4438-8d5d-f408731861b4';",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.attempt_transitions is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.attempt_transitions is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT pipeline_audit.record_attempt_transition();",
+    "sqlstate": "42501",
+    "error": "permission denied for function record_attempt_transition",
+    "output": [
+      "ERROR:  42501: permission denied for function record_attempt_transition",
+      "LOCATION:  aclcheck_error, aclchk.c:2793"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT pg_get_userbyid(proowner)||'|'||prosecdef||'|'||array_to_string(proconfig,',') FROM pg_proc WHERE oid='pipeline_audit.record_attempt_transition()'::regprocedure;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_owner|true|search_path=pg_catalog, pg_temp"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT has_table_privilege('pipeline_auditor','pipeline_audit.attempt_transitions','SELECT') AND has_table_privilege('pipeline_backup','pipeline_audit.attempt_transitions','SELECT');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  }
+]

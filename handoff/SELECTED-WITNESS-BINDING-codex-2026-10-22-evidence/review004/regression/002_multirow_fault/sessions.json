@@ -1,0 +1,164 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('ee8238cb-0104-42b7-8b5b-0248ff921b00', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-ee8238cb-0104-42b7-8b5b-0248ff921b00', 'v1', 'fp-ee8238cb-0104-42b7-8b5b-0248ff921b00', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('e47ededa-525b-4884-b9df-05892e48e36a', 'ee8238cb-0104-42b7-8b5b-0248ff921b00', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('2a55e013-444e-4750-afc9-8f15bf803c5c', 'e47ededa-525b-4884-b9df-05892e48e36a', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-2a55e013-444e-4750-afc9-8f15bf803c5c', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('f9f53c93-a22c-40de-b421-e45aa64250d0', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 102, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-f9f53c93-a22c-40de-b421-e45aa64250d0', 'v1', 'fp-f9f53c93-a22c-40de-b421-e45aa64250d0', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('2ba236d6-d504-4311-8ff8-75eccb57d6bc', 'f9f53c93-a22c-40de-b421-e45aa64250d0', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('52cde37b-63f4-45b5-a963-e31fc07f9c9c', '2ba236d6-d504-4311-8ff8-75eccb57d6bc', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-52cde37b-63f4-45b5-a963-e31fc07f9c9c', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT row_to_json(a)::text FROM pipeline_core.effect_attempts a WHERE attempt_id='e47ededa-525b-4884-b9df-05892e48e36a';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"attempt_id\":\"e47ededa-525b-4884-b9df-05892e48e36a\",\"effect_id\":\"ee8238cb-0104-42b7-8b5b-0248ff921b00\",\"attempt_no\":1,\"executor_epoch\":1,\"state\":\"proposed\",\"dispatch_status\":\"not_committed\",\"observed_effect_status\":\"not_checked\",\"state_version\":0,\"created_at\":\"2026-10-22T13:20:19.865942+00:00\",\"updated_at\":\"2026-10-22T13:20:19.865942+00:00\",\"dispatched_at\":null,\"response_at\":null,\"terminal_at\":null,\"error_code\":null}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT seq, coalesce(from_state, '<null>'), to_state, actor_epoch FROM pipeline_audit.attempt_transitions WHERE attempt_id='e47ededa-525b-4884-b9df-05892e48e36a' ORDER BY seq;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0|<null>|proposed|1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT row_to_json(a)::text FROM pipeline_core.effect_attempts a WHERE attempt_id='2ba236d6-d504-4311-8ff8-75eccb57d6bc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"attempt_id\":\"2ba236d6-d504-4311-8ff8-75eccb57d6bc\",\"effect_id\":\"f9f53c93-a22c-40de-b421-e45aa64250d0\",\"attempt_no\":1,\"executor_epoch\":1,\"state\":\"proposed\",\"dispatch_status\":\"not_committed\",\"observed_effect_status\":\"not_checked\",\"state_version\":0,\"created_at\":\"2026-10-22T13:20:19.875665+00:00\",\"updated_at\":\"2026-10-22T13:20:19.875665+00:00\",\"dispatched_at\":null,\"response_at\":null,\"terminal_at\":null,\"error_code\":null}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT seq, coalesce(from_state, '<null>'), to_state, actor_epoch FROM pipeline_audit.attempt_transitions WHERE attempt_id='2ba236d6-d504-4311-8ff8-75eccb57d6bc' ORDER BY seq;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0|<null>|proposed|1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "ALTER TABLE pipeline_audit.attempt_transitions ADD CONSTRAINT multirow_test_fault CHECK (attempt_id <> '2ba236d6-d504-4311-8ff8-75eccb57d6bc' OR to_state <> 'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "WITH first AS (UPDATE pipeline_core.effect_attempts SET state='reserved', state_version=state_version+1 WHERE attempt_id='e47ededa-525b-4884-b9df-05892e48e36a' RETURNING attempt_id), second AS (UPDATE pipeline_core.effect_attempts SET state='reserved', state_version=state_version+1 WHERE attempt_id='2ba236d6-d504-4311-8ff8-75eccb57d6bc' AND (SELECT count(*) FROM first)=1 RETURNING attempt_id) SELECT count(*) FROM second;",
+    "sqlstate": "23514",
+    "error": "new row for relation \"attempt_transitions\" violates check constraint \"multirow_test_fault\"",
+    "output": [
+      "ERROR:  23514: new row for relation \"attempt_transitions\" violates check constraint \"multirow_test_fault\"",
+      "DETAIL:  Failing row contains (2ba236d6-d504-4311-8ff8-75eccb57d6bc, 1, proposed, reserved, state_changed, projection_changed, 1, 2026-10-22 13:20:19.882843+00).",
+      "CONTEXT:  SQL statement \"INSERT INTO pipeline_audit.attempt_transitions(",
+      "        attempt_id, seq, from_state, to_state, event_code, reason_code, actor_epoch, at_time)",
+      "    VALUES (NEW.attempt_id, NEW.state_version, OLD.state, NEW.state,",
+      "            'state_changed', 'projection_changed', NEW.executor_epoch, statement_timestamp())\"",
+      "PL/pgSQL function pipeline_audit.record_attempt_transition() line 25 at SQL statement",
+      "SCHEMA NAME:  pipeline_audit",
+      "TABLE NAME:  attempt_transitions",
+      "CONSTRAINT NAME:  multirow_test_fault",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT row_to_json(a)::text FROM pipeline_core.effect_attempts a WHERE attempt_id='e47ededa-525b-4884-b9df-05892e48e36a';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"attempt_id\":\"e47ededa-525b-4884-b9df-05892e48e36a\",\"effect_id\":\"ee8238cb-0104-42b7-8b5b-0248ff921b00\",\"attempt_no\":1,\"executor_epoch\":1,\"state\":\"proposed\",\"dispatch_status\":\"not_committed\",\"observed_effect_status\":\"not_checked\",\"state_version\":0,\"created_at\":\"2026-10-22T13:20:19.865942+00:00\",\"updated_at\":\"2026-10-22T13:20:19.865942+00:00\",\"dispatched_at\":null,\"response_at\":null,\"terminal_at\":null,\"error_code\":null}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT seq, coalesce(from_state, '<null>'), to_state, actor_epoch FROM pipeline_audit.attempt_transitions WHERE attempt_id='e47ededa-525b-4884-b9df-05892e48e36a' ORDER BY seq;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0|<null>|proposed|1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT row_to_json(a)::text FROM pipeline_core.effect_attempts a WHERE attempt_id='2ba236d6-d504-4311-8ff8-75eccb57d6bc';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"attempt_id\":\"2ba236d6-d504-4311-8ff8-75eccb57d6bc\",\"effect_id\":\"f9f53c93-a22c-40de-b421-e45aa64250d0\",\"attempt_no\":1,\"executor_epoch\":1,\"state\":\"proposed\",\"dispatch_status\":\"not_committed\",\"observed_effect_status\":\"not_checked\",\"state_version\":0,\"created_at\":\"2026-10-22T13:20:19.875665+00:00\",\"updated_at\":\"2026-10-22T13:20:19.875665+00:00\",\"dispatched_at\":null,\"response_at\":null,\"terminal_at\":null,\"error_code\":null}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT seq, coalesce(from_state, '<null>'), to_state, actor_epoch FROM pipeline_audit.attempt_transitions WHERE attempt_id='2ba236d6-d504-4311-8ff8-75eccb57d6bc' ORDER BY seq;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0|<null>|proposed|1"
+    ]
+  }
+]

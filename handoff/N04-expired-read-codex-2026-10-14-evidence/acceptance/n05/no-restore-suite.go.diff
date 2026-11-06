@@ -1,0 +1,19 @@
+--- conformance/attemptstore/suite.go
++++ conformance/attemptstore/suite.go (overlay)
+@@ -176,16 +176,6 @@
+ 				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
+ 				rejected(t, ctx, f, s.Key, command(s.AttemptSnapshot, "new-attempt"), nil, "substituted journal")
+ 				checkRecoveryRecords(t, ctx, f, corrupt, neighbor)
+-				// Restoring entries must restore valid work, without repairing
+-				// cached projections or changing the original versions/claim.
+-				mustSetup(t, f.SetJournal(ctx, s.Key, s.journal))
+-				checkRecoveryRecords(t, ctx, f, s, neighbor)
+-				loaded, err = f.Store.LoadAttempt(ctx, s.Key)
+-				if err != nil || !reflect.DeepEqual(s.AttemptSnapshot, loaded) {
+-					t.Fatalf("restored substituted journal did not restore valid load: %v", err)
+-				}
+-				commitAndCheck(t, ctx, f, s, "new-attempt")
+-				checkRecoveryRecords(t, ctx, f, neighbor)
+ 			})
+ 		}
+ 	})

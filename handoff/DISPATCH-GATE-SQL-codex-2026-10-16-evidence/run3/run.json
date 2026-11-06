@@ -1,0 +1,334 @@
+{
+  "accepted": true,
+  "started_at": "2026-10-15T21:18:15.380252+00:00",
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "container": "aprime-sql-gate-3bf79ade4f84472e",
+  "sources_before": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "b63393f8f6d4da56be863f622d227241c2d7424b0e2d020518b7971bc18864f8",
+    "conformance/dispatchgate/postgresql/check.py": "ba8a36db3c1629673711e0ef3202bbd9d764655fbc41ec50b55444fec8e11017"
+  },
+  "mutants": [
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"71320501-5716-44f7-82f5-0ae4f2449758\", \"gate_version\": 1, \"admission_epoch\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 199,
+          "blocker": 192,
+          "wait": "Lock",
+          "blockers": [
+            192
+          ]
+        }
+      ],
+      "seconds": 0.49020426299830433,
+      "mutant": "marker_no_parent_read_lock",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql01_marker_first",
+      "accepted": false,
+      "oracle_failure": "closure omitted the committed marker/use checkpoint",
+      "observed_lock_barriers": [
+        {
+          "waiter": 248,
+          "blocker": 241,
+          "wait": "Lock",
+          "blockers": [
+            241
+          ]
+        }
+      ],
+      "seconds": 0.49550100499982364,
+      "mutant": "close_omits_cutoff",
+      "diagnostic": "closure omitted the committed marker/use checkpoint",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql02_close_first",
+      "accepted": false,
+      "oracle_failure": "marker committed under closed gate: 00000: ['{\"number\": 1, \"marker_id\": \"626c5a22-cb19-4f17-b1c9-e27f78a8800e\", \"gate_version\": 1, \"admission_epoch\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 297,
+          "blocker": 290,
+          "wait": "Lock",
+          "blockers": [
+            290
+          ]
+        }
+      ],
+      "seconds": 0.445771478000097,
+      "mutant": "marker_ignores_closed_generation",
+      "diagnostic": "marker committed under closed gate",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql06_forged_worker",
+      "accepted": false,
+      "oracle_failure": "caller impersonated another worker: expected PGA03, got 00000: ['{\"number\": 1, \"marker_id\": \"589fd2c9-7cee-4e71-8d20-181232e115c4\", \"gate_version\": 1, \"admission_epoch\": 1}']",
+      "observed_lock_barriers": [],
+      "seconds": 0.3368683729968325,
+      "mutant": "dto_worker_is_identity",
+      "diagnostic": "caller impersonated another worker",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "fresh_lease_after_wait",
+      "accepted": false,
+      "oracle_failure": "transaction-start clock accepted expired lease: 00000: ['{\"number\": 1, \"marker_id\": \"cd71d7f8-8c18-44b9-907f-3d63d738e342\", \"gate_version\": 1, \"admission_epoch\": 1}']",
+      "observed_lock_barriers": [
+        {
+          "waiter": 388,
+          "blocker": 381,
+          "wait": "Lock",
+          "blockers": [
+            381
+          ]
+        }
+      ],
+      "seconds": 0.48658139599865535,
+      "mutant": "lease_uses_transaction_start",
+      "diagnostic": "transaction-start clock accepted expired lease",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql06_roles",
+      "accepted": false,
+      "oracle_failure": "runtime direct DML allowed: expected 42501, got 00000: []",
+      "observed_lock_barriers": [],
+      "seconds": 0.6841358759993454,
+      "mutant": "runtime_direct_dml",
+      "diagnostic": "runtime direct DML allowed",
+      "built": true,
+      "killed": true
+    },
+    {
+      "name": "sql01_marker_first",
+      "accepted": false,
+      "oracle_failure": "atomic marker/initial journal/hold/projection missing",
+      "observed_lock_barriers": [
+        {
+          "waiter": 501,
+          "blocker": 493,
+          "wait": "Lock",
+          "blockers": [
+            493
+          ]
+        }
+      ],
+      "seconds": 0.46726604099967517,
+      "mutant": "omit_initial_use_journal",
+      "diagnostic": "atomic marker/initial journal/hold/projection missing",
+      "built": true,
+      "killed": true
+    }
+  ],
+  "baselines": [
+    {
+      "name": "sql01_marker_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 550,
+          "blocker": 543,
+          "wait": "Lock",
+          "blockers": [
+            543
+          ]
+        }
+      ],
+      "seconds": 0.47622997099824715
+    },
+    {
+      "name": "sql02_close_first",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 578,
+          "blocker": 571,
+          "wait": "Lock",
+          "blockers": [
+            571
+          ]
+        }
+      ],
+      "seconds": 0.5149563999984821
+    },
+    {
+      "name": "rollback_marker",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 606,
+          "blocker": 599,
+          "wait": "Lock",
+          "blockers": [
+            599
+          ]
+        }
+      ],
+      "seconds": 0.46716314000150305
+    },
+    {
+      "name": "atomic_hold_fault",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.3738940190014546
+    },
+    {
+      "name": "sql06_roles",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.7172667539998656
+    },
+    {
+      "name": "sql06_forged_worker",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.34185504999913974
+    },
+    {
+      "name": "immutable_inputs",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.4465015220011992
+    },
+    {
+      "name": "historical_replay",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.4770403689981322
+    },
+    {
+      "name": "fresh_lease_after_wait",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 774,
+          "blocker": 767,
+          "wait": "Lock",
+          "blockers": [
+            767
+          ]
+        }
+      ],
+      "seconds": 0.4764653599995654
+    },
+    {
+      "name": "sql07_parent_before_claim",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 802,
+          "blocker": 795,
+          "wait": "Lock",
+          "blockers": [
+            795
+          ]
+        },
+        {
+          "waiter": 809,
+          "blocker": 802,
+          "wait": "Lock",
+          "blockers": [
+            802
+          ]
+        }
+      ],
+      "seconds": 0.5904577450019133
+    },
+    {
+      "name": "sql07_cancel",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 837,
+          "blocker": 830,
+          "wait": "Lock",
+          "blockers": [
+            830
+          ]
+        }
+      ],
+      "seconds": 0.4806918840004073
+    },
+    {
+      "name": "independent_cluster",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.5488655009976355
+    },
+    {
+      "name": "transaction_profile",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.35869811899829074
+    },
+    {
+      "name": "shared_cluster_scopes",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 921,
+          "blocker": 914,
+          "wait": "Lock",
+          "blockers": [
+            914
+          ]
+        }
+      ],
+      "seconds": 0.5902787230006652
+    },
+    {
+      "name": "disconnect_before_commit",
+      "accepted": true,
+      "observed_lock_barriers": [
+        {
+          "waiter": 956,
+          "blocker": 949,
+          "wait": "Lock",
+          "blockers": [
+            949
+          ]
+        }
+      ],
+      "seconds": 0.4691304299994954
+    },
+    {
+      "name": "history_and_search_path",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.47260513299988816
+    },
+    {
+      "name": "confirmed_close_reconnect",
+      "accepted": true,
+      "observed_lock_barriers": [],
+      "seconds": 0.4672364140024001
+    }
+  ],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n",
+  "image_id": "sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627",
+  "image_repo_digests": [
+    "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+  ],
+  "cleanup": true,
+  "sources_after": {
+    "sql/dispatchgate/roles.sql": "e7675bcfd434b084978ea680eb9e138b15d61a4a41b4c3cc41c9229325400c35",
+    "sql/dispatchgate/001_gate.sql": "b63393f8f6d4da56be863f622d227241c2d7424b0e2d020518b7971bc18864f8",
+    "conformance/dispatchgate/postgresql/check.py": "ba8a36db3c1629673711e0ef3202bbd9d764655fbc41ec50b55444fec8e11017"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 17.154658794403076,
+  "monotonic_seconds": 17.154651731998456,
+  "host_suspended": false
+}

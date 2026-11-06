@@ -1,0 +1,121 @@
+"""Owned, opt-in kind stand. No installer, image pull or ambient kubeconfig.
+
+Only the externally prepared pinned node image is accepted. Missing tools/image
+abort in preflight, before creating a cluster. Audit records are metadata only.
+The caller always invokes close, including on a partially failed cluster create.
+"""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import ssl
+import subprocess
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+IMAGE='kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5'
+USER='aprime-observation-witness'
+
+class MissingPreparation(RuntimeError):pass
+
+class Stand:
+    def __init__(self,path,kind,kubectl):
+        self.path=path;self.kind=str(kind);self.kubectl=str(kubectl);self.name='aprime-observation-'+uuid.uuid4().hex[:12];self.created=False;self.network_created=False;self.commands=[]
+        self.kubeconfig=path/'operator.kubeconfig';self.env=dict(os.environ,KUBECONFIG=str(self.kubeconfig),KIND_EXPERIMENTAL_PROVIDER='docker',KIND_EXPERIMENTAL_DOCKER_NETWORK=self.name+'-network')
+        self.report={'tested':False,'node_image':IMAGE,'commands':self.commands}
+    def call(self,command,data=None,timeout=90):
+        p=subprocess.run(command,input=data,capture_output=True,text=True,timeout=timeout,env=self.env)
+        # kubeconfig/CSR replies may carry private authentication data. Keep
+        # exact commands/status, but never archive arbitrary command stdout.
+        self.commands.append({'command':command,'exit':p.returncode})
+        if p.returncode:raise RuntimeError('owned kind command failed: '+str(command[:3])+': '+p.stderr[-1000:])
+        return p.stdout
+    def kube(self,*args,data=None):return self.call([self.kubectl,'--kubeconfig',str(self.kubeconfig),'--request-timeout=15s',*args],data)
+    def preflight(self):
+        for tool in [self.kind,self.kubectl]:
+            p=Path(tool)
+            if not p.is_file() or not os.access(p,os.X_OK):raise MissingPreparation('tool must be installed by owner: '+tool)
+        self.report['tool_sha256']={t:hashlib.sha256(Path(t).read_bytes()).hexdigest() for t in [self.kind,self.kubectl]}
+        p=subprocess.run(['docker','image','inspect',IMAGE],capture_output=True,text=True,timeout=10)
+        if p.returncode:raise MissingPreparation('pinned node image is absent; no download attempted: '+IMAGE)
+        info=json.loads(p.stdout)[0];self.report['node_id']=info['Id']
+        self.report['kind_version']=self.call([self.kind,'version']).strip()
+        if not self.report['kind_version'].startswith('kind v0.33.0 '):raise MissingPreparation('kind v0.33.0 required')
+        self.report['kubectl_version']=self.kube('version','--client','-o','json').strip()
+    def up(self,pki):
+        self.preflight();self.path.mkdir(parents=True,mode=0o700,exist_ok=False)
+        self.call(['docker','network','create','--driver','bridge','--internal',self.name+'-network']);self.network_created=True
+        policy=self.path/'audit-policy.json';policy.write_text(json.dumps({'apiVersion':'audit.k8s.io/v1','kind':'Policy','omitStages':['RequestReceived'],'rules':[{'level':'Metadata','users':[USER]},{'level':'None'}]}))
+        config={'kind':'Cluster','apiVersion':'kind.x-k8s.io/v1alpha4','networking':{'apiServerAddress':'127.0.0.1'},'nodes':[{'role':'control-plane','extraMounts':[{'hostPath':str(policy),'containerPath':'/etc/kubernetes/observation-audit/policy.json','readOnly':True}],'kubeadmConfigPatches':['kind: ClusterConfiguration\napiServer:\n  extraArgs:\n    audit-policy-file: /etc/kubernetes/observation-audit/policy.json\n    audit-log-path: "-"\n  extraVolumes:\n  - name: observation-audit\n    hostPath: /etc/kubernetes/observation-audit\n    mountPath: /etc/kubernetes/observation-audit\n    readOnly: true\n    pathType: DirectoryOrCreate\n']} ]}
+        cfg=self.path/'kind.json';cfg.write_text(json.dumps(config));self.created=True
+        self.call([self.kind,'create','cluster','--name',self.name,'--image',self.report['node_id'],'--config',str(cfg),'--kubeconfig',str(self.kubeconfig),'--wait','90s'],timeout=150)
+        raw=json.loads(self.kube('config','view','--raw','--minify','-o','json'))
+        cluster=raw['clusters'][0]['cluster'];self.endpoint=cluster['server'];self.server_name='127.0.0.1'
+        ca=pki.path/'kube-ca.pem';ca.write_bytes(base64.b64decode(cluster['certificate-authority-data']))
+        # No CA private key leaves the control plane. The owned operator approves
+        # one short-lived CSR, with a dedicated CN and no privileged groups.
+        csr=pki.path/'observe.csr';self.call(['openssl','req','-new','-key',str(pki.path/'observe.key'),'-out',str(csr),'-subj','/CN='+USER])
+        csr_name=self.name+'-witness';request={'apiVersion':'certificates.k8s.io/v1','kind':'CertificateSigningRequest','metadata':{'name':csr_name},'spec':{'request':base64.b64encode(csr.read_bytes()).decode(),'signerName':'kubernetes.io/kube-apiserver-client','expirationSeconds':600,'usages':['client auth']}}
+        self.kube('create','-f','-',data=json.dumps(request));self.kube('certificate','approve',csr_name)
+        deadline=time.monotonic()+30
+        while time.monotonic()<deadline:
+            issued=json.loads(self.kube('get','csr',csr_name,'-o','json')).get('status',{}).get('certificate')
+            if issued:(pki.path/'observe.pem').write_bytes(base64.b64decode(issued));break
+            time.sleep(.1)
+        else:raise RuntimeError('owned CSR was not signed')
+        manifests=[{'apiVersion':'v1','kind':'Namespace','metadata':{'name':'test-ns'}},
+            {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{'name':'observation-get','namespace':'test-ns'},'rules':[{'apiGroups':['apps'],'resources':['deployments'],'resourceNames':['test-app'],'verbs':['get']}]},
+            {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'RoleBinding','metadata':{'name':'observation-get','namespace':'test-ns'},'subjects':[{'kind':'User','name':USER,'apiGroup':'rbac.authorization.k8s.io'}],'roleRef':{'kind':'Role','name':'observation-get','apiGroup':'rbac.authorization.k8s.io'}}]
+        self.kube('apply','-f','-',data=json.dumps({'apiVersion':'v1','kind':'List','items':manifests}))
+        self.set_presence('present')
+        # Retrieve the actual leaf public key using normal CA/name validation.
+        trust=ssl.create_default_context(cafile=str(ca));trust.load_cert_chain(str(pki.path/'observe.pem'),str(pki.path/'observe.key'))
+        import socket
+        from urllib.parse import urlsplit
+        u=urlsplit(self.endpoint)
+        with socket.create_connection((u.hostname,u.port),timeout=5) as sock:
+            with trust.wrap_socket(sock,server_hostname=self.server_name) as conn:der=conn.getpeercert(binary_form=True)
+        leaf=pki.path/'api-leaf.der';leaf.write_bytes(der)
+        public=self.call(['openssl','x509','-inform','DER','-in',str(leaf),'-pubkey','-noout'])
+        public_path=pki.path/'api-leaf.pub';public_path.write_text(public)
+        spki=subprocess.run(['openssl','pkey','-pubin','-in',str(public_path),'-outform','DER'],check=True,capture_output=True).stdout
+        self.pin='sha256:'+hashlib.sha256(spki).hexdigest();self.client_tls=trust
+        self.rbac_oracles()
+        return self.endpoint,self.pin,self.server_name
+    def set_presence(self,presence):
+        if presence=='present':
+            deployment={'apiVersion':'apps/v1','kind':'Deployment','metadata':{'name':'test-app','namespace':'test-ns'},'spec':{'replicas':0,'selector':{'matchLabels':{'app':'observation-fixture'}},'template':{'metadata':{'labels':{'app':'observation-fixture'}},'spec':{'automountServiceAccountToken':False,'containers':[{'name':'app','image':'example.invalid/unused@sha256:'+'1'*64}]}}}}
+            self.kube('apply','-f','-',data=json.dumps(deployment))
+        else:self.kube('-n','test-ns','delete','deployment','test-app','--wait=true')
+    def rbac_oracles(self):
+        base='/apis/apps/v1/namespaces/test-ns/deployments';body=json.dumps({'apiVersion':'apps/v1','kind':'Deployment','metadata':{'name':'forbidden','namespace':'test-ns'}}).encode()
+        tests=[('create','POST',base,body),('update','PUT',base+'/test-app',body),('patch','PATCH',base+'/test-app',b'{}'),('delete','DELETE',base+'/test-app',None),('secret','GET','/api/v1/namespaces/test-ns/secrets/forbidden',None)]
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=self.client_tls))
+        results=[]
+        for name,method,path,data in tests:
+            request=urllib.request.Request(self.endpoint+path,data=data,method=method,headers={'Content-Type':'application/merge-patch+json' if method=='PATCH' else 'application/json'})
+            try:
+                with opener.open(request,timeout=5) as response:code=response.status
+            except urllib.error.HTTPError as error:code=error.code
+            assert code==403,(name,code);results.append({'action':name,'http':code})
+        self.report['rbac']=results
+    def audit(self):
+        pods=json.loads(self.kube('-n','kube-system','get','pods','-l','component=kube-apiserver','-o','json'))
+        logs=self.kube('-n','kube-system','logs',pods['items'][0]['metadata']['name'])
+        events=[]
+        for line in logs.splitlines():
+            try:event=json.loads(line)
+            except ValueError:continue
+            if event.get('user',{}).get('username')==USER and event.get('verb')=='get' and event.get('objectRef',{}).get('resource')=='deployments':events.append(event)
+        assert len(events)>=2,'no actual Witness GETs in apiserver audit log'
+        assert all(e['requestURI']=='/apis/apps/v1/namespaces/test-ns/deployments/test-app' for e in events),'stale or broad GET in audit log'
+        (self.path.parent.parent/'kind-audit.json').write_text(json.dumps(events,indent=2));self.report['tested']=True;return self.report
+    def close(self):
+        if self.created:self.call([self.kind,'delete','cluster','--name',self.name,'--kubeconfig',str(self.kubeconfig)],timeout=90)
+        if self.network_created:self.call(['docker','network','rm',self.name+'-network'])
+        names=self.call([self.kind,'get','clusters']).splitlines();self.report['cleaned']=self.name not in names
+        (self.path.parent.parent/'kind-report.json').write_text(json.dumps(self.report,indent=2))
+        assert self.report['cleaned'],'owned kind cluster survived cleanup'

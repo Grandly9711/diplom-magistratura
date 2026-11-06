@@ -1,0 +1,10 @@
+--- conformance/attemptstore/commit_recovery_test.go
++++ conformance/attemptstore/commit_recovery_test.go (overlay)
+@@ -43,6 +43,7 @@
+ 	s.faults.commitFault, s.faults.commitError = "", nil
+ 	s.faults.mu.Unlock()
+ 	if fault == contracts.FailBeforeCommit {
++		_ = s.AttemptStore.CommitAttempt(ctx, c)
+ 		return failure
+ 	}
+ 	if err := s.AttemptStore.CommitAttempt(ctx, c); err != nil {

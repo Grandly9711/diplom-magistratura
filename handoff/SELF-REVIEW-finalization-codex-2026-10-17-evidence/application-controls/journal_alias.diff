@@ -1,0 +1,11 @@
+--- internal/aprime/application/finalization_queries.go
++++ journal_alias.go
+@@ -65,7 +65,7 @@
+ 	if snapshot.Gate.Key != gate {
+ 		return WitnessFinalizationReadResult{}, ErrSnapshot
+ 	}
+-	snapshot.Journal = slices.Clone(snapshot.Journal)
++	snapshot.Journal = snapshot.Journal
+ 	replayed, err := effect.Replay(key.Identity, snapshot.Journal, snapshot.Work.Effect.Version())
+ 	if err != nil {
+ 		return WitnessFinalizationReadResult{}, fmt.Errorf("read finalization journal: %w", err)

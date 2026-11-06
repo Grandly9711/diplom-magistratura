@@ -1,0 +1,11 @@
+--- <repo>/conformance/b08ext/admission_test.go	2026-10-08 02:52:38.099033397 +0300
++++ <scratch>/adm-mutants2/al02-retained-replicas.go	2026-10-08 02:55:19.939923053 +0300
+@@ -288,7 +288,7 @@
+ 	}
+ 	if spec, ok := objectField(t, entry, "fieldsV1")["f:spec"].(map[string]any); ok {
+ 		if _, owned := spec["f:replicas"]; owned {
+-			patch = append(patch, map[string]any{"op": "remove", "path": at + "/fieldsV1/f:spec/f:replicas"})
++			// Review mutant AL-02: do not release replicas ownership.
+ 		}
+ 	}
+ 	return patch

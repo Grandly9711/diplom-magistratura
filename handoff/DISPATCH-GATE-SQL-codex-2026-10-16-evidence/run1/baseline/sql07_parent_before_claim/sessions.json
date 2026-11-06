@@ -1,0 +1,179 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "780"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 780,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "794"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 794,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "801"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 801,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "808"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 808,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_platform"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 794,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 794,
+    "sql": "SELECT 1 FROM aprime_gate.claims WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='e9d4503e-08ed-5f4c-b5a6-3b927b26b59e' AND placement_id='placement-1' FOR UPDATE;",
+    "sqlstate": "00000",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 801,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 780,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(801),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=801;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": null, \"blockers\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 780,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(801),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=801;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": \"Lock\", \"blockers\": [794]}"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 808,
+    "sql": "BEGIN;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 780,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(808),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=808;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": null, \"blockers\": []}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 780,
+    "sql": "SELECT jsonb_build_object('blockers',pg_blocking_pids(808),'wait',wait_event_type) FROM pg_stat_activity WHERE pid=808;",
+    "sqlstate": "00000",
+    "output": [
+      "{\"wait\": \"Lock\", \"blockers\": [801]}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 794,
+    "sql": "ROLLBACK;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 801,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'e9d4503e-08ed-5f4c-b5a6-3b927b26b59e','domain','placement-1','coord-1','attempt-1','worker-a',7,1,1,3,5,'command-1','guard-1','reservation-1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 1, \"marker_id\": \"95c193a3-5612-4b55-95f6-711d1b8bdc74\", \"gate_version\": 1, \"admission_epoch\": 1}"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 801,
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_platform",
+    "pid": 808,
+    "sql": "SELECT aprime_gate_api.close_for_change('00000000-0000-4000-8000-000000000001',1,1,'e9d4503e-08ed-5f4c-b5a6-3b927b26b59e',1,1,'change-1','P0','P1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"quiescing\", \"change_id\": \"change-1\", \"marker_tail\": 1, \"gate_version\": 2, \"admission_epoch\": 1, \"barrier_version\": 2, \"scope_set_version\": 2, \"use_ledger_version\": 1}"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 808,
+    "sql": "COMMIT;",
+    "sqlstate": "00000",
+    "output": []
+  }
+]

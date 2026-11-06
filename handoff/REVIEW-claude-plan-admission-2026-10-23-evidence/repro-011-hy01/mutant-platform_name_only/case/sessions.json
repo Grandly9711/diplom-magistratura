@@ -1,0 +1,157 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_16 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "CREATE ROLE hygiene_5468f354847749eaa392 LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT pipeline_coordinator TO hygiene_5468f354847749eaa392;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid='pipeline_admission.principals'::regclass AND attname='role_oid');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_admission.principals(login,purpose,scope_id,role_oid) SELECT 'hygiene_5468f354847749eaa392','coordinator','cccccccc-0000-4000-8000-000000000001',oid FROM pg_catalog.pg_roles WHERE rolname='hygiene_5468f354847749eaa392';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_admission.platform_coordinators(login,role_oid) SELECT 'hygiene_5468f354847749eaa392',oid FROM pg_catalog.pg_roles WHERE rolname='hygiene_5468f354847749eaa392';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "hygiene_5468f354847749eaa392",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "hygiene_5468f354847749eaa392"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "hygiene_5468f354847749eaa392",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('c6a0444c-a00d-4fb6-b31e-12fb0f35b061',1,'advance','before-recreate',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "DROP ROLE hygiene_5468f354847749eaa392; CREATE ROLE hygiene_5468f354847749eaa392 LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT pipeline_coordinator TO hygiene_5468f354847749eaa392;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "UPDATE pipeline_admission.principals SET role_oid=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='hygiene_5468f354847749eaa392') WHERE login='hygiene_5468f354847749eaa392';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "hygiene_5468f354847749eaa392",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "hygiene_5468f354847749eaa392"
+    ]
+  },
+  {
+    "role": "hygiene_5468f354847749eaa392",
+    "sql": "SELECT pipeline_api.manage_admission_epoch('6c35530a-d66a-4474-8107-994c819b62ca',2,'advance','after-recreate',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3"
+    ]
+  }
+]

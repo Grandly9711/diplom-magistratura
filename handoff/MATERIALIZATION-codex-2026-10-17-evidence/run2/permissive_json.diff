@@ -1,0 +1,11 @@
+--- internal/adapters/postgresql/finalizationcodec/document.go
++++ permissive_json.go
+@@ -118,7 +118,7 @@
+ // checks; decoded metadata alone authenticates no caller, journal or signature.
+ func Decode(data []byte) (app.WitnessFinalizationSnapshot, error) {
+ 	var d document
+-	if err := strictDecode(data, &d); err != nil {
++	if err := json.Unmarshal(data, &d); err != nil {
+ 		return app.WitnessFinalizationSnapshot{}, fmt.Errorf("%w: shape: %w", ErrDocument, err)
+ 	}
+ 	if d.Format != Format {

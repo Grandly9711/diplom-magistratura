@@ -1,0 +1,92 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "1589"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 1589,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "1610"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1610,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_suspender"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "1617"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 1617,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_platform"
+    ]
+  },
+  {
+    "role": "gate_platform",
+    "pid": 1617,
+    "sql": "SELECT aprime_gate_api.change_roster('00000000-0000-4000-8000-000000000001',1,1,'a5c40063-42ad-5303-8abe-529ed3aef7d8','collision',1,1,'[{\"endpoint\": \"fixture://route-2\", \"tls\": \"synthetic-spki\"}]','synthetic-platform-same-instances-no-restart');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"roster_digest\": \"4fce5288125b19e367ea796e729d1ab6f4625c0be930d84f314bc7112caad41d\", \"roster_version\": 2, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1610,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'a5c40063-42ad-5303-8abe-529ed3aef7d8','collision','{\"schema_version\": 1, \"physical_cluster_id\": \"a5c40063-42ad-5303-8abe-529ed3aef7d8\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "PGA01",
+    "output": [
+      "ERROR:  PGA01: incident replay mismatch",
+      "CONTEXT:  PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 14 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "gate_suspender",
+    "pid": 1610,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'a5c40063-42ad-5303-8abe-529ed3aef7d8','incident-1','{\"schema_version\": 1, \"physical_cluster_id\": \"a5c40063-42ad-5303-8abe-529ed3aef7d8\", \"endpoint\": \"https://synthetic.invalid:6443\", \"expected\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"incarnation\": 1}, \"observed\": {\"kube_system_uid\": \"synthetic-uid-A\", \"spki_sha256\": \"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"incarnation\": 1, \"error\": null}, \"mismatch\": \"tls\", \"observed_at\": \"2026-10-16T00:00:00Z\", \"session_ref\": \"synthetic-session-1\", \"gate_version_observed\": 1}');",
+    "sqlstate": "23514",
+    "output": [
+      "ERROR:  23514: new row for relation \"scopes\" violates check constraint \"injected_suspend_fault\"",
+      "DETAIL:  Failing row contains (00000000-0000-4000-8000-000000000001, a5c40063-42ad-5303-8abe-529ed3aef7d8, domain, placement-1, coord-1, ns, app-1, t).",
+      "CONTEXT:  SQL statement \"UPDATE aprime_gate.scopes SET needs_recheck=true WHERE store_uuid=p_store AND cluster_id=p_cluster\"",
+      "PL/pgSQL function aprime_gate_api.suspend_untrusted(uuid,integer,integer,uuid,text,jsonb) line 23 at SQL statement",
+      "SCHEMA NAME:  aprime_gate",
+      "TABLE NAME:  scopes",
+      "CONSTRAINT NAME:  injected_suspend_fault",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  }
+]

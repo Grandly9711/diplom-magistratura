@@ -1,0 +1,12 @@
+--- conformance/dispatchgate/model_test.go
++++ conformance/dispatchgate/model_test.go (overlay)
+@@ -228,8 +228,7 @@
+ 	if err := c.history(); err != nil {
+ 		return app.DispatchReceipt{}, err
+ 	}
+-	if c.records.Gate.Stage != app.GateOpen || c.records.Gate.Generation != in.Generation ||
+-		!slices.Contains(c.work, in) || !c.live(in.Key) {
++	if !slices.Contains(c.work, in) || !c.live(in.Key) {
+ 		return app.DispatchReceipt{}, app.ErrGateConflict
+ 	}
+ 	for _, marker := range c.records.Markers {

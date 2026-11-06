@@ -1,0 +1,12 @@
+--- conformance/dispatchgate/model_test.go
++++ conformance/dispatchgate/model_test.go (overlay)
+@@ -158,8 +158,7 @@
+ 				return err
+ 			}
+ 			from := c.records.Gate.Stage
+-			permitted := (from == app.GateQuiescing && (stage == app.GateDraining || stage == app.GateDrained)) ||
+-				(from == app.GateDraining && stage == app.GateDrained) || (from == app.GateChanging && stage == app.GateValidated)
++			permitted := from != app.GateOpen && (stage == app.GateDraining || stage == app.GateDrained || stage == app.GateValidated)
+ 			if !permitted || c.records.Gate.IncidentRef != "" {
+ 				return app.ErrGateConflict
+ 			}

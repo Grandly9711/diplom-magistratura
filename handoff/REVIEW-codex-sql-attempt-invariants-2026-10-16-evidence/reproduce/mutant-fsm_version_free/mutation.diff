@@ -1,0 +1,12 @@
+--- migration.sql
++++ mutant.sql
+@@ -65,8 +65,7 @@
+             USING ERRCODE = '23514';
+     END IF;
+     IF NEW.state_version IS DISTINCT FROM OLD.state_version + 1 THEN
+-        RAISE EXCEPTION 'attempt transition must increment state_version by one'
+-            USING ERRCODE = '23514';
++        NULL;
+     END IF;
+     -- The write-ahead marker (I12) is never withdrawn or re-dated.
+     IF (CASE NEW.dispatch_status WHEN 'not_committed' THEN 0 WHEN 'may_have_been_sent' THEN 1 ELSE 2 END)

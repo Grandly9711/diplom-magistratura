@@ -1,0 +1,11 @@
+--- aggregate.go
++++ mutant/aggregate.go
+@@ -211,7 +211,7 @@
+ func (e Effect) validateInput(current AttemptSnapshot, input Input) error {
+ 	kind := requiredBasis(input.Event)
+ 	if kind == "" {
+-		if input.Basis != (Basis{}) {
++		if input.Event == attempt.GuardAllow && input.Basis != (Basis{}) {
+ 			return ErrBasis
+ 		}
+ 	} else if input.Basis.Kind != kind || !reference(input.Basis.Reference) ||

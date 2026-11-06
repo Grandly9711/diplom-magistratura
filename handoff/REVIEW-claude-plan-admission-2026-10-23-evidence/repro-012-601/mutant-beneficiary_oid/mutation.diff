@@ -1,0 +1,29 @@
+--- 
++++ 
+@@ -123,7 +123,7 @@
+     SELECT ks.* INTO session FROM pipeline_core.kube_sessions ks
+       JOIN pipeline_admission.session_grants g ON g.session_id=ks.kube_session_id
+       JOIN pipeline_admission.sessions s ON s.session_id=g.session_id
+-      JOIN pipeline_admission.principals p ON p.login=g.beneficiary AND p.role_oid=g.beneficiary_oid
++      JOIN pipeline_admission.principals p ON p.login=g.beneficiary
+         AND p.scope_id=g.scope_id AND p.purpose=g.purpose
+       JOIN pg_catalog.pg_roles beneficiary_role ON beneficiary_role.rolname=p.login AND beneficiary_role.oid=p.role_oid
+       JOIN pipeline_admission.principals issuer ON issuer.login=g.issuer AND issuer.role_oid=g.issuer_oid AND issuer.purpose='coordinator'
+@@ -210,7 +210,7 @@
+     SELECT * INTO binding FROM pipeline_admission.attempt_sessions WHERE attempt_id=aid;
+     IF NOT FOUND OR binding.executor_epoch IS DISTINCT FROM expected_epoch OR NOT EXISTS(
+         SELECT 1 FROM pipeline_admission.session_grants g WHERE g.session_id=binding.session_id
+-          AND g.beneficiary=binding.login AND g.beneficiary_oid=binding.login_oid
++          AND g.beneficiary=binding.login
+           AND g.purpose='worker' AND g.executor_epoch=expected_epoch) THEN
+         RAISE EXCEPTION 'attempt session binding mismatch' USING ERRCODE='23514'; END IF;
+     session:=pipeline_admission.check_session(binding.session_id,iid,rev,'mutate_owned');
+@@ -231,7 +231,7 @@
+     PERFORM pipeline_admission.require_scoped_release(accepted.artifact_authorization_id,plan.scope_id,accepted.artifact_digest);
+     session:=pipeline_admission.check_session(sid,plan.intent_id,plan.revision,'mutate_owned');
+     SELECT * INTO grant_row FROM pipeline_admission.session_grants WHERE session_id=sid;
+-    IF grant_row.beneficiary IS DISTINCT FROM SESSION_USER OR grant_row.beneficiary_oid IS DISTINCT FROM actor.role_oid THEN
++    IF grant_row.beneficiary IS DISTINCT FROM SESSION_USER THEN
+         RAISE EXCEPTION 'attempt session beneficiary denied' USING ERRCODE='42501'; END IF;
+     PERFORM 1 FROM pipeline_core.effects WHERE effect_id=eid FOR UPDATE;
+     IF EXISTS(SELECT 1 FROM pipeline_core.effect_attempts WHERE attempt_id=aid) THEN

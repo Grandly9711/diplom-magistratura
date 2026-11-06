@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -63,7 +63,7 @@
+ BEGIN
+     PERFORM pipeline_admission.actor('coordinator');
+     IF NOT EXISTS(SELECT 1 FROM pipeline_admission.platform_coordinators
+-        WHERE login=SESSION_USER AND role_oid=SESSION_USER::regrole::oid) THEN
++        WHERE login=SESSION_USER) THEN
+         RAISE EXCEPTION 'global platform coordinator required' USING ERRCODE='42501'; END IF;
+     RETURN pipeline_admission.manage_admission_epoch_by_name(command,expected,kind,holder,ttl_ms);
+ END $$;

@@ -1,0 +1,124 @@
+--- a/scripts/b08-kind-stand.sh
++++ b/scripts/b08-kind-stand.sh
+@@ -136,11 +136,15 @@
+ }
+ 
+ delete_cluster() {
+-  local name status=0
++  local name clusters status=0
+   name="$(recorded_cluster)" || status=$?
+   [[ "$status" -eq 1 ]] && return 0
+   [[ "$status" -eq 0 ]] || return 1
+-  if "$BIN_DIR/kind" get clusters 2>/dev/null | grep -qxF -- "$name"; then
++  if ! clusters="$("$BIN_DIR/kind" get clusters)"; then
++    echo "b08-kind: cannot list clusters; recorded cluster name kept" >&2
++    return 1
++  fi
++  if grep -qxF -- "$name" <<< "$clusters"; then
+     "$BIN_DIR/kind" delete cluster --name "$name" --kubeconfig "$STAND_DIR/kubeconfig" || return 1
+   fi
+   rm -f -- "$STAND_DIR/cluster-name"
+@@ -168,9 +172,10 @@
+   [[ "$NODE_IMAGE" == *@sha256:* ]] || die "B08_NODE_IMAGE must be pinned by digest"
+   port_busy "$PROXY_PORT" && die "127.0.0.1:$PROXY_PORT is already in use; refusing to attach to an unknown server"
+ 
+-  local name
++  local name clusters
+   name="$NAME_PREFIX$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+-  "$BIN_DIR/kind" get clusters 2>/dev/null | grep -qxF -- "$name" && die "kind cluster $name already exists"
++  clusters="$("$BIN_DIR/kind" get clusters)" || die "cannot list existing kind clusters; refusing to create"
++  grep -qxF -- "$name" <<< "$clusters" && die "kind cluster $name already exists"
+ 
+   umask 077
+   mkdir -p -- "$STAND_DIR"
+@@ -233,14 +238,18 @@
+   require_stand_dir
+   require_bin_dir
+   [[ -f "$STAND_DIR/$MARKER" ]] || die "$STAND_DIR is not a B08 kind stand"
+-  local all=0 status=0 name
++  local all=0 status=0 name clusters
+   proxy_pid > /dev/null || status=$?
+   case "$status" in
+     0) echo "proxy: running" ;;
+     2) echo "proxy: PID file points outside this stand"; all=1 ;;
+     *) echo "proxy: stopped"; all=1 ;;
+   esac
+-  if name="$(recorded_cluster)" && "$BIN_DIR/kind" get clusters 2>/dev/null | grep -qxF -- "$name"; then
++  if ! clusters="$("$BIN_DIR/kind" get clusters)"; then
++    echo "cluster: inventory unavailable"
++    return 1
++  fi
++  if name="$(recorded_cluster)" && grep -qxF -- "$name" <<< "$clusters"; then
+     echo "cluster $name: present"
+   else
+     echo "cluster: absent"; all=1
+--- a/scripts/test-b08-kind-stand.sh
++++ b/scripts/test-b08-kind-stand.sh
+@@ -27,9 +27,9 @@
+ done
+ case "\$1 \${2:-}" in
+   "version ") echo "kind fake" ;;
+-  "get clusters") cat "$CLUSTERS" ;;
++  "get clusters") [[ -z "\${FAKE_KIND_GET_FAIL:-}" ]] || exit 1; cat "$CLUSTERS" ;;
+   "create cluster") [[ -z "\${FAKE_KIND_CREATE_FAIL:-}" ]] || exit 1; echo "\$name" >> "$CLUSTERS" ;;
+-  "delete cluster") grep -vxF -- "\$name" "$CLUSTERS" > "$CLUSTERS.tmp" || true; mv "$CLUSTERS.tmp" "$CLUSTERS" ;;
++  "delete cluster") [[ -z "\${FAKE_KIND_DELETE_FAIL:-}" ]] || exit 1; grep -vxF -- "\$name" "$CLUSTERS" > "$CLUSTERS.tmp" || true; mv "$CLUSTERS.tmp" "$CLUSTERS" ;;
+   *) exit 90 ;;
+ esac
+ EOF
+@@ -85,6 +85,22 @@
+ ! grep -qxF -- "$name" "$CLUSTERS" || fail "cluster not deleted"
+ grep -qxF other-cluster "$CLUSTERS" || fail "down touched another cluster"
+ 
++# Docker/listing failure is not proof that a cluster is absent: down must keep
++# its recorded name and block purge, and up must refuse before creating state.
++unreachable="$TEST_DIR/unreachable"
++stand "$unreachable" up > /dev/null || fail "unreachable fixture up failed"
++unreachable_name="$(<"$unreachable/cluster-name")"
++FAKE_KIND_GET_FAIL=1 stand "$unreachable" down --purge > /dev/null 2>&1 && fail "listing failure reported successful down"
++[[ -f "$unreachable/cluster-name" ]] || fail "listing failure dropped cluster state"
++grep -qxF -- "$unreachable_name" "$CLUSTERS" || fail "listing failure removed cluster"
++FAKE_KIND_DELETE_FAIL=1 stand "$unreachable" down --purge > /dev/null 2>&1 && fail "delete failure reported successful down"
++[[ -f "$unreachable/cluster-name" ]] || fail "delete failure dropped cluster state"
++stand "$unreachable" down --purge > /dev/null || fail "down after Docker recovery failed"
++: > "$CALLS"
++FAKE_KIND_GET_FAIL=1 stand "$TEST_DIR/list-fail" up > /dev/null 2>&1 && fail "up accepted unavailable cluster inventory"
++[[ ! -e "$TEST_DIR/list-fail" ]] || fail "inventory failure created stand state"
++! grep -q "create cluster" "$CALLS" || fail "inventory failure still created a cluster"
++
+ # An existing directory and an unpinned image are refused before any create.
+ mkdir -p "$TEST_DIR/exists"
+ : > "$CALLS"
+@@ -108,4 +124,32 @@
+ ! grep -q "delete cluster" "$CALLS" || fail "down tried to delete a foreign cluster"
+ grep -qxF other-cluster "$CLUSTERS" || fail "foreign cluster deleted"
+ 
++# Failed signals and a process surviving KILL must retain PID/cluster state
++# and prevent purge. These injected functions never signal a real process.
++for fault in term-fails kill-fails survives-kill; do
++  failed_stop="$TEST_DIR/stop-$fault"
++  mkdir -p "$failed_stop"
++  touch "$failed_stop/.b08-kind-stand"
++  echo 999999 > "$failed_stop/proxy.pid"
++  echo aprime-b08k-0123456789ab > "$failed_stop/cluster-name"
++  (
++    # shellcheck source=b08-kind-stand.sh
++    source "$SCRIPT"
++    STAND_DIR="$failed_stop"
++    BIN_DIR="$TEST_DIR/bin"
++    STOP_TIMEOUT=0
++    proxy_pid() { echo 999999; }
++    alive() { return 0; }
++    case "$fault" in
++      term-fails) kill() { return 1; } ;;
++      kill-fails) kill() { [[ "$1" == -TERM ]]; } ;;
++      survives-kill) kill() { return 0; } ;;
++    esac
++    if stop_proxy > /dev/null 2>&1; then exit 10; fi
++    [[ -f "$STAND_DIR/proxy.pid" ]] || exit 11
++    if (cmd_down --purge) > /dev/null 2>&1; then exit 12; fi
++    [[ -f "$STAND_DIR/proxy.pid" && -f "$STAND_DIR/cluster-name" ]] || exit 13
++  ) || fail "fault $fault dropped state or reported success (exit $?)"
++done
++
+ echo "test-b08-kind-stand: PASS"

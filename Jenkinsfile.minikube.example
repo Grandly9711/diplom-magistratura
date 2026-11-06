@@ -1,0 +1,100 @@
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+  }
+
+  parameters {
+    booleanParam(name: 'MINIKUBE_CHECK', defaultValue: true, description: 'Run live service checks in minikube namespace')
+    string(name: 'K8S_NAMESPACE', defaultValue: 'jenkins', description: 'Kubernetes namespace for service checks')
+    string(name: 'INTEGRATION_SERVICES', defaultValue: '', description: 'Optional comma-separated service list; empty = all services')
+    string(name: 'SERVICE_PATHS', defaultValue: 'jenkins=/login', description: 'Optional service paths map: svc1=/health,svc2=/login')
+  }
+
+  environment {
+    TEST_PROJECT_PATH = '../tests_projects/Jarvis-Desktop-Voice-Assistant'
+    CHECK_PIPELINE_SMOKE = 'false'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        git branch: 'main', credentialsId: 'git-http-creds', url: 'https://github.com/your-org/your-repo.git'
+      }
+    }
+
+    stage('Build Tool') {
+      steps {
+        sh 'go version'
+        sh 'go build -o pipeline-tool .'
+      }
+    }
+
+    stage('Analyze Project') {
+      steps {
+        sh './pipeline-tool analyze .'
+      }
+    }
+
+    stage('Generate Jenkins Pipeline') {
+      steps {
+        sh './pipeline-tool generate . --platform jenkins --deploy'
+      }
+    }
+
+    stage('Integration Test Jenkins Pipeline') {
+      steps {
+        sh './pipeline-tool test-pipeline . --deploy --output ./pipeline-integration-output --keep-output'
+      }
+    }
+
+    stage('Validate Pipelines On Test Project') {
+      steps {
+        sh '''
+          chmod +x ./scripts/check-pipeline-on-project.sh
+          if [ "$CHECK_PIPELINE_SMOKE" = "true" ]; then
+            ./scripts/check-pipeline-on-project.sh --project "$TEST_PROJECT_PATH"
+          else
+            ./scripts/check-pipeline-on-project.sh --project "$TEST_PROJECT_PATH" --skip-smoke
+          fi
+        '''
+      }
+    }
+
+    stage('Verify Live Services In Minikube') {
+      when {
+        expression { return params.MINIKUBE_CHECK }
+      }
+      steps {
+        script {
+          def namespace = (params.K8S_NAMESPACE ?: 'jenkins').trim()
+          def services = (params.INTEGRATION_SERVICES ?: '').trim()
+          def paths = (params.SERVICE_PATHS ?: '').trim()
+
+          sh '''
+            chmod +x ./scripts/realtime-service-watch.sh
+            chmod +x ./scripts/minikube-service-integration.sh
+          '''
+
+          sh "./scripts/realtime-service-watch.sh -n '${namespace}' --once --fail-on-degraded"
+
+          def integrationCmd = "./scripts/minikube-service-integration.sh -n '${namespace}'"
+          if (services) {
+            integrationCmd += " --services '${services}'"
+          }
+          if (paths) {
+            integrationCmd += " --paths '${paths}'"
+          }
+          sh integrationCmd
+        }
+      }
+    }
+
+    stage('Archive Output') {
+      steps {
+        archiveArtifacts artifacts: 'Jenkinsfile,pipeline-integration-output/Jenkinsfile', allowEmptyArchive: true
+      }
+    }
+  }
+}

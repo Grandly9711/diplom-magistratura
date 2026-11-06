@@ -1,0 +1,11 @@
+--- 
++++ 
+@@ -500,7 +500,7 @@
+     SELECT o.* INTO ob FROM pipeline_audit.observations o JOIN pipeline_admission.observations origin USING(observation_id)
+       WHERE o.observation_id=g.observation_id AND origin.scope_id=p.scope_id;
+     IF NOT FOUND OR ob.resource_id IS DISTINCT FROM ef.resource_id OR ob.freshness IS DISTINCT FROM 'fresh' OR
+-       ob.clock_status IS DISTINCT FROM 'trusted' OR ob.stale_after<=clock_timestamp() OR
++       ob.clock_status IS DISTINCT FROM 'trusted' OR FALSE OR
+        ob.observation_digest IS DISTINCT FROM g.observation_digest THEN
+         RAISE EXCEPTION 'guard observation target, origin or freshness mismatch' USING ERRCODE='23514'; END IF;
+     PERFORM pipeline_admission.check_session(ob.kube_session_id,p.intent_id,p.revision,'observe');

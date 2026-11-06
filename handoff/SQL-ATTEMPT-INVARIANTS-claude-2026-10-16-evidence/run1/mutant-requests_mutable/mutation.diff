@@ -1,0 +1,12 @@
+--- migration.sql
++++ mutant.sql
+@@ -170,9 +170,6 @@
+ 
+ DROP INDEX pipeline_audit.observation_requests_open;
+ ALTER TABLE pipeline_audit.observation_requests DROP COLUMN state, DROP COLUMN answered_at;
+-CREATE TRIGGER observation_requests_append_only
+-    BEFORE UPDATE OR DELETE ON pipeline_audit.observation_requests
+-    FOR EACH ROW EXECUTE FUNCTION pipeline_audit.reject_append_only_change();
+ COMMENT ON TABLE pipeline_audit.observation_requests IS
+ 'Immutable challenge issued by issue_observation_request: attempt, target, server nonce, trust epoch and expiry. Status lives in observation_request_answers and pipeline_api.observation_request_status.';
+ 

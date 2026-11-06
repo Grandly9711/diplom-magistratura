@@ -1,0 +1,38 @@
+HEAD 9df2f0c7da47c060d64d21b72e39e38f82894b80; go version go1.27.1 linux/amd64
+$ go build -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false ./...
+exit=0
+$ go vet -buildvcs=false -tags b08 ./...
+exit=0
+$ go test -buildvcs=false -count=1 ./...
+?   	pipeline-tool	[no test files]
+ok  	pipeline-tool/conformance/attemptstore	0.023s
+?   	pipeline-tool/conformance/b08ext	[no test files]
+?   	pipeline-tool/conformance/kubernetes	[no test files]
+ok  	pipeline-tool/internal/analyzer	0.014s
+ok  	pipeline-tool/internal/aprime/application	0.014s
+ok  	pipeline-tool/internal/aprime/attempt	0.007s
+ok  	pipeline-tool/internal/aprime/effect	0.012s
+ok  	pipeline-tool/internal/aprime/plan	0.004s
+ok  	pipeline-tool/internal/aprime/target	0.004s
+ok  	pipeline-tool/internal/cli	0.021s
+?   	pipeline-tool/internal/domain	[no test files]
+ok  	pipeline-tool/internal/dora	0.006s
+ok  	pipeline-tool/internal/generator	0.706s
+ok  	pipeline-tool/internal/integration	0.322s
+ok  	pipeline-tool/internal/k8sruntime	0.004s
+ok  	pipeline-tool/internal/projectfs	0.008s
+exit=0
+$ go test -buildvcs=false -race -count=1 ./internal/aprime/... ./conformance/attemptstore
+ok  	pipeline-tool/internal/aprime/application	1.060s
+ok  	pipeline-tool/internal/aprime/attempt	1.027s
+ok  	pipeline-tool/internal/aprime/effect	1.045s
+ok  	pipeline-tool/internal/aprime/plan	1.030s
+ok  	pipeline-tool/internal/aprime/target	1.022s
+ok  	pipeline-tool/conformance/attemptstore	1.095s
+exit=0
+$ gofmt -l .
+exit=0
+$ git diff --check
+exit=0

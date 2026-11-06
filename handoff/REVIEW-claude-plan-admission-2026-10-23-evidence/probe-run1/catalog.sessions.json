@@ -1,0 +1,220 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('admit_intake_a', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('admit_intake_a', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.admit_intent(jsonb,bigint)",
+      "pipeline_api.cancel_admitted_operation(uuid)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('admit_planner_a', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('admit_planner_a', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text)",
+      "pipeline_api.prepare_admitted_plan(uuid,bigint,uuid,uuid)",
+      "pipeline_api.seal_admitted_plan(uuid,bigint)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('admit_worker_a', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_audit.audit_events|INSERT",
+      "pipeline_audit.audit_streams|INSERT,UPDATE",
+      "pipeline_audit.effect_receipts|INSERT",
+      "pipeline_audit.evidence_objects|INSERT",
+      "pipeline_audit.operation_transitions|INSERT",
+      "pipeline_core.budget_accounts|INSERT,UPDATE",
+      "pipeline_core.budget_reservations|INSERT,UPDATE",
+      "pipeline_core.cooldowns|INSERT,UPDATE",
+      "pipeline_core.executor_epochs|INSERT,UPDATE",
+      "pipeline_core.executor_fence|UPDATE",
+      "pipeline_core.recovery_episodes|INSERT,UPDATE",
+      "pipeline_research.experiment_manifests|INSERT",
+      "pipeline_research.guard_planner_bindings|INSERT",
+      "pipeline_research.planner_candidates|INSERT",
+      "pipeline_research.planner_choices|INSERT",
+      "pipeline_research.planner_decisions|INSERT",
+      "pipeline_research.planner_outcomes|INSERT",
+      "pipeline_security.artifact_authorizations|INSERT",
+      "pipeline_security.artifact_authorization_signatures|INSERT",
+      "pipeline_security.artifact_signature_evidence|INSERT"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('admit_worker_a', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text)",
+      "pipeline_api.create_admitted_effect(uuid,integer)",
+      "pipeline_api.propose_admitted_attempt(uuid,uuid)",
+      "pipeline_api.step_admitted_attempt(uuid,bigint,text)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('admit_observer_a', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('admit_observer_a', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text)",
+      "pipeline_api.observe_admitted_item(uuid,integer,uuid,uuid,text,text,integer)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('admit_guard_a', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('admit_guard_a', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('opstore_writer', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_audit.audit_events|INSERT",
+      "pipeline_audit.audit_streams|INSERT,UPDATE",
+      "pipeline_audit.effect_receipts|INSERT",
+      "pipeline_audit.evidence_objects|INSERT",
+      "pipeline_audit.operation_transitions|INSERT",
+      "pipeline_core.budget_accounts|INSERT,UPDATE",
+      "pipeline_core.budget_reservations|INSERT,UPDATE",
+      "pipeline_core.cooldowns|INSERT,UPDATE",
+      "pipeline_core.executor_epochs|INSERT,UPDATE",
+      "pipeline_core.executor_fence|UPDATE",
+      "pipeline_core.recovery_episodes|INSERT,UPDATE",
+      "pipeline_research.experiment_manifests|INSERT",
+      "pipeline_research.guard_planner_bindings|INSERT",
+      "pipeline_research.planner_candidates|INSERT",
+      "pipeline_research.planner_choices|INSERT",
+      "pipeline_research.planner_decisions|INSERT",
+      "pipeline_research.planner_outcomes|INSERT",
+      "pipeline_security.artifact_authorizations|INSERT",
+      "pipeline_security.artifact_authorization_signatures|INSERT",
+      "pipeline_security.artifact_signature_evidence|INSERT"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('opstore_writer', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text)",
+      "pipeline_api.create_admitted_effect(uuid,integer)",
+      "pipeline_api.propose_admitted_attempt(uuid,uuid)",
+      "pipeline_api.step_admitted_attempt(uuid,bigint,text)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('opstore_controller', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('opstore_controller', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.finalize_witness_attempt(uuid,text,bigint,uuid)",
+      "pipeline_api.issue_observation_request(uuid,uuid,uuid,text,text,bigint)",
+      "pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text)"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT c.oid::regclass::text, string_agg(p, ',' ORDER BY p)\n            FROM pg_class c CROSS JOIN unnest(ARRAY['INSERT','UPDATE','DELETE','TRUNCATE']) p\n            WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text LIKE 'pipeline%'\n              AND has_table_privilege('opstore_witness', c.oid, p) GROUP BY 1 ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT p.oid::regprocedure::text FROM pg_proc p\n            WHERE p.pronamespace::regnamespace::text LIKE 'pipeline%' AND p.prosecdef\n              AND has_function_privilege('opstore_witness', p.oid, 'EXECUTE') ORDER BY 1;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "pipeline_api.submit_evidence(uuid,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,text,uuid,text,text,text,timestamp with time zone)"
+    ]
+  }
+]

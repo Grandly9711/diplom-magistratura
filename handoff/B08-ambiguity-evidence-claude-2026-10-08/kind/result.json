@@ -1,0 +1,218 @@
+{
+  "started_at_utc": "2026-10-08T20:56:51.205133+00:00",
+  "stand": "kind",
+  "go_version": "go version go1.27.1 linux/amd64",
+  "rounds": 200,
+  "source_hashes_before": {
+    "conformance/b08ext/admission_test.go": "526e53d74cf4a839cff45cf4d4d1228fbf9c100f65e8d066f20b741398df131f",
+    "conformance/b08ext/ambiguity_test.go": "9374eed8694496e995be9e6ef08c4a67beb6dfba6f1c55f736178c07695a0621",
+    "conformance/b08ext/api_test.go": "3b34b9ca2f1bf32037b1715f359914b81900983dedb799b399924e88fa448ad9",
+    "conformance/b08ext/concurrency_test.go": "545743171903051c8c4eece0b6b239f29417c620ff8a8147dd832cc488a94cf5",
+    "conformance/b08ext/controllers_test.go": "7c43a0a8a66776e0afaa37f05de044211af00e1309e6a60d39b3fb5afd5dc252",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "runner_sha256": "caab4157c2ff88e51d8efb514008d70a01a82ad89a259e192dd34c5b6faaf828",
+  "memory_kB_at_start": {
+    "MemAvailable": 6232284,
+    "SwapFree": 2097152
+  },
+  "stand_up": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "up"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-up.txt",
+    "wall_seconds": 34.3,
+    "monotonic_seconds": 34.3,
+    "suspended": false
+  },
+  "stand_status": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "status"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-status.txt",
+    "wall_seconds": 0.1,
+    "monotonic_seconds": 0.1,
+    "suspended": false
+  },
+  "baseline": {
+    "command": [
+      "/home/user/.local/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "-timeout",
+      "150m",
+      "./conformance/b08ext"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "baseline.txt",
+    "wall_seconds": 969.0,
+    "monotonic_seconds": 969.0,
+    "suspended": false,
+    "pass": 21,
+    "fail": 0,
+    "skip": 0,
+    "summary": [
+      "ambiguity_test.go:161: 200 rounds, timeouts [1ms 2ms 5ms 10ms 20ms]: outcome classes map[B 200, A 409:95 B 504 but applied, A 409:27 B 504 not applied, A 200:77 B untyped 500 but applied, A 409:1]",
+      "ambiguity_test.go:166: NOTE: no typed 500 etcd timeout was sampled; that branch is covered offline by TestEtcdTimeoutPredicate only",
+      "ambiguity_test.go:266: 200 Create/Delete rounds: map[Create AlreadyExists then Delete:151 Delete then Create:49]",
+      "ambiguity_test.go:301: 200 concurrent Create rounds of 4: winners by request index [52 57 44 47]",
+      "ambiguity_test.go:339: 200 concurrent K13 Update rounds of 4: winners by request index [44 59 47 50]",
+      "concurrency_test.go:115: 200 concurrent Create rounds: one 201 and one 409 AlreadyExists each; winners by request index [106 94]",
+      "concurrency_test.go:159: 200 concurrent K13 Update rounds: one 200 and one plain 409 each; winners by request index [97 103]"
+    ],
+    "k13_replans": {
+      "calls_with_replans": 3,
+      "max": 3,
+      "by_depth": {
+        "2": 2,
+        "3": 1
+      }
+    }
+  },
+  "mutants": [
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "30m",
+        "-overlay",
+        "/tmp/aprime-b08-ambiguity-mutants-5_7y2i6n/m1-late-a-unconditional.json",
+        "-run",
+        "^TestTimedOutUpdateThenLateA$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "m1-late-a-unconditional.txt",
+      "wall_seconds": 8.1,
+      "monotonic_seconds": 8.1,
+      "suspended": false,
+      "name": "m1-late-a-unconditional",
+      "test": "TestTimedOutUpdateThenLateA",
+      "diagnostic": "both succeeded on one UID/RV|want exactly one spec change|is not exactly one Update",
+      "built": true,
+      "killed_for_expected_reason": true
+    },
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "30m",
+        "-overlay",
+        "/tmp/aprime-b08-ambiguity-mutants-5_7y2i6n/m2-create-as-apply.json",
+        "-run",
+        "^TestConcurrentCreateDelete$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "m2-create-as-apply.txt",
+      "wall_seconds": 0.5,
+      "monotonic_seconds": 0.5,
+      "suspended": false,
+      "name": "m2-create-as-apply",
+      "test": "TestConcurrentCreateDelete",
+      "diagnostic": "want 201 or 409 AlreadyExists",
+      "built": true,
+      "killed_for_expected_reason": true
+    },
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "30m",
+        "-overlay",
+        "/tmp/aprime-b08-ambiguity-mutants-5_7y2i6n/m3-wide-update-no-rv.json",
+        "-run",
+        "^TestWideConcurrentK13Update$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "m3-wide-update-no-rv.txt",
+      "wall_seconds": 2.0,
+      "monotonic_seconds": 2.0,
+      "suspended": false,
+      "name": "m3-wide-update-no-rv",
+      "test": "TestWideConcurrentK13Update",
+      "diagnostic": "two requests succeeded",
+      "built": true,
+      "killed_for_expected_reason": true
+    }
+  ],
+  "stand_down": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "down",
+      "--purge"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-down.txt",
+    "wall_seconds": 0.9,
+    "monotonic_seconds": 0.9,
+    "suspended": false
+  },
+  "state_dir_removed": true,
+  "source_hashes_after": {
+    "conformance/b08ext/admission_test.go": "526e53d74cf4a839cff45cf4d4d1228fbf9c100f65e8d066f20b741398df131f",
+    "conformance/b08ext/ambiguity_test.go": "9374eed8694496e995be9e6ef08c4a67beb6dfba6f1c55f736178c07695a0621",
+    "conformance/b08ext/api_test.go": "3b34b9ca2f1bf32037b1715f359914b81900983dedb799b399924e88fa448ad9",
+    "conformance/b08ext/concurrency_test.go": "545743171903051c8c4eece0b6b239f29417c620ff8a8147dd832cc488a94cf5",
+    "conformance/b08ext/controllers_test.go": "7c43a0a8a66776e0afaa37f05de044211af00e1309e6a60d39b3fb5afd5dc252",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "sources_unchanged": true,
+  "run": {
+    "wall_seconds": 1015.0,
+    "monotonic_seconds": 1015.0,
+    "suspended": false
+  },
+  "host_suspended": false,
+  "memory_kB_min": {
+    "MemAvailable": 4686568,
+    "SwapFree": 2097152
+  },
+  "finished_at_utc": "2026-10-08T21:13:46.204741+00:00"
+}

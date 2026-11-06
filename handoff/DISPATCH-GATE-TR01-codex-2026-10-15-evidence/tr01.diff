@@ -1,0 +1,56 @@
+--- before/DispatchGate.tla
++++ after/DispatchGate.tla
+@@ -31,6 +31,7 @@
+              commitVersion |-> 0, commitEpoch |-> 0, commitClaim |-> 0,
+              commitLive |-> FALSE, useClaim |-> 0, useLive |-> FALSE,
+              useVersion |-> 0, useEpoch |-> 0, sendStage |-> "None",
++             claimAtSend |-> 0,
+              responseLost |-> FALSE, refusalStage |-> "None",
+              refusedCurrent |-> FALSE]
+ 
+@@ -96,12 +97,14 @@
+     /\ UNCHANGED command
+ 
+ \* Send is one trusted physical transport call consuming a fresh local permit.
+-\* It deliberately does not require Open: close cannot fence a prior PEP grant.
++\* Neither close nor claim supersession fences an already issued PEP grant.
++\* claimAtSend is a history observation, never an authorization condition.
+ \* Hidden HTTP retries/redirects are excluded and require separate runtime tests.
+ Send(a) ==
+     /\ worker[a].permit
+     /\ marker' = [marker EXCEPT ![a].sends = @ + 1,
+-        ![a].sendStage = gate[ClusterOf[a]].stage]
++        ![a].sendStage = gate[ClusterOf[a]].stage,
++        ![a].claimAtSend = worker[a].claim]
+     /\ worker' = [worker EXCEPT ![a].permit = FALSE]
+     /\ UNCHANGED <<gate, command>>
+ 
+@@ -267,6 +270,7 @@
+     /\ \A a \in Attempts :
+         /\ marker[a].state \in UseStates /\ marker[a].grants \in 0..2
+         /\ marker[a].sends \in 0..2 /\ marker[a].hold \in BOOLEAN
++        /\ marker[a].claimAtSend \in 0..MaxClaimEpoch
+         /\ marker[a].complete \in BOOLEAN /\ worker[a].permit \in BOOLEAN
+         /\ worker[a].live \in BOOLEAN /\ worker[a].claim \in 1..MaxClaimEpoch
+ 
+@@ -313,6 +317,8 @@
+ \* Their counterexamples demonstrate reachable late I/O, lost replies and abort
+ \* with unfinished requests; they are expected witnesses, not protocol bugs.
+ NoLateSend == \A a \in Attempts : marker[a].sends > 0 => marker[a].sendStage = "Open"
++NoSendAfterSupersession == \A a \in Attempts : marker[a].sends > 0 =>
++    marker[a].claimAtSend = marker[a].claim
+ NoLostConsumeReply == \A a \in Attempts : ~marker[a].responseLost
+ NoAbortWithUnknown == \A c \in Clusters : ~gate[c].unknownAtAbort
+ NoOpenFailoverRefusal == \A a \in Attempts :
+--- before/check.py
++++ after/check.py
+@@ -53,7 +53,8 @@
+     ("unknown-continuity-issues-proof", "NoChangeWithoutContinuity", "UnknownContinuity", [
+         (' /\\ ContinuityKnown\n', '\n')]),
+ ]
+-WITNESSES = ["NoLateSend", "NoLostConsumeReply", "NoAbortWithUnknown", "NoOpenFailoverRefusal"]
++WITNESSES = ["NoLateSend", "NoSendAfterSupersession", "NoLostConsumeReply",
++             "NoAbortWithUnknown", "NoOpenFailoverRefusal"]
+ 
+ 
+ def digest(path):

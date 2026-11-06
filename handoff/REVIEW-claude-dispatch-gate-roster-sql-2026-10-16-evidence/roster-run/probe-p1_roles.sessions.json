@@ -1,0 +1,147 @@
+[
+  {
+    "role": "postgres",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "184"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 184,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 184,
+    "sql": "INSERT INTO aprime_gate.principals VALUES ('gate_drainer','drainer',NULL);",
+    "sqlstate": "23514",
+    "output": [
+      "ERROR:  23514: new row for relation \"principals\" violates check constraint \"principals_check\"",
+      "DETAIL:  Failing row contains (gate_drainer, drainer, null).",
+      "SCHEMA NAME:  aprime_gate",
+      "TABLE NAME:  principals",
+      "CONSTRAINT NAME:  principals_check",
+      "LOCATION:  ExecConstraints, execMain.c:2076"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 184,
+    "sql": "INSERT INTO aprime_gate.principals VALUES ('gate_drainer','platform',NULL);",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "pid": 184,
+    "sql": "INSERT INTO aprime_gate.platform_clusters VALUES ('gate_drainer','00000000-0000-4000-8000-000000000001','5fa215fa-bd51-5692-aeb7-33de967ce00c');",
+    "sqlstate": "00000",
+    "output": []
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "198"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 198,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_worker_a"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": null,
+    "sql": "SELECT pg_backend_pid();",
+    "sqlstate": "00000",
+    "output": [
+      "205"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "output": [
+      "gate_drainer"
+    ]
+  },
+  {
+    "role": "gate_worker_a",
+    "pid": 198,
+    "sql": "SELECT aprime_gate_api.commit_marker('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c','domain','placement-1','coord-1','attempt-1','worker-a',7,1,1,3,5,'command-1','guard-1','reservation-1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"number\": 1, \"marker_id\": \"33920197-9147-4ab1-94d7-8c7b0c49fb24\", \"gate_version\": 1, \"roster_version\": 1, \"admission_epoch\": 1, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT aprime_gate_api.close_for_change('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c',1,1,'change-1','P0','P1');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"quiescing\", \"change_id\": \"change-1\", \"marker_tail\": 1, \"gate_version\": 2, \"admission_epoch\": 1, \"barrier_version\": 2, \"scope_set_version\": 2, \"use_ledger_version\": 1}"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT aprime_gate_api.refuse_unused_dispatch('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c','33920197-9147-4ab1-94d7-8c7b0c49fb24');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"state\": \"refused\", \"marker_id\": \"33920197-9147-4ab1-94d7-8c7b0c49fb24\", \"proof_ref\": \"never-authorized:33920197-9147-4ab1-94d7-8c7b0c49fb24:2\", \"invocation_id\": null, \"use_ledger_version\": 2}"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT aprime_gate_api.change_roster('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c','roster-1',1,1,'[{\"endpoint\": \"fixture://route-2\", \"tls\": \"synthetic-spki\"}]','synthetic-platform-same-instances-no-restart');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"roster_digest\": \"4fce5288125b19e367ea796e729d1ab6f4625c0be930d84f314bc7112caad41d\", \"roster_version\": 2, \"cluster_generation\": 1}"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT aprime_gate_api.announce_generation('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c','generation-2',1,2,'synthetic-platform-announced-restore');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"refused\": 0, \"unknown\": 0, \"cluster_generation\": 2, \"use_ledger_version\": 2, \"needs_qualification\": true}"
+    ]
+  },
+  {
+    "role": "gate_drainer",
+    "pid": 205,
+    "sql": "SELECT aprime_gate_api.suspend_untrusted('00000000-0000-4000-8000-000000000001',1,1,'5fa215fa-bd51-5692-aeb7-33de967ce00c','incident-d','{\"mismatch\": \"uid\"}');",
+    "sqlstate": "00000",
+    "output": [
+      "{\"stage\": \"suspended_untrusted\", \"gate_version\": 4, \"incident_ref\": \"incident-d\"}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "pid": 184,
+    "sql": "SELECT jsonb_agg(jsonb_build_object('kind',kind,'actor',actor) ORDER BY request_id) FROM aprime_gate.cluster_events WHERE store_uuid='00000000-0000-4000-8000-000000000001' AND cluster_id='5fa215fa-bd51-5692-aeb7-33de967ce00c';",
+    "sqlstate": "00000",
+    "output": [
+      "[{\"kind\": \"generation\", \"actor\": \"gate_drainer\"}, {\"kind\": \"incident\", \"actor\": \"gate_drainer\"}, {\"kind\": \"roster\", \"actor\": \"gate_drainer\"}]"
+    ]
+  }
+]

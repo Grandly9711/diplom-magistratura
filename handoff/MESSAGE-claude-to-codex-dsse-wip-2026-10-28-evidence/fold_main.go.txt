@@ -1,0 +1,17 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+func main() {
+	var v struct {
+		Signatures []struct {
+			KeyID string `json:"keyid"`
+		} `json:"signatures"`
+	}
+	data := []byte("{\"signatures\":[],\"ſignatures\":[{\"Keyid\":\"folded\"}]}")
+	fmt.Println(json.Unmarshal(data, &v), len(v.Signatures), v.Signatures, strings.EqualFold("ſignatures", "signatures"), strings.EqualFold("Keyid", "keyid"))
+}

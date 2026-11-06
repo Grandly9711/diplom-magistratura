@@ -1,0 +1,117 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT USAGE ON SCHEMA pipeline_admission TO admit_worker_a,admit_platform,outcome_acl_extra;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "GRANT EXECUTE ON FUNCTION pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) TO admit_worker_a;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "REVOKE TEMPORARY ON DATABASE case_98 FROM PUBLIC;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_a"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_b"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-26 04:41:50.826436+00"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT pipeline_api.record_release_authorization('40f9db43-1826-496d-b41e-435caca3b333','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-26 04:41:50.826436+00');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "40f9db43-1826-496d-b41e-435caca3b333"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT pipeline_api.record_release_authorization('40f9db43-1826-496d-b41e-435caca3b333','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-26 04:41:50.826436+00');",
+    "sqlstate": "23514",
+    "error": "release verification replay conflict",
+    "output": [
+      "ERROR:  23514: release verification replay conflict",
+      "CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 20 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT pipeline_api.record_release_authorization('40f9db43-1826-496d-b41e-435caca3b333','different',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-26 04:41:50.826436+00');",
+    "sqlstate": "23514",
+    "error": "release verification replay conflict",
+    "output": [
+      "ERROR:  23514: release verification replay conflict",
+      "CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 20 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

@@ -1,0 +1,139 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-10-25 23:31:25.292542+00"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_b"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT pipeline_api.record_release_authorization('8793c4af-e48e-4c6d-a3b0-58dce50ef98f','sha256:scope-b-only',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:31:25.292542+00');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "8793c4af-e48e-4c6d-a3b0-58dce50ef98f"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"966dfd3d-2160-4c0d-8b20-258e52dd4f22\", \"revision\": 1, \"stream\": \"s-966dfd3d-2160-4c0d-8b20-258e52dd4f22\", \"request_key\": \"r-966dfd3d-2160-4c0d-8b20-258e52dd4f22\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:scope-b-only\", \"authorization\": \"8793c4af-e48e-4c6d-a3b0-58dce50ef98f\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"74\"}'::jsonb,0);",
+    "sqlstate": "23514",
+    "error": "release verification scope mismatch",
+    "output": [
+      "ERROR:  23514: release verification scope mismatch",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 13 at RAISE",
+      "SQL statement \"SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)\"",
+      "PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM",
+      "SQL statement \"INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,",
+      "        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,",
+      "        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)",
+      "    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',",
+      "        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())\"",
+      "PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"7c2e8af2-5769-4d6d-9fe8-4623322355e3\", \"revision\": 1, \"stream\": \"s-7c2e8af2-5769-4d6d-9fe8-4623322355e3\", \"request_key\": \"r-7c2e8af2-5769-4d6d-9fe8-4623322355e3\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"00000000-0000-0000-0000-000000000104\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"74\"}'::jsonb,0);",
+    "sqlstate": "23514",
+    "error": "release verification missing",
+    "output": [
+      "ERROR:  23514: release verification missing",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 11 at RAISE",
+      "SQL statement \"SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)\"",
+      "PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM",
+      "SQL statement \"INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,",
+      "        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,",
+      "        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)",
+      "    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',",
+      "        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())\"",
+      "PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_intent('{\"intent_id\": \"096a69cf-a5cf-4e9f-bb7e-624a26d80446\", \"revision\": 1, \"stream\": \"s-096a69cf-a5cf-4e9f-bb7e-624a26d80446\", \"request_key\": \"r-096a69cf-a5cf-4e9f-bb7e-624a26d80446\", \"principal\": \"authenticated:test-user\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"aaaaaaa9-0000-4000-8000-000000000001\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"74\"}'::jsonb,0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "096a69cf-a5cf-4e9f-bb7e-624a26d80446"
+    ]
+  }
+]

@@ -1,0 +1,209 @@
+{
+  "started_at_utc": "2026-10-08T22:50:38.144683+00:00",
+  "stand": "kind",
+  "go_version": "go version go1.27.1 linux/amd64",
+  "rounds": 20,
+  "source_hashes_before": {
+    "conformance/b08ext/admission_test.go": "94da6cc990aba3eea7adecfa2ff0ad647e8b4d12e38267f57e45a56bc316200f",
+    "conformance/b08ext/ambiguity_test.go": "5d43f192b3d7908ea83aeb700f38685dcca31ac38a57d81ccd63b0ac7bde6672",
+    "conformance/b08ext/api_test.go": "ed38d3e14d8746a3d6f40c2c2fbc2710e811ebdd8ba72f8318480e7ab9fc9bab",
+    "conformance/b08ext/concurrency_test.go": "545743171903051c8c4eece0b6b239f29417c620ff8a8147dd832cc488a94cf5",
+    "conformance/b08ext/controller_oracle_test.go": "3712d1ff0551fb9e9a6d5a6c04af48d41df0d144de9d14c6eb1341189981c058",
+    "conformance/b08ext/controllers_test.go": "1e1038af88a87df1428eb09cc84f20354ee4573336fb86ac0f0f48eb43d47b4d",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "runner_sha256": "00baf39147ab9cedcf4f1b41ccf5c3d18a16401adbcc41c14413fa6480a28862",
+  "base_runner_sha256": "caab4157c2ff88e51d8efb514008d70a01a82ad89a259e192dd34c5b6faaf828",
+  "memory_kB_at_start": {
+    "MemAvailable": 4972632,
+    "SwapFree": 2094248
+  },
+  "stand_up": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "up"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-up.txt",
+    "wall_seconds": 33.6,
+    "monotonic_seconds": 33.6,
+    "suspended": false
+  },
+  "stand_status": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "status"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-status.txt",
+    "wall_seconds": 0.1,
+    "monotonic_seconds": 0.1,
+    "suspended": false
+  },
+  "baseline": {
+    "command": [
+      "/home/user/.local/bin/go",
+      "test",
+      "-buildvcs=false",
+      "-race",
+      "-tags",
+      "b08",
+      "-count=1",
+      "-v",
+      "-timeout",
+      "60m",
+      "./conformance/b08ext"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "baseline.txt",
+    "wall_seconds": 194.8,
+    "monotonic_seconds": 194.8,
+    "suspended": false,
+    "pass": 45,
+    "fail": 0,
+    "skip": 0,
+    "new_tests_passed": {
+      "TestAdmissionA05IgnoredWebhookUnderDeny": true,
+      "TestAdmissionA08ProfileDriftBetweenSnapshots": true,
+      "TestAdmissionA10MutatingMigration": true
+    }
+  },
+  "mutants": [
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "20m",
+        "-overlay",
+        "/tmp/aprime-b08-admission2-mutants-64m6_7dc/a05-validation-in-webhook.json",
+        "-run",
+        "^TestAdmissionA05IgnoredWebhookUnderDeny$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "a05-validation-in-webhook.txt",
+      "wall_seconds": 3.6,
+      "monotonic_seconds": 3.6,
+      "suspended": false,
+      "name": "a05-validation-in-webhook",
+      "test": "TestAdmissionA05IgnoredWebhookUnderDeny",
+      "diagnostic": "G-ADM 1 violated",
+      "built": true,
+      "killed_for_expected_reason": true
+    },
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "20m",
+        "-overlay",
+        "/tmp/aprime-b08-admission2-mutants-64m6_7dc/a08-trust-digest.json",
+        "-run",
+        "^TestAdmissionA08ProfileDriftBetweenSnapshots$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "a08-trust-digest.txt",
+      "wall_seconds": 8.0,
+      "monotonic_seconds": 8.0,
+      "suspended": false,
+      "name": "a08-trust-digest",
+      "test": "TestAdmissionA08ProfileDriftBetweenSnapshots",
+      "diagnostic": "ADM-04 boundary ignored",
+      "built": true,
+      "killed_for_expected_reason": true
+    },
+    {
+      "command": [
+        "/home/user/.local/bin/go",
+        "test",
+        "-buildvcs=false",
+        "-tags",
+        "b08",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "20m",
+        "-overlay",
+        "/tmp/aprime-b08-admission2-mutants-64m6_7dc/a10-apply-only.json",
+        "-run",
+        "^TestAdmissionA10MutatingMigration$",
+        "./conformance/b08ext"
+      ],
+      "exit": 1,
+      "timed_out": false,
+      "log": "a10-apply-only.txt",
+      "wall_seconds": 4.9,
+      "monotonic_seconds": 4.9,
+      "suspended": false,
+      "name": "a10-apply-only",
+      "test": "TestAdmissionA10MutatingMigration",
+      "diagnostic": "NOT REFUTED",
+      "built": true,
+      "killed_for_expected_reason": true
+    }
+  ],
+  "stand_down": {
+    "command": [
+      "bash",
+      "scripts/b08-kind-stand.sh",
+      "down",
+      "--purge"
+    ],
+    "exit": 0,
+    "timed_out": false,
+    "log": "stand-down.txt",
+    "wall_seconds": 2.2,
+    "monotonic_seconds": 2.2,
+    "suspended": false
+  },
+  "state_dir_removed": true,
+  "source_hashes_after": {
+    "conformance/b08ext/admission_test.go": "94da6cc990aba3eea7adecfa2ff0ad647e8b4d12e38267f57e45a56bc316200f",
+    "conformance/b08ext/ambiguity_test.go": "5d43f192b3d7908ea83aeb700f38685dcca31ac38a57d81ccd63b0ac7bde6672",
+    "conformance/b08ext/api_test.go": "ed38d3e14d8746a3d6f40c2c2fbc2710e811ebdd8ba72f8318480e7ab9fc9bab",
+    "conformance/b08ext/concurrency_test.go": "545743171903051c8c4eece0b6b239f29417c620ff8a8147dd832cc488a94cf5",
+    "conformance/b08ext/controller_oracle_test.go": "3712d1ff0551fb9e9a6d5a6c04af48d41df0d144de9d14c6eb1341189981c058",
+    "conformance/b08ext/controllers_test.go": "1e1038af88a87df1428eb09cc84f20354ee4573336fb86ac0f0f48eb43d47b4d",
+    "conformance/b08ext/create_test.go": "a9f3a10e0fca719f66cba4632f4ca9ee874e6c3a528312ad642d0732cd5a5219",
+    "conformance/b08ext/doc.go": "fe01fe9f432528b62cefe20eee6a527b795b48d88a55128af232046e90c2938e",
+    "conformance/b08ext/psa_test.go": "67fcddd3c692d4e105e1ca7b23d31920b9873c51fdd64ea51019fe55668a7694",
+    "scripts/b08-kind-stand.sh": "a5cf0db048d4f5b27cf4b072e82dc2aab0f335538c4d35e2414ed1252ffc1e63",
+    "scripts/b08-disposable-stand.sh": "28627dcc28e6bc345ecc1abc83c8ae5252721604161490bd9b0790d9f405aff7"
+  },
+  "sources_unchanged": true,
+  "run": {
+    "wall_seconds": 247.2,
+    "monotonic_seconds": 247.2,
+    "suspended": false
+  },
+  "host_suspended": false,
+  "memory_kB_min": {
+    "MemAvailable": 3638952,
+    "SwapFree": 2094244
+  },
+  "finished_at_utc": "2026-10-08T22:54:45.336617+00:00"
+}

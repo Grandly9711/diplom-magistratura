@@ -1,0 +1,12 @@
+--- old
+	for _, previous := range e.attempts {
+		if previous.ID == id {
+			return e, ErrAttempt
+		}
+	}
+
++++ new
+	if len(e.attempts) != 0 && e.attempts[len(e.attempts)-1].ID == id {
+		return e, ErrAttempt
+	}
+

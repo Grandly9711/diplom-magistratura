@@ -1,0 +1,520 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-10-25 23:23:15.203 UTC [89] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-25 23:23:15.207 UTC [89] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-25 23:23:15.214 UTC [95] LOG:  database system was shut down at 2026-10-25 23:23:14 UTC
+2026-10-25 23:23:15.218 UTC [89] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down...2026-10-25 23:23:15.320 UTC [89] LOG:  received fast shutdown request
+.2026-10-25 23:23:15.323 UTC [89] LOG:  aborting any active transactions
+2026-10-25 23:23:15.326 UTC [89] LOG:  background worker "logical replication launcher" (PID 98) exited with exit code 1
+2026-10-25 23:23:15.326 UTC [93] LOG:  shutting down
+2026-10-25 23:23:15.328 UTC [93] LOG:  checkpoint starting: shutdown immediate
+2026-10-25 23:23:15.339 UTC [93] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.002 s, total=0.013 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-10-25 23:23:15.353 UTC [89] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-25 23:23:15.454 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-10-25 23:23:15.455 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-10-25 23:23:15.455 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-10-25 23:23:15.459 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-25 23:23:15.466 UTC [116] LOG:  database system was shut down at 2026-10-25 23:23:15 UTC
+2026-10-25 23:23:15.466 UTC [117] FATAL:  the database system is starting up
+2026-10-25 23:23:15.471 UTC [1] LOG:  database system is ready to accept connections
+2026-10-25 23:23:28.562 UTC [797] ERROR:  release verification scope mismatch
+2026-10-25 23:23:28.562 UTC [797] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 13 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)"
+	PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM
+	SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement
+2026-10-25 23:23:28.562 UTC [797] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "e3153586-8d4c-423d-a266-923e99920038", "revision": 1, "stream": "scope-test-e3153586-8d4c-423d-a266-923e99920038", "request_key": "scope-test-e3153586-8d4c-423d-a266-923e99920038", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:artifact-v1", "authorization": "bbbbbbb9-0000-4000-8000-000000000001", "policy": "guard-policy-v1", "template_hex": "666978747572652d74656d706c617465"}'::jsonb,0);
+2026-10-25 23:23:29.396 UTC [839] ERROR:  release verification missing
+2026-10-25 23:23:29.396 UTC [839] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)"
+	PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM
+	SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement
+2026-10-25 23:23:29.396 UTC [839] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "ef966170-2442-4dcb-9844-d4d3b3686719", "revision": 1, "stream": "scope-test-ef966170-2442-4dcb-9844-d4d3b3686719", "request_key": "scope-test-ef966170-2442-4dcb-9844-d4d3b3686719", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:artifact-v1", "authorization": "00000000-0000-0000-0000-000000000104", "policy": "guard-policy-v1", "template_hex": "666978747572652d74656d706c617465"}'::jsonb,0);
+2026-10-25 23:23:33.052 UTC [1009] ERROR:  release verification scope mismatch
+2026-10-25 23:23:33.052 UTC [1009] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 13 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:23:33.052 UTC [1009] STATEMENT:  SELECT pipeline_api.record_admitted_guard('430a42dd-0583-4a07-9f34-834571a8d1a4','63de0e9d-2dcb-4236-92a9-22cb88e7088a','11fbef80-ffd0-4b6b-9018-fd6adcc73e4d','allow','test',600000);
+2026-10-25 23:23:34.511 UTC [1085] ERROR:  release verification pin is not current
+2026-10-25 23:23:34.511 UTC [1085] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 15 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(NEW.artifact_authorization_id,scope,NEW.artifact_digest)"
+	PL/pgSQL function pipeline_admission.require_intent_release_scope() line 7 at PERFORM
+	SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 36 at SQL statement
+2026-10-25 23:23:34.511 UTC [1085] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "d1937613-043c-4903-a629-f3f60de9fa89", "revision": 1, "stream": "scope-test-d1937613-043c-4903-a629-f3f60de9fa89", "request_key": "scope-test-d1937613-043c-4903-a629-f3f60de9fa89", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:artifact-v1", "authorization": "aaaaaaa9-0000-4000-8000-000000000001", "policy": "guard-policy-v1", "template_hex": "666978747572652d74656d706c617465"}'::jsonb,0);
+2026-10-25 23:23:35.776 UTC [1154] ERROR:  release verification pin is not current
+2026-10-25 23:23:35.776 UTC [1154] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 15 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:23:35.776 UTC [1154] STATEMENT:  SELECT pipeline_api.record_admitted_guard('91ce1d85-3c30-43d6-a749-18eb5e75ec89','9dacf9c4-f0e8-474a-9737-3ecbe3d16fe0','679dc082-cef3-4531-8a4a-ff5324ba5749','allow','test',600000);
+2026-10-25 23:23:37.232 UTC [1210] ERROR:  release verification pin is not current
+2026-10-25 23:23:37.232 UTC [1210] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 15 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:23:37.232 UTC [1210] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('952acc09-9f88-4134-81ca-915ccc9fbcf0',1,'executing');
+2026-10-25 23:23:38.493 UTC [1278] ERROR:  scoped release authorization is not current
+2026-10-25 23:23:38.493 UTC [1278] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:23:38.493 UTC [1278] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('1939a823-5ba5-4cd8-8c07-b8e0e4026177',1,'executing');
+2026-10-25 23:23:40.449 UTC [1407] ERROR:  release verification trust or lifetime mismatch
+2026-10-25 23:23:40.449 UTC [1407] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 37 at RAISE
+2026-10-25 23:23:40.449 UTC [1407] STATEMENT:  SELECT pipeline_api.record_release_authorization('2980837f-3530-4b5c-9bbb-777ea2df5c2d','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:23:39.445342+00');
+2026-10-25 23:23:40.450 UTC [1407] ERROR:  release verification trust or lifetime mismatch
+2026-10-25 23:23:40.450 UTC [1407] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 37 at RAISE
+2026-10-25 23:23:40.450 UTC [1407] STATEMENT:  SELECT pipeline_api.record_release_authorization('391d0323-3541-45b6-bf41-7f095f3ad39d','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-26 01:23:40.449452+00');
+2026-10-25 23:23:41.175 UTC [1448] ERROR:  global platform coordinator required
+2026-10-25 23:23:41.175 UTC [1448] CONTEXT:  PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 5 at RAISE
+2026-10-25 23:23:41.175 UTC [1448] STATEMENT:  SELECT pipeline_api.manage_admission_epoch('d5301759-bb01-4f23-bfd9-17183419581c',1,'advance','platform-only',60000);
+2026-10-25 23:23:42.946 UTC [1511] ERROR:  release verification pin is not current
+2026-10-25 23:23:42.946 UTC [1511] CONTEXT:  PL/pgSQL function pipeline_admission.require_scoped_release(uuid,uuid,text) line 15 at RAISE
+	SQL statement "SELECT pipeline_admission.require_scoped_release(g.artifact_authorization_id,scope,artifact)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 10 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:23:42.946 UTC [1511] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('19ec84ee-2e69-411f-9d58-1969a3f9eea5',1,'executing');
+2026-10-25 23:23:42.947 UTC [1530] WARNING:  there is no transaction in progress
+2026-10-25 23:23:44.328 UTC [1602] WARNING:  there is no transaction in progress
+2026-10-25 23:23:45.671 UTC [1658] WARNING:  there is no transaction in progress
+2026-10-25 23:23:47.083 UTC [1732] WARNING:  there is no transaction in progress
+2026-10-25 23:23:52.309 UTC [2052] ERROR:  permission denied for function manage_platform_epoch_v1
+2026-10-25 23:23:52.309 UTC [2052] STATEMENT:  SELECT pipeline_admission.manage_platform_epoch_v1('f2f723e0-6455-4a18-8b8d-2f28a7627065',1,'advance','legacy-exec',60000);
+2026-10-25 23:23:52.934 UTC [2093] ERROR:  permission denied for table platform_coordinators
+2026-10-25 23:23:52.934 UTC [2093] STATEMENT:  INSERT INTO pipeline_admission.platform_coordinators(login) VALUES('admit_coordinator_a');
+2026-10-25 23:24:20.021 UTC [3600] ERROR:  release verification trust or lifetime mismatch
+2026-10-25 23:24:20.021 UTC [3600] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 37 at RAISE
+2026-10-25 23:24:20.021 UTC [3600] STATEMENT:  SELECT pipeline_api.record_release_authorization('bc1fca5d-1563-4a5b-b281-1c6c3eec8567','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:35:19.86339+00');
+2026-10-25 23:24:28.434 UTC [4059] ERROR:  operation is not active deploy
+2026-10-25 23:24:28.434 UTC [4059] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:28.434 UTC [4059] STATEMENT:  SELECT pipeline_api.create_admitted_effect('22715e5b-549d-4aff-9eb2-a8fc67b03e67',0);
+2026-10-25 23:24:29.784 UTC [4127] ERROR:  intent revision is not current
+2026-10-25 23:24:29.784 UTC [4127] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:29.784 UTC [4127] STATEMENT:  SELECT pipeline_api.create_admitted_effect('69314cab-3829-425b-b434-a60ded0ab5e1',0);
+2026-10-25 23:24:31.086 UTC [4195] ERROR:  intent revision is not current
+2026-10-25 23:24:31.086 UTC [4195] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 7 at assignment
+2026-10-25 23:24:31.086 UTC [4195] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('3540ddca-df06-4395-8d77-8ce85c3fce7f','fc23bdd5-f9b1-4379-a95a-68a2938bb14d');
+2026-10-25 23:24:32.152 UTC [4277] ERROR:  intent revision is not current
+2026-10-25 23:24:32.152 UTC [4277] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 10 at assignment
+2026-10-25 23:24:32.152 UTC [4277] STATEMENT:  SELECT pipeline_api.record_admitted_guard('ce727139-680e-44ef-97bb-feb968f8353e','53f9ab04-6775-4e1a-aaa0-ea51b101151b','f61c98ba-ba5b-4ac1-9557-8bff96794b6e','allow','test',600000);
+2026-10-25 23:24:33.548 UTC [4333] ERROR:  intent revision is not current
+2026-10-25 23:24:33.548 UTC [4333] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 10 at assignment
+2026-10-25 23:24:33.548 UTC [4333] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('cb254470-2e79-45b0-8d1c-c4a5425cf0df',0,'reserved');
+2026-10-25 23:24:34.805 UTC [4402] ERROR:  intent revision is not current
+2026-10-25 23:24:34.805 UTC [4402] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 10 at assignment
+2026-10-25 23:24:34.805 UTC [4402] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('6c7318ae-c11b-4d28-9c57-147f85c23f01',1,'executing');
+2026-10-25 23:24:36.071 UTC [4470] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-25 23:24:36.071 UTC [4470] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	    SELECT aid,eid,n,current_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp()
+	      FROM pipeline_core.executor_fence"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 11 at SQL statement
+2026-10-25 23:24:36.071 UTC [4470] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('6c230627-dafc-41ab-ab0f-6d7b9628f52b','2b2dc011-0b3d-4377-8ada-8fe94c5cdeba');
+2026-10-25 23:24:37.322 UTC [4540] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-25 23:24:37.322 UTC [4540] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	    SELECT aid,eid,n,current_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp()
+	      FROM pipeline_core.executor_fence"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 11 at SQL statement
+2026-10-25 23:24:37.322 UTC [4540] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('54400cdd-3dab-42f5-8725-aae8544ffb89','8391a1f4-6a1b-4b60-bf2e-2c75d7cf65d7');
+2026-10-25 23:24:38.655 UTC [4609] ERROR:  same-effect retry requires authoritative no-effect proof
+2026-10-25 23:24:38.655 UTC [4609] CONTEXT:  PL/pgSQL function enforce_safe_retry() line 13 at RAISE
+	SQL statement "INSERT INTO pipeline_core.effect_attempts(attempt_id,effect_id,attempt_no,executor_epoch,state,
+	        dispatch_status,observed_effect_status,created_at,updated_at)
+	    SELECT aid,eid,n,current_epoch,'proposed','not_committed','not_checked',clock_timestamp(),clock_timestamp()
+	      FROM pipeline_core.executor_fence"
+	PL/pgSQL function pipeline_api.propose_admitted_attempt(uuid,uuid) line 11 at SQL statement
+2026-10-25 23:24:38.655 UTC [4609] STATEMENT:  SELECT pipeline_api.propose_admitted_attempt('71d0e6a5-6479-43ed-b719-bd9f7bced420','0934e908-b7a1-42d7-ac7c-7ed84889f926');
+2026-10-25 23:24:39.732 UTC [4636] ERROR:  duplicate key value violates unique constraint "effects_plan_id_ordinal_key"
+2026-10-25 23:24:39.732 UTC [4636] DETAIL:  Key (plan_id, ordinal)=(8db555f0-e3c7-48e0-9cbb-1327bb381d60, 0) already exists.
+2026-10-25 23:24:39.732 UTC [4636] STATEMENT:  INSERT INTO pipeline_admission.effects SELECT gen_random_uuid(),plan_id,ordinal,container,action_digest,precondition_digest FROM pipeline_admission.effects WHERE effect_id='3acde9ee-cf75-465b-b7f4-3f12d1135aec';
+2026-10-25 23:24:40.854 UTC [4746] ERROR:  item does not permit a mutation
+2026-10-25 23:24:40.854 UTC [4746] CONTEXT:  PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 13 at RAISE
+2026-10-25 23:24:40.854 UTC [4746] STATEMENT:  SELECT pipeline_api.create_admitted_effect('25a746f3-bb81-48f0-92fb-59d203633e84',0);
+2026-10-25 23:24:42.111 UTC [4810] ERROR:  plan is not sealed
+2026-10-25 23:24:42.111 UTC [4810] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 18 at RAISE
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:42.111 UTC [4810] STATEMENT:  SELECT pipeline_api.create_admitted_effect('8806bfba-a9b7-40c5-b481-73e096f164b5',0);
+2026-10-25 23:24:43.404 UTC [4872] ERROR:  sealed inventory is immutable
+2026-10-25 23:24:43.404 UTC [4872] CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 7 at RAISE
+2026-10-25 23:24:43.404 UTC [4872] STATEMENT:  SELECT pipeline_api.append_admitted_item('042a5078-da0a-4839-9b5c-a5140ae39126',1,'00000000-0000-0000-0000-000000000402','create','app',decode('61','hex'),'absent',NULL,NULL,NULL,NULL);
+2026-10-25 23:24:45.329 UTC [4939] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:24:45.329 UTC [4939] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.seal_admitted_plan(uuid,bigint) line 7 at assignment
+2026-10-25 23:24:45.329 UTC [4939] STATEMENT:  SELECT pipeline_api.seal_admitted_plan('9a79b97e-c61f-4a74-957b-e14632924fd9',1);
+2026-10-25 23:24:45.330 UTC [4945] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:24:45.330 UTC [4945] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:45.330 UTC [4945] STATEMENT:  SELECT pipeline_api.create_admitted_effect('9a79b97e-c61f-4a74-957b-e14632924fd9',0);
+2026-10-25 23:24:45.331 UTC [4952] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:24:45.331 UTC [4952] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.observe_admitted_item(uuid,integer,uuid,uuid,text,text,integer) line 5 at assignment
+2026-10-25 23:24:45.331 UTC [4952] STATEMENT:  SELECT pipeline_api.observe_admitted_item('9a79b97e-c61f-4a74-957b-e14632924fd9',0,'0464d3a1-7ff1-4d82-a93b-8b036e638006','b3a39953-dbfe-4694-8afd-d09cb38af24c','missing','trusted',600000);
+2026-10-25 23:24:45.332 UTC [4959] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:24:45.332 UTC [4959] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 10 at assignment
+2026-10-25 23:24:45.332 UTC [4959] STATEMENT:  SELECT pipeline_api.record_admitted_guard('a0f360cc-8c35-4dad-9e0a-4364865ffdb8','11a70acf-9d26-4b0f-bf1f-13de1f23a07d','39fba6ff-792b-420f-b5e9-ad5affd5a57a','allow','test:allowed',600000);
+2026-10-25 23:24:45.332 UTC [4945] ERROR:  session scope denied
+2026-10-25 23:24:45.332 UTC [4945] CONTEXT:  PL/pgSQL function pipeline_api.admit_session(uuid,bigint,uuid,uuid,integer,text,text) line 10 at RAISE
+2026-10-25 23:24:45.332 UTC [4945] STATEMENT:  SELECT pipeline_api.admit_session('b08ca3ea-c582-4985-9f5c-4f2e056643f6',1,'5412577a-64f4-467a-a355-a638ed85db44','87054bbd-d45b-44b7-9575-6de1744ac6ae',600000,'config','label');
+2026-10-25 23:24:45.334 UTC [4933] ERROR:  intent replay conflict
+2026-10-25 23:24:45.334 UTC [4933] CONTEXT:  PL/pgSQL function pipeline_api.admit_intent(jsonb,bigint) line 31 at RAISE
+2026-10-25 23:24:45.334 UTC [4933] STATEMENT:  SELECT pipeline_api.admit_intent('{"intent_id": "b08ca3ea-c582-4985-9f5c-4f2e056643f6", "revision": 1, "stream": "stream-b08ca3ea-c582-4985-9f5c-4f2e056643f6", "request_key": "request-b08ca3ea-c582-4985-9f5c-4f2e056643f6", "principal": "authenticated:test-user", "transport": "direct_mtls", "name": "test-app", "container": "app", "payload_digest": "template-ref-v1", "artifact_digest": "sha256:artifact-v1", "authorization": "bbbbbbb9-0000-4000-8000-000000000001", "policy": "guard-policy-v1", "template_hex": "7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d"}'::jsonb,1);
+2026-10-25 23:24:46.460 UTC [5050] ERROR:  permission denied for table accepted_intents
+2026-10-25 23:24:46.460 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.accepted_intents DEFAULT VALUES;
+2026-10-25 23:24:46.460 UTC [5050] ERROR:  permission denied for table deployment_plans
+2026-10-25 23:24:46.460 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.deployment_plans DEFAULT VALUES;
+2026-10-25 23:24:46.461 UTC [5050] ERROR:  permission denied for table plan_resources
+2026-10-25 23:24:46.461 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.plan_resources DEFAULT VALUES;
+2026-10-25 23:24:46.461 UTC [5050] ERROR:  permission denied for table resource_identities
+2026-10-25 23:24:46.461 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.resource_identities DEFAULT VALUES;
+2026-10-25 23:24:46.461 UTC [5050] ERROR:  permission denied for table cluster_identities
+2026-10-25 23:24:46.461 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.cluster_identities DEFAULT VALUES;
+2026-10-25 23:24:46.461 UTC [5050] ERROR:  permission denied for table kube_sessions
+2026-10-25 23:24:46.461 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.kube_sessions DEFAULT VALUES;
+2026-10-25 23:24:46.462 UTC [5050] ERROR:  permission denied for table operations
+2026-10-25 23:24:46.462 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.operations DEFAULT VALUES;
+2026-10-25 23:24:46.462 UTC [5050] ERROR:  permission denied for table effects
+2026-10-25 23:24:46.462 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.effects DEFAULT VALUES;
+2026-10-25 23:24:46.462 UTC [5050] ERROR:  permission denied for table effect_attempts
+2026-10-25 23:24:46.462 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.effect_attempts DEFAULT VALUES;
+2026-10-25 23:24:46.462 UTC [5050] ERROR:  permission denied for table resource_bindings
+2026-10-25 23:24:46.462 UTC [5050] STATEMENT:  INSERT INTO pipeline_core.resource_bindings DEFAULT VALUES;
+2026-10-25 23:24:46.462 UTC [5050] ERROR:  permission denied for table observations
+2026-10-25 23:24:46.462 UTC [5050] STATEMENT:  INSERT INTO pipeline_audit.observations DEFAULT VALUES;
+2026-10-25 23:24:46.463 UTC [5050] ERROR:  permission denied for table guard_decisions
+2026-10-25 23:24:46.463 UTC [5050] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions DEFAULT VALUES;
+2026-10-25 23:24:46.463 UTC [5050] ERROR:  permission denied for schema pipeline_admission at character 13
+2026-10-25 23:24:46.463 UTC [5050] STATEMENT:  INSERT INTO pipeline_admission.principals DEFAULT VALUES;
+2026-10-25 23:24:47.476 UTC [5120] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:24:47.476 UTC [5120] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 10 at assignment
+2026-10-25 23:24:47.476 UTC [5120] STATEMENT:  SELECT pipeline_api.record_admitted_guard('18e258fb-9f88-48a9-8bae-0481ef8a3300','eca8cf25-829e-40f8-b6c6-52e7bcaa5395','abd875ef-2282-4d22-801e-4df2cef97a39','allow','test:allowed',600000);
+2026-10-25 23:24:48.499 UTC [5191] ERROR:  session capability, owner or lifetime mismatch
+2026-10-25 23:24:48.499 UTC [5191] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned')"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 19 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:48.499 UTC [5191] STATEMENT:  SELECT pipeline_api.create_admitted_effect('437f9de2-21bd-433a-862e-6065af678e79',0);
+2026-10-25 23:24:49.818 UTC [5259] ERROR:  session capability, owner or lifetime mismatch
+2026-10-25 23:24:49.818 UTC [5259] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned')"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 19 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:49.818 UTC [5259] STATEMENT:  SELECT pipeline_api.create_admitted_effect('881e6106-192b-4df5-ab97-8ab84399ea7b',0);
+2026-10-25 23:24:50.907 UTC [5327] ERROR:  operation is not active deploy
+2026-10-25 23:24:50.907 UTC [5327] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:24:50.907 UTC [5327] STATEMENT:  SELECT pipeline_api.create_admitted_effect('7b6380c0-a062-4ede-95eb-88dfeaa288f6',0);
+2026-10-25 23:24:51.981 UTC [5388] ERROR:  plan target/container mismatch
+2026-10-25 23:24:51.981 UTC [5388] CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 26 at RAISE
+2026-10-25 23:24:51.981 UTC [5388] STATEMENT:  SELECT pipeline_api.append_admitted_item('8c67b190-0eec-4353-a405-f8468da85dee',1,'57c458c1-0acb-4561-b2d0-3dbcf5c82e61','create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);
+2026-10-25 23:24:53.509 UTC [5456] ERROR:  plan target/container mismatch
+2026-10-25 23:24:53.509 UTC [5456] CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 26 at RAISE
+2026-10-25 23:24:53.509 UTC [5456] STATEMENT:  SELECT pipeline_api.append_admitted_item('af0320d3-6068-4f60-b11b-89da5988818f',1,'00000000-0000-0000-0000-000000000402','create','sidecar',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);
+2026-10-25 23:24:54.839 UTC [5492] ERROR:  guard artifact authorization mismatch
+2026-10-25 23:24:54.839 UTC [5492] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 25 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(NEW)"
+	PL/pgSQL function pipeline_admission.guard_row() line 2 at PERFORM
+2026-10-25 23:24:54.839 UTC [5492] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions SELECT (jsonb_populate_record(NULL::pipeline_audit.guard_decisions,to_jsonb(g)||jsonb_build_object('guard_decision_id','72f6a1ee-735e-4fc7-b055-52981225f773','attempt_id','d46f6769-1e0a-44a5-9b68-e2d9110393a9','observation_id','b8951158-152f-4ca5-8998-909194a48644','plan_digest','sha256:b359f2d863cea3e26213f64f0b129d73118fd7d1a5804eb3d1126e60bac9f35d','action_digest',(SELECT action_digest FROM pipeline_admission.effects WHERE effect_id='ab5873eb-5bc3-4fce-a6c9-db3979c3df68'),'target_precondition_digest',(SELECT precondition_digest FROM pipeline_admission.effects WHERE effect_id='ab5873eb-5bc3-4fce-a6c9-db3979c3df68'),'session_digest',(SELECT session_digest FROM pipeline_core.kube_sessions WHERE kube_session_id='08fe45ab-16b9-447b-9d5f-65b4650f90ea'),'observation_digest',(SELECT observation_digest FROM pipeline_audit.observations WHERE observation_id='b8951158-152f-4ca5-8998-909194a48644'),'valid_until',clock_timestamp()+interval '10 minutes','created_at',clock_timestamp(),'decision_digest','test-decision-1e668ee7-a66a-490a-ab26-3b7983a9907f','artifact_authorization_id',NULL))).* FROM pipeline_audit.guard_decisions g WHERE g.guard_decision_id='00000000-0000-0000-0000-000000000a01';
+2026-10-25 23:24:56.012 UTC [5561] ERROR:  guard pinned policy mismatch
+2026-10-25 23:24:56.012 UTC [5561] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 29 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(NEW)"
+	PL/pgSQL function pipeline_admission.guard_row() line 2 at PERFORM
+2026-10-25 23:24:56.012 UTC [5561] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions SELECT (jsonb_populate_record(NULL::pipeline_audit.guard_decisions,to_jsonb(g)||jsonb_build_object('guard_decision_id','9b24118c-0ee5-408f-b4b8-47321760ce2c','attempt_id','efd4d8b7-aaf7-48de-881a-84c736a4c997','observation_id','a2d53414-c8e6-4968-97c2-1764e8e8a86b','plan_digest','sha256:c43b2ab60024bb870e67463fee39d06e5881cac500269f2cd5b3dd5b0ad5fa65','action_digest',(SELECT action_digest FROM pipeline_admission.effects WHERE effect_id='fc30457f-e85c-4c6c-bdee-8c9ec3815a51'),'target_precondition_digest',(SELECT precondition_digest FROM pipeline_admission.effects WHERE effect_id='fc30457f-e85c-4c6c-bdee-8c9ec3815a51'),'session_digest',(SELECT session_digest FROM pipeline_core.kube_sessions WHERE kube_session_id='fdba4c74-0f12-4ee7-8cf1-600484f4f383'),'observation_digest',(SELECT observation_digest FROM pipeline_audit.observations WHERE observation_id='a2d53414-c8e6-4968-97c2-1764e8e8a86b'),'valid_until',clock_timestamp()+interval '10 minutes','created_at',clock_timestamp(),'decision_digest','test-decision-e3834f9b-9b47-4dde-bc86-117cd0965c0d','artifact_authorization_id','aaaaaaa9-0000-4000-8000-000000000001','policy_id','525f4479-40e5-46fd-8269-3462134688cf','policy_digest','other-policy'))).* FROM pipeline_audit.guard_decisions g WHERE g.guard_decision_id='00000000-0000-0000-0000-000000000a01';
+2026-10-25 23:24:57.253 UTC [5629] ERROR:  guard computed digest mismatch
+2026-10-25 23:24:57.253 UTC [5629] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(NEW)"
+	PL/pgSQL function pipeline_admission.guard_row() line 2 at PERFORM
+2026-10-25 23:24:57.253 UTC [5629] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions SELECT (jsonb_populate_record(NULL::pipeline_audit.guard_decisions,to_jsonb(g)||jsonb_build_object('guard_decision_id','f9d0edac-3845-43e4-8693-4d75ea8efaea','attempt_id','7547e7ef-0ce7-4e93-94ac-1f7b7d4f2998','observation_id','8d7da1a9-ae3a-4abb-9ef1-6f6196865b61','plan_digest','forged','action_digest',(SELECT action_digest FROM pipeline_admission.effects WHERE effect_id='bbb5b965-c50b-40e8-a537-b707b304ceb4'),'target_precondition_digest',(SELECT precondition_digest FROM pipeline_admission.effects WHERE effect_id='bbb5b965-c50b-40e8-a537-b707b304ceb4'),'session_digest',(SELECT session_digest FROM pipeline_core.kube_sessions WHERE kube_session_id='ea70b25f-ce87-480d-b4d7-17abe62cf7f8'),'observation_digest',(SELECT observation_digest FROM pipeline_audit.observations WHERE observation_id='8d7da1a9-ae3a-4abb-9ef1-6f6196865b61'),'valid_until',clock_timestamp()+interval '10 minutes','created_at',clock_timestamp(),'decision_digest','test-decision-3a2eab5e-bb36-4b77-a85c-55bbf61cab92','artifact_authorization_id','aaaaaaa9-0000-4000-8000-000000000001'))).* FROM pipeline_audit.guard_decisions g WHERE g.guard_decision_id='00000000-0000-0000-0000-000000000a01';
+2026-10-25 23:24:58.347 UTC [5698] ERROR:  guard computed digest mismatch
+2026-10-25 23:24:58.347 UTC [5698] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(NEW)"
+	PL/pgSQL function pipeline_admission.guard_row() line 2 at PERFORM
+2026-10-25 23:24:58.347 UTC [5698] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions SELECT (jsonb_populate_record(NULL::pipeline_audit.guard_decisions,to_jsonb(g)||jsonb_build_object('guard_decision_id','e683a7f5-c231-4817-a648-871a8c3f825f','attempt_id','eb0e215c-ec87-40ca-bbe4-74a86e73da34','observation_id','2da181b3-1546-4ef0-bc8a-45498e063d1a','plan_digest','sha256:5c22b7ac715ff33f3e74afee6d3ed1da63a640b684f8439a6727babad50dcc00','action_digest','forged','target_precondition_digest',(SELECT precondition_digest FROM pipeline_admission.effects WHERE effect_id='9f41856b-8115-419f-b6d2-64ceea610bc6'),'session_digest',(SELECT session_digest FROM pipeline_core.kube_sessions WHERE kube_session_id='c64e9281-f168-4e81-9532-6c11036033fb'),'observation_digest',(SELECT observation_digest FROM pipeline_audit.observations WHERE observation_id='2da181b3-1546-4ef0-bc8a-45498e063d1a'),'valid_until',clock_timestamp()+interval '10 minutes','created_at',clock_timestamp(),'decision_digest','test-decision-17574e50-7975-4c4d-b9de-b2d00618720c','artifact_authorization_id','aaaaaaa9-0000-4000-8000-000000000001'))).* FROM pipeline_audit.guard_decisions g WHERE g.guard_decision_id='00000000-0000-0000-0000-000000000a01';
+2026-10-25 23:24:59.475 UTC [5767] ERROR:  guard computed digest mismatch
+2026-10-25 23:24:59.475 UTC [5767] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 32 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(NEW)"
+	PL/pgSQL function pipeline_admission.guard_row() line 2 at PERFORM
+2026-10-25 23:24:59.475 UTC [5767] STATEMENT:  INSERT INTO pipeline_audit.guard_decisions SELECT (jsonb_populate_record(NULL::pipeline_audit.guard_decisions,to_jsonb(g)||jsonb_build_object('guard_decision_id','c7d76ed4-dc42-4428-bc22-3b82d2c7bc9e','attempt_id','f30500ae-0c92-47a9-ba17-263530763c5e','observation_id','97caf050-9526-47e4-afb7-c468119b6b5f','plan_digest','sha256:bb3c05a40b25823e353b8d99aa54dd0691060118d0e567c9c458ff38e80e1b18','action_digest',(SELECT action_digest FROM pipeline_admission.effects WHERE effect_id='22fd6aa1-ee43-4f1f-a90d-9ff4c0fc7729'),'target_precondition_digest','forged','session_digest',(SELECT session_digest FROM pipeline_core.kube_sessions WHERE kube_session_id='8e3f4ad7-6299-4efe-86a7-e1ced72ed94c'),'observation_digest',(SELECT observation_digest FROM pipeline_audit.observations WHERE observation_id='97caf050-9526-47e4-afb7-c468119b6b5f'),'valid_until',clock_timestamp()+interval '10 minutes','created_at',clock_timestamp(),'decision_digest','test-decision-8e6354bb-abbc-453b-af0e-8d87e995da83','artifact_authorization_id','aaaaaaa9-0000-4000-8000-000000000001'))).* FROM pipeline_audit.guard_decisions g WHERE g.guard_decision_id='00000000-0000-0000-0000-000000000a01';
+2026-10-25 23:25:00.788 UTC [5892] ERROR:  guard observation target, origin or freshness mismatch
+2026-10-25 23:25:00.788 UTC [5892] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 38 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:25:00.788 UTC [5892] STATEMENT:  SELECT pipeline_api.record_admitted_guard('de031fe5-5855-46f6-979b-8f35a9739ec8','dd690760-2f57-47c2-b4e9-729d825d41a8','2f69b888-0ed7-4a5f-ad16-95ed24f199b3','allow','test',600000);
+2026-10-25 23:25:02.239 UTC [5949] ERROR:  intent revision is not current
+2026-10-25 23:25:02.239 UTC [5949] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:25:02.239 UTC [5949] STATEMENT:  SELECT pipeline_api.create_admitted_effect('e1ee7f75-9883-40ac-a9aa-548ff03345a7',0);
+2026-10-25 23:25:03.663 UTC [5977] ERROR:  sealed plan is immutable
+2026-10-25 23:25:03.663 UTC [5977] CONTEXT:  PL/pgSQL function pipeline_admission.plan_row() line 7 at RAISE
+2026-10-25 23:25:03.663 UTC [5977] STATEMENT:  UPDATE pipeline_core.deployment_plans SET plan_digest='caller-digest' WHERE plan_id='ec85a1d0-0520-4de4-9d05-648c6abd889f';
+2026-10-25 23:25:04.774 UTC [6108] ERROR:  could not obtain lock on row in relation "heads"
+2026-10-25 23:25:04.774 UTC [6108] STATEMENT:  SELECT * FROM pipeline_admission.heads WHERE intent_id='16a57850-3993-44f7-b8f4-b02ea83a112a' FOR UPDATE NOWAIT;
+2026-10-25 23:25:06.096 UTC [6186] ERROR:  could not obtain lock on row in relation "plans"
+2026-10-25 23:25:06.096 UTC [6186] STATEMENT:  SELECT * FROM pipeline_admission.plans WHERE plan_id='f4fd6281-5c33-493d-a56f-b211098e709f' FOR UPDATE NOWAIT;
+2026-10-25 23:25:06.754 UTC [6228] ERROR:  plan is not admitted
+2026-10-25 23:25:06.754 UTC [6228] CONTEXT:  PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 5 at RAISE
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:25:06.754 UTC [6228] STATEMENT:  SELECT pipeline_api.create_admitted_effect('00000000-0000-0000-0000-000000000403',0);
+2026-10-25 23:25:08.058 UTC [6276] ERROR:  duplicate key value violates unique constraint "plans_intent_id_revision_key"
+2026-10-25 23:25:08.058 UTC [6276] DETAIL:  Key (intent_id, revision)=(3f3a61c4-17f2-4ba4-9f93-8cbc5be6530e, 1) already exists.
+2026-10-25 23:25:08.058 UTC [6276] CONTEXT:  SQL statement "INSERT INTO pipeline_admission.plans(plan_id,operation_id,scope_id,intent_id,revision,container)
+	      VALUES(pid,op,a.scope_id,iid,rev,ai.container_name)"
+	PL/pgSQL function pipeline_api.prepare_admitted_plan(uuid,bigint,uuid,uuid) line 23 at SQL statement
+2026-10-25 23:25:08.058 UTC [6276] STATEMENT:  SELECT pipeline_api.prepare_admitted_plan('3f3a61c4-17f2-4ba4-9f93-8cbc5be6530e',1,'e3e57b4f-a6a1-4afa-8d49-eb9073d9df36','d3519bf1-075b-444f-892e-a36ae57d0d5c');
+2026-10-25 23:25:09.115 UTC [6351] ERROR:  intent revision is not current
+2026-10-25 23:25:09.115 UTC [6351] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:25:09.115 UTC [6351] STATEMENT:  SELECT pipeline_api.create_admitted_effect('5556ae05-4f89-4f21-a89e-f96ece03f81b',0);
+2026-10-25 23:25:10.337 UTC [6414] ERROR:  plan template differs from accepted intent
+2026-10-25 23:25:10.337 UTC [6414] CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 11 at RAISE
+2026-10-25 23:25:10.337 UTC [6414] STATEMENT:  SELECT pipeline_api.append_admitted_item('3730be03-0890-408b-9c32-cc70643a9e04',0,'00000000-0000-0000-0000-000000000402','create','app',decode('61','hex'),'absent',NULL,NULL,NULL,NULL);
+2026-10-25 23:25:11.585 UTC [6485] ERROR:  new row for relation "events" violates check constraint "seal_journal_test_fault"
+2026-10-25 23:25:11.585 UTC [6485] DETAIL:  Failing row contains (6, aaaaaaaa-0000-0000-0000-000000000001, 5f673d00-5136-4a81-aaca-cbf7456ea058, 1, 1d10fb7e-bdf2-4126-86cd-aa4f8e7b9fa1, sealed, sha256:0181f0b6a8e302a8be509737ae7af611d390502530b2a95f820139ca1..., 2026-10-25 23:25:11.585093+00).
+2026-10-25 23:25:11.585 UTC [6485] CONTEXT:  SQL statement "INSERT INTO pipeline_admission.events(scope_id,intent_id,revision,object_id,kind,content_digest)
+	        VALUES(p.scope_id,p.intent_id,p.revision,pid,'sealed',digest)"
+	PL/pgSQL function pipeline_api.seal_admitted_plan(uuid,bigint) line 41 at SQL statement
+2026-10-25 23:25:11.585 UTC [6485] STATEMENT:  SELECT pipeline_api.seal_admitted_plan('1d10fb7e-bdf2-4126-86cd-aa4f8e7b9fa1',1);
+2026-10-25 23:25:12.625 UTC [6555] ERROR:  plan target/container mismatch
+2026-10-25 23:25:12.625 UTC [6555] CONTEXT:  PL/pgSQL function pipeline_api.append_admitted_item(uuid,integer,uuid,text,text,bytea,text,text,text,text,text) line 26 at RAISE
+2026-10-25 23:25:12.625 UTC [6555] STATEMENT:  SELECT pipeline_api.append_admitted_item('7afcdf37-2c57-478a-9aeb-2999789cfd01',0,'23b46be0-e7ab-4857-8af4-0ee10558a09c','create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);
+2026-10-25 23:25:13.680 UTC [6647] ERROR:  guard observation target, origin or freshness mismatch
+2026-10-25 23:25:13.680 UTC [6647] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 38 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:25:13.680 UTC [6647] STATEMENT:  SELECT pipeline_api.record_admitted_guard('0c4868c0-0df7-4013-99cc-b3edd2369167','a5749a12-5a37-4d81-9061-d647b7846578','a2ac6603-dc61-4e67-bd59-59864eb9aa3a','allow','test',600000);
+2026-10-25 23:25:14.789 UTC [6717] ERROR:  guard observation target, origin or freshness mismatch
+2026-10-25 23:25:14.789 UTC [6717] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 38 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:25:14.789 UTC [6717] STATEMENT:  SELECT pipeline_api.record_admitted_guard('750ccba7-6951-445f-b5b9-e222462c3db3','9f11ac8b-1a10-4454-b0c6-943bcc1c25b4','932cd2b2-564b-4811-8ad4-06268fac9956','allow','test',600000);
+2026-10-25 23:25:15.966 UTC [6787] ERROR:  guard observation target, origin or freshness mismatch
+2026-10-25 23:25:15.966 UTC [6787] CONTEXT:  PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 38 at RAISE
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 36 at PERFORM
+2026-10-25 23:25:15.966 UTC [6787] STATEMENT:  SELECT pipeline_api.record_admitted_guard('cc65722c-06db-44ac-939d-d0e233c0396a','cd3aa7f3-8c74-4af9-bd03-2d2e5ec044ac','02cdf56e-f1cf-4f0a-bcde-37b20b215e5a','allow','test',600000);
+2026-10-25 23:25:17.088 UTC [6836] ERROR:  new row for relation "deployment_plans" violates check constraint "seal_test_fault"
+2026-10-25 23:25:17.088 UTC [6836] DETAIL:  Failing row contains (cd2d0913-84c3-4a99-b19f-12617af08d08, a360886c-48f2-427a-b6b9-169f69a2386f, 1, 035971ec-8f3f-46db-aac8-33a4dfa916f3, kubernetes_ssa, sha256:e0746cb7a0338535c0955655e5f7b040ff99e03fd98952b74e2c1075a..., sha256, admission-v1, sha256:d1ca10d903e6ec21acf0e38f1b7ea338694d90d6b4787b1d6de75197d..., null, 2026-10-25 23:25:17.071797+00).
+2026-10-25 23:25:17.088 UTC [6836] CONTEXT:  SQL statement "UPDATE pipeline_core.deployment_plans SET inventory_digest=inv,plan_digest=digest WHERE plan_id=pid"
+	PL/pgSQL function pipeline_api.seal_admitted_plan(uuid,bigint) line 38 at SQL statement
+2026-10-25 23:25:17.088 UTC [6836] STATEMENT:  SELECT pipeline_api.seal_admitted_plan('cd2d0913-84c3-4a99-b19f-12617af08d08',1);
+2026-10-25 23:25:18.414 UTC [6914] ERROR:  new row for relation "effects" violates check constraint "effect_test_fault"
+2026-10-25 23:25:18.414 UTC [6914] DETAIL:  Failing row contains (3ffa1338-d937-495c-8e13-83202ac62dc2, 2bdabf46-7c54-41a8-93f1-3fc576a321e5, 30d40625-889a-4057-ac9f-de02b3386fbf, 0, kube_create, 00000000-0000-0000-0000-000000000402, sha256:e92f9fb1195c3864b72de85c140ee832c4098f4c38fb73133f8e514f2..., sha256:034789a469a63b8ff98bfc7cd6aeb9dbbfeca0eace533de6d93d58249..., admission-v1, sha256:034789a469a63b8ff98bfc7cd6aeb9dbbfeca0eace533de6d93d58249..., 2bdabf46-7c54-41a8-93f1-3fc576a321e5, null, null, null, planned, 0, 2026-10-25 23:25:18.414469+00, 2026-10-25 23:25:18.414469+00).
+2026-10-25 23:25:18.414 UTC [6914] CONTEXT:  SQL statement "INSERT INTO pipeline_core.effects(effect_id,operation_id,plan_id,effect_no,effect_type,resource_id,
+	        target_digest,request_digest,fingerprint_version,effect_fingerprint,operation_marker,
+	        expected_binding_digest,expected_uid,expected_resource_version,state,created_at,updated_at)
+	    VALUES(eid,p.operation_id,pid,ord,CASE r.intended_effect WHEN 'create' THEN 'kube_create' ELSE 'kube_ssa_update' END,
+	        r.resource_id,r.mutation_scope_digest,action,'admission-v1',action,p.operation_id::TEXT,
+	        item.binding_digest,r.expected_uid,r.expected_resource_version,'planned',clock_timestamp(),clock_timestamp())"
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 20 at SQL statement
+2026-10-25 23:25:18.414 UTC [6914] STATEMENT:  SELECT pipeline_api.create_admitted_effect('30d40625-889a-4057-ac9f-de02b3386fbf',0);
+2026-10-25 23:25:19.668 UTC [6983] ERROR:  intent revision is not current
+2026-10-25 23:25:19.668 UTC [6983] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.create_admitted_effect(uuid,integer) line 6 at assignment
+2026-10-25 23:25:19.668 UTC [6983] STATEMENT:  SELECT pipeline_api.create_admitted_effect('fa63abf9-8ae2-4e7b-a2cb-08da58dc6d4d',0);
+2026-10-25 23:25:19.669 UTC [6970] WARNING:  there is no transaction in progress
+2026-10-25 23:25:19.899 UTC [114] LOG:  checkpoint starting: wal
+2026-10-25 23:25:20.783 UTC [7052] WARNING:  there is no transaction in progress
+2026-10-25 23:25:21.845 UTC [7134] ERROR:  intent revision is not current
+2026-10-25 23:25:21.845 UTC [7134] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 10 at assignment
+2026-10-25 23:25:21.845 UTC [7134] STATEMENT:  SELECT pipeline_api.record_admitted_guard('4a9c37d5-c19a-4dfe-a761-0c73c251cda2','b0e2c875-5e09-48a3-81e6-f00381479748','e3000312-7336-42f4-98a9-fc41199ec9e4','allow','test',600000);
+2026-10-25 23:25:21.846 UTC [7106] WARNING:  there is no transaction in progress
+2026-10-25 23:25:23.229 UTC [7204] WARNING:  there is no transaction in progress
+2026-10-25 23:25:24.366 UTC [7259] ERROR:  intent revision is not current
+2026-10-25 23:25:24.366 UTC [7259] CONTEXT:  PL/pgSQL function pipeline_admission.lock_head(uuid,bigint) line 11 at RAISE
+	SQL statement "SELECT pipeline_admission.lock_head(plan.intent_id,plan.revision)"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 10 at assignment
+2026-10-25 23:25:24.366 UTC [7259] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('64bfa833-b54b-48cd-a363-15f11bbc62bc',1,'executing');
+2026-10-25 23:25:24.366 UTC [7245] WARNING:  there is no transaction in progress
+2026-10-25 23:25:25.546 UTC [7330] WARNING:  there is no transaction in progress
+2026-10-25 23:25:26.853 UTC [7419] WARNING:  there is no transaction in progress
+2026-10-25 23:25:28.243 UTC [7496] ERROR:  sealed plan is immutable
+2026-10-25 23:25:28.243 UTC [7496] CONTEXT:  PL/pgSQL function pipeline_admission.plan_row() line 7 at RAISE
+2026-10-25 23:25:28.243 UTC [7496] STATEMENT:  UPDATE pipeline_core.plan_resources SET manifest_digest=manifest_digest WHERE plan_id='edc0bc5c-0d37-46c3-a856-ff803f1c9e12';
+2026-10-25 23:25:28.244 UTC [7467] WARNING:  there is no transaction in progress
+2026-10-25 23:25:30.833 UTC [7621] ERROR:  owned update binding is not current
+2026-10-25 23:25:30.833 UTC [7621] CONTEXT:  PL/pgSQL function pipeline_admission.check_bindings(uuid,boolean) line 25 at RAISE
+	SQL statement "SELECT pipeline_admission.check_bindings(p.plan_id,TRUE)"
+	PL/pgSQL function pipeline_admission.check_guard_before_release_scope(pipeline_audit.guard_decisions) line 16 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard_before_release_scope(g)"
+	PL/pgSQL function pipeline_admission.check_guard(pipeline_audit.guard_decisions) line 5 at PERFORM
+	SQL statement "SELECT pipeline_admission.check_guard(g)"
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 18 at PERFORM
+2026-10-25 23:25:30.833 UTC [7621] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('821efbc0-5389-4083-a7c4-a87fc97e5046',1,'executing');
+2026-10-25 23:25:30.834 UTC [7642] WARNING:  there is no transaction in progress
+2026-10-25 23:25:32.127 UTC [7721] WARNING:  there is no transaction in progress
+2026-10-25 23:25:32.712 UTC [7763] ERROR:  permission denied for table artifact_authorizations
+2026-10-25 23:25:32.712 UTC [7763] STATEMENT:  INSERT INTO pipeline_security.artifact_authorizations(
+	      artifact_authorization_id,artifact_digest,trust_policy_id,trust_policy_version,trust_epoch,
+	      signer_set_digest,signature_count,required_signature_count,verdict,reason_code,evidence_id,
+	      authorized_at,valid_until,authorization_digest) SELECT '6f0cf7ab-f214-46e6-b03f-6d008dfc7769','sha256:forged-artifact','00000000-0000-0000-0000-000000000101',1,current_epoch,
+	      'forged',1,1,'allow','forged','00000000-0000-0000-0000-00000000e002',clock_timestamp(),
+	      clock_timestamp()+interval '5 minutes','forged-6f0cf7ab-f214-46e6-b03f-6d008dfc7769' FROM pipeline_security.trust_state;
+2026-10-25 23:25:33.824 UTC [7840] ERROR:  permission denied for table executor_epochs
+2026-10-25 23:25:33.824 UTC [7840] STATEMENT:  UPDATE pipeline_core.executor_epochs SET lease_expires_at=lease_expires_at+interval '1 day' WHERE state='active';
+2026-10-25 23:25:33.825 UTC [7840] ERROR:  permission denied for table executor_fence
+2026-10-25 23:25:33.825 UTC [7840] STATEMENT:  WITH n AS(INSERT INTO pipeline_core.executor_epochs(holder_id,lease_expires_at,state)
+	      VALUES('scope-a-worker',clock_timestamp()+interval '1 hour','active') RETURNING epoch)
+	      UPDATE pipeline_core.executor_fence SET current_epoch=(SELECT epoch FROM n),updated_at=clock_timestamp();
+2026-10-25 23:25:35.671 UTC [7960] ERROR:  release authority pin mismatch
+2026-10-25 23:25:35.671 UTC [7960] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 27 at RAISE
+2026-10-25 23:25:35.671 UTC [7960] STATEMENT:  SELECT pipeline_api.record_release_authorization('35272aaa-ea68-4947-921e-1981457e1b6b','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'foreign-bundle','2026-10-25 23:30:35.66821+00');
+2026-10-25 23:25:36.401 UTC [8009] ERROR:  release verification replay conflict
+2026-10-25 23:25:36.401 UTC [8009] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 20 at RAISE
+2026-10-25 23:25:36.401 UTC [8009] STATEMENT:  SELECT pipeline_api.record_release_authorization('15d9df22-ad17-41aa-b926-f6bf38ed7c39','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:36.391934+00');
+2026-10-25 23:25:36.402 UTC [8002] ERROR:  release verification replay conflict
+2026-10-25 23:25:36.402 UTC [8002] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 20 at RAISE
+2026-10-25 23:25:36.402 UTC [8002] STATEMENT:  SELECT pipeline_api.record_release_authorization('15d9df22-ad17-41aa-b926-f6bf38ed7c39','different',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:36.391934+00');
+2026-10-25 23:25:37.009 UTC [8050] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:25:37.009 UTC [8050] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 7 at assignment
+2026-10-25 23:25:37.009 UTC [8050] STATEMENT:  SELECT pipeline_api.record_release_authorization('f10395a8-d1e5-4622-979b-f8da7f10cf30','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:36.912844+00');
+2026-10-25 23:25:37.010 UTC [8050] ERROR:  admission principal/purpose/scope denied
+2026-10-25 23:25:37.010 UTC [8050] CONTEXT:  PL/pgSQL function pipeline_admission.actor(text,uuid) line 8 at RAISE
+	SQL statement "SELECT pipeline_admission.actor('coordinator')"
+	PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 3 at PERFORM
+2026-10-25 23:25:37.010 UTC [8050] STATEMENT:  SELECT pipeline_api.manage_admission_epoch('7e5c1f4e-2132-45c8-a787-8799609641f5',1,'advance','forged',60000);
+2026-10-25 23:25:37.638 UTC [8093] ERROR:  permission denied for table evidence_objects
+2026-10-25 23:25:37.638 UTC [8093] STATEMENT:  INSERT INTO pipeline_audit.evidence_objects DEFAULT VALUES;
+2026-10-25 23:25:38.287 UTC [8135] ERROR:  release verification trust or lifetime mismatch
+2026-10-25 23:25:38.287 UTC [8135] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 37 at RAISE
+2026-10-25 23:25:38.287 UTC [8135] STATEMENT:  SELECT pipeline_api.record_release_authorization('59618f39-8656-4322-aadf-434702225cfb','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:38.283549+00');
+2026-10-25 23:25:38.882 UTC [8176] ERROR:  release verification trust or lifetime mismatch
+2026-10-25 23:25:38.882 UTC [8176] CONTEXT:  PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 37 at RAISE
+2026-10-25 23:25:38.882 UTC [8176] STATEMENT:  SELECT pipeline_api.record_release_authorization('efb92fcd-8c1b-4096-92da-919f710c8bdb','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:38.878609+00');
+2026-10-25 23:25:39.496 UTC [8218] ERROR:  release journal fault
+2026-10-25 23:25:39.496 UTC [8218] CONTEXT:  PL/pgSQL function pipeline_admission.fail_release() line 2 at RAISE
+	SQL statement "INSERT INTO pipeline_admission.release_checks(authorization_id,scope_id,login,bundle_version,bundle_digest,
+	        envelope,payload,request_digest) VALUES(id,a.scope_id,SESSION_USER,$5,$6,$3,$4,request)"
+	PL/pgSQL function pipeline_api.record_release_authorization(uuid,text,bytea,bytea,bigint,text,timestamp with time zone) line 54 at SQL statement
+2026-10-25 23:25:39.496 UTC [8218] STATEMENT:  SELECT pipeline_api.record_release_authorization('8dd1cb30-56bb-49f3-91a4-1ebf4e695fc0','sha256:verified-artifact',decode('66697874757265204453534520656e76656c6f7065','hex'),decode('66697874757265207665726966696564207061796c6f6164','hex'),1,'bundle-v1','2026-10-25 23:30:39.401514+00');
+2026-10-25 23:25:40.151 UTC [8260] ERROR:  coordinator fence conflict
+2026-10-25 23:25:40.151 UTC [8260] CONTEXT:  PL/pgSQL function pipeline_admission.manage_platform_epoch_v1(uuid,bigint,text,text,integer) line 17 at RAISE
+	PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 6 at RETURN
+2026-10-25 23:25:40.151 UTC [8260] STATEMENT:  SELECT pipeline_api.manage_admission_epoch('4be6838d-53f8-4b25-9cf5-3efd1012b1a1',1,'advance','other',60000);
+2026-10-25 23:25:41.299 UTC [8315] ERROR:  session capability, owner or lifetime mismatch
+2026-10-25 23:25:41.299 UTC [8315] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_session(operation.kube_session_id,plan.intent_id,plan.revision,'mutate_owned')"
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 19 at PERFORM
+	PL/pgSQL function pipeline_api.step_admitted_attempt(uuid,bigint,text) line 10 at assignment
+2026-10-25 23:25:41.299 UTC [8315] STATEMENT:  SELECT pipeline_api.step_admitted_attempt('e9319ba8-b94f-44b4-ac09-a9eca98997f0',1,'executing');
+2026-10-25 23:25:41.299 UTC [8337] WARNING:  there is no transaction in progress
+2026-10-25 23:25:42.549 UTC [8414] WARNING:  there is no transaction in progress
+2026-10-25 23:25:43.796 UTC [8472] WARNING:  there is no transaction in progress
+2026-10-25 23:25:44.974 UTC [8549] WARNING:  there is no transaction in progress

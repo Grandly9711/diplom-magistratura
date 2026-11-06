@@ -1,0 +1,12 @@
+--- conformance/finalizationstore/model_test.go
++++ scope_ignored.go
+@@ -60,7 +60,8 @@
+ 		return app.WitnessFinalizationSnapshot{}, err
+ 	}
+ 	state, found := m.rows[workKey(key)]
+-	if !found || state.Snapshot.Work.Key != key || state.Snapshot.Gate.Key != gate || c.principal != key.WorkerID {
++	if !found { for _, candidate := range m.rows { if candidate.Snapshot.Work.Key.Identity == key.Identity { state, found = candidate, true; break } } }
++	if !found || state.Snapshot.Work.Key.WorkerID != key.WorkerID || state.Snapshot.Work.Key.Epoch != key.Epoch || state.Snapshot.Gate.Key != gate || c.principal != key.WorkerID {
+ 		return app.WitnessFinalizationSnapshot{}, app.ErrConflict
+ 	}
+ 	// Lease/gate/Operation eligibility is deliberately absent: inspection grants

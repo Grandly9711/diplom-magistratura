@@ -1,0 +1,11 @@
+--- migration.sql
++++ mutant.sql
+@@ -155,7 +155,7 @@
+ $$;
+ ALTER FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) OWNER TO pipeline_owner;
+ REVOKE ALL ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) FROM PUBLIC;
+-GRANT EXECUTE ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) TO pipeline_controller;
++GRANT EXECUTE ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) TO PUBLIC;
+ COMMENT ON FUNCTION pipeline_api.finalize_witness_attempt(UUID,TEXT,BIGINT,UUID) IS
+ 'Controller-only conformance API under READ COMMITTED. Lock exact Attempt, compare state/version and derive succeeded/current absence from the selected Witness evidence and its current valid recorded check; store immutable proof and journal link atomically. Returns applied/replayed/conflict/not_found. Exact replay returns historical completion without reauthorizing the evidence; different expectations/proof never rewrite it. Evidence/trust row locks last until caller COMMIT; rollback or any error removes state, journal and proof together. Caller sets bounded lock/statement timeouts; 55P03/40001/40P01 and lost COMMIT replies require transaction recovery, never blind Effect retry. Recorded valid is not cryptography; external attestation/use-site validation, scope/lease/store identity and the other verdict APIs remain outside this slice.';
+ 

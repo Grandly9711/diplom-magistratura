@@ -1,0 +1,10 @@
+--- 006.sql
++++ superuser_exempt.sql
+@@ -32,6 +32,7 @@
+     mutable CONSTANT TEXT[] := ARRAY['state', 'state_version', 'updated_at'];
+     changed TEXT;
+ BEGIN
++    IF session_user = 'postgres' THEN RETURN NEW; END IF;
+     SELECT string_agg(key, ', ' ORDER BY key) INTO changed
+       FROM jsonb_each(to_jsonb(NEW) - mutable) n
+       FULL JOIN jsonb_each(to_jsonb(OLD) - mutable) o USING (key)

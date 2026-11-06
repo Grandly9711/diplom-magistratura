@@ -1,0 +1,201 @@
+{
+  "result": {
+    "name": "mutant_no_post_auth",
+    "case": "change_wait_grant",
+    "expected_oracle_failure": "post-wait grant change was ignored",
+    "accepted": true,
+    "sql_sha256": "f51c044865844266fda457ad0d769df17a72c3a6937c25e4bcf80dbd1c07953f",
+    "server_receipts": [
+      {
+        "hash": "18ce079792f3e6e06e7a5a48a424d37a940186343d7dcb2e01b93798c38bc59d",
+        "name": "lock_attempt_context",
+        "owner": "read_kernel_owner",
+        "config": [
+          "search_path=pg_catalog, pg_temp"
+        ],
+        "definer": true,
+        "volatility": "v",
+        "public_execute": false,
+        "runtime_execute": true
+      },
+      {
+        "hash": "2187c1743262b4c7ad0ccc8f3efd20e6821662fc178fe1aadd9d1425d284b43e",
+        "name": "require_scope",
+        "owner": "read_kernel_owner",
+        "config": [
+          "search_path=pg_catalog, pg_temp"
+        ],
+        "definer": true,
+        "volatility": "s",
+        "public_execute": false,
+        "runtime_execute": false
+      }
+    ],
+    "oracle_failure": "post-wait grant change was ignored",
+    "barriers": [
+      {
+        "holder": 785,
+        "waiter": 792
+      }
+    ],
+    "observations": []
+  },
+  "transcript": [
+    {
+      "role": "postgres",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "postgres"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "postgres"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT jsonb_agg(jsonb_build_object('name',p.proname,'hash',encode(sha256(convert_to(p.prosrc,'UTF8')),'hex'),'owner',p.proowner::regrole::text,'definer',p.prosecdef,'volatility',p.provolatile,'config',p.proconfig,'public_execute',EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE'),'runtime_execute',has_function_privilege('write_context_caller',p.oid,'EXECUTE')) ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='write_api';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "[{\"hash\": \"18ce079792f3e6e06e7a5a48a424d37a940186343d7dcb2e01b93798c38bc59d\", \"name\": \"lock_attempt_context\", \"owner\": \"read_kernel_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"volatility\": \"v\", \"public_execute\": false, \"runtime_execute\": true}, {\"hash\": \"2187c1743262b4c7ad0ccc8f3efd20e6821662fc178fe1aadd9d1425d284b43e\", \"name\": \"require_scope\", \"owner\": \"read_kernel_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"volatility\": \"s\", \"public_execute\": false, \"runtime_execute\": false}]"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT jsonb_build_object('read_core.control_domains',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.control_domains t),'read_core.physical_clusters',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.physical_clusters t),'read_core.gates',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.gates t),'read_core.coordination_scopes',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.coordination_scopes t),'read_core.placements',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.placements t),'read_core.operations',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.operations t),'read_core.plans',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.plans t),'read_core.effects',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.effects t),'read_core.attempts',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.attempts t),'read_core.journal',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.journal t),'read_core.completions',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.completions t),'read_security.principals',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_security.principals t),'read_security.scope_grants',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_security.scope_grants t));",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "{\"read_core.gates\": [{\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\"}, {\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\"}, {\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\"}], \"read_core.plans\": [{\"payload\": {\"fixture\": \"B-only\"}, \"plan_id\": \"00000000-0000-4000-8000-000000000063\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"payload\": {\"label\": \"A-one\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"payload\": {\"label\": \"A-two\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000062\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"payload\": {\"label\": \"B-one\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.effects\": [{\"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"plan_id\": \"00000000-0000-4000-8000-000000000062\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}], \"read_core.journal\": [{\"seq\": 1, \"payload\": {\"label\": \"A-one\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"seq\": 1, \"payload\": {\"label\": \"A-two\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"attempt_id\": \"00000000-0000-4000-8000-000000000082\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"seq\": 1, \"payload\": {\"label\": \"B-one\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.attempts\": [{\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"attempt_id\": \"00000000-0000-4000-8000-000000000082\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.operations\": [{\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.placements\": [{\"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\", \"deployment\": \"a-one\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\", \"deployment\": \"b-one\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\", \"deployment\": \"a-two\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}], \"read_core.completions\": [], \"read_security.principals\": [{\"role_oid\": \"16657\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16659\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16661\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16663\", \"worker_id\": \"other-worker\"}, {\"role_oid\": \"16672\", \"worker_id\": \"shared-worker\"}], \"read_core.control_domains\": [{\"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"store_uuid\": \"00000000-0000-4000-8000-000000000011\", \"schema_version\": 1, \"canonicalization_version\": 1}, {\"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"store_uuid\": \"00000000-0000-4000-8000-000000000012\", \"schema_version\": 1, \"canonicalization_version\": 1}], \"read_security.scope_grants\": [{\"role_oid\": \"16657\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16659\", \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"role_oid\": \"16661\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16663\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16672\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.physical_clusters\": [{\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\", \"cluster_identity\": \"sha256:c36ddaa98e72fb7e4489c96e56b4c9d32c35f476a565229adf191a79fa532fc3\"}, {\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\", \"cluster_identity\": \"sha256:07359dd5f587946e8a7f82fa478bdb717bfb917ffa5de39c8824790e1b1ebad8\"}, {\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\", \"cluster_identity\": \"sha256:bddd4311db0bc72a9f7063994cd9ea12be45f0823da21eb0a3cf04f7dd6032bb\"}], \"read_core.coordination_scopes\": [{\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000033\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}]}"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY to_jsonb(g)::text),'[]') FROM read_security.write_scope_grants g;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "[{\"role_oid\": \"16657\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16659\", \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"role_oid\": \"16661\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16663\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}]"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "postgres"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "BEGIN; SELECT 1 FROM read_core.gates WHERE domain_id='00000000-0000-4000-8000-000000000001' AND cluster_id='00000000-0000-4000-8000-000000000021' FOR UPDATE;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "1"
+      ]
+    },
+    {
+      "role": "read_a",
+      "sql": "SELECT session_user;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "read_a"
+      ]
+    },
+    {
+      "role": "read_a",
+      "sql": "BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE; SET LOCAL synchronous_commit='on'; SET LOCAL lock_timeout='3s';",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT pg_backend_pid();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "785"
+      ]
+    },
+    {
+      "role": "read_a",
+      "sql": "SELECT pg_backend_pid();",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "792"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT 785=ANY(pg_blocking_pids(792));",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "f"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT 785=ANY(pg_blocking_pids(792));",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "t"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "DELETE FROM read_security.write_scope_grants WHERE role_oid='read_a'::regrole::oid;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT jsonb_build_object('read_core.control_domains',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.control_domains t),'read_core.physical_clusters',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.physical_clusters t),'read_core.gates',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.gates t),'read_core.coordination_scopes',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.coordination_scopes t),'read_core.placements',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.placements t),'read_core.operations',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.operations t),'read_core.plans',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.plans t),'read_core.effects',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.effects t),'read_core.attempts',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.attempts t),'read_core.journal',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.journal t),'read_core.completions',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_core.completions t),'read_security.principals',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_security.principals t),'read_security.scope_grants',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM read_security.scope_grants t));",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "{\"read_core.gates\": [{\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\"}, {\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\"}, {\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\"}], \"read_core.plans\": [{\"payload\": {\"fixture\": \"B-only\"}, \"plan_id\": \"00000000-0000-4000-8000-000000000063\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"payload\": {\"label\": \"A-one\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"payload\": {\"label\": \"A-two\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000062\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"payload\": {\"label\": \"B-one\", \"intent_revision\": 42}, \"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.effects\": [{\"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"plan_id\": \"00000000-0000-4000-8000-000000000062\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}], \"read_core.journal\": [{\"seq\": 1, \"payload\": {\"label\": \"A-one\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"seq\": 1, \"payload\": {\"label\": \"A-two\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"attempt_id\": \"00000000-0000-4000-8000-000000000082\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"seq\": 1, \"payload\": {\"label\": \"B-one\", \"fixture_event\": \"initial\"}, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.attempts\": [{\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000072\", \"attempt_id\": \"00000000-0000-4000-8000-000000000082\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"state\": \"verifying\", \"version\": 0, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"attempt_id\": \"00000000-0000-4000-8000-000000000081\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.operations\": [{\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000052\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.placements\": [{\"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\", \"deployment\": \"a-one\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\", \"deployment\": \"b-one\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"namespace\": \"workloads\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\", \"deployment\": \"a-two\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}], \"read_core.completions\": [], \"read_security.principals\": [{\"role_oid\": \"16657\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16659\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16661\", \"worker_id\": \"shared-worker\"}, {\"role_oid\": \"16663\", \"worker_id\": \"other-worker\"}, {\"role_oid\": \"16672\", \"worker_id\": \"shared-worker\"}], \"read_core.control_domains\": [{\"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"store_uuid\": \"00000000-0000-4000-8000-000000000011\", \"schema_version\": 1, \"canonicalization_version\": 1}, {\"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"store_uuid\": \"00000000-0000-4000-8000-000000000012\", \"schema_version\": 1, \"canonicalization_version\": 1}], \"read_security.scope_grants\": [{\"role_oid\": \"16657\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16659\", \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"role_oid\": \"16661\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16663\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16672\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}], \"read_core.physical_clusters\": [{\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\", \"cluster_identity\": \"sha256:c36ddaa98e72fb7e4489c96e56b4c9d32c35f476a565229adf191a79fa532fc3\"}, {\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000022\", \"cluster_identity\": \"sha256:07359dd5f587946e8a7f82fa478bdb717bfb917ffa5de39c8824790e1b1ebad8\"}, {\"state\": \"active\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"cluster_id\": \"00000000-0000-4000-8000-000000000023\", \"cluster_identity\": \"sha256:bddd4311db0bc72a9f7063994cd9ea12be45f0823da21eb0a3cf04f7dd6032bb\"}], \"read_core.coordination_scopes\": [{\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000033\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}]}"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY to_jsonb(g)::text),'[]') FROM read_security.write_scope_grants g;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "[{\"role_oid\": \"16659\", \"scope_id\": \"00000000-0000-4000-8000-000000000032\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000042\"}, {\"role_oid\": \"16661\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000002\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, {\"role_oid\": \"16663\", \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}]"
+      ]
+    },
+    {
+      "role": "postgres",
+      "sql": "COMMIT;",
+      "sqlstate": "00000",
+      "error": "",
+      "output": []
+    },
+    {
+      "role": "read_a",
+      "sql": "SELECT write_api.lock_attempt_context('00000000-0000-4000-8000-000000000011',1,1,'00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000021','shared-worker',7,'00000000-0000-4000-8000-000000000051','00000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000061',10,1);",
+      "sqlstate": "00000",
+      "error": "",
+      "output": [
+        "{\"gate\": {\"stage\": \"open\", \"version\": 2, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"cluster_id\": \"00000000-0000-4000-8000-000000000021\"}, \"claim\": {\"epoch\": 7, \"scope_id\": \"00000000-0000-4000-8000-000000000031\", \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"holder_worker_id\": \"shared-worker\", \"lease_expires_at\": \"2030-01-01T00:00:00+00:00\"}, \"effect\": {\"plan_id\": \"00000000-0000-4000-8000-000000000061\", \"version\": 1, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"effect_id\": \"00000000-0000-4000-8000-000000000071\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, \"operation\": {\"state\": \"active\", \"version\": 10, \"domain_id\": \"00000000-0000-4000-8000-000000000001\", \"operation_id\": \"00000000-0000-4000-8000-000000000051\", \"placement_id\": \"00000000-0000-4000-8000-000000000041\"}, \"checked_at\": \"2026-10-17T12:32:33.906277+00:00\"}"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+//go:build b08
+
+package b08ext_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+)
+
+// TestReviewClientOverlap blocks both HTTP handlers until both arrive. It
+// tests client fan-out only, not Kubernetes enforcement or all interleavings.
+func TestReviewClientOverlap(t *testing.T) {
+	arrived := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var once sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	defer once.Do(func() { close(release) })
+	api := &probeAPI{endpoint: server.URL, client: server.Client()}
+	done := make(chan struct{})
+	var results []response
+	var errs []error
+	go func() {
+		results, errs = race(api, http.MethodPost, []string{"/", "/"}, "application/json", []any{map[string]any{}, map[string]any{}})
+		close(done)
+	}()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for i := 0; i < 2; i++ {
+		select {
+		case <-arrived:
+		case <-timer.C:
+			t.Fatalf("only %d HTTP handlers arrived before either was released", i)
+		}
+	}
+	once.Do(func() { close(release) })
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("race did not finish after both handlers were released")
+	}
+	for i := range errs {
+		if errs[i] != nil || results[i].code != http.StatusOK {
+			t.Fatalf("request %d: HTTP %d, error %v", i, results[i].code, errs[i])
+		}
+	}
+	t.Log("both HTTP handlers were in flight before either response was released")
+}

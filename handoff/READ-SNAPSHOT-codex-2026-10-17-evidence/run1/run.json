@@ -1,0 +1,525 @@
+{
+  "accepted": true,
+  "base": "4c829cb",
+  "sources_before": {
+    "conformance/finalizationstore/postgresql/snapshot.py": "faf9f73decf7f9e22e332d8d9809c2366be8f912b578c8fe374ff970fd12cd81",
+    "conformance/operationstore/postgresql/check.py": "7c39f02220217041f0df8583a3fe4e817dba784b0085ce2de5e33a05bd342db4",
+    "conformance/finalizationstore/postgresql/fixture.sql": "88b0fcb4f616b2b44650e6040418db881a171568e65cfae98f6f2d844176febc"
+  },
+  "image": "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c",
+  "cases": [
+    {
+      "name": "rc_split_hybrid",
+      "expected_oracle_failure": "consistent snapshot required",
+      "accepted": true,
+      "oracle_failure": "consistent snapshot required: 1|2|2",
+      "observations": [
+        {
+          "triple": "1|2|2"
+        }
+      ]
+    },
+    {
+      "name": "rc_volatile_hybrid",
+      "expected_oracle_failure": "consistent snapshot required",
+      "accepted": true,
+      "oracle_failure": "consistent snapshot required: 1|2|2",
+      "observations": [
+        {
+          "barrier": "server_confirmed",
+          "holder_pid": 209,
+          "reader_pid": 223
+        },
+        {
+          "triple": "1|2|2"
+        }
+      ]
+    },
+    {
+      "name": "rr_reused_claim_stale",
+      "expected_oracle_failure": "fresh current claim required",
+      "accepted": true,
+      "oracle_failure": "fresh current claim required: old-worker|7",
+      "observations": [
+        {
+          "claim": "old-worker|7",
+          "reopened_transaction": false
+        }
+      ]
+    },
+    {
+      "name": "rr_split_consistent",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "triple": "1|1|0"
+        }
+      ]
+    },
+    {
+      "name": "rr_volatile_consistent",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "barrier": "server_confirmed",
+          "holder_pid": 314,
+          "reader_pid": 328
+        },
+        {
+          "triple": "1|1|0"
+        }
+      ]
+    },
+    {
+      "name": "rc_stable_consistent",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "barrier": "server_confirmed",
+          "holder_pid": 349,
+          "reader_pid": 363
+        },
+        {
+          "triple": "1|1|0"
+        }
+      ]
+    },
+    {
+      "name": "rc_flat_consistent",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "barrier": "server_confirmed",
+          "holder_pid": 384,
+          "reader_pid": 398
+        },
+        {
+          "triple": "1|1|0"
+        }
+      ]
+    },
+    {
+      "name": "rr_reopened_claim_current",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "claim": "new-worker|8",
+          "reopened_transaction": true
+        }
+      ]
+    },
+    {
+      "name": "rc_next_statement_claim_current",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": [
+        {
+          "claim": "new-worker|8",
+          "reopened_transaction": false
+        }
+      ]
+    },
+    {
+      "name": "reader_has_no_dml",
+      "expected_oracle_failure": null,
+      "accepted": true,
+      "observations": []
+    }
+  ],
+  "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "image_id": "sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627",
+  "cleanup": true,
+  "commands": [
+    {
+      "command": [
+        "docker",
+        "image",
+        "inspect",
+        "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+      ],
+      "exit_code": 0,
+      "seconds": 0.1600632579975354,
+      "output": "[\n    {\n        \"Id\": \"sha256:2e182ed2ff8f5d0835353864264437a26dffc542a9a6c677ec495aa54e491627\",\n        \"RepoTags\": [\n            \"postgres:18-bookworm\"\n        ],\n        \"RepoDigests\": [\n            \"postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c\"\n        ],\n        \"Parent\": \"\",\n        \"Comment\": \"buildkit.dockerfile.v0\",\n        \"Created\": \"2026-10-06T01:33:02.835304481Z\",\n        \"DockerVersion\": \"\",\n        \"Author\": \"\",\n        \"Config\": {\n            \"Hostname\": \"\",\n            \"Domainname\": \"\",\n            \"User\": \"\",\n            \"AttachStdin\": false,\n            \"AttachStdout\": false,\n            \"AttachStderr\": false,\n            \"ExposedPorts\": {\n                \"5432/tcp\": {}\n            },\n            \"Tty\": false,\n            \"OpenStdin\": false,\n            \"StdinOnce\": false,\n            \"Env\": [\n                \"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin\",\n                \"GOSU_VERSION=1.19\",\n                \"LANG=en_US.utf8\",\n                \"PG_MAJOR=18\",\n                \"PG_VERSION=18.6-1.pgdg12+2\",\n                \"PGDATA=/var/lib/postgresql/18/docker\"\n            ],\n            \"Cmd\": [\n                \"postgres\"\n            ],\n            \"Image\": \"\",\n            \"Volumes\": {\n                \"/var/lib/postgresql\": {}\n            },\n            \"WorkingDir\": \"\",\n            \"Entrypoint\": [\n                \"docker-entrypoint.sh\"\n            ],\n            \"OnBuild\": null,\n            \"Labels\": null,\n            \"StopSignal\": \"SIGINT\"\n        },\n        \"Architecture\": \"amd64\",\n        \"Os\": \"linux\",\n        \"Size\": 447757918,\n        \"GraphDriver\": {\n            \"Data\": {\n                \"LowerDir\": \"/var/lib/docker/overlay2/5bae4105f6e1c8b25fd59e8290ff0a3da17f2e4eb38aafa91150765f295ba843/diff:/var/lib/docker/overlay2/7ca45886d4fd83ccc50873a16f446bf1aa31d9070d82a1e4c17bf76cde6391b7/diff:/var/lib/docker/overlay2/7d158a2da5937b7dba021ece79e03b6d41fb4a6a0b633ce87d9e1435cc33994a/diff:/var/lib/docker/overlay2/e5af30da7580a830045ecfdcf2c760b22c3dd1acbe4e3fb45e50bbc09d4d0af1/diff:/var/lib/docker/overlay2/0c33c2c62a898a8e7019e002107401f592d9fa62b0a90ddefd6cb5f774d9fd37/diff:/var/lib/docker/overlay2/e7065ecc6cfd66e17b6f36f4f246cb6f31d24685a6d76d9e8416cf6212b7b809/diff:/var/lib/docker/overlay2/7e73cdf1f28aca9a3b0f614229c880be9d0a4e899f6679181d0c8cd8e2e29689/diff:/var/lib/docker/overlay2/26272ec5a0521e6bb2734045858858e3fb935f0645d8f89befea810c75738eca/diff:/var/lib/docker/overlay2/ce2111b8212353caf94c5d1bbad8b9827a2edea36d3d70611df40953c6264827/diff:/var/lib/docker/overlay2/a75d78eed463b364d1c7d9892f523dae303227d983077ff648fd0ea49763f2ef/diff:/var/lib/docker/overlay2/808d97e043e6065af2251e642afccd1c7f14277cdbfaeb6d816e1985b4754060/diff:/var/lib/docker/overlay2/1d061929014f5c4186dc627faed3bde64f19bbc7238d58f1b372b343b747ae97/diff\",\n                \"MergedDir\": \"/var/lib/docker/overlay2/3ea6cec60646806845b9c3e6e790b99643eb12ce8df3f4a634fa96716650fe18/merged\",\n                \"UpperDir\": \"/var/lib/docker/overlay2/3ea6cec60646806845b9c3e6e790b99643eb12ce8df3f4a634fa96716650fe18/diff\",\n                \"WorkDir\": \"/var/lib/docker/overlay2/3ea6cec60646806845b9c3e6e790b99643eb12ce8df3f4a634fa96716650fe18/work\"\n            },\n            \"Name\": \"overlay2\"\n        },\n        \"RootFS\": {\n            \"Type\": \"layers\",\n            \"Layers\": [\n                \"sha256:e58989146fcec76699871403b9897b5c014af1ccd85f5a9300a215e7975525d7\",\n                \"sha256:1205becdd1c6d123a9f7fa310b6edb48d28a4c2872e001075ff002365fd44f51\",\n                \"sha256:ee9155938be08a74104e02d862bff64e252e702a7d608183cb89df313701250b\",\n                \"sha256:aa53d5f389aa6084da51e40bbdf27062b983faaf7a6aa455565a83e04eec7d6c\",\n                \"sha256:f66a568e69d38774c84684f0d0521810d52b9c3781ac684b1d17d2fa9aeeb3e1\",\n                \"sha256:1f71cc34562fd5d774feb584652e39712df5eb6885caf620d36673991b4ed002\",\n                \"sha256:b39b7b72d31c6a2abd385a70ee9b5abe017044771c86c8cd0484dfb458817d40\",\n                \"sha256:9a1db1ae993b997f2c0127f6badb7f58bd12aba4854ef71f2861b67bfcd14531\",\n                \"sha256:bf08bf980e19962c9a7777b594789ca9440438a6b8fe3595693ca20eac39319b\",\n                \"sha256:0f50c23ece09b467a9062ae8ee99037ba588a1c87b397db7dde991dbbbd977a3\",\n                \"sha256:c9bd59d1e4961bf2b12fdc71bf3cfc342cdc7e2063f97e0b4e32bfbff095fe90\",\n                \"sha256:7e23b0d1d38d58ec4ff0112d992b8fc6ad8dc290a9ce68fe685cc82ddff5a558\",\n                \"sha256:c8ae2cb3c8e693a593d2d1595597289da1f5e1c87e0fc79a8352df754f367cec\"\n            ]\n        },\n        \"Metadata\": {\n            \"LastTagTime\": \"0001-01-01T00:00:00Z\"\n        }\n    }\n]\n"
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--detach",
+        "--name",
+        "aprime-opstore-1799f0297b444393",
+        "--network",
+        "none",
+        "--label",
+        "aprime.disposable=operation-store",
+        "-e",
+        "POSTGRES_HOST_AUTH_METHOD=trust",
+        "postgres@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+      ],
+      "exit_code": 0,
+      "seconds": 0.720956141998613,
+      "output": "ed0ad9b4887bbee4e25ab8ae307a8c573f1246d511b4f770df9c8a1220ec2828\n"
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.18641966600262094,
+      "output": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n"
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.2228120840009069,
+      "output": "180006\n"
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.29870877799839946,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "a_prime_test_read_snapshot_template"
+      ],
+      "exit_code": 0,
+      "seconds": 0.2551275660007377,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.3244971929998428,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.25135103600041475,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.20044629000040004,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.1884905870028888,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.21910710600059247,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.19161601300220354,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.2161342550025438,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.188305905998277,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.20805705200109514,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "-e",
+        "PGOPTIONS=-c statement_timeout=15000",
+        "aprime-opstore-1799f0297b444393",
+        "psql",
+        "-X",
+        "-qAt",
+        "-v",
+        "VERBOSITY=verbose",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "seconds": 0.19193986999744084,
+      "output": ""
+    },
+    {
+      "command": [
+        "docker",
+        "rm",
+        "--force",
+        "--volumes",
+        "aprime-opstore-1799f0297b444393"
+      ],
+      "exit_code": 0,
+      "output": "aprime-opstore-1799f0297b444393\n"
+    }
+  ],
+  "sources_after": {
+    "conformance/finalizationstore/postgresql/snapshot.py": "faf9f73decf7f9e22e332d8d9809c2366be8f912b578c8fe374ff970fd12cd81",
+    "conformance/operationstore/postgresql/check.py": "7c39f02220217041f0df8583a3fe4e817dba784b0085ce2de5e33a05bd342db4",
+    "conformance/finalizationstore/postgresql/fixture.sql": "88b0fcb4f616b2b44650e6040418db881a171568e65cfae98f6f2d844176febc"
+  },
+  "sources_unchanged": true,
+  "wall_seconds": 12.684539556503296,
+  "monotonic_seconds": 12.684539425998082,
+  "host_suspended": false
+}

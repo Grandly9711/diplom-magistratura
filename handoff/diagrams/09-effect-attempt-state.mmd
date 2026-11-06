@@ -1,0 +1,58 @@
+%%{init: {"theme":"neutral","themeVariables":{"fontFamily":"DejaVu Sans, Arial","fontSize":"14px"}}}%%
+stateDiagram-v2
+  direction LR
+  [*] --> Proposed
+
+  Proposed --> Denied: GuardDeny / persist reasons, no effect
+  Proposed --> NoOp: GuardNoOp / persist decision
+  Proposed --> Cancelled: CancelBeforeDispatch [coordinator epoch current && no reservation/marker/use && no Deny/NoOp && verified typed reason]
+  Proposed --> Reserved: GuardAllow [all invariants] / atomic reserve attempt + budgets
+
+  Reserved --> Cancelled: CancelBeforeDispatch [dispatch=not_committed]
+  Reserved --> Executing: Dispatch [decision valid && epoch current && clock trusted && cluster matches] / persist may-have-been-sent marker before I/O
+
+  Executing --> Verifying: DefinitiveResponse
+  Executing --> FailedNoEffect: DefinitiveRejection [protocol proves no effect]
+  Executing --> Indeterminate: Timeout | Disconnect | CrashAfterDispatch
+
+  Verifying --> Succeeded: EvidenceMatches [effect observed]
+  Verifying --> FailedNoEffect: ProtocolNoEffectProof
+  Verifying --> ReconciledAbsent: CurrentAbsenceObserved [historical outcome unknown]
+  Verifying --> Indeterminate: EvidenceStale | EvidenceUnavailable
+
+  Indeterminate --> Reconciling: FreshReadPossible
+  Indeterminate --> Indeterminate: Observe or Wait [no dispatch]
+  Reconciling --> Succeeded: EffectProven
+  Reconciling --> FailedNoEffect: AuthoritativeNoEffectProof
+  Reconciling --> ReconciledAbsent: CurrentAbsenceObserved [historical outcome unknown]
+  Reconciling --> Indeterminate: StillUnknown [before deadline]
+  Reconciling --> AttentionRequired: IdentityMismatch | ForeignOwner | UIDConflict | ClockUncertain | DeadlineExceeded
+
+  Denied --> [*]
+  NoOp --> [*]
+  Cancelled --> [*]
+  Succeeded --> [*]
+  FailedNoEffect --> [*]
+  ReconciledAbsent --> [*]
+  AttentionRequired --> [*]
+
+  note right of FailedNoEffect
+    Только authoritative NO_EFFECT
+    разрешает новый Attempt того же Effect.
+  end note
+  note right of ReconciledAbsent
+    Текущая цель отсутствует, но исторический effect неизвестен.
+    Разрешён только новый Plan и Effect после Guard.
+  end note
+  note right of Indeterminate
+    Blind retry запрещён.
+    Допустимы только Observe / Wait / Reconcile.
+  end note
+  note left of Proposed
+    Guard — stateless PDP.
+    Это FSM EffectAttempt,
+    управляемый решениями Guard.
+  end note
+
+%% Owner 26.10 clarification: both cancellation edges require coordinator/platform;
+%% source-bound reasons are DB-checked; workers finish only saved deny/noop.

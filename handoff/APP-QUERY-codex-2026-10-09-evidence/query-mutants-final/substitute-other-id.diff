@@ -1,0 +1,11 @@
+--- internal/aprime/application/queries.go
++++ internal/aprime/application/queries.go (overlay)
+@@ -91,7 +91,7 @@
+ 	}
+ 	result := AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: AttemptNotRecorded}
+ 	for _, recorded := range snapshot.Effect.Attempts() {
+-		if recorded.ID == id {
++		if recorded.ID != id {
+ 			result.Presence, result.Attempt = AttemptRecorded, recorded
+ 			break
+ 		}

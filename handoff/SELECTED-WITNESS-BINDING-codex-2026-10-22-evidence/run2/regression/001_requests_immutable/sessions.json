@@ -1,0 +1,83 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effects(effect_id, operation_id, plan_id, effect_no, effect_type, resource_id,\n  target_digest, request_digest, fingerprint_version, effect_fingerprint, operation_marker, state, created_at, updated_at)\nVALUES ('9c34c1f7-b0f3-45ee-aa7e-d9a170621efc', '00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-000000000403', 101, 'kube_create',\n  '00000000-0000-0000-0000-000000000402', 'target-v1', 'request-9c34c1f7-b0f3-45ee-aa7e-d9a170621efc', 'v1', 'fp-9c34c1f7-b0f3-45ee-aa7e-d9a170621efc', 'operation-marker-v1', 'planned',\n  clock_timestamp(), clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "postgres",
+    "sql": "\nINSERT INTO pipeline_core.effect_attempts(attempt_id, effect_id, attempt_no, executor_epoch, state,\n  dispatch_status, observed_effect_status, created_at, updated_at)\nVALUES ('05ed5ccb-472a-4814-a8ce-cad6141516d1', '9c34c1f7-b0f3-45ee-aa7e-d9a170621efc', 1, (SELECT current_epoch FROM pipeline_core.executor_fence), 'proposed',\n  'not_committed', 'not_checked', clock_timestamp(), clock_timestamp());\nINSERT INTO pipeline_audit.guard_decisions(guard_decision_id, attempt_id, observation_id, policy_id, trust_epoch,\n  artifact_authorization_id, decision, reason_code, plan_digest, action_digest, session_digest,\n  target_precondition_digest, policy_digest, observation_digest, canonicalization_version, executor_epoch,\n  valid_until, decision_digest, created_at)\nVALUES ('adaa2292-5626-400d-8c07-009bc91a1d52', '05ed5ccb-472a-4814-a8ce-cad6141516d1', '00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000105',\n  (SELECT current_epoch FROM pipeline_security.trust_state), '00000000-0000-0000-0000-000000000104', 'allow', 'all_invariants_hold',\n  'plan-v1', 'action-v1', 'mutate-session-v1', 'precondition-v1', 'guard-policy-v1', 'observation-v1', 'canon-v1',\n  (SELECT current_epoch FROM pipeline_core.executor_fence), clock_timestamp() + interval '10 minutes',\n  'decision-adaa2292-5626-400d-8c07-009bc91a1d52', clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('64fa1fe0-7075-4bd3-a9b5-2792ce859c78', '05ed5ccb-472a-4814-a8ce-cad6141516d1', '00000000-0000-0000-0000-000000000402', 'full', 'p-v1', 60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "e13a9d1da73c463b8e767bfa59d971e241deab029ba5482c8c0427596b7fcac9"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "UPDATE pipeline_audit.observation_requests SET expires_at = expires_at + interval '1 hour' WHERE observation_request_id = '64fa1fe0-7075-4bd3-a9b5-2792ce859c78';",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.observation_requests is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.observation_requests is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "DELETE FROM pipeline_audit.observation_requests WHERE observation_request_id = '64fa1fe0-7075-4bd3-a9b5-2792ce859c78';",
+    "sqlstate": "55000",
+    "error": "pipeline_audit.observation_requests is append-only",
+    "output": [
+      "ERROR:  55000: pipeline_audit.observation_requests is append-only",
+      "CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE",
+      "LOCATION:  exec_stmt_raise, pl_exec.c:3909"
+    ]
+  }
+]

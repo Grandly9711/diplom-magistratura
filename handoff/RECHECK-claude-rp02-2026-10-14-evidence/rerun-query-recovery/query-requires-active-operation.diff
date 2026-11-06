@@ -1,0 +1,10 @@
+--- internal/aprime/application/queries.go
++++ internal/aprime/application/queries.go (overlay)
+@@ -89,6 +89,7 @@
+ 	if err := validateAttemptSnapshot(key, snapshot); err != nil {
+ 		return AttemptReadResult{}, err
+ 	}
++	if snapshot.Operation.State != OperationActive { return AttemptReadResult{}, ErrOperationInactive }
+ 	result := AttemptReadResult{Snapshot: snapshot, AttemptID: id, Presence: AttemptNotRecorded}
+ 	for _, recorded := range snapshot.Effect.Attempts() {
+ 		if recorded.ID == id {
