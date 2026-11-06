@@ -35,6 +35,12 @@ type Backend struct{}
 
 var _ app.Verifier = Backend{}
 
+// ValidJSONEncoding checks JSON syntax, UTF-8/UTF-16 validity and the existing
+// depth-64 bound for signed-payload codecs. Callers bound byte size separately
+// and reject duplicate/ambiguous fields according to their own schema. This is
+// an encoding check, not signature verification or semantic authorization.
+func ValidJSONEncoding(data []byte) bool { return validUnicode(data) }
+
 // PAE frames UTF-8 payloadType and unmodified payload according to DSSE v1.0.2.
 // Byte lengths, including UTF-8 multibyte characters, are authenticated. It returns
 // fresh bytes or ErrEnvelope for profile limits/invalid Unicode in the type.
