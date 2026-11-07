@@ -158,7 +158,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
-		if source == "internal/aprime/adapters/observationstore" && dependency == "github.com/jackc/pgx/v5" {
+		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
 		return deny()
