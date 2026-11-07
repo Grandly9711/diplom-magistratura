@@ -297,3 +297,18 @@ attestation остаются OPEN. Global fence/lease не является scop
 
 SQL READ COMMITTED guard в `7d4996ac` не допускает stale transaction snapshots
 через direct RR/SERIALIZABLE caller; named semantic oracle подтверждён live.
+
+08.11.2026, qualified observed-absence consumer, `c00d0cb3`: новый `018` и
+production finalizer переводят verifying→reconciled_absent только по current
+selected signed absence с повторной actual signature/body verification под
+terminal locks/CAS. State/journal/Operation projection/check/qualified+selected
+proof атомарны. Старый raw collection API остаётся закрытым без qualification.
+Live 17/17, queued issuer без lock-upgrade deadlock, late proof rollback и actual
+lost terminal COMMIT recovery; cleanup=true. Три qualified Attempts завершены,
+use/hold/spend сохранены, no retry/ResourceBinding/refund/external attestation.
+6 Go mutants и 1 SQL terminal CAS mutant обнаружены. Root build/vet/race:
+41 packages PASS, 1815 pass events, один Groovy SKIP; gofmt чист. Один Codex с
+саморевью, общий аудит отложен. SQL sources 001–017 и зависимости не менялись.
+Полные FW-03/FW-04, Create success/causality, owned Update/adoption, attestation,
+clock/root distribution, scoped HA/restore и recovery budgets остаются OPEN.
+[Handoff, evidence и следующий срез](HANDOFF-codex-observed-absence-2026-11-08.md).
