@@ -248,3 +248,19 @@ Codex, общий аудит/независимая приёмка отложе�
 enrollment/qualification lifecycle, Witness matching/selection/FW-03/FW-04 и
 classification остаются OPEN; owned Update/adoption по-прежнему закрыты.
 [Реальные команды, evidence и границы](HANDOFF-codex-executor-kind-2026-11-07.md).
+
+08.11.2026, signed policy/session source, `492ff72c`: отдельный strict
+`cmd/aprime-executor`, DSSE one-command policy capsule под внешним dedicated root,
+primary-clock lease <=120s и независимый durable Linux rollback floor.
+Source/transport используют один sealed capture actual TLS material; unsigned
+policy fallback отсутствует. Timely signed revocation сохраняет новую ревизию
+до отказа; rollback/fork запрещены и после restart. Final real PG/mTLS — 7/7,
+real kind — 5/5 с actual audit Create 201/409/403, exact Observe UID, no Pods;
+cleanup=true. Девять semantic mutants обнаружены. Root build/vet/race: 40 packages
+PASS, один Groovy runtime SKIP; gofmt чист. Авторское саморевью одного Codex,
+общий аудит/независимая приёмка отложены. SQL и зависимости не менялись.
+Это offline short lease: unseen-policy withholding до expiry, полный restore
+checkpoint доверенным владельцем, enrollment/qualification/clock health и
+root lifecycle не закрыты. Signed Witness matching/FW-03/FW-04 и classification
+остаются OPEN; Operation indeterminate, owned Update/adoption запрещены.
+[Handoff, воспроизведение и evidence](HANDOFF-codex-executor-policy-2026-11-08.md).
