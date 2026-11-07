@@ -6,6 +6,11 @@ operator-created synthetic preparations/reservations. This is an owned disposabl
 profile, not a production upgrade or acceptance of every A′ invariant. One author
 implements and self-reviews it; the owner deferred general/independent audit.
 
+The subsequent [owned kind Create profile](../executorkind/README.md) runs the
+same runtime and SQL against actual Kubernetes with separate client credentials,
+RBAC and a static lab admission scope policy. This runner retains its loopback
+API purpose; it does not acquire Kubernetes evidence by association.
+
 ## Authority and lifecycle
 
 Operator enrollment remains explicit: matching store UUID, the qualified mapping
