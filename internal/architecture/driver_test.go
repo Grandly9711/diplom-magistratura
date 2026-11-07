@@ -11,10 +11,12 @@ func TestRuntimeDriverImports(t *testing.T) {
 	}{
 		{"internal/aprime/adapters/observationstore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/releasestore", "github.com/jackc/pgx/v5", true},
+		{"internal/aprime/adapters/executorstore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/kubeobserve", "github.com/jackc/pgx/v5", false},
 		{"internal/aprime/adapters/observationcrypto", "github.com/jackc/pgx/v5", false},
 		{"internal/aprime/adapters/observationstore", "github.com/other/driver", false},
 		{"internal/aprime/adapters/releasestore", "github.com/other/driver", false},
+		{"internal/aprime/adapters/executorstore", "github.com/other/driver", false},
 	}
 	for _, c := range cases {
 		if got := checkImport(c.source, "adapter", c.dependency, false); (got == nil) != c.allowed {

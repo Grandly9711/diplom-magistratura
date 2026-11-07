@@ -158,7 +158,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
-		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore") && dependency == "github.com/jackc/pgx/v5" {
+		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
 		return deny()
@@ -170,6 +170,15 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	if source == "internal/aprime/adapters/executorpolicy" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/executorcodec" || destination == "internal/aprime/adapters/releasecrypto") {
+		return true
+	}
+	if source == "internal/aprime/adapters/executorcodec" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
+	if source == "internal/aprime/adapters/kubemutate" && (destination == "internal/aprime/adapters/securetls" || destination == "internal/aprime/adapters/executorcodec") {
+		return true
+	}
 	// Observation and release wire backends reuse the accepted DSSE primitive.
 	if ((source == "internal/aprime/adapters/observationcrypto" || source == "internal/aprime/adapters/releasecrypto") && destination == "internal/aprime/adapters/dsse") || (source == "internal/aprime/adapters/kubeobserve" && destination == "internal/aprime/adapters/securetls") {
 		return true

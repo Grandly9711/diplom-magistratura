@@ -271,6 +271,20 @@ func equalContext(a, b Context) bool {
 			[...]string{y.ControlDomainID, y.CanonicalizationVersion, y.PredicateType, y.ArtifactDigest, y.SpecDigest, y.ClusterIdentity, y.Namespace, y.ResourceName, y.DeploymentName, y.Container, y.ClientRequestID, y.SourceRevision, y.AuthorizationLocator, y.TransportProfile, y.ExpectedDeploymentUID}
 }
 
+// SameContext compares the complete independently retained intake context. PEP
+// consumers use it before checking saved bytes; equality itself grants no trust,
+// signature status, current permission or Kubernetes authority.
+func SameContext(a, b Context) bool { return equalContext(a, b) }
+
+// CopyContext detaches mutable template/repository buffers for use-site callers.
+// It preserves every field without validating or approving the context.
+func CopyContext(c Context) Context { return cloneContext(c) }
+
+// ConsistentContext checks the bounded intake shape and its Expected bindings.
+// PEP rejects contradictory retained inputs before loading a marker. A true
+// result verifies no signature, trust policy, canonicalization or permission.
+func ConsistentContext(c Context) bool { return c.valid() }
+
 func cloneContext(c Context) Context {
 	c.Intent.Template = slices.Clone(c.Intent.Template)
 	c.Expected.AllowedConfigRepositories = slices.Clone(c.Expected.AllowedConfigRepositories)
