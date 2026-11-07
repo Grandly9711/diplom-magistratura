@@ -78,6 +78,15 @@ type Receipt struct {
 	RecordedAt                        time.Time
 }
 
+// Recorded is historical selection metadata. Consumers must re-verify the same
+// exact evidence and current head/conditions before deriving any terminal proof.
+type Recorded struct {
+	Binding    Binding
+	Conditions Conditions
+	Version    int64
+	RecordedAt time.Time
+}
+
 // Ledger loads a snapshot, then locks parents/Attempt/evidence/trust for Commit.
 // It invokes validate on the locked snapshot before writing and commits once.
 // A failed callback, CAS or COMMIT returns no confirmed receipt and never retries.
@@ -141,20 +150,27 @@ func (s *Service) Record(ctx context.Context, p Proposal) (Receipt, error) {
 }
 
 func (s *Service) evaluate(ctx context.Context, e Expected, snapshot Snapshot) (Binding, error) {
+	return Assess(ctx, e, snapshot, s.scope, s.trust, s.verifier, s.projection)
+}
+
+// Assess verifies one supplied coherent snapshot against retained work and CAS.
+// Terminal consumers use this same actual-signature/body logic under their locks;
+// returning a Binding alone neither records nor authorizes a terminal transition.
+func Assess(ctx context.Context, e Expected, snapshot Snapshot, scope obs.Scope, trust obs.Trust, verifier obs.Verifier, projection match.Projection) (Binding, error) {
 	c := e.Conditions
 	if c != snapshot.Conditions || c.AttemptState != "verifying" || c.AttemptVersion < 0 || c.OperationVersion < 0 || c.FenceEpoch < 1 || c.SelectionVersion < 0 || c.SelectionVersion == math.MaxInt64 || snapshot.TemplateDigest != e.Work.TemplateDigest {
 		return Binding{}, ErrSelection
 	}
-	r, err := match.Assess(ctx, e.Work, snapshot.Current, s.scope, s.trust, s.verifier, s.projection)
+	r, err := match.Assess(ctx, e.Work, snapshot.Current, scope, trust, verifier, projection)
 	if err != nil || r.DesiredState != "currently_absent" || r.Incarnation != "absent" || r.EffectHistory != "unknown" {
 		return Binding{}, ErrSelection
 	}
 	stored := snapshot.Current.Stored
 	until := stored.Context.Challenge.ExpiresAt
-	for _, bound := range []time.Time{s.trust.NotAfter, stored.Receipt.ReceivedAt.Add(time.Duration(stored.Context.MaxAgeMilliseconds) * time.Millisecond)} {
+	for _, bound := range []time.Time{trust.NotAfter, stored.Receipt.ReceivedAt.Add(time.Duration(stored.Context.MaxAgeMilliseconds) * time.Millisecond)} {
 		if bound.Before(until) {
 			until = bound
 		}
 	}
-	return Binding{SelectionID: e.SelectionID, Kind: Kind, Profile: match.Profile, StoreID: e.Work.StoreID, OperationID: e.Work.OperationID, EffectID: e.Work.EffectID, AttemptID: e.Work.AttemptID, ResourceID: e.Work.ResourceID, TargetDigest: e.Work.TargetDigest, TemplateDigest: e.Work.TemplateDigest, Round: r.Round, RequestID: r.RequestID, VerificationID: r.VerificationID, PayloadDigest: r.PayloadDigest, SignatureDigest: stored.Signed.SignatureDigest, ResponseDigest: r.ResponseDigest, KeyID: s.trust.KeyID, KeyDigest: s.trust.KeyDigest, BundleDigest: s.trust.BundleDigest, TrustEpoch: s.trust.Epoch, ValidUntil: until}, nil
+	return Binding{SelectionID: e.SelectionID, Kind: Kind, Profile: match.Profile, StoreID: e.Work.StoreID, OperationID: e.Work.OperationID, EffectID: e.Work.EffectID, AttemptID: e.Work.AttemptID, ResourceID: e.Work.ResourceID, TargetDigest: e.Work.TargetDigest, TemplateDigest: e.Work.TemplateDigest, Round: r.Round, RequestID: r.RequestID, VerificationID: r.VerificationID, PayloadDigest: r.PayloadDigest, SignatureDigest: stored.Signed.SignatureDigest, ResponseDigest: r.ResponseDigest, KeyID: trust.KeyID, KeyDigest: trust.KeyDigest, BundleDigest: trust.BundleDigest, TrustEpoch: trust.Epoch, ValidUntil: until}, nil
 }

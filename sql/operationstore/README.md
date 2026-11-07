@@ -613,3 +613,15 @@ trust locks; приложение заново проверяет actual signatu
 Это не terminal proof: Attempt/Operation, budgets/holds и ResourceBinding не
 меняются, запрет 013 сохранён. SQL metadata не подменяет криптографию.
 [Контракт и воспроизведение](../../conformance/observationselection/README.md).
+
+## Qualified observed-absence terminal consumer (018)
+
+`018_observed_absence_finalization.sql` после 017 разрешает только новый qualified
+verifying → reconciled_absent путь: exact current selection, actual application
+signature/body recheck и SQL currentness/CAS под одним terminal transaction.
+State/journal/Operation projection, signature check и оба proof records атомарны.
+Old raw collection API всё ещё отказывает без нового qualified record. Attempt
+сохраняет NO KEY UPDATE, совместимый с FK KEY SHARE queued issuer.
+No historical NO_EFFECT, same-Effect retry, UID binding, hold/budget refund или
+external attestation. Существующие SQL 001–017 sources и evidence не меняются.
+[Контракт и воспроизведение](../../conformance/absencefinalization/README.md).

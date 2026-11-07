@@ -69,12 +69,7 @@ func (s *Store) CommitSelection(ctx context.Context, e selection.Expected, b sel
 
 // RecordedSelection is historical metadata for recovery, not a current proof.
 // ReadSelection never asserts that its bytes still qualify after supersession.
-type RecordedSelection struct {
-	Binding    selection.Binding
-	Conditions selection.Conditions
-	Version    int64
-	RecordedAt time.Time
-}
+type RecordedSelection = selection.Recorded
 
 // ReadSelection queries one stable ID through a scoped Controller gateway.
 // Missing/error gives no record and is not proof that an in-flight COMMIT failed.
