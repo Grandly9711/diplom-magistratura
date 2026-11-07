@@ -4,6 +4,12 @@ Developer conformance for `application/executor`, `executorpolicy`,
 `executorcodec`, `executorstore` and `kubemutate`. This is one author's
 self-review; independent review and the general audit are deferred by the owner.
 
+This runner describes the isolated 001 + 003 profile. The subsequent explicit
+[operationstore 015 bridge](../executorjoin/README.md) connects real admitted
+preparations and attempt/contact budgets to the same PEP. `executorstore` also
+exposes its optional confirmed admitted-marker API; it is not used by this
+isolated runner and is not permission to send.
+
 The falsifiable rule is: **one newly confirmed primary consume COMMIT may reach
 one exact Deployment POST, after current authority is checked again following
 TLS.** Replay, copied capability, uncertain COMMIT, stale authority, invalid

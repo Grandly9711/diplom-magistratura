@@ -1,5 +1,6 @@
-// Package executorstore owns primary mTLS transactions for the isolated gate
-// PEP profile. It does not enroll/prepare work or join the operationstore kernel.
+// Package executorstore owns primary mTLS transactions for the gate PEP profile.
+// The optional admitted marker API requires the explicit operationstore 015
+// bridge; it never enrolls a cluster, creates a plan or grants a physical send.
 package executorstore
 
 import (
@@ -190,4 +191,38 @@ func (s *Store) Recheck(ctx context.Context, e executor.Expected) (executor.Snap
 		return executor.Snapshot{}, ErrStore
 	}
 	return read(ctx, s.conn, e)
+}
+
+// CommitAdmittedMarker records the joined write-ahead marker for a prepared
+// Attempt using the separate executor LOGIN. It confirms one primary COMMIT
+// before returning a marker reference, which is metadata, never a send right.
+// Any uncertain COMMIT returns zero and stops; Execute must subsequently perform
+// its own fresh consume and real checks. No reconnect or retry occurs here.
+func (s *Store) CommitAdmittedMarker(ctx context.Context, gate app.GateKey, attempt string, reservedVersion int64) (app.DispatchMarkerRef, error) {
+	if s == nil || s.conn == nil || attempt == "" || reservedVersion < 1 || gate.Store.UUID == "" || gate.Cluster == "" {
+		return app.DispatchMarkerRef{}, ErrStore
+	}
+	tx, err := s.conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return app.DispatchMarkerRef{}, ErrStore
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = tx.Rollback(cleanup)
+	}()
+	var data []byte
+	if tx.QueryRow(ctx, "SELECT pipeline_api.commit_admitted_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::bigint)", gate.Store.UUID, gate.Store.SchemaVersion, gate.Store.CanonicalizationVersion, string(gate.Cluster), attempt, reservedVersion).Scan(&data) != nil {
+		return app.DispatchMarkerRef{}, ErrStore
+	}
+	var receipt struct {
+		MarkerID string `json:"marker_id"`
+	}
+	if json.Unmarshal(data, &receipt) != nil || len(receipt.MarkerID) != 36 {
+		return app.DispatchMarkerRef{}, ErrStore
+	}
+	if tx.Commit(ctx) != nil {
+		return app.DispatchMarkerRef{}, ErrStore
+	}
+	return app.DispatchMarkerRef{Gate: gate, MarkerID: receipt.MarkerID}, nil
 }

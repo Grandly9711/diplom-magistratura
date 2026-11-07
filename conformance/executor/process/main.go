@@ -26,6 +26,7 @@ type config struct {
 	Template             []byte
 	PolicyFile, Endpoint string
 	KubernetesTLS        securetls.Options
+	CommitMarkerVersion  *int64
 	Database             struct {
 		Address    string
 		Port       uint16
@@ -92,6 +93,14 @@ func run() int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if cfg.CommitMarkerVersion != nil {
+		marker, err := store.CommitAdmittedMarker(ctx, cfg.Expected.Marker.Gate, cfg.Expected.Command.AttemptID, *cfg.CommitMarkerVersion)
+		if err != nil || (cfg.Expected.Marker.MarkerID != "" && cfg.Expected.Marker.MarkerID != marker.MarkerID) {
+			fmt.Fprintln(os.Stderr, executorstore.ErrStore)
+			return 1
+		}
+		cfg.Expected.Marker = marker
 	}
 	result, err := service.Execute(ctx, cfg.Expected)
 	if json.NewEncoder(os.Stdout).Encode(result) != nil {
