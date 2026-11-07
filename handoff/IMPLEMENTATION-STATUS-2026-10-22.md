@@ -280,3 +280,20 @@ Root build/vet/race: 41 packages PASS, один Groovy SKIP; gofmt чист.
 unbound, history unknown; finalization/ResourceBinding/attestation отсутствуют,
 collection-only запрет 013 сохранён. SQL 001–015 / dependencies не менялись.
 [Контракт, RED/GREEN и следующий срез](HANDOFF-codex-observation-matching-2026-11-08.md).
+
+08.11.2026, typed selection/CAS prerequisite, `9fd7d38f` + `7d4996ac`: opaque observed-current-
+absence proposal и новая `017` фиксируют immutable metadata selection + per-Attempt
+head/version. Actual signature/body/currentness проверяются повторно внутри locked
+transaction; новый valid/pending/invalid round, CAS/epoch changes не подменяют
+frozen proposal. Final live 21/21, actual lost COMMIT response/stable-ID recovery,
+queued issuance barrier и concurrent proposals→one event; cleanup=true.
+6 Go mutants и 2 SQL CAS/isolation mutants обнаружены. Root build/vet/race: 41 packages PASS,
+один Groovy SKIP, gofmt чист. Один Codex с саморевью, общий аудит отложен.
+Attempt/Operation остаются indeterminate, use/hold/charges сохранены, terminal
+proof отсутствует; collection-only запрет 013 не ослаблен. SQL 001–016 и зависимости
+сохранены. FW-03/FW-04 в целом, terminal consumer/classification, ownership и outcome
+attestation остаются OPEN. Global fence/lease не является scoped HA/restore fence.
+[Handoff, protocol evidence и границы](HANDOFF-codex-observation-selection-2026-11-08.md).
+
+SQL READ COMMITTED guard в `7d4996ac` не допускает stale transaction snapshots
+через direct RR/SERIALIZABLE caller; named semantic oracle подтверждён live.

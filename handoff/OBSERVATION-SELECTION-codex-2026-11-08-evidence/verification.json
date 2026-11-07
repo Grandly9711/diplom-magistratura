@@ -1,0 +1,771 @@
+{
+  "passed": true,
+  "implementationCommit": "7d4996acfe980ddab00e81cb67bf150d4d560a12",
+  "finalRun": "isolation-final",
+  "liveCases": 21,
+  "goMutants": 6,
+  "sqlRed": [
+    {
+      "detected": true,
+      "oracle": "selection-isolation-refusal-missing",
+      "mutant": "CREATE OR REPLACE FUNCTION pipeline_admission.observation_selection_context(aid UUID) RETURNS JSONB\nLANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$\nDECLARE actor pipeline_admission.observation_principals; plan pipeline_admission.plans;\n a pipeline_core.effect_attempts; op pipeline_core.operations; key pipeline_security.witness_keys;\n info JSONB; vid UUID; fence BIGINT; live_epoch pipeline_core.executor_epochs; template_digest TEXT;\nBEGIN\n IF false AND current_setting('transaction_isolation')<>'read committed' THEN\n  RAISE EXCEPTION 'selection requires READ COMMITTED' USING ERRCODE='22023'; END IF;\n actor:=pipeline_admission.observation_actor('controller');\n SELECT p.* INTO plan FROM pipeline_core.effect_attempts ea JOIN pipeline_admission.effects e USING(effect_id)\n JOIN pipeline_admission.plans p USING(plan_id) WHERE ea.attempt_id=aid AND p.scope_id=actor.scope_id;\n IF NOT FOUND THEN RAISE EXCEPTION 'selection scope denied' USING ERRCODE='23514'; END IF;\n -- Same admitted-parent order as the existing transition/finalization wrappers.\n PERFORM pipeline_admission.lock_operation_context(plan.plan_id);\n SELECT * INTO a FROM pipeline_core.effect_attempts WHERE attempt_id=aid FOR NO KEY UPDATE;\n IF a.state<>'verifying' THEN RAISE EXCEPTION 'selection requires verifying Attempt' USING ERRCODE='23514'; END IF;\n SELECT * INTO op FROM pipeline_core.operations WHERE operation_id=plan.operation_id;\n info:=pipeline_api.read_current_observation(aid);vid:=(info->'saved'->'receipt'->>'verificationId')::UUID;\n -- Serialize invalid-check admission and trust changes through COMMIT. Labels\n -- are a refusal barrier, never a substitute for the application's verification.\n PERFORM 1 FROM pipeline_audit.verification_evidence WHERE verification_id=vid FOR UPDATE;\n SELECT k.* INTO key FROM pipeline_security.witness_keys k\n JOIN pipeline_admission.signed_observations so ON so.witness_key_id=k.witness_key_id WHERE so.verification_id=vid FOR SHARE OF k;\n PERFORM 1 FROM pipeline_security.trust_state WHERE singleton_id AND NOT emergency_lockdown FOR SHARE;\n IF NOT FOUND THEN RAISE EXCEPTION 'selection trust unavailable' USING ERRCODE='23514'; END IF;\n PERFORM 1 FROM pipeline_core.store_metadata WHERE singleton_id AND schema_version=1 AND canonicalization_version='canon-v1' FOR SHARE;\n IF NOT FOUND THEN RAISE EXCEPTION 'selection store version denied' USING ERRCODE='23514'; END IF;\n SELECT current_epoch INTO fence FROM pipeline_core.executor_fence WHERE singleton_id FOR SHARE;\n SELECT ep.* INTO live_epoch FROM pipeline_core.executor_epochs ep WHERE ep.epoch=fence FOR SHARE;\n IF live_epoch.state IS DISTINCT FROM 'active' OR live_epoch.lease_expires_at IS NULL OR live_epoch.lease_expires_at<=clock_timestamp() OR key.status IS DISTINCT FROM 'active'\n OR key.not_before IS NULL OR key.not_after IS NULL OR key.not_before>clock_timestamp() OR key.not_after<=clock_timestamp()\n OR EXISTS(SELECT 1 FROM pipeline_audit.evidence_signature_checks WHERE verification_id=vid AND result='invalid') THEN\n  RAISE EXCEPTION 'selection epoch, key or signature refusal' USING ERRCODE='23514'; END IF;\n SELECT 'sha256:'||encode(sha256(i.body),'hex') INTO template_digest FROM pipeline_admission.effects e\n JOIN pipeline_admission.items i ON i.plan_id=e.plan_id AND i.ordinal=e.ordinal WHERE e.effect_id=a.effect_id;\n info:=pipeline_api.read_current_observation(aid); -- refresh DB time after locks\n RETURN jsonb_build_object('current',info,'templateDigest',template_digest,'keyNotAfter',key.not_after,'leaseUntil',live_epoch.lease_expires_at,'conditions',jsonb_build_object(\n  'AttemptState',a.state,'AttemptVersion',a.state_version,'OperationVersion',op.state_version,'FenceEpoch',fence,\n  'SelectionVersion',coalesce((SELECT version FROM pipeline_admission.observation_selection_heads WHERE attempt_id=aid),0)));\nEND $$;"
+    },
+    {
+      "detected": true,
+      "oracle": "selection-CAS-refusal-missing",
+      "mutant": "CREATE OR REPLACE FUNCTION pipeline_api.record_observation_selection(aid UUID,command JSONB) RETURNS JSONB\nLANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$\nDECLARE info JSONB; current JSONB; saved JSONB; q JSONB; ctx JSONB; b JSONB; c JSONB;\n sid UUID; version BIGINT; recorded TIMESTAMPTZ; until TIMESTAMPTZ; actor pipeline_admission.observation_principals;\nBEGIN\n IF command IS NULL OR octet_length(command::TEXT)>16384 OR jsonb_typeof(command) IS DISTINCT FROM 'object'\n OR command-ARRAY['Binding','Conditions']<>'{}'::JSONB THEN\n  RAISE EXCEPTION 'bounded selection command required' USING ERRCODE='22023'; END IF;\n b:=command->'Binding';c:=command->'Conditions';\n IF jsonb_typeof(b) IS DISTINCT FROM 'object' OR jsonb_typeof(c) IS DISTINCT FROM 'object'\n OR NOT b ?& ARRAY['SelectionID','Kind','Profile','StoreID','OperationID','EffectID','AttemptID','ResourceID','TargetDigest','TemplateDigest','Round','RequestID','VerificationID','PayloadDigest','SignatureDigest','ResponseDigest','KeyID','KeyDigest','BundleDigest','TrustEpoch','ValidUntil']\n OR b-ARRAY['SelectionID','Kind','Profile','StoreID','OperationID','EffectID','AttemptID','ResourceID','TargetDigest','TemplateDigest','Round','RequestID','VerificationID','PayloadDigest','SignatureDigest','ResponseDigest','KeyID','KeyDigest','BundleDigest','TrustEpoch','ValidUntil']<>'{}'::JSONB\n OR EXISTS(SELECT 1 FROM jsonb_each(b) WHERE value='null'::JSONB) THEN\n  RAISE EXCEPTION 'closed selection binding required' USING ERRCODE='22023'; END IF;\n info:=pipeline_admission.observation_selection_context(aid);current:=info->'current';saved:=current->'saved';ctx:=saved->'context';q:=ctx->'challenge';\n IF false AND c IS DISTINCT FROM info->'conditions' OR (c->>'SelectionVersion')::BIGINT>=9223372036854775807 THEN\n  RAISE EXCEPTION 'selection CAS conflict' USING ERRCODE='40001'; END IF;\n IF ROW(b->>'Kind',b->>'Profile',b->>'StoreID',b->>'OperationID',b->>'EffectID',b->>'AttemptID',b->>'ResourceID',b->>'TargetDigest',b->>'TemplateDigest',b->>'Round',b->>'RequestID',b->>'VerificationID',b->>'PayloadDigest',b->>'SignatureDigest',b->>'ResponseDigest',b->>'KeyID',b->>'KeyDigest',b->>'BundleDigest',b->>'TrustEpoch')\n IS DISTINCT FROM ROW('observed_current_absence/v1','aprime/deployment-owned-fields/v1',q->>'storeId',q->>'operationId',q->>'effectId',aid::TEXT,q->>'resourceId',q->>'declaredTargetDigest',info->>'templateDigest',current->>'round',current->>'requestId',saved->'receipt'->>'verificationId',saved->>'payloadDigest',saved->>'signatureDigest',saved->>'actualDigest',ctx->>'keyId',ctx->>'keyDigest',ctx->>'bundleDigest',ctx->>'currentTrustEpoch')\n OR saved->>'verdict' IS DISTINCT FROM 'currently_absent' OR saved->>'presence' IS DISTINCT FROM 'absent'\n OR coalesce(saved->>'uid','')<>'' OR coalesce(saved->>'resourceVersion','')<>''\n OR ctx->>'keyStatus' IS DISTINCT FROM 'active' OR q->>'trustEpoch' IS DISTINCT FROM ctx->>'currentTrustEpoch' THEN\n  RAISE EXCEPTION 'selected absence binding conflict' USING ERRCODE='23514'; END IF;\n until:=(b->>'ValidUntil')::TIMESTAMPTZ;recorded:=clock_timestamp();sid:=(b->>'SelectionID')::UUID;\n IF until IS NULL OR recorded>=until OR until>(q->>'expiresAt')::TIMESTAMPTZ\n OR recorded>=(info->>'keyNotAfter')::TIMESTAMPTZ OR recorded>=(info->>'leaseUntil')::TIMESTAMPTZ\n OR until>(saved->'receipt'->>'receivedAt')::TIMESTAMPTZ+make_interval(secs=>(ctx->>'maxAgeMilliseconds')::BIGINT/1000.0)\n OR (saved->'receipt'->>'receivedAt')::TIMESTAMPTZ<(q->>'issuedAt')::TIMESTAMPTZ\n OR (saved->'receipt'->>'receivedAt')::TIMESTAMPTZ>=(q->>'expiresAt')::TIMESTAMPTZ THEN\n  RAISE EXCEPTION 'selection freshness refused' USING ERRCODE='23514'; END IF;\n version:=(c->>'SelectionVersion')::BIGINT+1;actor:=pipeline_admission.observation_actor('controller');\n INSERT INTO pipeline_admission.observation_selections VALUES(sid,aid,version,(b->>'VerificationID')::UUID,(b->>'RequestID')::UUID,b->>'Kind',b,c,recorded,SESSION_USER,actor.role_oid);\n INSERT INTO pipeline_admission.observation_selection_heads VALUES(aid,sid,version)\n ON CONFLICT(attempt_id) DO UPDATE SET selection_id=EXCLUDED.selection_id,version=EXCLUDED.version;\n RETURN jsonb_build_object('SelectionID',sid,'Kind',b->>'Kind','VerificationID',b->>'VerificationID','Version',version,'Round',(b->>'Round')::BIGINT,'RecordedAt',recorded);\nEND $$;"
+    }
+  ],
+  "witnessAudit": [
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "ac4315cf-b598-4f05-b176-3fc573e15430",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 200
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "cdabd8c2-9560-4cbc-aace-f82864a76340",
+          "resourceVersion": "589",
+          "generation": 1,
+          "creationTimestamp": "2026-11-07T22:40:40Z",
+          "annotations": {
+            "deployment.kubernetes.io/revision": "1",
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-07T22:40:40Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "manager": "kube-controller-manager",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-07T22:40:40Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    "f:deployment.kubernetes.io/revision": {}
+                  }
+                },
+                "f:status": {
+                  "f:conditions": {
+                    ".": {},
+                    "k:{\"type\":\"Available\"}": {
+                      ".": {},
+                      "f:lastTransitionTime": {},
+                      "f:lastUpdateTime": {},
+                      "f:message": {},
+                      "f:reason": {},
+                      "f:status": {},
+                      "f:type": {}
+                    },
+                    "k:{\"type\":\"Progressing\"}": {
+                      ".": {},
+                      "f:lastTransitionTime": {},
+                      "f:lastUpdateTime": {},
+                      "f:message": {},
+                      "f:reason": {},
+                      "f:status": {},
+                      "f:type": {}
+                    }
+                  },
+                  "f:observedGeneration": {},
+                  "f:terminatingReplicas": {}
+                }
+              },
+              "subresource": "status"
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {
+          "observedGeneration": 1,
+          "terminatingReplicas": 0,
+          "conditions": [
+            {
+              "type": "Available",
+              "status": "True",
+              "lastUpdateTime": "2026-11-07T22:40:40Z",
+              "lastTransitionTime": "2026-11-07T22:40:40Z",
+              "reason": "MinimumReplicasAvailable",
+              "message": "Deployment has minimum availability."
+            },
+            {
+              "type": "Progressing",
+              "status": "True",
+              "lastUpdateTime": "2026-11-07T22:40:40Z",
+              "lastTransitionTime": "2026-11-07T22:40:40Z",
+              "reason": "NewReplicaSetAvailable",
+              "message": "ReplicaSet \"test-app-7dc76b4999\" has successfully progressed."
+            }
+          ]
+        }
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:40.271054Z",
+      "stageTimestamp": "2026-11-07T22:40:40.272502Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "b825face-4c6b-40a1-b73b-3cbe700e6d98",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:40.987230Z",
+      "stageTimestamp": "2026-11-07T22:40:40.989158Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "a71b923b-ab5a-415d-9837-f476db8c89e4",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:43.144755Z",
+      "stageTimestamp": "2026-11-07T22:40:43.146266Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "85483257-6f09-4e3c-924e-f4617cef6834",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:44.044332Z",
+      "stageTimestamp": "2026-11-07T22:40:44.046618Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "ffd4e9dc-2ada-44a9-bf7e-b1270d70f67b",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:47.532443Z",
+      "stageTimestamp": "2026-11-07T22:40:47.533775Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "0d7a27b3-d369-42ec-a961-162733b7bd37",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=d82234ff5daaf79bb0a7a0e1003fcb327a8a0da71e5d6a515190164339422d77"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:48.122389Z",
+      "stageTimestamp": "2026-11-07T22:40:48.124203Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    }
+  ],
+  "runtimeCreate": [
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "6bc59bdf-83bd-442b-904c-553e8a5bc586",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=cefccb962b8a13e8b7029623daa1803302fca193719b725e5bbced905d1bedc7"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "cdabd8c2-9560-4cbc-aace-f82864a76340",
+          "resourceVersion": "585",
+          "generation": 1,
+          "creationTimestamp": "2026-11-07T22:40:40Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-07T22:40:40Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-07T22:40:40.008120Z",
+      "stageTimestamp": "2026-11-07T22:40:40.012975Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    }
+  ],
+  "lateHeadFaultConfirmed": true,
+  "binaryDigests": {
+    "aprime-observation-select": "sha256:02a98d401d424cbf2e51d82eb1ce072d095451fdd93c5cacb7a2654f7ccbd07d",
+    "fixture": "sha256:cae4347ffc48d5e1628d834c90a62eb7488adc932b7a71f7f357418036940687"
+  },
+  "rootGoPackages": 41,
+  "rootTestPassEvents": 1798,
+  "groovyRuntimeSkipped": true
+}
