@@ -91,13 +91,23 @@ func (s *Service) Inspect(ctx context.Context, expected Expected) (Result, error
 	if err != nil || current.Round < 1 || current.RequestID == "" {
 		return Result{}, ErrEvidence
 	}
+	return Assess(ctx, expected, current, s.scope, s.trust, s.verifier, s.projection)
+}
+
+// Assess authenticates a supplied coherent store snapshot against retained work.
+// Selection services use the same checks inside their own locked transaction.
+// This pure assessment creates no durable selection or future-use permission.
+func Assess(ctx context.Context, expected Expected, current Current, scope obs.Scope, trust obs.Trust, verifier obs.Verifier, projection Projection) (Result, error) {
+	if ctx.Err() != nil || current.Round < 1 || current.RequestID == "" || projection == nil {
+		return Result{}, ErrEvidence
+	}
 	stored := current.Stored
-	message, err := obs.Authenticate(ctx, stored, s.scope, s.trust, s.verifier)
+	message, err := obs.Authenticate(ctx, stored, scope, trust, verifier)
 	q := message.Challenge
 	if err != nil || q.RequestID != current.RequestID || q.StoreID != expected.StoreID || q.OperationID != expected.OperationID || q.EffectID != expected.EffectID || q.AttemptID != expected.AttemptID || q.ResourceID != expected.ResourceID || q.TargetDigest != expected.TargetDigest || q.ExpectedUID != expected.ExpectedUID || expected.TemplateDigest == "" || expected.OwnerAnnotation == "" || expected.OwnerRef == "" {
 		return Result{}, ErrEvidence
 	}
-	match, err := s.projection.Compare(expected, message, slices.Clone(current.ResponseBody))
+	match, err := projection.Compare(expected, message, slices.Clone(current.ResponseBody))
 	if err != nil || ctx.Err() != nil {
 		return Result{}, ErrEvidence
 	}

@@ -602,3 +602,14 @@ invalid или без body. Выдача использует NO KEY UPDATE, с�
 инспекция — SHARE. SQL не подменяет проверку подписи и сравнение desired fields.
 Запрет `013` на terminal finalization collection profile сохранён.
 [Профиль и воспроизведение](../../conformance/observationmatch/README.md).
+
+## Typed nonterminal selection (017)
+
+`017_observation_selection.sql` после 016 добавляет immutable metadata selection
+и per-Attempt head/version. Scoped Controller API повторяет latest-round,
+Attempt/Operation/epoch/selection CAS и freshness под parent/Attempt/evidence/
+trust locks; приложение заново проверяет actual signature/body в той же
+транзакции. Stable ID поддерживает read-only recovery потерянного COMMIT reply.
+Это не terminal proof: Attempt/Operation, budgets/holds и ResourceBinding не
+меняются, запрет 013 сохранён. SQL metadata не подменяет криптографию.
+[Контракт и воспроизведение](../../conformance/observationselection/README.md).

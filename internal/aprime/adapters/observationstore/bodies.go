@@ -23,6 +23,17 @@ func (w storedWire) stored() obs.Stored {
 
 type capturedStore struct{ *Store }
 
+type currentWire struct {
+	Round        int64
+	RequestID    string
+	Saved        storedWire
+	ResponseBody []byte
+}
+
+func (w currentWire) current() match.Current {
+	return match.Current{Round: w.Round, RequestID: w.RequestID, Stored: w.Saved.stored(), ResponseBody: w.ResponseBody}
+}
+
 // Captured selects the explicit body-preserving collector capability. It never
 // falls back to the older body-less API on missing schema, error or lost reply.
 // SQL still authenticates the Witness LOGIN; Controller cannot use this method.
@@ -52,14 +63,9 @@ func (s capturedStore) Submit(ctx context.Context, signed obs.Signed) (obs.Recei
 // Pending/body-less rounds are errors; callers cannot supply an older proof ID.
 // The result is detached metadata, not a durable selection/finalization token.
 func (s *Store) Current(ctx context.Context, attempt string) (match.Current, error) {
-	var wire struct {
-		Round        int64
-		RequestID    string
-		Saved        storedWire
-		ResponseBody []byte
-	}
+	var wire currentWire
 	if err := s.queryBounded(ctx, "SELECT pipeline_api.read_current_observation($1::uuid)", &wire, 3<<20, attempt); err != nil || len(wire.ResponseBody) == 0 || len(wire.ResponseBody) > 1048576 {
 		return match.Current{}, ErrStore
 	}
-	return match.Current{Round: wire.Round, RequestID: wire.RequestID, Stored: wire.Saved.stored(), ResponseBody: wire.ResponseBody}, nil
+	return wire.current(), nil
 }
