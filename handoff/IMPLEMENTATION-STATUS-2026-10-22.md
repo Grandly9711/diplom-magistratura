@@ -233,3 +233,18 @@ qualification, current policy и preflight ещё fixtures; API не Kubernetes.
 Полные recovery budgets/cancellation/classification, signed loader, production
 Controller и actual Kubernetes/RBAC путь OPEN; Update/adoption/FW-03/FW-04 закрыты.
 [Handoff, команды и точные пределы](HANDOFF-codex-executor-join-2026-11-07.md).
+
+07.11.2026, следующий Create-срез, `ff89a0cf`: прежний joined admission/Guard/PEP
+и SQL `001–015` выполнены на настоящем owned kind/Kubernetes 1.37.0 с отдельными
+mTLS Observe/Mutate credentials, RBAC и static lab admission scope policy.
+Финальный прогон 9/9, 15 RBAC 403, четыре policy refusals, named semantic RED
+без policy; cleanup=true. Actual apiserver audit показывает ровно три runtime
+Create: 201,409,403; replay/fallback отсутствуют, foreign UID/owner/image после
+409 сохранены. Deployment имеет replicas=0: нет Pod/image pull/rollout claim.
+Operation остаётся indeterminate; exact fixture GET не является signed Witness
+proof или основанием для успеха. Production Go/SQL/dependencies не менялись;
+root Go suite в этом Python-only срезе не повторялась. Авторское саморевью одного
+Codex, общий аудит/независимая приёмка отложены. Production policy/session source,
+enrollment/qualification lifecycle, Witness matching/selection/FW-03/FW-04 и
+classification остаются OPEN; owned Update/adoption по-прежнему закрыты.
+[Реальные команды, evidence и границы](HANDOFF-codex-executor-kind-2026-11-07.md).

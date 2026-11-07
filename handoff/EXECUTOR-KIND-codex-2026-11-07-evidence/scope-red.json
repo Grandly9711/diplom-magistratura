@@ -1,0 +1,60 @@
+{
+  "red": {
+    "oracle": "scope-create-refusal-missing",
+    "expected": 403,
+    "observed": 201,
+    "dryRun": true,
+    "detected": true,
+    "error": "scope-create-refusal-missing: exact enrolled Create target required; HTTP 201"
+  },
+  "greens": [
+    {
+      "expectedMessage": "exact enrolled Create target required",
+      "observed": {
+        "who": "mutate",
+        "method": "POST",
+        "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+        "http": 403,
+        "bodyDigest": "sha256:e0362c6e9555e913484c817ae5febecd49f57ea78df564d4e41e2e6f48cdad05",
+        "reason": "Forbidden",
+        "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+      }
+    },
+    {
+      "expectedMessage": "exact registered owner required",
+      "observed": {
+        "who": "mutate",
+        "method": "POST",
+        "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+        "http": 403,
+        "bodyDigest": "sha256:4fef32ce17a0dafb38afec97a38ca5e94509725a8f7634f345e2126ab75393e7",
+        "reason": "Forbidden",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required"
+      }
+    },
+    {
+      "expectedMessage": "one exact immutable image required",
+      "observed": {
+        "who": "mutate",
+        "method": "POST",
+        "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+        "http": 403,
+        "bodyDigest": "sha256:d23d352534c5d9c9325d49e59828cdcb065abbc540c61b6dadfa8f6e7109c614",
+        "reason": "Forbidden",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required"
+      }
+    },
+    {
+      "expectedMessage": "zero-replica conformance profile required",
+      "observed": {
+        "who": "mutate",
+        "method": "POST",
+        "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+        "http": 403,
+        "bodyDigest": "sha256:75e40fc551878620bb4cf09afe3764573e7576b0a434c16f0ecec9f8e50b093c",
+        "reason": "Forbidden",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required"
+      }
+    }
+  ]
+}
