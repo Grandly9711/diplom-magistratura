@@ -93,7 +93,9 @@ class Suite:
   self.pg_image=json.loads(self.run.require(['docker','image','inspect',postgres_image]))[0]['Id']
   self.private=temporary/'signer';self.private.mkdir(mode=0o700);self.mount=[(self.private,'/sign',False)]
   self.binary=temporary/'binary';self.binary.mkdir();self.client=temporary/'client';self.client.mkdir(mode=0o700)
-  self.hits=[];self.hits_lock=threading.Lock();self.mode='created';self.cases=[];self.processes=[];self.sessions=[];self.handshake_hook=None;self.server=None
+  self.hits=[];self.hits_lock=threading.Lock();self.mode='created';self.cases=[];self.processes=[];self.sessions=[];self.state_reads=[];self.handshake_hook=None;self.server=None
+  inputs=list((ROOT/'internal').rglob('*.go'))+list((ROOT/'conformance/executor').rglob('*.go'))+[ROOT/p for p in ('go.mod','go.sum','conformance/executor/check.py','conformance/executor/mutate.py','conformance/releaseauth/check.py','conformance/releaseadmission/check.py','conformance/dispatchgate/postgresql/check.py','sql/dispatchgate/roles.sql','sql/dispatchgate/001_gate.sql','sql/dispatchgate/003_executor_pep.sql')]
+  self.source_digests={str(p.relative_to(ROOT)):common.digest(p.read_bytes()) for p in sorted(inputs)}
   suite=self
   class Stand(gate.Stand):
    def up(self):
@@ -196,7 +198,9 @@ class Suite:
   result=self.run.command(command,timeout=45);self.processes.append(result);return result,json.loads(result['stdout']) if result['stdout'] else None
  def write_policy(self,trust):
   temp=self.client/'policy.next';temp.write_bytes(common.encoded(trust));temp.replace(self.client/'policy.json')
- def state(self,c):return c.admin.value('SELECT jsonb_build_object(\'states\',(SELECT jsonb_agg(state ORDER BY ledger_version) FROM aprime_gate.use_events WHERE '+c.where()+'),\'holds\',(SELECT count(*) FROM aprime_gate.holds WHERE '+c.where()+'));')
+ def state(self,c):
+  statement='SELECT jsonb_build_object(\'states\',(SELECT jsonb_agg(state ORDER BY ledger_version) FROM aprime_gate.use_events WHERE '+c.where()+'),\'holds\',(SELECT count(*) FROM aprime_gate.holds WHERE '+c.where()+'));'
+  value=c.admin.value(statement);self.state_reads.append(dict(cluster=c.cluster,statement=statement,value=value));return value
  def mark(self,name):self.cases.append(name);print(name+': PASS',flush=True)
 
  def cases_run(self):
@@ -262,7 +266,7 @@ def main():
    try:suite.setup();suite.cases_run();report.update(passed=True,versions=suite.versions,binaryDigest=common.digest((suite.binary/'pep').read_bytes()))
    finally:report['cleanup']=suite.close()
  finally:
-  if suite:report.update(cases=suite.cases,requests=suite.hits,commands=suite.run.commands,sqlCommands=suite.stand.commands,processes=suite.processes)
+  if suite:report.update(cases=suite.cases,requests=suite.hits,commands=suite.run.commands,sqlCommands=suite.stand.commands,processes=suite.processes,stateReads=suite.state_reads,sourceDigests=suite.source_digests)
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
  print('PASS: '+str(len(report['cases']))+' PEP cases; cleanup='+str(report['cleanup']),flush=True)
 

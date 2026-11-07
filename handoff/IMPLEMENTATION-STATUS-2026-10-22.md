@@ -200,3 +200,19 @@ SQL остаётся metadata barrier; Executor PEP, signed policy loader, upstr
 CR canonicalization, ArtifactAuthorization/provenance и Kubernetes mutation
 этим срезом не реализованы. FW-03/FW-04 не менялись.
 [Текущий handoff и воспроизведение](HANDOFF-codex-release-admission-2026-11-07.md).
+
+07.11.2026, первый Create-срез Executor PEP, `4e937e51`: pure service,
+mandatory real release/artifact DSSE checks, exact retained Deployment bytes,
+single-use opaque command и mTLS POST без retry/redirect/fallback. Новый
+`dispatchgate/003` добавляет OID/preparation pins и consume barriers к
+**изолированному gate 001**; это ещё не joined bridge с operationstore `001–014`.
+Preparation/claims/reservations/qualification остаются synthetic privileged
+fixtures. Root build/vet/race: 38 packages PASS. Owned PostgreSQL 18.6 + Go
+process + loopback mTLS API: 15/15, включая настоящую потерю ответа COMMIT
+с committed use, отсутствием HTTP и запретом replay; cleanup=true. Восемь
+семантических мутантов обнаружены. Саморевью одного Codex, общий аудит и
+независимая приёмка отложены. Полный SHA-256 Deployment JSON — lab profile,
+не SecureWorkload/JCS; artifact permission — не OCI provenance. API fixture —
+не Kubernetes. Signed trust loader, producers/budgets/joined bridge и production
+composition ещё OPEN; owned Update/adoption закрыты до Witness/FW-03/FW-04.
+[Реализация, evidence и следующий шаг](HANDOFF-codex-executor-pep-2026-11-07.md).
