@@ -1,0 +1,68 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-11-07 18:47:33.863 UTC [70] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:47:33.864 UTC [70] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:47:33.870 UTC [76] LOG:  database system was shut down at 2026-11-07 18:47:33 UTC
+2026-11-07 18:47:33.874 UTC [70] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down...2026-11-07 18:47:33.979 UTC [70] LOG:  received fast shutdown request
+.2026-11-07 18:47:33.982 UTC [70] LOG:  aborting any active transactions
+2026-11-07 18:47:33.984 UTC [70] LOG:  background worker "logical replication launcher" (PID 79) exited with exit code 1
+2026-11-07 18:47:33.984 UTC [74] LOG:  shutting down
+2026-11-07 18:47:33.987 UTC [74] LOG:  checkpoint starting: shutdown immediate
+2026-11-07 18:47:34.005 UTC [90] FATAL:  the database system is shutting down
+2026-11-07 18:47:34.007 UTC [74] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.005 s, sync=0.002 s, total=0.024 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1761918, redo lsn=0/1761918
+2026-11-07 18:47:34.022 UTC [70] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-07 18:47:34.112 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:47:34.113 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-07 18:47:34.113 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-07 18:47:34.118 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:47:34.130 UTC [97] LOG:  database system was shut down at 2026-11-07 18:47:34 UTC
+2026-11-07 18:47:34.137 UTC [1] LOG:  database system is ready to accept connections
+2026-11-07 18:47:41.882 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:47:41.884 UTC [1] LOG:  parameter "ssl" changed to "on"
+2026-11-07 18:47:41.884 UTC [1] LOG:  parameter "ssl_cert_file" changed to "/tmp/release-tls/database.pem"
+2026-11-07 18:47:41.884 UTC [1] LOG:  parameter "ssl_key_file" changed to "/tmp/release-tls/database.key"
+2026-11-07 18:47:41.884 UTC [1] LOG:  parameter "ssl_ca_file" changed to "/tmp/release-tls/ca.pem"
+2026-11-07 18:47:52.358 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:47:55.459 UTC [615] ERROR:  permission denied for table store_identity
+2026-11-07 18:47:55.459 UTC [615] CONTEXT:  SQL statement "SELECT *        FROM aprime_gate.store_identity WHERE store_uuid = p_store FOR SHARE"
+	PL/pgSQL function aprime_gate.lock_store(uuid,integer,integer) line 10 at SQL statement
+	SQL statement "SELECT aprime_gate.lock_store(lane.store_uuid,1,1)"
+	PL/pgSQL function pipeline_admission.lock_dispatch_lane(uuid) line 6 at PERFORM
+	PL/pgSQL function pipeline_api.reserve_admitted_dispatch(uuid,uuid,uuid,uuid,bigint) line 5 at assignment
+2026-11-07 18:47:55.459 UTC [615] STATEMENT:  SELECT pipeline_api.reserve_admitted_dispatch('2d46d02d-7660-47f9-9bea-e7ac96814540','11111111-0000-0000-0000-000000000001','a02f8664-c570-41de-bef0-4a002293c713','00c79181-3e46-445f-bcb1-5a7a15ef8e8c',0);

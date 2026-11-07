@@ -1,0 +1,100 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-11-07 18:53:22.875 UTC [70] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:53:22.876 UTC [70] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:53:22.883 UTC [76] LOG:  database system was shut down at 2026-11-07 18:53:22 UTC
+2026-11-07 18:53:22.886 UTC [70] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+2026-11-07 18:53:22.991 UTC [70] LOG:  received fast shutdown request
+waiting for server to shut down....2026-11-07 18:53:22.993 UTC [70] LOG:  aborting any active transactions
+2026-11-07 18:53:22.995 UTC [70] LOG:  background worker "logical replication launcher" (PID 79) exited with exit code 1
+2026-11-07 18:53:22.997 UTC [74] LOG:  shutting down
+2026-11-07 18:53:22.999 UTC [74] LOG:  checkpoint starting: shutdown immediate
+2026-11-07 18:53:23.005 UTC [74] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.002 s, total=0.008 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1761918, redo lsn=0/1761918
+2026-11-07 18:53:23.015 UTC [70] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-07 18:53:23.114 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:53:23.115 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-07 18:53:23.115 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-07 18:53:23.117 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:53:23.123 UTC [96] LOG:  database system was shut down at 2026-11-07 18:53:23 UTC
+2026-11-07 18:53:23.127 UTC [1] LOG:  database system is ready to accept connections
+2026-11-07 18:53:30.940 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:53:30.941 UTC [1] LOG:  parameter "ssl" changed to "on"
+2026-11-07 18:53:30.941 UTC [1] LOG:  parameter "ssl_cert_file" changed to "/tmp/release-tls/database.pem"
+2026-11-07 18:53:30.941 UTC [1] LOG:  parameter "ssl_key_file" changed to "/tmp/release-tls/database.key"
+2026-11-07 18:53:30.941 UTC [1] LOG:  parameter "ssl_ca_file" changed to "/tmp/release-tls/ca.pem"
+2026-11-07 18:53:42.010 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:53:52.371 UTC [728] ERROR:  operation is not active deploy
+2026-11-07 18:53:52.371 UTC [728] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 20 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:53:52.371 UTC [728] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:53:58.032 UTC [817] ERROR:  dispatch budget ledger or availability mismatch
+2026-11-07 18:53:58.032 UTC [817] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatch_budget(uuid,uuid,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_dispatch_budget(prep.episode_id,prep.attempt_id,'consumed')"
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 14 at PERFORM
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:53:58.032 UTC [817] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:54:12.010 UTC [904] ERROR:  dispatch current observation or Guard expired
+2026-11-07 18:54:12.010 UTC [904] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatched_guard(uuid) line 33 at RAISE
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 18 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:54:12.010 UTC [904] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:54:17.959 UTC [990] ERROR:  release context policy pin mismatch
+2026-11-07 18:54:17.959 UTC [990] CONTEXT:  PL/pgSQL function pipeline_admission.require_release_pin(jsonb) line 23 at RAISE
+	SQL statement "SELECT pipeline_admission.require_release_pin(r.policy_pin)"
+	PL/pgSQL function pipeline_admission.require_release_intent(uuid,bigint,boolean) line 15 at PERFORM
+	SQL statement "SELECT pipeline_admission.require_release_intent(p.intent_id,p.revision)"
+	PL/pgSQL function pipeline_admission.check_dispatched_guard(uuid) line 20 at PERFORM
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 18 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:54:17.959 UTC [990] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:54:22.917 UTC [1066] ERROR:  global platform coordinator required
+2026-11-07 18:54:22.917 UTC [1066] CONTEXT:  PL/pgSQL function pipeline_api.manage_admission_epoch(uuid,bigint,text,text,integer) line 6 at RAISE
+2026-11-07 18:54:22.917 UTC [1066] STATEMENT:  SELECT pipeline_api.manage_admission_epoch('9125f24e-aac9-40c5-ae68-15980471ca5f',1,'advance','new-holder',600000);

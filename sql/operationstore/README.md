@@ -1,5 +1,12 @@
 # PostgreSQL: инварианты попытки, свидетельства и журнал поверх снимка 12.09
 
+Дополнение 07.11.2026: новый Create-only
+[`015_executor_dispatch.sql`](015_executor_dispatch.sql) соединяет admitted
+`001–014` с gate `001 + 003`, actual preparation/budget reservation/marker и
+настоящим Go Executor PEP. Это explicit disposable profile, не production upgrade;
+прежние SQL не менялись. [Контракт и команды](../../conformance/executorjoin/README.md),
+[саморевью и evidence](../../handoff/HANDOFF-codex-executor-join-2026-11-07.md).
+
 Срез Claude, 16.10.2026, по поручению владельца закрыть ограничения SQL, названные в статье. Задача — [WIP](../../handoff/WIP-claude-sql-attempt-invariants-2026-10-16.md).
 
 Дополнение Codex 16.10: после [независимого review](../../handoff/REVIEW-codex-sql-attempt-invariants-2026-10-16.md)

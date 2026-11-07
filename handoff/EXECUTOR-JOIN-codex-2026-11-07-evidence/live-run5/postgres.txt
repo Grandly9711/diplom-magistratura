@@ -1,0 +1,80 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-11-07 18:50:53.212 UTC [71] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:50:53.213 UTC [71] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:50:53.218 UTC [77] LOG:  database system was shut down at 2026-11-07 18:50:53 UTC
+2026-11-07 18:50:53.221 UTC [71] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+2026-11-07 18:50:53.321 UTC [71] LOG:  received fast shutdown request
+waiting for server to shut down....2026-11-07 18:50:53.322 UTC [71] LOG:  aborting any active transactions
+2026-11-07 18:50:53.323 UTC [71] LOG:  background worker "logical replication launcher" (PID 80) exited with exit code 1
+2026-11-07 18:50:53.323 UTC [75] LOG:  shutting down
+2026-11-07 18:50:53.324 UTC [75] LOG:  checkpoint starting: shutdown immediate
+2026-11-07 18:50:53.336 UTC [75] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.005 s, sync=0.002 s, total=0.013 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1761918, redo lsn=0/1761918
+2026-11-07 18:50:53.345 UTC [71] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-07 18:50:53.441 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:50:53.442 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-07 18:50:53.442 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-07 18:50:53.444 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:50:53.448 UTC [98] LOG:  database system was shut down at 2026-11-07 18:50:53 UTC
+2026-11-07 18:50:53.451 UTC [1] LOG:  database system is ready to accept connections
+2026-11-07 18:51:00.209 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:51:00.210 UTC [1] LOG:  parameter "ssl" changed to "on"
+2026-11-07 18:51:00.210 UTC [1] LOG:  parameter "ssl_cert_file" changed to "/tmp/release-tls/database.pem"
+2026-11-07 18:51:00.210 UTC [1] LOG:  parameter "ssl_key_file" changed to "/tmp/release-tls/database.key"
+2026-11-07 18:51:00.210 UTC [1] LOG:  parameter "ssl_ca_file" changed to "/tmp/release-tls/ca.pem"
+2026-11-07 18:51:10.754 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:51:19.045 UTC [719] ERROR:  operation is not active deploy
+2026-11-07 18:51:19.045 UTC [719] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 20 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:51:19.045 UTC [719] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:51:23.363 UTC [802] ERROR:  dispatch budget ledger or availability mismatch
+2026-11-07 18:51:23.363 UTC [802] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatch_budget(uuid,uuid,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_dispatch_budget(prep.episode_id,prep.attempt_id,'consumed')"
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 14 at PERFORM
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:51:23.363 UTC [802] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:51:27.266 UTC [816] ERROR:  pipeline_audit.observations is append-only
+2026-11-07 18:51:27.266 UTC [816] CONTEXT:  PL/pgSQL function pipeline_audit.reject_append_only_change() line 3 at RAISE
+2026-11-07 18:51:27.266 UTC [816] STATEMENT:  UPDATE pipeline_audit.observations SET freshness='stale' WHERE observation_id='a0eaaa0d-0621-4592-a02a-801f28416228';

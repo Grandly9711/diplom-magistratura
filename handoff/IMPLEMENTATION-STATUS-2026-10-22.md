@@ -216,3 +216,20 @@ process + loopback mTLS API: 15/15, включая настоящую потер
 не Kubernetes. Signed trust loader, producers/budgets/joined bridge и production
 composition ещё OPEN; owned Update/adoption закрыты до Witness/FW-03/FW-04.
 [Реализация, evidence и следующий шаг](HANDOFF-codex-executor-pep-2026-11-07.md).
+
+07.11.2026, следующий срез Executor PEP, `679c74c1`: новая operationstore `015`
+соединяет admission `001–014` с gate `001 + 003`. Scoped producer создаёт
+preparation из настоящих immutable rows и резервирует реальные attempt/contact
+счета; отдельный Executor с external store/cluster pins атомарно записывает
+conservative spend, реальный Attempt marker и gate marker/Unused/hold. PEP перед
+consume и после TLS проверяет actual admission/Guard/session/release/budget
+связь и реальные подписи. Operation после marker остаётся indeterminate.
+Root build/vet/race: 38 packages PASS. Финальный owned PG/mTLS профиль: 19/19,
+включая marker/consume COMMIT loss, atomic rollback и четыре marker/close races;
+2 SQL semantic mutants обнаружены, cleanup=true. Саморевью одного Codex, без
+общего аудита/независимой приёмки. Run7 с ошибочным TLS hook не принят; run8
+подтверждает completed mTLS и новый primary read после SNI-hook. Enrollment,
+qualification, current policy и preflight ещё fixtures; API не Kubernetes.
+Полные recovery budgets/cancellation/classification, signed loader, production
+Controller и actual Kubernetes/RBAC путь OPEN; Update/adoption/FW-03/FW-04 закрыты.
+[Handoff, команды и точные пределы](HANDOFF-codex-executor-join-2026-11-07.md).
