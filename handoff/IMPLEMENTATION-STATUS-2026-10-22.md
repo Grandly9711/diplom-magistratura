@@ -264,3 +264,19 @@ checkpoint доверенным владельцем, enrollment/qualification/c
 root lifecycle не закрыты. Signed Witness matching/FW-03/FW-04 и classification
 остаются OPEN; Operation indeterminate, owned Update/adoption запрещены.
 [Handoff, воспроизведение и evidence](HANDOFF-codex-executor-policy-2026-11-08.md).
+
+08.11.2026, captured Witness matching/selection prerequisite, `b8c2f745`:
+новые production Capture/Inspect процессы и SQL `016` сохраняют exact response
+bytes атомарно с прежней v1 DSSE и задают immutable last-issued per-Attempt round.
+Inspector заново проверяет подпись/body/context/freshness против independently
+retained Create fields; forged DB valid и новый pending/invalid round не дают
+старого favorable proof. Исправлен actual concurrent issuance deadlock: FK KEY
+SHARE → FOR UPDATE заменён на совместимый NO KEY UPDATE. Final live PG/kind
+15/15, шесть actual exact Witness GET и один runtime Create в audit, cleanup=true.
+10 Go mutants и один SQL selection mutant обнаружены; сохранён pre-fix 40P01 RED.
+Root build/vet/race: 41 packages PASS, один Groovy SKIP; gofmt чист.
+Авторское саморевью одного Codex, общий аудит/независимая приёмка отложены.
+Это не закрытие FW-03/FW-04: fields_match без independently expected UID остаётся
+unbound, history unknown; finalization/ResourceBinding/attestation отсутствуют,
+collection-only запрет 013 сохранён. SQL 001–015 / dependencies не менялись.
+[Контракт, RED/GREEN и следующий срез](HANDOFF-codex-observation-matching-2026-11-08.md).
