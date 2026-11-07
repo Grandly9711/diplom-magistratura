@@ -187,3 +187,16 @@ admission: SQL `008–009` остаётся metadata-профилем. Подл�
 внешней policy, upstream CR canonicalization и context-preserving admission/PEP
 bridge ещё OPEN; FW-03/FW-04 не менялись.
 [Реализация, команды и границы](HANDOFF-codex-release-verifier-2026-11-06.md).
+
+07.11.2026, интеграция release authorization с admission/Guard, `5c767b22`:
+новый application service и mTLS PG adapter сохраняют полный independent intake
+context вместе с DSSE bytes. Intake принимает только этот frozen document;
+Go Guard заново проверяет bytes/current external policy. Новая `014` повторяет
+context/pin barriers при записи и reserve/marker, закрывает legacy raw ACL paths
+и сохраняет Deny/NoOp под expiry. Root build/vet/race: 35 packages PASS; Docker
+PostgreSQL 18.6 — 18/18 случаев, 7 Go + 2 SQL semantic mutants обнаружены,
+cleanup=true. Это саморевью одного Codex, без независимой приёмки и общего аудита.
+SQL остаётся metadata barrier; Executor PEP, signed policy loader, upstream
+CR canonicalization, ArtifactAuthorization/provenance и Kubernetes mutation
+этим срезом не реализованы. FW-03/FW-04 не менялись.
+[Текущий handoff и воспроизведение](HANDOFF-codex-release-admission-2026-11-07.md).

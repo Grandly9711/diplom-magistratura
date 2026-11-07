@@ -104,6 +104,11 @@ class Suite:
         self.openssl(['pkey','-in','/sign/database.key','-pubout','-outform','DER','-out','/sign/database.der'])
         der=(self.private/'issuer.der').read_bytes();assert der[:12]==bytes.fromhex('302a300506032b6570032100') and len(der)==44
         self.public=der[12:];self.key_digest=common.digest(self.public);self.db_pin=common.digest((self.private/'database.der').read_bytes())
+        self.openssl(['pkey','-in','/sign/issuer.key','-pubout','-out','/sign/issuer-public.pem'])
+        public=self.out/'public';public.mkdir()
+        # Only this test issuer's PUBLIC KEY and public protocol requests leave
+        # the disposable key directory. Runtime client certificates/keys never do.
+        (public/'authority-public-key.txt').write_bytes((self.private/'issuer-public.pem').read_bytes())
         self.stand.up();self.versions['postgres']=self.stand.version
         print('Installing unchanged 001–013 and new 014 on owned PostgreSQL',flush=True)
         m.install(self.stand,'release_template',m.MIGRATION.read_text())
@@ -153,6 +158,9 @@ class Suite:
 
     def process(self,purpose,stage,inputs,success=True,reason=None,after_verify=None):
         cfg=copy.deepcopy(inputs);cfg.update(Stage=stage,Policy=self.policy,PublicKey=base64.b64encode(self.public).decode())
+        public_request=copy.deepcopy(cfg)
+        public_request['evidenceNote']='Operator-prepared synthetic intake/spec/observation metadata; exact release signature is real. Database TLS credentials are excluded.'
+        (self.out/'public'/f'{len(self.processes):03d}-{purpose}-{stage}.json').write_bytes(common.encoded(public_request,True))
         cfg['Database']=dict(Address=self.address,Port=5432,Name=self.case.database,User='admit_'+purpose+'_a',Purpose=purpose,TLS=dict(CAFile='/client/ca.pem',CertificateFile='/client/db.pem',KeyFile='/client/db.key',ServerName='db.fixture.test',LeafSPKIDigest=self.db_pin))
         client='aprime-release-client-'+uuid.uuid4().hex[:12]
         folder=self.clients[purpose]
