@@ -22,6 +22,16 @@ import (
 // public result. It has no retry, outcome matching or finalization path. Failure
 // returns an error; no private key, certificate or connection detail is printed.
 func Run(ctx context.Context, purpose, path, id string, output io.Writer) error {
+	return run(ctx, purpose, path, id, output, false)
+}
+
+// RunCaptured is the explicit body-retaining Witness entry point. It uses the
+// same separate Observe/signing/DB credentials and v1 signature, with no fallback
+// if the new body gateway is unavailable. It cannot inspect/finalize an outcome.
+func RunCaptured(ctx context.Context, path, id string, output io.Writer) error {
+	return run(ctx, "witness", path, id, output, true)
+}
+func run(ctx context.Context, purpose, path, id string, output io.Writer, captured bool) error {
 	cfg, err := readConfig(path)
 	if err != nil {
 		return err
@@ -70,7 +80,11 @@ func Run(ctx context.Context, purpose, path, id string, output io.Writer) error 
 		_ = store.Close(closeCtx)
 	}()
 	if purpose == "witness" {
-		collector, e := obs.NewCollector(store, reader, signer, cfg.Scope, trust)
+		var collectorStore obs.CollectorStore = store
+		if captured {
+			collectorStore = store.Captured()
+		}
+		collector, e := obs.NewCollector(collectorStore, reader, signer, cfg.Scope, trust)
 		if e != nil {
 			return e
 		}

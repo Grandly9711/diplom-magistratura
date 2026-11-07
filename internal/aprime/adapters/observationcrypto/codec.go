@@ -16,6 +16,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -44,6 +45,11 @@ func (s *Signer) Sign(ctx context.Context, message obs.Message) (obs.Signed, err
 		return obs.Signed{}, obs.ErrInvalid
 	}
 	message.Snapshot.Managers = append([]string(nil), message.Snapshot.Managers...)
+	body := slices.Clone(message.Snapshot.ResponseBody)
+	if len(body) > 1048576 || len(body) > 0 && Digest(body) != message.Snapshot.ResponseDigest {
+		return obs.Signed{}, obs.ErrInvalid
+	}
+	message.Snapshot.ResponseBody = nil
 	sort.Strings(message.Snapshot.Managers)
 	payload, err := json.Marshal(message)
 	if err != nil || len(payload) > obs.MaxPayloadBytes {
@@ -65,7 +71,7 @@ func (s *Signer) Sign(ctx context.Context, message obs.Message) (obs.Signed, err
 	if err != nil {
 		return obs.Signed{}, obs.ErrInvalid
 	}
-	return obs.Signed{Message: message, Payload: payload, Envelope: envelope, PayloadDigest: Digest(payload), SignatureDigest: Digest(signature)}, nil
+	return obs.Signed{Message: message, Payload: payload, Envelope: envelope, PayloadDigest: Digest(payload), SignatureDigest: Digest(signature), ResponseBody: body}, nil
 }
 
 // Verifier authenticates against the externally pinned Witness key. The exact

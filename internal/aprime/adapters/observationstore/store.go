@@ -75,7 +75,9 @@ func configuration(o Options) (*pgx.ConnConfig, error) {
 	cfg.OAuthTokenProvider = nil
 	cfg.ConnectTimeout = 5 * time.Second
 	cfg.RuntimeParams = map[string]string{"application_name": "aprime-observation/v1", "statement_timeout": "10000", "lock_timeout": "3000", "TimeZone": "UTC", "search_path": "pg_catalog,pg_temp"}
-	cfg.MaxProtocolMessageBodyLen = 1048576
+	// Captured inspection can carry one bounded body plus signed bytes. Each
+	// query independently caps its JSON result; ordinary v1 stays at 1 MiB.
+	cfg.MaxProtocolMessageBodyLen = 8 << 20
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 	return cfg, nil
 }
@@ -88,11 +90,14 @@ func (s *Store) Close(ctx context.Context) error {
 	return s.conn.Close(ctx)
 }
 func (s *Store) query(ctx context.Context, statement string, dst any, args ...any) error {
+	return s.queryBounded(ctx, statement, dst, 1048576, args...)
+}
+func (s *Store) queryBounded(ctx context.Context, statement string, dst any, limit int, args ...any) error {
 	if s == nil || s.conn == nil {
 		return ErrStore
 	}
 	var data []byte
-	if s.conn.QueryRow(ctx, statement, args...).Scan(&data) != nil || len(data) > 1048576 || json.Unmarshal(data, dst) != nil {
+	if s.conn.QueryRow(ctx, statement, args...).Scan(&data) != nil || len(data) > limit || json.Unmarshal(data, dst) != nil {
 		return ErrStore
 	}
 	return nil
@@ -130,19 +135,11 @@ func (s *Store) Submit(ctx context.Context, signed obs.Signed) (obs.Receipt, err
 // Read loads the exact saved bytes for the separate Controller verifier. A
 // database signature result is intentionally not part of this projection.
 func (s *Store) Read(ctx context.Context, verification string) (obs.Stored, error) {
-	var wire struct {
-		Context                                               obs.Context
-		Payload, Envelope                                     []byte
-		PayloadDigest, SignatureDigest                        string
-		Receipt                                               obs.Receipt
-		Verdict, Presence, UID, ResourceVersion, ActualDigest string
-	}
+	var wire storedWire
 	if err := s.query(ctx, "SELECT pipeline_api.read_signed_observation($1::uuid)", &wire, verification); err != nil {
 		return obs.Stored{}, err
 	}
-	normalize(&wire.Context)
-	wire.Receipt.ReceivedAt = wire.Receipt.ReceivedAt.UTC()
-	return obs.Stored{Context: wire.Context, Signed: obs.Signed{Payload: wire.Payload, Envelope: wire.Envelope, PayloadDigest: wire.PayloadDigest, SignatureDigest: wire.SignatureDigest}, Receipt: wire.Receipt, Verdict: wire.Verdict, Presence: wire.Presence, UID: wire.UID, ResourceVersion: wire.ResourceVersion, ActualDigest: wire.ActualDigest}, nil
+	return wire.stored(), nil
 }
 
 // Record publishes only the application's cryptographic decision for this exact

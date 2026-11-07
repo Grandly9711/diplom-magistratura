@@ -87,25 +87,35 @@ func (r *Reader) Read(ctx context.Context, q obs.Challenge) (obs.Snapshot, error
 		return obs.Snapshot{}, ErrRead
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
-	if err != nil || len(data) > maxResponseBytes || !utf8.Valid(data) || !depthOK(data) {
+	if err != nil {
+		return obs.Snapshot{}, ErrRead
+	}
+	return ParseResponse(response.StatusCode, data, q, time.Now().UTC())
+}
+
+// ParseResponse reconstructs factual v1 metadata from retained exact response
+// bytes without I/O or an ambient clock. Matching consumers also require the
+// response digest and all metadata to agree with the authenticated signed frame.
+func ParseResponse(status int, data []byte, q obs.Challenge, observedAt time.Time) (obs.Snapshot, error) {
+	if status != http.StatusOK && status != http.StatusNotFound || len(data) == 0 || len(data) > maxResponseBytes || !utf8.Valid(data) || !depthOK(data) || observedAt.IsZero() {
 		return obs.Snapshot{}, ErrRead
 	}
 	object, err := readObject(data, []string{"apiVersion", "kind", "metadata", "reason", "code", "details"})
 	if err != nil {
 		return obs.Snapshot{}, ErrRead
 	}
-	if response.StatusCode == http.StatusNotFound {
+	if status == http.StatusNotFound {
 		details, e := readObject(object["details"], []string{"name", "group", "kind"})
 		if e != nil || text(object["apiVersion"]) != "v1" || text(object["kind"]) != "Status" || text(object["reason"]) != "NotFound" || string(object["code"]) != "404" || text(details["name"]) != q.Name || text(details["group"]) != "apps" || text(details["kind"]) != "deployments" {
 			return obs.Snapshot{}, ErrRead
 		}
-		return obs.Snapshot{Presence: "absent", ResponseDigest: digest(data), ObservedAt: time.Now().UTC()}, nil
+		return obs.Snapshot{Presence: "absent", ResponseDigest: digest(data), ObservedAt: observedAt, ResponseBody: bytes.Clone(data)}, nil
 	}
 	metadata, err := readObject(object["metadata"], []string{"name", "namespace", "uid", "resourceVersion", "generation", "creationTimestamp", "managedFields"})
 	if err != nil || text(object["apiVersion"]) != "apps/v1" || text(object["kind"]) != "Deployment" || text(metadata["name"]) != q.Name || text(metadata["namespace"]) != q.Namespace {
 		return obs.Snapshot{}, ErrRead
 	}
-	snapshot := obs.Snapshot{Presence: "present", UID: text(metadata["uid"]), ResourceVersion: text(metadata["resourceVersion"]), ResponseDigest: digest(data), ObservedAt: time.Now().UTC()}
+	snapshot := obs.Snapshot{Presence: "present", UID: text(metadata["uid"]), ResourceVersion: text(metadata["resourceVersion"]), ResponseDigest: digest(data), ObservedAt: observedAt, ResponseBody: bytes.Clone(data)}
 	if json.Unmarshal(metadata["generation"], &snapshot.Generation) != nil || snapshot.Generation < 1 {
 		return obs.Snapshot{}, ErrRead
 	}

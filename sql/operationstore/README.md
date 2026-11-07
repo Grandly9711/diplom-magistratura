@@ -591,3 +591,14 @@ legacy-shaped proof без byte row. Это функциональный про�
 Код, проверенные границы и NOT RUN kind/govulncheck — в
 [handoff runtime](../../handoff/HANDOFF-codex-witness-runtime-2026-10-28.md);
 запуск — в [conformance/observation](../../conformance/observation/README.md).
+
+## Captured response и last-issued inspection (016)
+
+`016_observation_matching.sql` устанавливается после `013–015` на явно owned,
+quiescent store без прежних v1 collection challenges. Добавляет immutable exact
+response bytes с атомарной записью signed answer и scoped per-Attempt ordinal.
+Latest-issued read не выбирает старый favorable proof, если новый unanswered,
+invalid или без body. Выдача использует NO KEY UPDATE, совместимый с FK KEY SHARE;
+инспекция — SHARE. SQL не подменяет проверку подписи и сравнение desired fields.
+Запрет `013` на terminal finalization collection profile сохранён.
+[Профиль и воспроизведение](../../conformance/observationmatch/README.md).
