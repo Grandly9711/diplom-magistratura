@@ -30,6 +30,8 @@ DECLARE actor pipeline_admission.observation_principals; plan pipeline_admission
  a pipeline_core.effect_attempts; op pipeline_core.operations; key pipeline_security.witness_keys;
  info JSONB; vid UUID; fence BIGINT; live_epoch pipeline_core.executor_epochs; template_digest TEXT;
 BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' THEN
+  RAISE EXCEPTION 'selection requires READ COMMITTED' USING ERRCODE='22023'; END IF;
  actor:=pipeline_admission.observation_actor('controller');
  SELECT p.* INTO plan FROM pipeline_core.effect_attempts ea JOIN pipeline_admission.effects e USING(effect_id)
  JOIN pipeline_admission.plans p USING(plan_id) WHERE ea.attempt_id=aid AND p.scope_id=actor.scope_id;

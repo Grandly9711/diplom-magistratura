@@ -28,6 +28,8 @@ the frozen proposal; even a newer valid absence cannot silently replace it.
 SQL repeats metadata CAS, exact latest IDs/digests, freshness and active key,
 trust/fence/lease checks immediately before writing. A DB valid label never
 substitutes for actual application verification; an invalid check refuses.
+The SQL gateway also rejects REPEATABLE READ/SERIALIZABLE instead of selecting
+an older transaction snapshot; READ COMMITTED is an explicit protocol requirement.
 
 Install `017_observation_selection.sql` after 016 on an explicitly owned,
 quiescent store. Parent locks use the existing admitted head → Operation → plan

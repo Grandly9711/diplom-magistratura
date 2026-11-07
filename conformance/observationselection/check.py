@@ -37,6 +37,11 @@ def require_cas(state):
  assert state=='40001',('wrong CAS refusal',state)
 
 
+def require_isolation_refusal(state):
+ if state=='00000':raise SelectionCASAccepted('selection-isolation-refusal-missing')
+ assert state=='22023',('wrong isolation refusal',state)
+
+
 class CommitLoss(joined.CommitLoss):
  """Owned test-PKI proxy drops only actual backend COMMIT completion.
 
@@ -114,7 +119,21 @@ class Suite(matching.Suite):
   self.expected=dict(StoreID=joined.admission.STORE,OperationID=f.op,EffectID=f.eid,AttemptID=f.aid,ResourceID=resource,TargetDigest=target,TemplateDigest=common.digest(f.body),OwnerAnnotation='example.invalid/owner',OwnerRef=kind.kube.OWNER,ExpectedUID='',Template=base64.b64encode(f.body).decode())
   for folder in self.observation_clients.values():
    config=json.loads((folder/'config.json').read_text());config['Database']['Name']=f.c.database;(folder/'config.json').write_bytes(common.encoded(config))
-  self.capture(f,self.issue(f));request=self.request(f);assert self.record(request)['exitCode']==1 and self.count()==0;self.mark('present-fields-match-cannot-mint-absence-proposal')
+  self.capture(f,self.issue(f))
+  for isolation in ('REPEATABLE READ','SERIALIZABLE'):
+   f.c.controller.ok('BEGIN ISOLATION LEVEL '+isolation+';')
+   try:f.c.controller.expect(f"SELECT pipeline_api.load_observation_selection('{f.aid}');",'22023','requires READ COMMITTED','unsupported selection isolation admitted')
+   finally:f.c.controller.ok('ROLLBACK;')
+  source=MIGRATION.read_text();start=source.index('CREATE FUNCTION pipeline_admission.observation_selection_context(');end=source.index('END $$;',start)+len('END $$;');original=source[start:end].replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION',1);mutant=original.replace("current_setting('transaction_isolation')<>'read committed'","false AND current_setting('transaction_isolation')<>'read committed'",1);assert mutant!=original
+  f.c.admin.ok(mutant);f.c.controller.ok('BEGIN ISOLATION LEVEL REPEATABLE READ;')
+  try:
+   state,_=f.c.controller.call(f"SELECT pipeline_api.load_observation_selection('{f.aid}');")
+   try:require_isolation_refusal(state)
+   except SelectionCASAccepted as error:self.selection_red.append(dict(detected=True,oracle=str(error),mutant=mutant))
+   else:raise AssertionError('isolation mutant did not fail named oracle')
+  finally:f.c.controller.ok('ROLLBACK;');f.c.admin.ok(original)
+  self.mark('SQL-rejects-unsupported-isolation-and-semantic-mutant-detected')
+  request=self.request(f);assert self.record(request)['exitCode']==1 and self.count()==0;self.mark('present-fields-match-cannot-mint-absence-proposal')
   self.kubernetes.absent();_,saved=self.capture(f,self.issue(f));request=self.request(f)
   before=f.c.admin.value(f"SELECT row_to_json(a) FROM pipeline_core.effect_attempts a WHERE attempt_id='{f.aid}';");operation=f.c.admin.value(f"SELECT row_to_json(o) FROM pipeline_core.operations o WHERE operation_id='{f.op}';")
   run=self.record(request);assert run['exitCode']==0 and json.loads(run['stdout'])['Version']==1 and self.count()==1,run
