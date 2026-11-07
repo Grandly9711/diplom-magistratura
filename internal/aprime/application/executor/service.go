@@ -262,6 +262,11 @@ func validate(ctx context.Context, e Expected, s Snapshot, clock Clock, consumed
 func sameCommand(a, b Command) bool {
 	return a.Key == b.Key && a.AttemptID == b.AttemptID && a.CommandRef == b.CommandRef && a.GuardRef == b.GuardRef && a.ReservationRef == b.ReservationRef && a.Generation == b.Generation && a.RosterVersion == b.RosterVersion && a.ClusterGeneration == b.ClusterGeneration && a.PlanDigest == b.PlanDigest && a.ActionDigest == b.ActionDigest && a.PreconditionDigest == b.PreconditionDigest && a.Kind == b.Kind && a.OwnerRef == b.OwnerRef && a.OwnerAnnotation == b.OwnerAnnotation && a.Session == b.Session && intake.SameContext(a.Context, b.Context)
 }
+
+// SameCommand compares all retained command/context bindings, including owned
+// template bytes. External policy adapters use this relationship check; equality
+// verifies no authority and cannot construct a send capability.
+func SameCommand(a, b Command) bool { return sameCommand(a, b) }
 func copyExpected(e Expected) Expected {
 	e.Command.Context = intake.CopyContext(e.Command.Context)
 	return e

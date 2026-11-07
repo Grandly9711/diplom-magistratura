@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"pipeline-tool/internal/aprime/adapters/executorcodec"
+	"pipeline-tool/internal/aprime/adapters/kubesession"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/application/executor"
 )
@@ -54,6 +55,19 @@ func New(endpoint string, o securetls.Options, s executor.Session) (*Creator, er
 	}
 	identity.NextProtos = []string{"http/1.1"}
 	return &Creator{u.String(), identity, s}, nil
+}
+
+// NewCaptured binds the same sealed client whose metadata the policy source
+// checks. It performs no file reopen or I/O and accepts no replacement endpoint,
+// credentials or session. A zero handle refuses before any command can send.
+func NewCaptured(captured *kubesession.Captured) (*Creator, error) {
+	s := captured.Describe().Session
+	endpoint, identity, err := captured.Client(s)
+	if err != nil {
+		return nil, ErrSend
+	}
+	identity.NextProtos = []string{"http/1.1"}
+	return &Creator{endpoint, identity, s}, nil
 }
 
 // Send claims once and returns metadata only. Lost replies, HTTP errors and
