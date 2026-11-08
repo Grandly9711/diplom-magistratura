@@ -56,44 +56,54 @@ func FreezeService(ctx context.Context, configPath, requestPath string) (*freeze
 	if err != nil || strictjson.Decode(b, &cfg, 65536) != nil {
 		return nil, freeze.Expected{}, nil, errConfig
 	}
-	o := cfg.Observation
-	if o.Purpose != "controller" || o.WitnessPrivateKey != "" || o.Kubernetes.Endpoint != "" || o.Kubernetes.TLS != (securetls.Options{}) {
-		return nil, freeze.Expected{}, nil, errConfig
-	}
 	b, err = boundedFile(requestPath, 3<<20)
 	var request freeze.Expected
 	if err != nil || strictjson.Decode(b, &request, 3<<20) != nil {
 		return nil, freeze.Expected{}, nil, errConfig
 	}
 	request.Outcome.Context.Intent.Template = slices.Clone(request.Outcome.Work.Template)
+	_, service, close, err := openFrozen(ctx, cfg)
+	if err != nil {
+		return nil, freeze.Expected{}, nil, err
+	}
+	return service, request, close, nil
+}
+
+// openFrozen shares only public proof/authority bootstrap and DB transport;
+// outcome signing adds its separate provider token/TLS capability explicitly.
+func openFrozen(ctx context.Context, cfg FreezeConfig) (*observationstore.Store, *freeze.Service, func(), error) {
+	o := cfg.Observation
+	if o.Purpose != "controller" || o.WitnessPrivateKey != "" || o.Kubernetes.Endpoint != "" || o.Kubernetes.TLS != (securetls.Options{}) {
+		return nil, nil, nil, errConfig
+	}
 	witnessRoot, err := observationcrypto.ReadPublicKey(o.RootPublicKey)
 	if err != nil {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	trust, err := observationcrypto.ReadTrust(ctx, o.TrustFile, o.TrustDigest, witnessRoot)
 	if err != nil {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	root, err := observationcrypto.ReadPublicKey(cfg.Authority.RootPublicKey)
 	if err != nil || bytes.Equal(root, witnessRoot) || bytes.Equal(root, trust.PublicKey) {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	anchor := cfg.Authority.Anchor
 	anchor.RootPublicKey = slices.Clone(root)
 	if outcomecrypto.Digest(root) != anchor.RootKeyDigest {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	envelope, err := boundedFile(cfg.Authority.File, 16384)
 	if err != nil || outcomecrypto.Digest(envelope) != anchor.BundleDigest {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	tls, err := securetls.New(o.Database.TLS)
 	if err != nil {
-		return nil, freeze.Expected{}, nil, errConfig
+		return nil, nil, nil, errConfig
 	}
 	store, err := observationstore.Connect(ctx, observationstore.Options{Address: o.Database.Address, Port: o.Database.Port, Database: o.Database.Name, User: o.Database.User, TLS: tls})
 	if err != nil {
-		return nil, freeze.Expected{}, nil, err
+		return nil, nil, nil, err
 	}
 	close := func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -103,9 +113,9 @@ func FreezeService(ctx context.Context, configPath, requestPath string) (*freeze
 	service, err := freeze.New(store, observationcrypto.Verifier{}, observationprojection.Codec{}, outcomecodec.Codec{}, outcomecodec.Codec{}, outcomecrypto.Verifier{}, o.Scope, trust, anchor, envelope)
 	if err != nil {
 		close()
-		return nil, freeze.Expected{}, nil, err
+		return nil, nil, nil, err
 	}
-	return service, request, close, nil
+	return store, service, close, nil
 }
 
 // RunFreeze confirms exact payload COMMIT only after preflight and locked actual

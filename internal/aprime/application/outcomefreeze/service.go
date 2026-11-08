@@ -57,6 +57,15 @@ type Receipt struct {
 	Replayed                                                bool
 }
 
+// FrozenPayload is unverified historical storage data. Signing consumers must
+// compare its exact bytes with newly rebuilt proof/context/authority through
+// VerifyFrozen; neither its receipt nor saved digests grant KMS permission.
+type FrozenPayload struct {
+	Receipt
+	PayloadType string
+	Payload     []byte
+}
+
 // Ledger obtains parent/proof/trust/authority locks before check, then writes
 // payload and its audit event atomically. Failed/uncertain COMMIT returns zero;
 // no retry, KMS call or permission can follow a missing acknowledgement.
@@ -146,6 +155,21 @@ func (s *Service) Commit(ctx context.Context, p Proposal) (Receipt, error) {
 		}
 		return candidate, nil
 	})
+}
+
+// VerifyFrozen rebuilds expected bytes using a fresh coherent locked snapshot,
+// actual authority/Witness crypto and independently retained CI context. It does
+// no ledger I/O or write and never substitutes a newly serialized payload for the
+// stored bytes: any poison/hash/context/authority mismatch returns zero material.
+func (s *Service) VerifyFrozen(ctx context.Context, e Expected, live Snapshot, stored FrozenPayload) (Candidate, error) {
+	if s == nil || ctx.Err() != nil || !id.MatchString(e.CommandID) || stored.AttemptID != e.Outcome.Work.AttemptID || stored.PayloadType != PayloadType || live.IssuedAt.IsZero() {
+		return Candidate{}, ErrFreeze
+	}
+	c, err := s.assess(ctx, e, live, live.IssuedAt)
+	if err != nil || c.PayloadDigest != stored.PayloadDigest || c.SigningInputDigest != stored.SigningInputDigest || !slices.Equal(c.Payload, stored.Payload) || c.Authority.Policy.AuthorityID != stored.AuthorityID || c.Authority.Policy.Epoch != stored.AuthorityEpoch || c.Authority.Policy.Revision != stored.AuthorityRevision {
+		return Candidate{}, ErrFreeze
+	}
+	return c, nil
 }
 
 type proofReader struct{ proof preparation.Snapshot }

@@ -86,11 +86,7 @@ func (s *Store) CommitOutcomeFreeze(ctx context.Context, e freeze.Expected, auth
 // FrozenOutcome is unverified historical exact-byte recovery data. A future
 // signing consumer must freshly authenticate its payload/proof/authority rather
 // than treating this read, its hash fields or its saved time as permission.
-type FrozenOutcome struct {
-	freeze.Receipt
-	PayloadType string
-	Payload     []byte
-}
+type FrozenOutcome = freeze.FrozenPayload
 
 // ReadFrozenOutcome looks up the stable Attempt after an uncertain COMMIT. It
 // returns no current signature/freshness guarantee and never creates a retry.

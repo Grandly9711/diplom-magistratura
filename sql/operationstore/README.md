@@ -648,3 +648,17 @@ Authority rotation/revoke сериализуется через head SHARE до 
 signing permission. KMS/signed envelope/publication ещё отсутствуют.
 SQL 001–019 sources и historical evidence не меняются.
 [Контракт и воспроизведение](../../conformance/outcomefreeze/README.md).
+
+## Marker-backed outcome KMS signing (021)
+
+`021_outcome_kms_signing.sql` добавляет отдельную signer capability, разово
+финансируемый outcome SecurityOperator лимит раундов, immutable write-ahead
+marker с двумя возможными KMS contacts и один accepted envelope + audit event
+на Attempt. Подтверждённый marker COMMIT предшествует I/O; потеря ответа не
+возвращает лимит и не разрешает повторный I/O по тому же marker. Explicit retry
+может подписывать только те же frozen bytes. Go повторяет actual root/Witness/
+CI/frozen-byte проверки, KMS SPKI correspondence и ECDSA/DSSE verification под
+RC locks до acceptance COMMIT. SQL labels не являются криптографией. Historical
+envelope lookup не выдаёт signing grant или текущую CI assurance. SQL 001–020
+sources не меняются; offline CI consumer/publication остаются отдельным gate.
+[Контракт и воспроизведение](../../conformance/outcomesign/README.md).
