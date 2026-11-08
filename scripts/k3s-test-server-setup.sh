@@ -91,7 +91,7 @@ install_base() {
   fi
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq curl git ca-certificates jq iptables tar >/dev/null
+  apt-get install -y -qq curl git ca-certificates jq iptables tar python3 >/dev/null
   info "base packages ready"
 }
 
@@ -139,14 +139,27 @@ build_tool() {
   info "built $PIPELINE_TOOL"
 }
 
+verify_k3s_admin_config() {
+  # Inspect persistent/effective systemd launch plus root:root 0600 metadata.
+  # Existing credentials are never copied, printed, repaired or rotated here.
+  have python3 || die "python3 is required to verify the private admin installation"
+  python3 -I -B "$SCRIPT_DIR/check-k3s-admin.py"
+}
+
 install_k3s() {
-  if [[ "$SKIP_K3S" == true ]]; then info "skip k3s (--skip-k3s)"; export_kubeconfig; return 0; fi
+  if [[ "$SKIP_K3S" == true ]]; then
+    info "skip install, retaining admin safety verification (--skip-k3s)"
+    verify_k3s_admin_config
+    export_kubeconfig
+    return 0
+  fi
   if have k3s && [[ -f "$KUBECONFIG_PATH" ]]; then
     info "k3s already installed"
   else
     log "Installing k3s"
-    curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644" sh -
+    curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig /etc/rancher/k3s/k3s.yaml --write-kubeconfig-mode 0600 --write-kubeconfig-group root" sh -
   fi
+  verify_k3s_admin_config
   export_kubeconfig
   log "Waiting for the node to become Ready"
   local i

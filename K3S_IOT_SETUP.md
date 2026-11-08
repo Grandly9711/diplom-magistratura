@@ -23,23 +23,96 @@ kubectl. Контекст кластера передавайте явно че�
 /etc/rancher/k3s/k3s.yaml
 ```
 
-Локальные проверки на этом узле:
+Это административный credential оператора (`system:admin` / `system:masters`).
+Он остаётся на k3s-хосте под root:root с mode `0600`. Локальные проверки оператора:
 
 ```bash
-export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-kubectl cluster-info
-kubectl get nodes
+sudo stat -c '%u:%g %a' /etc/rancher/k3s/k3s.yaml  # 0:0 600
+sudo kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml --context default get nodes
 ```
 
-Для Jenkins или другого CI-хоста скопируйте kubeconfig и поменяйте в нём
-адрес сервера с 127.0.0.1 на IP узла k3s.
+Установщик сохраняет в systemd явный префикс аргументов сервера:
 
 ```bash
-mkdir -p ~/.kube
-scp user@k3s-server:/etc/rancher/k3s/k3s.yaml ~/.kube/k3s.yaml
-export KUBECONFIG=~/.kube/k3s.yaml
-kubectl get nodes
+server --write-kubeconfig /etc/rancher/k3s/k3s.yaml --write-kubeconfig-mode 0600 --write-kubeconfig-group root
 ```
+
+При fresh/re-run/`--skip-k3s` он проверяет persistent unit, структурированный
+effective ExecStart systemd и его MainPID, owner/mode файла до обращения к API.
+k3s скрывает process title, поэтому `/proc/cmdline` не является источником флагов.
+Проверка требует работающие systemd/systemctl и busctl с JSON output. Поддерживается один
+прямой systemd ExecStart с этим префиксом; wrapper, дополнительные exec hooks,
+expansion, дублирующие kubeconfig-флаги, drop-ins и pending daemon-reload дают
+отказ. Конфигурация и credentials автоматически не исправляются. Оператору нужно
+сохранить остальные необходимые server options после префикса, убрать конфликтующие
+настройки и запланировать daemon-reload/restart. Затем повторить проверку:
+
+```bash
+sudo python3 -I -B scripts/check-k3s-admin.py
+```
+
+Не переносите admin kubeconfig в CI. `chmod` защищает текущий файл, но не старую
+копию; явные CLI-флаги задают настройку следующего старта. Смысл параметров и их
+приоритет описаны в [k3s server](https://docs.k3s.io/cli/server) и
+[configuration](https://docs.k3s.io/installation/configuration).
+
+### Отдельный CI observer
+
+В reference-профиле доверенный observer читает только Deployment `ci-demo/app`.
+Build agent не получает этот credential. Оператор отдельно создаёт namespace и
+Deployment, проверяет effective grants (включая ClusterRoleBindings и группы)
+и применяет [минимальный RBAC](k8s/ci/observer.yaml). Это единственное действие
+этого principal: GET точного объекта; Secrets, списки, exec, RBAC и mutations
+не выдаются. Для другого target требуется явное согласованное изменение RBAC.
+
+Оператор на доверенном хосте получает только короткоживущий ServiceAccount token
+и public server CA. `--server` должен соответствовать SAN сертификата API. Public
+CA можно взять из `server/tls/server-ca.crt` k3s; приватные ключи не копируются.
+Ни stdout токена, ни admin config не сохраняются в job logs или artifacts:
+
+```bash
+sudo kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml --context default apply -f k8s/ci/observer.yaml
+set -o pipefail
+sudo kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml --context default -n ci-demo \
+  create token ci-observer --duration=10m -o json |
+  python3 -I -B scripts/ci-observer-config.py \
+    --server https://k3s.example.test:6443 --ca-file /trusted/public-server-ca.crt \
+    --namespace ci-demo --output /trusted/new-ci-client
+```
+
+Writer принимает фактический срок не более 10 минут, создаёт новый каталог `0700`
+и файлы `0600`: public CA, token и kubeconfig с `tokenFile`. Это не свидетельство
+полномочий: их задаёт API/RBAC. Доставляйте весь набор только выделенному
+доверенному observer, сохраняя относительные пути и закрытые права; не в workspace
+недоверенного build. Положительная CI-проверка:
+
+```bash
+kubectl --kubeconfig /trusted/new-ci-client/client.json --context ci-observer \
+  -n ci-demo get deployment app -o json
+```
+
+Это доступ к Kubernetes metadata, не A′ Witness proof и не разрешение выпуска.
+Он не подходит для широких live smoke/metrics/deploy сценариев ниже: такие
+операторские legacy demos не должны получать дополнительные CI-права ради PASS.
+Разделение controller/build/deploy Jenkins квалифицируется отдельным срезом.
+
+### Если admin credential уже передавался
+
+1. Остановить затронутые CI jobs/доставку credentials и убрать копии из рабочих
+   каталогов, хранилищ и artifacts. Это containment, а не криптографический отзыв.
+2. Запланировать отдельное обслуживание всех API servers. Удаление RoleBinding,
+   новая копия kubeconfig, chmod и перевыпуск leaf через `certificate rotate`
+   не лишают старый `system:masters` сертификат его полномочий.
+3. По [процедуре K3s CA rotation](https://docs.k3s.io/cli/certificate) подготовить
+   независимое новое основание client trust и re-enrollment всех нужных clients.
+   Старый client CA не должен остаться ни в одном принимаемом authentication
+   bundle или cross-signed пути. Новая root CA требует disruptive rotation и
+   согласованного обновления узлов; не подменять файлы действующего TLS каталога.
+4. На каждом API endpoint подтвердить отказ старого synthetic/скомпрометированного
+   credential и работу нового operator credential. Пока старый credential
+   принимается, отзыв не завершён. Если такое обслуживание пока невозможно,
+   ограничить API ingress и оставить инцидент открытым; сетевой containment
+   не объявлять отзывом сертификата. Реальная ротация здесь не выполняется.
 
 ## 2. Доставка образа
 
@@ -166,7 +239,8 @@ In-cluster smoke-проверка тоже работает через kubectl:
 - k3s для устройств с постоянным edge-кластером, minikube для локальных демо.
 - Не запускайте и не останавливайте k3s из CI, если это не часть provisioning.
 - Держите имена образов registry-qualified.
-- Храните kubeconfig и доступы к реестру в Jenkins credentials или Secrets.
+- Выдавайте CI отдельные capability credentials; храните их только в доверенном
+  observer/deploy процессе. Admin kubeconfig в Jenkins не передаётся.
 - Для multi-node k3s проверьте, что каждый узел может скачать образ.
 
 ## 7. Частые команды
