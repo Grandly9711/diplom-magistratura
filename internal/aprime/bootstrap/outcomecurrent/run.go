@@ -65,6 +65,22 @@ func Service(path string) (*current.Service, error) {
 // Online fenced composition reuses these same verifiers/clock, then wraps Store;
 // no network/credential/private-key capability is created here.
 func Wiring(c Config) (current.Ports, current.Config, error) {
+	p, cfg, err := Validation(c)
+	if err != nil {
+		return current.Ports{}, current.Config{}, err
+	}
+	store, err := trustcheckpointfile.Open(c.CheckpointDirectory)
+	if err != nil {
+		return current.Ports{}, current.Config{}, err
+	}
+	p.Store = store
+	return p, cfg, nil
+}
+
+// Validation reads explicit public roots/baselines and creates the actual
+// verifiers/clock without opening a cache. Recovery tools use historical
+// InspectCheckpoint only; Store is deliberately unset and grants no persistence.
+func Validation(c Config) (current.Ports, current.Config, error) {
 	or, err := observationcrypto.ReadPublicKey(c.Outcome.RootPublicKey)
 	if err != nil {
 		return current.Ports{}, current.Config{}, current.ErrCurrent
@@ -89,11 +105,7 @@ func Wiring(c Config) (current.Ports, current.Config, error) {
 	if t.WitnessStateEnvelope, err = file(c.Witness.BaselineFile, 16384); err != nil {
 		return current.Ports{}, current.Config{}, err
 	}
-	store, err := trustcheckpointfile.Open(c.CheckpointDirectory)
-	if err != nil {
-		return current.Ports{}, current.Config{}, err
-	}
-	p := current.Ports{Store: store, Clock: wallClock{}, Codec: trustcheckpointfile.Codec{}, Verify: offline.Ports{Authority: outcomecrypto.Verifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.Verifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.Verifier{}, Projection: observationprojection.Codec{}}}
+	p := current.Ports{Clock: wallClock{}, Codec: trustcheckpointfile.Codec{}, Verify: offline.Ports{Authority: outcomecrypto.Verifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.Verifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.Verifier{}, Projection: observationprojection.Codec{}}}
 	return p, current.Config{Floor: c.Floor, Trust: t}, nil
 }
 
