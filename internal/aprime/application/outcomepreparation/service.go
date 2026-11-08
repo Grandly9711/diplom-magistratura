@@ -156,6 +156,11 @@ func retained(e Expected) bool {
 	return true
 }
 
+// ValidExpected validates independently retained CI/work/terminal pins for the
+// observed-absence profile. Offline consumers share the same input rules; true
+// verifies no candidate, signature, current state or future-use capability.
+func ValidExpected(e Expected) bool { return retained(e) }
+
 func (s *Service) assess(ctx context.Context, e Expected, p Snapshot) error {
 	f, r, b, c := p.Completion, p.Selected, p.Completion.Binding, p.Completion.Conditions
 	if !intake.SameContext(e.Context, p.Context) || p.PlanID != e.PlanID || p.PlanDigest != e.PlanDigest || p.TemplateDigest != e.Work.TemplateDigest || e.Context.Expected.Namespace != s.scope.Namespace || e.Context.Expected.DeploymentName != s.scope.Deployment || e.Context.Expected.Container != s.scope.Container {

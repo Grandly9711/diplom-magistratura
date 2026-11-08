@@ -35,7 +35,17 @@ type TrustDocument struct {
 // keys and observation envelopes fail before a runtime capability is created.
 func ReadTrust(ctx context.Context, path, envelopeDigest string, root ed25519.PublicKey) (obs.Trust, error) {
 	data, err := readFile(path, 16384)
-	if err != nil || Digest(data) != envelopeDigest || len(root) != ed25519.PublicKeySize {
+	if err != nil {
+		return obs.Trust{}, obs.ErrContext
+	}
+	return (Verifier{}).VerifyTrust(ctx, data, envelopeDigest, root)
+}
+
+// VerifyTrust applies the same actual root/byte/canonical profile checks to an
+// already captured public bundle, without file or network I/O. Offline consumers
+// supply its digest/root externally; key state and time are checked at use time.
+func (Verifier) VerifyTrust(ctx context.Context, data []byte, envelopeDigest string, root []byte) (obs.Trust, error) {
+	if len(data) == 0 || len(data) > 16384 || Digest(data) != envelopeDigest || len(root) != ed25519.PublicKeySize {
 		return obs.Trust{}, obs.ErrContext
 	}
 	var wire struct {

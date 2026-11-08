@@ -102,6 +102,13 @@ func (a Authority) valid(anchor Anchor, scope obs.Scope, domain string, now time
 		!p.IssuedAt.IsZero() && !p.IssuedAt.Before(anchor.RootNotBefore) && !p.IssuedAt.After(now) && !p.NotBefore.IsZero() && !p.NotBefore.Before(anchor.RootNotBefore) && p.NotAfter.After(p.NotBefore) && !now.Before(p.NotBefore) && now.Before(p.NotAfter) && !p.NotAfter.After(anchor.RootNotAfter)
 }
 
+// ValidAt applies the existing one-target policy/floor/validity rules at an
+// explicit time. Offline consumers must authenticate the policy with the external
+// root first; this structural predicate alone verifies no signature or permission.
+func (a Authority) ValidAt(anchor Anchor, scope obs.Scope, domain string, at time.Time) bool {
+	return a.valid(anchor, scope, domain, at)
+}
+
 func reference(v string) bool {
 	return v != "" && len(v) <= 4096 && strings.TrimSpace(v) == v && !strings.ContainsAny(v, "\x00\r\n\t")
 }
