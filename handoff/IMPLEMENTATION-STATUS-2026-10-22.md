@@ -312,3 +312,18 @@ use/hold/spend сохранены, no retry/ResourceBinding/refund/external atte
 Полные FW-03/FW-04, Create success/causality, owned Update/adoption, attestation,
 clock/root distribution, scoped HA/restore и recovery budgets остаются OPEN.
 [Handoff, evidence и следующий срез](HANDOFF-codex-observed-absence-2026-11-08.md).
+
+08.11.2026, unsigned outcome preparation, `98482985`: новая 019 scoped RC read
+связывает qualified reconciled_absent completion/journal/selected proof с exact
+Witness bytes и frozen admitted context. Production `aprime-outcome-prepare`
+заново проверяет actual signature/body/current trust/freshness и independently
+retained CI/plan/work, затем выдаёт deterministic unsigned Statement/v1 + digest.
+Local preparation predicate/schema/golden не являются VerifiedOutcomeAttestation.
+Live 13/13: repeat bytes, wrong context/versions, scope/OID/ACL/isolation,
+write-once valid, actual key revoke и forged valid+qualified terminal с wrong
+actual signature → no Statement; cleanup=true. 6 Go mutants обнаружены; root
+build/vet/race PASS, 42 packages / 1848 test pass events, один Groovy test SKIP,
+gofmt чист. Один Codex с саморевью, общий аудит отложен. SQL 001–018 sources и
+зависимости не менялись. Нет KMS/outcome authority/epoch, signed envelope,
+persistent payload freeze, publication/CI success, retry/ownership/refund.
+[Handoff, evidence и следующий signing gate](HANDOFF-codex-outcome-preparation-2026-11-08.md).

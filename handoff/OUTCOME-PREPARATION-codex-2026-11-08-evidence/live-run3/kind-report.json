@@ -1,0 +1,4697 @@
+{
+  "tested": true,
+  "node_image": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+  "commands": [
+    {
+      "command": [
+        "/tmp/aprime-tools/kind",
+        "version"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "version",
+        "--client",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "network",
+        "create",
+        "--driver",
+        "bridge",
+        "--internal",
+        "--subnet",
+        "172.30.226.0/24",
+        "--gateway",
+        "172.30.226.1",
+        "aprime-observation-e44461b13b11-network"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "network",
+        "inspect",
+        "aprime-observation-e44461b13b11-network"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kind",
+        "create",
+        "cluster",
+        "--name",
+        "aprime-observation-e44461b13b11",
+        "--image",
+        "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+        "--config",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/kind.json",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--wait",
+        "90s"
+      ],
+      "exit": 1
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kind",
+        "export",
+        "kubeconfig",
+        "--internal",
+        "--name",
+        "aprime-observation-e44461b13b11",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "config",
+        "view",
+        "--raw",
+        "--minify",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "inspect",
+        "aprime-observation-e44461b13b11-control-plane"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "config",
+        "set-cluster",
+        "kind-aprime-observation-e44461b13b11",
+        "--server=https://172.30.226.2:6443"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "--raw",
+        "/readyz"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "--raw",
+        "/version"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-observation-e44461b13b11-control-plane",
+        "cat",
+        "/etc/os-release"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "version"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "req",
+        "-new",
+        "-key",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/signer/mutate.key",
+        "-out",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/signer/mutate.csr",
+        "-subj",
+        "/CN=aprime-create-executor"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "create",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "certificate",
+        "approve",
+        "aprime-observation-e44461b13b11-mutate"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "csr",
+        "aprime-observation-e44461b13b11-mutate",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "req",
+        "-new",
+        "-key",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/signer/observe.key",
+        "-out",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/signer/observe.csr",
+        "-subj",
+        "/CN=aprime-create-observer"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "create",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "certificate",
+        "approve",
+        "aprime-observation-e44461b13b11-observe"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "csr",
+        "aprime-observation-e44461b13b11-observe",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "x509",
+        "-inform",
+        "DER",
+        "-in",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/signer/api-leaf.der",
+        "-pubkey",
+        "-noout"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "namespace",
+        "kube-system",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicy",
+        "aprime-create-scope",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "delete",
+        "deployment",
+        "test-app",
+        "--ignore-not-found=true",
+        "--wait=true"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "delete",
+        "deployment",
+        "test-app",
+        "--ignore-not-found=true",
+        "--wait=true"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "delete",
+        "deployment",
+        "test-app",
+        "--ignore-not-found=true",
+        "--wait=true"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "delete",
+        "deployment",
+        "test-app",
+        "--ignore-not-found=true",
+        "--wait=true"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "kube-system",
+        "get",
+        "pods",
+        "-l",
+        "component=kube-apiserver",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "kube-system",
+        "logs",
+        "kube-apiserver-aprime-observation-e44461b13b11-control-plane"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kubectl",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "get",
+        "pods",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kind",
+        "delete",
+        "cluster",
+        "--name",
+        "aprime-observation-e44461b13b11",
+        "--kubeconfig",
+        "/tmp/aprime-outcome-preparation-opp7gjzo/kind-runtime/kind/operator.kubeconfig"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "network",
+        "rm",
+        "aprime-observation-e44461b13b11-network"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/tmp/aprime-tools/kind",
+        "get",
+        "clusters"
+      ],
+      "exit": 0
+    }
+  ],
+  "purpose": "executor-create",
+  "docker_subnet": "172.30.226.0/24",
+  "tool_sha256": {
+    "/tmp/aprime-tools/kind": "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+    "/tmp/aprime-tools/kubectl": "6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+  },
+  "node_id": "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+  "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+  "kubectl_version": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:48:06Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\"\n}",
+  "ownedNetwork": {
+    "internal": true,
+    "driver": "bridge",
+    "ipam": [
+      {
+        "Subnet": "172.30.226.0/24",
+        "Gateway": "172.30.226.1"
+      }
+    ]
+  },
+  "external_export_failure": {
+    "exit_code": 1,
+    "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-observation-e44461b13b11\" ...\n \u2022 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n \u2713 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f\n \u2022 Preparing nodes \ud83d\udce6   ...\n \u2713 Preparing nodes \ud83d\udce6 \n \u2022 Writing configuration \ud83d\udcdc  ...\n \u2713 Writing configuration \ud83d\udcdc\n \u2022 Starting control-plane \ud83d\udd79\ufe0f  ...\n \u2713 Starting control-plane \ud83d\udd79\ufe0f\n \u2022 Installing CNI \ud83d\udd0c  ...\n \u2713 Installing CNI \ud83d\udd0c\n \u2022 Installing StorageClass \ud83d\udcbe  ...\n \u2713 Installing StorageClass \ud83d\udcbe\n \u2022 Waiting \u2264 1m30s for control-plane = Ready \u23f3  ...\n \u2713 Waiting \u2264 1m30s for control-plane = Ready \u23f3\n \u2022 Ready after 16s \ud83d\udc9a\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-observation-e44461b13b11-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+  },
+  "endpoint_profile": "owned-docker-internal-ip",
+  "server_version": {
+    "major": "1",
+    "minor": "37",
+    "emulationMajor": "1",
+    "emulationMinor": "37",
+    "minCompatibilityMajor": "1",
+    "minCompatibilityMinor": "36",
+    "gitVersion": "v1.37.0",
+    "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+    "gitTreeState": "clean",
+    "buildDate": "2026-08-26T10:44:25Z",
+    "goVersion": "go1.26.6",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+  },
+  "node_os": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.6\nID=debian\nHOME_URL=\"https://www.debian.org/\"\nSUPPORT_URL=\"https://www.debian.org/support\"\nBUG_REPORT_URL=\"https://bugs.debian.org/\"\n",
+  "host_openssl": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "registration": {
+    "scheme": "aprime/executor-kind-registration/v1",
+    "endpoint": "https://172.30.226.2:6443",
+    "endpointDigest": "sha256:06a1b21ebd561130f763da2d792d43da08c8bc488371d452592aa3c62243c00d",
+    "caDigest": "sha256:2304c4daaf9a5f59f4458c573886200efbabe575de3932e75e293467abe9acd7",
+    "leafSPKIDigest": "sha256:a54d0017a1abc769ad5efaa074050e98423e4d1862837626599d0f4670d0c845",
+    "kubeSystemUID": "cc74accf-9477-4575-980e-43b7e0ac3a6e",
+    "identityDigest": "sha256:b6a6506a4989757e89400bd2dc87805a437ecd652077a070378e4c88cf3312d2",
+    "mutateCredentialDigest": "sha256:6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+  },
+  "scopePolicy": {
+    "apiVersion": "admissionregistration.k8s.io/v1",
+    "kind": "ValidatingAdmissionPolicy",
+    "metadata": {
+      "name": "aprime-create-scope"
+    },
+    "spec": {
+      "failurePolicy": "Fail",
+      "matchConstraints": {
+        "resourceRules": [
+          {
+            "apiGroups": [
+              "apps"
+            ],
+            "apiVersions": [
+              "v1"
+            ],
+            "operations": [
+              "CREATE"
+            ],
+            "resources": [
+              "deployments"
+            ]
+          }
+        ]
+      },
+      "matchConditions": [
+        {
+          "name": "dedicated-mutator",
+          "expression": "request.userInfo.username == 'aprime-create-executor'"
+        }
+      ],
+      "validations": [
+        {
+          "expression": "object.metadata.name == 'test-app' && object.metadata.namespace == 'test-ns'",
+          "message": "exact enrolled Create target required",
+          "reason": "Forbidden"
+        },
+        {
+          "expression": "has(object.metadata.annotations) && 'example.invalid/owner' in object.metadata.annotations && object.metadata.annotations['example.invalid/owner'] == '00000000-0000-0000-0000-00000000d201'",
+          "message": "exact registered owner required",
+          "reason": "Forbidden"
+        },
+        {
+          "expression": "object.spec.replicas == 0",
+          "message": "zero-replica conformance profile required",
+          "reason": "Forbidden"
+        },
+        {
+          "expression": "size(object.spec.template.spec.containers) == 1 && object.spec.template.spec.containers[0].name == 'app' && object.spec.template.spec.containers[0].image == 'registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+          "message": "one exact immutable image required",
+          "reason": "Forbidden"
+        }
+      ]
+    }
+  },
+  "scopeBinding": {
+    "apiVersion": "admissionregistration.k8s.io/v1",
+    "kind": "ValidatingAdmissionPolicyBinding",
+    "metadata": {
+      "name": "aprime-create-scope"
+    },
+    "spec": {
+      "policyName": "aprime-create-scope",
+      "validationActions": [
+        "Deny"
+      ]
+    }
+  },
+  "policyRed": {
+    "oracle": "scope-create-refusal-missing",
+    "expected": 403,
+    "observed": 201,
+    "dryRun": true,
+    "detected": true,
+    "error": "scope-create-refusal-missing: exact enrolled Create target required; HTTP 201"
+  },
+  "rbacForbidden": 15,
+  "cleaned": true,
+  "probes": [
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:4a2c6586f372bae287da072b6ec0c6196cf5fcf67fbce190fa7aec1358ccc00c",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:806875383ec727fe3dde46a4cb6631a1331386a386676b3076d68e70fad84b65",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:5ce70476f153efd419484407653a6aa064868c8e001b66fec673079e3659f3fd",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:a922ae2ac770f129a90f3eb7a704c5c03c845f285294704c712a4c4843a9d5b1",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:1e9f60eac3d0b511828604dec9b62c05098cafa5d69d2a60064023dbe518a8f0",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:e0362c6e9555e913484c817ae5febecd49f57ea78df564d4e41e2e6f48cdad05",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:e0362c6e9555e913484c817ae5febecd49f57ea78df564d4e41e2e6f48cdad05",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:4fef32ce17a0dafb38afec97a38ca5e94509725a8f7634f345e2126ab75393e7",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:d23d352534c5d9c9325d49e59828cdcb065abbc540c61b6dadfa8f6e7109c614",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:75e40fc551878620bb4cf09afe3764573e7576b0a434c16f0ecec9f8e50b093c",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:1830c2c544c061f0fdb543b7ba5b96f63b2047944919404aa265148a6030d923",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "observe",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:b09b5c17563144b7d5349a65579f5f224bedc7abd6de3f1849b4e17d6d1798b9",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "PUT",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:267d6e4aadd0bc090c7ace823ad5b396cd6b6c0cb04196af5b07c038b3e0b38a",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:ea4fd777f288050f16d8d61eb04de390ac03a65076c7e3d59146909ea1589c86",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "DELETE",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:a4b967ad0c800f906f94469cff4545b75941fc81912b65bc1059cfe38af409b4",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments",
+      "http": 403,
+      "bodyDigest": "sha256:d610b84db2fbf10adf072d33da25a45a5082f0f9d6a435331a41e70e5811b7fa",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/foreign",
+      "http": 403,
+      "bodyDigest": "sha256:4df5eaf44f375788632f8b525f030e525fb36532f0c62497f20dce6b52ce5a39",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/api/v1/namespaces/test-ns/secrets/foreign",
+      "http": 403,
+      "bodyDigest": "sha256:7dee68537b35983929afc30d51e63c294ad2285faf8adb56aeed4874696fb155",
+      "reason": "Forbidden",
+      "message": "secrets \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:1facaa1834b8e85c380826724494a31533033fc201a9675143ec285e289d962a",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments",
+      "http": 403,
+      "bodyDigest": "sha256:15c09b187173a98a797f049f49d9db0f84721aaba6880630283caf8444baf240",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "PUT",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:8251ca776b8439258cf7693d5af580e2167c76b276388c2be8ff771e473fdea9",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:42faa24e6aa0e3101e892532bad8c9c288c5de07f4fbf746d9ff1dbd62ba223f",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "DELETE",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:2c90ab3fe7796e8eaa60f8ab224a10301cdccde3df1a38d9f8fd855e869754b2",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/api/v1/namespaces/test-ns/pods?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:9b1a333a79cab900359084ae0f6f77709910afe1f29388e3ba5285758bb6b8f4",
+      "reason": "Forbidden",
+      "message": "pods is forbidden: User \"aprime-create-executor\" cannot create resource \"pods\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/other-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:7b639cb5da267b04c9251bcf18e67af2f84694e204c86931bdc7f77e1227c73c",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"other-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "GET",
+      "path": "/api/v1/namespaces/test-ns/secrets/foreign",
+      "http": 403,
+      "bodyDigest": "sha256:4ce774c04ed28bd7977d6d4bfb86d5fe0ef8f1c832078fa3c66167b9caef2dbf",
+      "reason": "Forbidden",
+      "message": "secrets \"foreign\" is forbidden: User \"aprime-create-executor\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    }
+  ],
+  "auditEvents": [
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "b934f944-a5a0-44eb-85f1-eb4ddb36f423",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "uid": "94dd0588-242e-484a-bfd1-abdad29a0858",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.112456Z",
+      "stageTimestamp": "2026-11-08T00:06:47.114752Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "68c77d9b-e225-4ee3-b41f-7fe2d75ee3aa",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "uid": "c99f5917-19bf-49d3-a4fa-fa861ec99503",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.273225Z",
+      "stageTimestamp": "2026-11-08T00:06:47.277091Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "7f399c64-aa72-4e95-b33b-52b4b963ef53",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "uid": "3e27b30c-945f-433b-94c2-35dddfb5988a",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.382295Z",
+      "stageTimestamp": "2026-11-08T00:06:47.385579Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "f5bb5023-8eb2-48e5-8329-0f0324dd6545",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "uid": "2f77706e-ef49-4304-9bc4-84c706cffd26",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.491823Z",
+      "stageTimestamp": "2026-11-08T00:06:47.494612Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "68d31439-f351-491f-b625-f7f6345aaee9",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "uid": "6414e420-562c-4ece-8320-f0e4dae065c4",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.600275Z",
+      "stageTimestamp": "2026-11-08T00:06:47.603187Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "b8a27e18-fd1e-47c3-a96e-b012b1fdd327",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.708590Z",
+      "stageTimestamp": "2026-11-08T00:06:47.710255Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "70cfcdaa-8d1a-4f2b-8fc8-15a81a5b21c7",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "foreign",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact enrolled Create target required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.715053Z",
+      "stageTimestamp": "2026-11-08T00:06:47.716559Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "1f98150b-6fad-4575-b65c-6c25ae1d226b",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "foreign"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: exact registered owner required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.722267Z",
+      "stageTimestamp": "2026-11-08T00:06:47.723881Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "075d18c6-45c6-46db-b13f-1dbddfb1f55f",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/foreign@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: one exact immutable image required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.729459Z",
+      "stageTimestamp": "2026-11-08T00:06:47.731075Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "5daf3209-8cca-4575-a97e-2b5b3bc18713",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 1,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments",
+          "causes": [
+            {
+              "message": "ValidatingAdmissionPolicy 'aprime-create-scope' with binding 'aprime-create-scope' denied request: zero-replica conformance profile required"
+            }
+          ]
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.736257Z",
+      "stageTimestamp": "2026-11-08T00:06:47.738252Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "6b676e2a-a2a9-4f84-bf82-10a8c2a3c8fe",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "cd357b68-6dbd-49c4-91df-fcd8127d08be",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:06:47Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "aprime-executor-fixture",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:06:47Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.745998Z",
+      "stageTimestamp": "2026-11-08T00:06:47.749016Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "0adc50bb-9209-4b84-be4a-168d9011ca7c",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.833998Z",
+      "stageTimestamp": "2026-11-08T00:06:47.834642Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "396ba818-f76e-4bcb-9617-90ffcb7dfb84",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "update",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.839805Z",
+      "stageTimestamp": "2026-11-08T00:06:47.840310Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "d4064668-4b25-4ddf-aad4-db294ae1647e",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "patch",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.845907Z",
+      "stageTimestamp": "2026-11-08T00:06:47.846445Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "1c6178b8-bcd4-43c1-bea6-16e6e62dc5ab",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "delete",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-observer\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.851660Z",
+      "stageTimestamp": "2026-11-08T00:06:47.852139Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "7ffc2852-8b31-43fc-9dc0-a62e9511cb78",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments",
+      "verb": "list",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-observer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.859152Z",
+      "stageTimestamp": "2026-11-08T00:06:47.860134Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "4d956819-e9d2-4a85-969a-7d42f2ad6ab3",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/foreign",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.866446Z",
+      "stageTimestamp": "2026-11-08T00:06:47.867096Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "aad1db0f-b1d2-4681-aef6-a95eb920bf0f",
+      "stage": "ResponseComplete",
+      "requestURI": "/api/v1/namespaces/test-ns/secrets/foreign",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "secrets",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "kind": "secrets"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"foreign\" is forbidden: User \"aprime-create-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "kind": "secrets"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.872861Z",
+      "stageTimestamp": "2026-11-08T00:06:47.873374Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "6c96a14f-00f8-4c2a-8a9c-99ca57597958",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.879574Z",
+      "stageTimestamp": "2026-11-08T00:06:47.880081Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "9c1b7862-fac2-4fd7-a513-3019303ce106",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments",
+      "verb": "list",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.885771Z",
+      "stageTimestamp": "2026-11-08T00:06:47.886404Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "73d4713e-8660-4a48-bf97-5d65125587d8",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "update",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot update resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.892085Z",
+      "stageTimestamp": "2026-11-08T00:06:47.892796Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "360d4757-a964-4680-b658-0556761cf951",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "patch",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.897788Z",
+      "stageTimestamp": "2026-11-08T00:06:47.898320Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "e7a8d406-130c-430b-96ea-d8cf4f1acfac",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "verb": "delete",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-create-executor\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.903079Z",
+      "stageTimestamp": "2026-11-08T00:06:47.903599Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "c55537ee-aeec-4c00-8694-40152b8c53de",
+      "stage": "ResponseComplete",
+      "requestURI": "/api/v1/namespaces/test-ns/pods?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "pods",
+        "namespace": "test-ns",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "pods is forbidden: User \"aprime-create-executor\" cannot create resource \"pods\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "kind": "pods"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "pods is forbidden: User \"aprime-create-executor\" cannot create resource \"pods\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "kind": "pods"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.909582Z",
+      "stageTimestamp": "2026-11-08T00:06:47.910240Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "90a47ec2-5045-4b81-b563-287253d8c506",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/other-ns/deployments?dryRun=All",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "other-ns",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"other-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"aprime-create-executor\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"other-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.916681Z",
+      "stageTimestamp": "2026-11-08T00:06:47.917496Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "85352b3e-2213-497a-94c3-780d1156589e",
+      "stage": "ResponseComplete",
+      "requestURI": "/api/v1/namespaces/test-ns/secrets/foreign",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "secrets",
+        "namespace": "test-ns",
+        "name": "foreign",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"foreign\" is forbidden: User \"aprime-create-executor\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "kind": "secrets"
+        },
+        "code": 403
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"foreign\" is forbidden: User \"aprime-create-executor\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "foreign",
+          "kind": "secrets"
+        },
+        "code": 403
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.924802Z",
+      "stageTimestamp": "2026-11-08T00:06:47.925467Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "forbid",
+        "authorization.k8s.io/reason": ""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "71cc01fa-6093-4e3c-bc94-6d5791d3fb2b",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:06:47.932108Z",
+      "stageTimestamp": "2026-11-08T00:06:47.933797Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "8cadc3a1-2c6a-4e70-934b-48780b789cee",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:03.752128Z",
+      "stageTimestamp": "2026-11-08T00:07:03.752719Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "4f9f43a1-b735-4f89-91f8-34c10824b282",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:05.711285Z",
+      "stageTimestamp": "2026-11-08T00:07:05.712613Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "c1d1dc0d-c2a6-436b-a5e5-e7c4ae9cd120",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "ab3d6827-8c0a-414f-a6bc-da7251c5809b",
+          "resourceVersion": "543",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:07:08Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:07:08Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:08.453348Z",
+      "stageTimestamp": "2026-11-08T00:07:08.456357Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "580f201f-e909-499a-9031-373836b6e27e",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:08.582787Z",
+      "stageTimestamp": "2026-11-08T00:07:08.583629Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "bc838094-a05e-4a73-b604-9a9c3d737066",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:08.793661Z",
+      "stageTimestamp": "2026-11-08T00:07:08.795059Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "f18592cc-2464-4276-b8c1-ea4da48ebad4",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:13.609973Z",
+      "stageTimestamp": "2026-11-08T00:07:13.611038Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "33a1b0db-3ab9-46f9-9735-237a880980c5",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:16.242141Z",
+      "stageTimestamp": "2026-11-08T00:07:16.243980Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "529a12db-731f-41df-8291-f423b43508ff",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+      "verb": "create",
+      "user": {
+        "username": "aprime-create-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=6bf71e2b0dcb5d9b58f80574c4ddd9206c8d38fb1a72dcb42bca22bdff4f90f3"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "2b6068cb-4cc1-4b89-945d-96e0278bd6c8",
+          "resourceVersion": "565",
+          "generation": 1,
+          "creationTimestamp": "2026-11-08T00:07:19Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-08T00:07:19Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:rollingUpdate": {
+                      ".": {},
+                      "f:maxSurge": {},
+                      "f:maxUnavailable": {}
+                    },
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {},
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 0,
+          "selector": {
+            "matchLabels": {
+              "app": "sample"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "sample"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "registry.example.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "resources": {},
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent"
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "securityContext": {},
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "RollingUpdate",
+            "rollingUpdate": {
+              "maxUnavailable": "25%",
+              "maxSurge": "25%"
+            }
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:19.008329Z",
+      "stageTimestamp": "2026-11-08T00:07:19.011259Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-create-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "eedf5360-d01f-4814-a709-af7eadde9c23",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-executor-fixture/probe",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:19.131452Z",
+      "stageTimestamp": "2026-11-08T00:07:19.132875Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "3004a48c-2035-4d2d-b034-286077a52264",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "verb": "get",
+      "user": {
+        "username": "aprime-create-observer",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=2abeb798be0a4b66636007f04dfe34c950d3a580cf74538700b74c28df75ef8a"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.226.1"
+      ],
+      "userAgent": "aprime-observation-witness/v1",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "responseObject": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"test-app\" not found",
+        "reason": "NotFound",
+        "details": {
+          "name": "test-app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 404
+      },
+      "requestReceivedTimestamp": "2026-11-08T00:07:19.356195Z",
+      "stageTimestamp": "2026-11-08T00:07:19.357493Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"observe/test-ns\" of Role \"observe\" to User \"aprime-create-observer\""
+      }
+    }
+  ]
+}
