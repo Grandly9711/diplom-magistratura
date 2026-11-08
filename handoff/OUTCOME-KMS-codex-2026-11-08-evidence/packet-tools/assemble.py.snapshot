@@ -1,0 +1,90 @@
+import base64,hashlib,json,re,subprocess
+from pathlib import Path
+
+ROOT=Path.cwd();P=ROOT/'handoff/OUTCOME-KMS-codex-2026-11-08-evidence'
+def encoded(v):return json.dumps(v,ensure_ascii=False,indent=2)+'\n'
+def digest(v):return 'sha256:'+hashlib.sha256(v).hexdigest()
+def save(name,v):(P/name).write_text(encoded(v))
+commit=json.loads((P/'source-manifest.json').read_text())['implementationCommit'] if (P/'source-manifest.json').exists() else subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+live=json.loads((P/'live-qualified/report.json').read_text());assert live['passed'] and live['cleanup'] and len(live['checks'])==23
+paths=set(live['sourceDigests'])|set(subprocess.check_output(['git','diff-tree','--no-commit-id','--name-only','-r',commit],text=True).splitlines())
+paths|={str(p.relative_to(ROOT)) for p in (ROOT/'conformance/observationmatch').rglob('*') if p.is_file() and '__pycache__' not in str(p)}
+paths|={'conformance/outcomefreeze/statement.schema.json'}
+sources={}
+for name in sorted(paths):
+ data=subprocess.check_output(['git','show',commit+':'+name]);assert data==(ROOT/name).read_bytes(),name
+ if name in live['sourceDigests']:assert digest(data)==live['sourceDigests'][name],name
+ target=P/'sources'/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);sources[name]=digest(data)
+save('source-manifest.json',dict(implementationCommit=commit,finalRun='live-qualified',reportedLiveInputs=len(live['sourceDigests']),reportedLiveInputsMatch=True,sourceDigests=sources))
+public_pem=live['versions']['openbao']['keyMetadata']['keys']['1']['public_key'];provider_spki=base64.b64decode(''.join(x for x in public_pem.splitlines() if not x.startswith('-----')))
+outcomes={}
+for row in live['frozen']:
+ data=row['data'];aid=data['AttemptID'];raw=base64.b64decode(data['Payload']);pae=b'DSSEv1 28 application/vnd.in-toto+json '+str(len(raw)).encode()+b' '+raw
+ assert digest(raw)==data['PayloadDigest'] and digest(pae)==data['SigningInputDigest']
+ if aid in outcomes:assert outcomes[aid]['PayloadDigest']==data['PayloadDigest'];continue
+ folder=P/'outcomes'/aid;folder.mkdir(parents=True,exist_ok=True);(folder/'payload.json').write_bytes(raw);pred=json.loads(raw)['predicate'];assert pred['verdict']=='reconciled_absent' and pred['effectHistory']=='unknown'
+ policy=pred['outcomeAuthority']['Policy'];assert base64.b64decode(policy['publicKeySPKI'])==provider_spki and policy['publicKeyDigest']==digest(provider_spki) and policy['purpose']=='outcome_attestation' and policy['algorithm']=='ecdsa-p256-sha256-asn1-der'
+ authority=base64.b64decode(pred['authorityEnvelope']);assert digest(authority)==pred['outcomeAuthority']['BundleDigest'];(folder/'authority-envelope.json').write_bytes(authority)
+ outcomes[aid]={k:data[k] for k in ('PayloadDigest','SigningInputDigest','AuthorityID','AuthorityEpoch','AuthorityRevision')};outcomes[aid].update(accepted=False)
+for row in live['signed']:
+ data=row['result'];aid=data['AttemptID'];blob=base64.b64decode(data['Envelope']);assert digest(blob)==data['EnvelopeDigest'];assert json.loads(blob)['payloadType']=='application/vnd.in-toto+json';assert base64.b64decode(json.loads(blob)['payload'])==(P/'outcomes'/aid/'payload.json').read_bytes()
+ if outcomes[aid]['accepted']:assert outcomes[aid]['EnvelopeDigest']==data['EnvelopeDigest'];continue
+ (P/'outcomes'/aid/'envelope.json').write_bytes(blob);outcomes[aid].update(accepted=True,EnvelopeDigest=data['EnvelopeDigest'])
+save('outcomes/index.json',outcomes)
+events=[json.loads(x) for x in (P/'root-checks-final/race.stdout').read_text().splitlines() if x.startswith('{')]
+mutants=json.loads((P/'mutants-final/report.json').read_text());assert mutants['passed'] and len(mutants['cases'])==6
+for row in mutants['cases']:assert row['detected'] and row['sourceDigest']==sources[row['path']]
+audit=json.loads((P/'live-qualified/kind-report.json').read_text())['auditEvents'];creates=[x for x in audit if x.get('userAgent')=='aprime-executor/v1'];gets=[x for x in audit if x.get('userAgent')=='aprime-observation-witness/v1'];assert len(creates)==len(gets)==15
+assert all(x['verb']=='create' and x['responseStatus']['code']==201 for x in creates) and all(x['verb']=='get' and x['responseStatus']['code']==404 and x['requestURI'].endswith('/deployments/test-app') for x in gets)
+assert len(outcomes)==15 and sum(x['accepted'] for x in outcomes.values())==11
+assert len(live['kmsCalls'])==38 and sum(x.get('providerSigned',False) for x in live['kmsCalls'])==17
+provider_signs=[x for x in live['providerAudit'] if x['type']=='response' and x['path']=='outcome-transit/sign/outcome/sha2-256' and not x['error']];assert len(provider_signs)==17
+states={}
+for c in live['sqlSessions']:
+ history=[]
+ for row in c['transcript']:
+  if "'possibleContacts'" in row['sql'] and row['sqlstate']=='00000':
+   for output in row['output']:
+    try:v=json.loads(output)
+    except (ValueError,TypeError):continue
+    if isinstance(v,dict) and 'markers' in v:
+     assert v['rounds']==v['markers'] and v['possibleContacts']==2*v['rounds'] and v['accepted']==v['events'];history.append(v)
+ if history:states[c['name']]=history
+save('verification.json',dict(implementationCommit=commit,liveChecks=len(live['checks']),finalLiveSourceMatch=True,mutants=6,packagesPASS=sum(e['Action']=='pass' and 'Test' not in e for e in events),testPassEvents=sum(e['Action']=='pass' and 'Test' in e for e in events),KMSUnitPassEvents=sum(e['Action']=='pass' and e.get('Test','').startswith('TestKMS') for e in events),skippedTests=[e['Test'] for e in events if e['Action']=='skip' and 'Test' in e],frozenAttempts=15,canonicalAcceptedEnvelopes=11,outputEnvelopes=13,actualRuntimeHTTPRequests=38,actualProviderSignatures=17,actualProviderAuditSignatures=len(provider_signs),kubeExecutorCreates=len(creates),kubeWitnessGET404=len(gets),accountingHistory=states,historicalSQL001_020Unchanged=not subprocess.check_output(['git','diff',commit+'^',commit,'--']+[str(p.relative_to(ROOT)) for p in sorted((ROOT/'sql/operationstore').glob('*.sql')) if not p.name.startswith('021_')]),generalAuditRun=False))
+# Actual resources, not just finally labels, must be absent. All names come from
+# this packet's owned command journals; shared images/tool/build caches stay.
+reports=[]
+for path in P.glob('*/report.json'):reports.append(json.loads(path.read_text()))
+labels=set();tempdirs=set();networks=set();nodes=set()
+for row in reports:
+ text=json.dumps(row);labels.update(re.findall(r'aprime\.release-conformance=[0-9a-f]{32}',text));tempdirs.update(re.findall(r'/tmp/aprime-(?:outcome-sign|kms-probe|observation-match-mutants)-[a-zA-Z0-9_]+',text))
+ for c in row.get('commands',[]):
+  argv=c.get('argv',[])
+  if argv[:3]==['docker','network','create']:networks.add(argv[-1])
+for path in P.glob('*/kind-report.json'):
+ row=json.loads(path.read_text());assert row['cleaned']
+ for c in row['commands']:
+  argv=c['command']
+  if argv[:3]==['docker','network','create']:networks.add(argv[-1])
+  if argv[:2]==['docker','exec'] and argv[2].startswith('aprime-observation-'):nodes.add(argv[2])
+commands=[]
+def checked(argv):
+ r=subprocess.run(argv,capture_output=True,text=True);commands.append(dict(command=argv,exitCode=r.returncode,stdout=r.stdout,stderr=r.stderr));assert r.returncode==0,argv;return r.stdout
+for label in sorted(labels):
+ assert not checked(['docker','ps','-aq','--filter','label='+label]).strip();assert not checked(['docker','network','ls','-q','--filter','label='+label]).strip()
+all_networks=set(checked(['docker','network','ls','--format','{{.Name}}']).splitlines());all_nodes=set(checked(['docker','ps','-a','--format','{{.Names}}']).splitlines());assert not networks&all_networks and not nodes&all_nodes
+assert not any(Path(name).exists() for name in tempdirs)
+save('cleanup.json',dict(cleaned=True,labels=sorted(labels),networks=sorted(networks),nodes=sorted(nodes),temporaryDirectories=sorted(tempdirs),commands=commands,sharedImagesToolsAndBuildCachesPreserved=True))
+# Only external PUBLIC KEY SPKIs may be explicitly unignored for the packet.
+pems=[];image=json.loads((P/'root-checks-final/report.json').read_text())['image']
+for path in sorted(P.rglob('*.pem')):
+ raw=path.read_bytes();assert raw.count(b'-----BEGIN PUBLIC KEY-----')==1 and raw.count(b'-----END PUBLIC KEY-----')==1 and b'PRIVATE KEY' not in raw,path
+ cmd=['docker','run','--rm','--pull=never','--network','none','--read-only','--cap-drop=ALL','--security-opt','no-new-privileges','--user','1000:1000','--mount',f'type=bind,src={P},dst=/evidence,readonly',image,'openssl','pkey','-pubin','-in','/evidence/'+str(path.relative_to(P)),'-text_pub','-noout'];r=subprocess.run(cmd,capture_output=True,text=True);assert r.returncode==0,path;pems.append(dict(path=str(path.relative_to(P)),digest=digest(raw),command=cmd,exitCode=r.returncode,publicType=r.stdout.splitlines()[0]))
+save('public-key-check.json',dict(publicOnly=True,files=pems))
+hits=[]
+for path in P.rglob('*'):
+ if not path.is_file():continue
+ raw=path.read_bytes()
+ if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH |)PRIVATE KEY-----',raw) or re.search(rb'\b(?:hvs|hvb|hvr|bao)\.[A-Za-z0-9_-]{20,}',raw):hits.append(str(path.relative_to(P)))
+assert not hits,hits
+print(encoded(dict(implementationCommit=commit,sourceSnapshots=len(sources),reportedLiveSources=len(live['sourceDigests']),outcomes=len(outcomes),publicPEMs=len(pems),cleanupLabels=len(labels),networks=len(networks),nodes=len(nodes),temporaryDirectories=len(tempdirs),secretScanHits=hits)))

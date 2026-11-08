@@ -343,3 +343,23 @@ commits, actual authority wait, real lost COMMIT recovery; cleanup=true.
 signed envelope/accepted attestation/offline verifier/publication/CI success;
 DB receipts/lookups не signing permits. Hold/use/spend сохранены, no retry/refund.
 [Handoff, evidence и следующий KMS gate](HANDOFF-codex-outcome-freeze-2026-11-08.md).
+
+08.11.2026, outcome KMS / DSSE envelope, `7bce8765`: новая 021, отдельно scoped
+signer capability, один заранее funded round limit, durable marker с двумя
+possible contacts перед Metadata/Sign и один accepted envelope/event на Attempt.
+Production signer повторяет actual root/Witness/CI/frozen-byte checks под RC
+locks после каждого TLS handshake и после Sign, проверяет actual provider SPKI,
+ECDSA/DSSE exact PAE и canonical saved envelope при replay. Official OpenBao 2.7.2
+UBI / non-dev Raft / TLS 1.3 mTLS, отдельный токен; strict exact-version string
+ACL квалифицирован фактическими API probes. Runtime не имеет outcome private key.
+Final owned PG18.6/kind1.37/OpenBao run 23/23: wrong SPKI/DER/version, lost KMS
+reply, late audit rollback, actual DB-clock expiry, budget exhaustion, обе стадии
+COMMIT reply loss, actual blocked concurrency и queued revoke. 15 frozen Attempts,
+11 canonical envelopes; 17 actual provider Sign подтверждены provider audit,
+15 Create 201 + 15 Witness GET 404, no Pods. Full Go build/vet/race/gofmt green,
+6/6 semantic controls, саморевью; общий/independent audit отложен. SQL 001–020,
+dependencies и historical evidence не менялись. Reconciled_absent сохраняет
+history unknown, failed Operation, budgets/use/hold, без retry/ownership/refund/
+success. Standalone offline CI semantics/revocation snapshot и publication gate,
+provider HA/HSM/cloud/rotation qualification остаются OPEN.
+[Handoff, evidence и следующий offline verifier gate](HANDOFF-codex-outcome-kms-2026-11-08.md).
