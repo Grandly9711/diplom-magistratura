@@ -662,3 +662,13 @@ RC locks до acceptance COMMIT. SQL labels не являются криптог
 envelope lookup не выдаёт signing grant или текущую CI assurance. SQL 001–020
 sources не меняются; offline CI consumer/publication остаются отдельным gate.
 [Контракт и воспроизведение](../../conformance/outcomesign/README.md).
+# 022 trust-state publication
+
+`022_trust_state_publication.sql` adds owner-enrolled immutable streams,
+actual LOGIN/OID/stream publisher enrollment, scoped Witness revokers, and an
+atomic SecurityOperator event outbox. Only revoked/suspected snapshots can be
+published by the separate one-shot Go service. Original root crypto, current
+source rechecks and durable monotonic local delivery are mandatory at use;
+SQL labels alone authenticate no signature. See
+`conformance/truststatepublish/README.md` and
+`handoff/ADR-2026-11-08-TRUST-STATE-PUBLICATION.md` for provisioning and limits.
