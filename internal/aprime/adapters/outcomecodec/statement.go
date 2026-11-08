@@ -1,6 +1,6 @@
-// Package outcomecodec serializes only the unsigned observed-absence preparation
-// profile. Exact payload bytes are deterministic, but are not signed, persisted
-// or accepted as VerifiedOutcomeAttestation by this adapter.
+// Package outcomecodec serializes observed-absence preparation and the separate
+// authority-bound frozen Statement profile. It never signs or publishes bytes;
+// storage confirmation and later KMS qualification belong to their consumers.
 package outcomecodec
 
 import (
@@ -22,8 +22,11 @@ import (
 type Codec struct{}
 
 type subject struct {
-	Name   string            `json:"name"`
-	Digest map[string]string `json:"digest"`
+	Name   string         `json:"name"`
+	Digest artifactDigest `json:"digest"`
+}
+type artifactDigest struct {
+	SHA256 string `json:"sha256"`
 }
 type identity struct {
 	StoreID     string `json:"storeID"`
@@ -92,7 +95,7 @@ func (Codec) Encode(d outcome.Document) (outcome.Material, error) {
 	f := p.Completion
 	f.FinalizedAt = f.FinalizedAt.UTC()
 	f.Binding.ValidUntil = f.Binding.ValidUntil.UTC()
-	v := statement{Type: "https://in-toto.io/Statement/v1", Subject: []subject{{"oci-artifact", map[string]string{"sha256": strings.TrimPrefix(c.ArtifactDigest, "sha256:")}}}, PredicateType: outcome.PredicateType, Predicate: predicate{
+	v := statement{Type: "https://in-toto.io/Statement/v1", Subject: []subject{{"oci-artifact", artifactDigest{strings.TrimPrefix(c.ArtifactDigest, "sha256:")}}}, PredicateType: outcome.PredicateType, Predicate: predicate{
 		Verdict: "reconciled_absent", ObservedState: "currently_absent", EffectHistory: "unknown", Request: e.Context,
 		Identity: identity{w.StoreID, w.OperationID, w.EffectID, w.AttemptID, e.PlanID, e.PlanDigest},
 		Target:   target{q.ClusterID, c.ClusterIdentity, w.ResourceID, q.Namespace, q.Name, q.Container, q.EndpointDigest, q.LeafSPKIDigest, "absent"},

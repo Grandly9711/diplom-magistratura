@@ -635,3 +635,16 @@ exact bytes + frozen admitted context. Actual signature и independently retaine
 CI context заново проверяются Go consumer. SQL 001–018 sources не меняются.
 Нет записи состояния/аттестации, signer, KMS, retry, release hold или refund.
 [Контракт и воспроизведение](../../conformance/outcomepreparation/README.md).
+
+## Outcome authority and exact payload freeze (020)
+
+`020_outcome_authority_freeze.sql` добавляет отдельные outcome SecurityOperator
+LOGIN/OID/scope, epoch/revision/policy mirror и immutable payload + audit event
+на Attempt. Actual external root/Witness/CI verification выполняется Go под RC
+locks. SQL сверяет context/raw bytes, payload SHA-256 и exact DSSE PAE SHA-256;
+equal replay сохраняет первый issuedAt и canonical command, conflict отказывает.
+Authority rotation/revoke сериализуется через head SHARE до payload COMMIT и не
+меняет Witness/artifact epoch. Historical lookup после lost COMMIT не выдаёт
+signing permission. KMS/signed envelope/publication ещё отсутствуют.
+SQL 001–019 sources и historical evidence не меняются.
+[Контракт и воспроизведение](../../conformance/outcomefreeze/README.md).

@@ -171,3 +171,34 @@ func TestPreparationSchemaGoldenAndRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestFrozenOutcomeSchemaGoldenAndRefusals(t *testing.T) {
+	schema := readJSON(t, "../outcomefreeze/statement.schema.json").(map[string]any)
+	if err := shape(schema, schema, readJSON(t, "../observationmatch/testdata/frozen-outcome.json")); err != nil {
+		t.Fatal("frozen golden violates profile", err)
+	}
+	for _, fault := range []string{"purpose", "epoch", "algorithm", "policy-envelope", "issuedAt", "preparation-type"} {
+		t.Run(fault, func(t *testing.T) {
+			v := readJSON(t, "../observationmatch/testdata/frozen-outcome.json").(map[string]any)
+			p := v["predicate"].(map[string]any)
+			a := p["outcomeAuthority"].(map[string]any)["Policy"].(map[string]any)
+			switch fault {
+			case "purpose":
+				a["purpose"] = "observation_witness"
+			case "epoch":
+				a["epoch"] = json.Number("0")
+			case "algorithm":
+				a["algorithm"] = "ed25519"
+			case "policy-envelope":
+				delete(p, "authorityEnvelope")
+			case "issuedAt":
+				delete(p, "issuedAt")
+			case "preparation-type":
+				v["predicateType"] = "https://example.invalid/aprime/outcome-preparation/observed-absence/v1"
+			}
+			if shape(schema, schema, v) == nil {
+				t.Fatal("invalid frozen outcome profile accepted", fault)
+			}
+		})
+	}
+}
