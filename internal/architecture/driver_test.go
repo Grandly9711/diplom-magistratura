@@ -12,6 +12,8 @@ func TestRuntimeDriverImports(t *testing.T) {
 		{"internal/aprime/adapters/observationstore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/releasestore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/executorstore", "github.com/jackc/pgx/v5", true},
+		{"internal/aprime/adapters/floorstore", "github.com/jackc/pgx/v5", true},
+		{"internal/aprime/adapters/trustcheckpointfile", "github.com/jackc/pgx/v5", false},
 		{"internal/aprime/adapters/kubeobserve", "github.com/jackc/pgx/v5", false},
 		{"internal/aprime/adapters/observationcrypto", "github.com/jackc/pgx/v5", false},
 		{"internal/aprime/adapters/observationstore", "github.com/other/driver", false},

@@ -21,6 +21,16 @@ type Service struct {
 	c Config
 }
 
+// InspectCheckpoint authenticates stored historical envelopes, enrollment,
+// floor and clock high-water metadata without persistence or outcome validation.
+// Recovery uses it before installation; its receipt grants no freshness/CI permit.
+func (s *Service) InspectCheckpoint(ctx context.Context, h Head) (Receipt, error) {
+	if s == nil || ctx.Err() != nil {
+		return Receipt{}, ErrCurrent
+	}
+	return s.receipt(ctx, h, s.p.Clock.Now().UTC())
+}
+
 // New validates public wiring and clones buffers without I/O or clock reads.
 // Baselines/root signatures and persistent head are checked at each method use.
 func New(p Ports, c Config) (*Service, error) {

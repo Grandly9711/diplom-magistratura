@@ -54,36 +54,47 @@ func Service(path string) (*current.Service, error) {
 	if err != nil || strictjson.Decode(b, &c, 65536) != nil {
 		return nil, current.ErrCurrent
 	}
+	p, cfg, err := Wiring(c)
+	if err != nil {
+		return nil, err
+	}
+	return current.New(p, cfg)
+}
+
+// Wiring reads only explicit public enrollment and opens the local file store.
+// Online fenced composition reuses these same verifiers/clock, then wraps Store;
+// no network/credential/private-key capability is created here.
+func Wiring(c Config) (current.Ports, current.Config, error) {
 	or, err := observationcrypto.ReadPublicKey(c.Outcome.RootPublicKey)
 	if err != nil {
-		return nil, current.ErrCurrent
+		return current.Ports{}, current.Config{}, current.ErrCurrent
 	}
 	wr, err := observationcrypto.ReadPublicKey(c.Witness.RootPublicKey)
 	if err != nil {
-		return nil, current.ErrCurrent
+		return current.Ports{}, current.Config{}, current.ErrCurrent
 	}
 	c.Outcome.Authority.RootPublicKey = or
 	c.Outcome.State.RootPublicKey = or
 	c.Witness.State.RootPublicKey = wr
 	t := offline.Config{Scope: c.Scope, MaxSnapshotAgeMilliseconds: c.MaxSnapshotAgeMilliseconds, MaxEvidenceAgeMilliseconds: c.MaxEvidenceAgeMilliseconds, Authority: c.Outcome.Authority, OutcomeState: c.Outcome.State, WitnessState: c.Witness.State, WitnessBundleDigest: c.Witness.TrustDigest}
 	if t.AuthorityEnvelope, err = file(c.Outcome.AuthorityFile, 16384); err != nil {
-		return nil, err
+		return current.Ports{}, current.Config{}, err
 	}
 	if t.WitnessBundle, err = file(c.Witness.TrustFile, 16384); err != nil {
-		return nil, err
+		return current.Ports{}, current.Config{}, err
 	}
 	if t.OutcomeStateEnvelope, err = file(c.Outcome.BaselineFile, 16384); err != nil {
-		return nil, err
+		return current.Ports{}, current.Config{}, err
 	}
 	if t.WitnessStateEnvelope, err = file(c.Witness.BaselineFile, 16384); err != nil {
-		return nil, err
+		return current.Ports{}, current.Config{}, err
 	}
 	store, err := trustcheckpointfile.Open(c.CheckpointDirectory)
 	if err != nil {
-		return nil, err
+		return current.Ports{}, current.Config{}, err
 	}
 	p := current.Ports{Store: store, Clock: wallClock{}, Codec: trustcheckpointfile.Codec{}, Verify: offline.Ports{Authority: outcomecrypto.Verifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.Verifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.Verifier{}, Projection: observationprojection.Codec{}}}
-	return current.New(p, current.Config{Floor: c.Floor, Trust: t})
+	return p, current.Config{Floor: c.Floor, Trust: t}, nil
 }
 
 // RunAdopt installs one explicitly selected purpose's signed deny state and

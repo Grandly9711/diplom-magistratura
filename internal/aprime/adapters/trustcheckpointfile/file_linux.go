@@ -33,6 +33,17 @@ func Open(directory string) (*File, error) {
 // fsync/rename/directory-fsync. It returns zero on cancellation or uncertain I/O,
 // including after rename. A deny possibly installed is never rolled back.
 func (f *File) Update(ctx context.Context, change func(context.Context, current.Head) (current.Head, error)) (current.Head, error) {
+	return f.update(ctx, change, false)
+}
+
+// Restore installs only a separately authenticated forward head under the same
+// lock/durability protocol. Equal sequence requires identical canonical bytes;
+// missing state, foreign enrollment and backward sequence/time still refuse.
+func (f *File) Restore(ctx context.Context, change func(context.Context, current.Head) (current.Head, error)) (current.Head, error) {
+	return f.update(ctx, change, true)
+}
+
+func (f *File) update(ctx context.Context, change func(context.Context, current.Head) (current.Head, error), restore bool) (current.Head, error) {
 	if f == nil || change == nil || securePath(f.directory, true) != nil {
 		return current.Head{}, current.ErrCurrent
 	}
@@ -68,8 +79,15 @@ func (f *File) Update(ctx context.Context, change func(context.Context, current.
 		return current.Head{}, current.ErrCurrent
 	}
 	next, err := change(ctx, cloneHead(old))
-	if err != nil || ctx.Err() != nil || old.Sequence < 1 || old.Sequence == math.MaxInt64 || next.Sequence != old.Sequence+1 || next.Version != old.Version || next.CheckpointID != old.CheckpointID || next.EnrollmentID != old.EnrollmentID || next.CheckedAt.IsZero() || next.CheckedAt.Before(old.CheckedAt) {
+	if err != nil || ctx.Err() != nil || old.Sequence < 1 || old.Sequence == math.MaxInt64 || next.Sequence >= math.MaxInt64 || (!restore && next.Sequence != old.Sequence+1) || (restore && next.Sequence < old.Sequence) || next.Version != old.Version || next.CheckpointID != old.CheckpointID || next.EnrollmentID != old.EnrollmentID || next.CheckedAt.IsZero() || next.CheckedAt.Before(old.CheckedAt) {
 		return current.Head{}, current.ErrCurrent
+	}
+	if restore && next.Sequence == old.Sequence {
+		a, e := (Codec{}).HeadDigest(old)
+		b, failure := (Codec{}).HeadDigest(next)
+		if e != nil || failure != nil || a != b {
+			return current.Head{}, current.ErrCurrent
+		}
 	}
 	next.CheckedAt = next.CheckedAt.UTC()
 	data, err = json.Marshal(next)
