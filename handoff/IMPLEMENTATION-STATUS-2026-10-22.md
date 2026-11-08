@@ -363,3 +363,21 @@ history unknown, failed Operation, budgets/use/hold, без retry/ownership/refu
 success. Standalone offline CI semantics/revocation snapshot и publication gate,
 provider HA/HSM/cloud/rotation qualification остаются OPEN.
 [Handoff, evidence и следующий offline verifier gate](HANDOFF-codex-outcome-kms-2026-11-08.md).
+
+08.11.2026, standalone offline outcome/Witness verifier, `bd167358`: новый
+`aprime-outcome-verify` с public-only bootstrap, independent expected CI и двумя
+separately rooted key-state snapshots/floors проверяет actual ECDSA/DSSE, exact
+Statement/subject/request/target/terminal semantics и nested Witness/body/freshness
+на explicit AsOf. IssuedAt не обновляет proof; exclusive ValidUntil учитывает все
+trust/proof/snapshot-age bounds. Verified absence → CISuccess=false + exit 3,
+invalid/unavailable → exit 1/empty stdout; supported profile не выдаёт success 0.
+Final 34/34 cases после закрытия producer PG/kind/KMS, public mounts/network none;
+35 processes (7 exit 3, 28 exit 1). One real marker-backed KMS outcome и 13 real
+adversarial operator resigns отмечены отдельно; audit подтвердил все 14 signatures,
+one Create 201 + one Witness GET 404, template replicas=0. Full Go build/vet/race/gofmt green,
+8 unit semantic controls + compiled CLI exit mutant detected, self-review time
+RED→GREEN; общий/independent audit отложен. SQL 001–021/dependencies/history не
+менялись. Только reconciled_absent/as-of trust: signed-state publisher/distribution,
+external monotonic checkpoint/rotation/restore и publication/interop gates остаются
+OPEN; без ownership/retry/refund/CI deployment success или live state guarantee.
+[Handoff, evidence и следующий trust-state publication gate](HANDOFF-codex-outcome-offline-2026-11-08.md).
