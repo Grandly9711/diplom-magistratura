@@ -45,6 +45,13 @@ func Open(ctx context.Context, path string, recovery bool) (*current.Service, *f
 	if err != nil || strictjson.Decode(b, &c, 131072) != nil {
 		return nil, nil, nil, fence.ErrFence
 	}
+	return OpenConfig(ctx, c, recovery)
+}
+
+// OpenConfig wires already strictly decoded trusted provisioning for composition
+// roots such as delivery. It preserves the exact mandatory online floor/crypto/
+// local persistence path; no candidate selects credentials, roots or recovery.
+func OpenConfig(ctx context.Context, c Config, recovery bool) (*current.Service, *fence.Store, func(), error) {
 	p, cfg, err := public.Wiring(c.Consumer)
 	if err != nil {
 		return nil, nil, nil, err

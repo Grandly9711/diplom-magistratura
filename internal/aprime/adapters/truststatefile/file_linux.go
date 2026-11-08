@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -129,4 +130,32 @@ func syncDirectory(ctx context.Context, path string) error {
 		return pub.ErrPublication
 	}
 	return nil
+}
+
+// Read captures a single complete public head without taking a writable lock or
+// modifying revision/TTL. Atomic publisher rename supplies one version. This
+// read-only feed path checks file/transport shape, not root/latest authority;
+// every consumer must actually authenticate the returned envelope at adoption.
+func (f *File) Read(ctx context.Context) ([]byte, error) {
+	if f == nil || ctx.Err() != nil || securePath(f.directory, true) != nil {
+		return nil, pub.ErrPublication
+	}
+	file, err := os.OpenFile(filepath.Join(f.directory, "head.json"), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, pub.ErrPublication
+	}
+	defer file.Close()
+	if secureFile(file, false) != nil {
+		return nil, pub.ErrPublication
+	}
+	info, err := file.Stat()
+	if err != nil || info.Size() > 65536 {
+		return nil, pub.ErrPublication
+	}
+	b, err := io.ReadAll(io.LimitReader(file, 65537))
+	var p pub.Publication
+	if err != nil || ctx.Err() != nil || len(b) == 0 || len(b) > 65536 || strictjson.Decode(b, &p, 65536) != nil || len(p.Envelope) == 0 || len(p.Envelope) > 16384 {
+		return nil, pub.ErrPublication
+	}
+	return b, nil
 }

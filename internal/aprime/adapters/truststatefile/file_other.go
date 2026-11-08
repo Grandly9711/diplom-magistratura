@@ -15,3 +15,6 @@ func Open(string) (*File, error) { return nil, pub.ErrPublication }
 
 // Install never confirms a publication on unsupported platforms.
 func (*File) Install(context.Context, pub.Publication) error { return pub.ErrPublication }
+
+// Read refuses unsupported file security instead of serving weaker public data.
+func (*File) Read(context.Context) ([]byte, error) { return nil, pub.ErrPublication }
