@@ -9,6 +9,21 @@ integrity policy. These scripts never rewrite old packets or claim a fresh
 runtime/independent review from stored logs. Docker is used only by the existing
 owned runners when `--live-postgres` is supplied to the current gate.
 
+The `current-aprime-v2` source inventory includes `cmd/`, root Go files and
+module/workspace manifests, and every file in the declared source/test trees
+(including JSON, schemas, digests and extensionless assets). Git internals and
+generated Python bytecode are excluded. Reports must be outside those trees.
+Each command records observed drift; restoration by a later command cannot
+erase it. This is boundary sampling, not an immutable checkout or proof against
+changes made and restored entirely inside one command.
+
+Use `python3 -I -B scripts/check-delivery-evidence.py` for current acceptance of
+the preserved 8 November delivery packet. It adds raw Go failure/lifecycle
+checks to the Git-pinned historical verifier. The verifier and manifest inside
+the old packet remain historical; do not edit or rehash them to add this policy.
+`test-evidence-gates.py` and `test-delivery-evidence.py` test these policies on
+disposable fixtures/copies; they do not constitute fresh Go/Docker/KMS runs.
+
 ## Scripts
 
 - `check-pipeline-on-project.sh`: builds/uses `pipeline-tool`, generates pipelines for a target project, optionally runs smoke checks, and can deploy/check minikube services.
