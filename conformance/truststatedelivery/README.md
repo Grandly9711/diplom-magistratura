@@ -82,7 +82,20 @@ python3 -I -B conformance/truststatedelivery/mutate.py --output <new-directory>
 python3 -I -B conformance/truststatedelivery/check.py --output <new-directory> \
   --kind /absolute/kind --kubectl /absolute/kubectl \
   --build-cache /tmp/diplom-go-cache
+python3 -I -B scripts/check-delivery-evidence.py
+python3 -I -B scripts/test-delivery-evidence.py
 ```
+
+For the preserved 8 November delivery packet, use the current
+`scripts/check-delivery-evidence.py` above. The packet's original verifier is
+historical and omits explicit failure rejection. The current checker pins that
+verifier to Git, keeps its original assertions and checks every claimed-green Go
+stream for failures and complete package/test lifecycles. Named RED streams must
+close the selected failed test and package with the expected diagnostic; a build
+failure cannot satisfy that oracle. Disposable-copy regressions rehash modified
+logs to ensure hashes and recorded exit codes alone cannot grant acceptance.
+This checks saved consistency, not log authenticity, fresh runtime or independent
+coverage. Historical packet files and manifests remain unchanged.
 
 Go tests use actual localhost TLS/X.509, production HTTP adapters, actual root
 signatures and real file persistence. Authority/transfer-error/cancellation
