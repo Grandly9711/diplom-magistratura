@@ -103,7 +103,8 @@ checks root signatures independently with OpenSSL, and consumes public inputs
 with network disabled. Initial active snapshots are operator fixtures. It checks
 source/outbox rollback, late acceptance failure, actual blocked event delivery,
 stale prepared signature, all three actual COMMIT reply losses, SQL-accepted bad
-signature refusal, role separation, rotation blocking and actual 30-second expiry.
+signature refusal, role/OID separation, non-RC refusal (with an actual SQL semantic
+removal and restored positive check), rotation blocking and actual 30-second expiry.
 It does not perform a general/independent audit or claim workload rollout/image
 execution; replicas are zero and the owned test requires no workload Pods.
 

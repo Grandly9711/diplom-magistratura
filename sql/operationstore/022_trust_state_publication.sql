@@ -115,6 +115,8 @@ LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE s pipeline_admission.trust_state_streams; h pipeline_admission.trust_state_heads; e pipeline_admission.trust_state_outbox;
  f pipeline_admission.trust_state_payloads; p pipeline_admission.trust_state_publications; at TIMESTAMPTZ; src pipeline_admission.outcome_authority_events; wk pipeline_security.witness_keys;
 BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' THEN
+  RAISE EXCEPTION 'trust state publication requires READ COMMITTED' USING ERRCODE='22023'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pipeline_admission.trust_state_publishers principal JOIN pg_roles r ON r.rolname=principal.login AND r.oid=principal.role_oid AND r.rolcanlogin
   WHERE principal.login=SESSION_USER AND principal.snapshot_id=sid AND pg_has_role(SESSION_USER,'pipeline_trust_state_publisher','MEMBER')) THEN
   RAISE EXCEPTION 'trust state publisher LOGIN/OID/stream denied' USING ERRCODE='42501'; END IF;

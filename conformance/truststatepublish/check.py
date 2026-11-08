@@ -30,6 +30,16 @@ MIGRATION=ROOT/'sql/operationstore/022_trust_state_publication.sql'
 PUB={'Outcome':'opstore_publish_outcome','Witness':'opstore_publish_witness'}
 WSEC='opstore_witness_security'
 ATTACKER='opstore_unenrolled_security'
+RC_GUARD=" IF current_setting('transaction_isolation')<>'read committed' THEN\n  RAISE EXCEPTION 'trust state publication requires READ COMMITTED' USING ERRCODE='22023'; END IF;\n"
+
+
+class NonRCContextAccepted(AssertionError):
+ """Named semantic SQL failure; compile/setup errors cannot satisfy it."""
+
+
+def require_rc_refusal(state):
+ if state=='00000':raise NonRCContextAccepted('publisher-non-RC-context-accepted')
+ assert state=='22023',('wrong isolation refusal',state)
 
 
 class Lab(offline.Lab):
@@ -39,7 +49,7 @@ class Lab(offline.Lab):
   Active snapshots are operator enrollment fixtures, never publisher output.
  """
  def __init__(self,*args):
-  super().__init__(*args);self.publishers={};self.publications=[];self.races=[];self.faults=[];self.source_events=[];self.children=[]
+  super().__init__(*args);self.publishers={};self.publications=[];self.races=[];self.faults=[];self.source_events=[];self.children=[];self.semantic_controls=[]
   inputs=[Path(__file__),MIGRATION]+list((ROOT/'cmd/aprime-trust-state-publish').glob('*.go'))+list((ROOT/'conformance/truststatepublish').rglob('*.go'))+[ROOT/'conformance/truststatepublish/mutate.py']
   self.p.source_digests.update({str(p.relative_to(ROOT)):common.digest(p.read_bytes()) for p in inputs})
 
@@ -162,6 +172,22 @@ class Lab(offline.Lab):
   pub=f.c.connect(PUB['Witness']);pub.expect(f"SELECT pipeline_security.revoke_witness_key('{key}','revoked','forbidden','ignored');",'42501','permission denied','publisher-cannot-revoke');pub.expect('UPDATE pipeline_admission.trust_state_heads SET revision=1;','42501','permission denied','publisher-cannot-reset-head')
   controller=f.c.connect('opstore_controller');controller.expect(f"SELECT pipeline_api.load_trust_state_publication('{self.sid('Witness')}');",'42501','permission denied','controller-cannot-publish')
   foreign=f.c.connect(PUB['Outcome']);foreign.expect(f"SELECT pipeline_api.load_trust_state_publication('{self.sid('Witness')}');",'42501','LOGIN/OID/stream denied','publisher-purpose-enrollment')
+  def non_rc():
+   pub.ok('BEGIN ISOLATION LEVEL REPEATABLE READ;')
+   try:return pub.call(f"SELECT pipeline_api.load_trust_state_publication('{self.sid('Witness')}');")[0]
+   finally:pub.ok('ROLLBACK;')
+  require_rc_refusal(non_rc())
+  encoded=f.c.admin.value("SELECT replace(encode(convert_to(pg_get_functiondef('pipeline_admission.trust_state_context(uuid)'::regprocedure),'UTF8'),'base64'),E'\\n','');");original=base64.b64decode(encoded).decode();assert original.count(RC_GUARD)==1;mutant=original.replace(RC_GUARD,'',1);detected=False
+  f.c.admin.ok(mutant+';')
+  try:
+   assert f.c.admin.value("SELECT position('requires READ COMMITTED' IN prosrc)=0 FROM pg_proc WHERE oid='pipeline_admission.trust_state_context(uuid)'::regprocedure;")=='t','mutant DDL not installed'
+   state=non_rc()
+   try:require_rc_refusal(state)
+   except NonRCContextAccepted as error:detected=True;self.semantic_controls.append(dict(name='SQL-READ-COMMITTED',detected=True,sqlstate=state,diagnostic=str(error),sourceDigest=common.digest(original.encode()),mutantDigest=common.digest(mutant.encode())))
+   assert detected,'SQL isolation mutant was not detected'
+  finally:f.c.admin.ok(original+';')
+  assert f.c.admin.value("SELECT position('requires READ COMMITTED' IN prosrc)>0 FROM pg_proc WHERE oid='pipeline_admission.trust_state_context(uuid)'::regprocedure;")=='t','original DDL not restored'
+  require_rc_refusal(non_rc());self.mark('actual-non-RC-gateway-refusal-SQL-semantic-removal-detected-and-restored')
   # Reusing the enrolled name and certificate with a different role OID must
   # not inherit enrollment. Restore the original owned role after the probe.
   role=PUB['Witness'];old_oid=f.c.admin.value(f"SELECT oid FROM pg_roles WHERE rolname='{role}';");parked=role+'_parked'
@@ -192,7 +218,7 @@ def main():
    finally:report['cleanup']=lab.close()
  except Exception as error:report['error']=type(error).__name__+': '+str(error);raise
  finally:
-  if lab:report.update(checks=lab.checks,cases=lab.cases,processes=lab.processes,publications=lab.publications,races=lab.races,faults=lab.faults,sourceEvents=lab.source_events,inputs=lab.inputs,producerRuntime=getattr(lab,'runtime',None),providerAudit=getattr(lab.p,'provider_audit',[]),commands=lab.p.run.commands,sqlCommands=lab.p.stand.commands,sourceDigests=lab.p.source_digests,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in lab.p.all_cases])
+  if lab:report.update(checks=lab.checks,cases=lab.cases,processes=lab.processes,publications=lab.publications,races=lab.races,faults=lab.faults,sourceEvents=lab.source_events,semanticControls=lab.semantic_controls,inputs=lab.inputs,producerRuntime=getattr(lab,'runtime',None),providerAudit=getattr(lab.p,'provider_audit',[]),commands=lab.p.run.commands,sqlCommands=lab.p.stand.commands,sourceDigests=lab.p.source_digests,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in lab.p.all_cases])
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
  print('PASS: '+str(len(report['checks']))+' publication checks; cleanup='+str(report['cleanup']),flush=True)
 
