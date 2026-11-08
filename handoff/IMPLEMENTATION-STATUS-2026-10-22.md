@@ -327,3 +327,19 @@ gofmt чист. Один Codex с саморевью, общий аудит от
 зависимости не менялись. Нет KMS/outcome authority/epoch, signed envelope,
 persistent payload freeze, publication/CI success, retry/ownership/refund.
 [Handoff, evidence и следующий signing gate](HANDOFF-codex-outcome-preparation-2026-11-08.md).
+
+08.11.2026, outcome authority / pre-KMS payload freeze, `05715baf`: separate
+root-signed outcome_attestation authority, purpose/target/SPKI/epoch/revision,
+external pins/floors и dedicated scoped SecurityOperator LOGIN/OID/CAS. Новая 020
+не меняет Witness/artifact epoch. Root/Witness/body/CI перепроверяются под RC locks;
+один exact unsigned payload и audit event на Attempt атомарны, payload/DSSE PAE
+SHA-256 отдельно constrained. Первый issuedAt сохраняется через commit/retry;
+conflicting payload/new authority не пересобирает старый. Live 17/17: actual
+crypto, scope/OID/CAS/epoch/revoke/restore, rollback, genuinely blocked concurrent
+commits, actual authority wait, real lost COMMIT recovery; cleanup=true.
+7 Go + 1 SQL semantic mutants обнаружены. Root build/vet/race: 42 packages PASS,
+1878 test pass events, один Groovy test SKIP, gofmt чист. Один Codex с саморевью,
+общий аудит отложен. SQL 001–019 sources и зависимости не менялись. Пока нет KMS,
+signed envelope/accepted attestation/offline verifier/publication/CI success;
+DB receipts/lookups не signing permits. Hold/use/spend сохранены, no retry/refund.
+[Handoff, evidence и следующий KMS gate](HANDOFF-codex-outcome-freeze-2026-11-08.md).
