@@ -625,3 +625,13 @@ Old raw collection API всё ещё отказывает без нового qu
 No historical NO_EFFECT, same-Effect retry, UID binding, hold/budget refund или
 external attestation. Существующие SQL 001–017 sources и evidence не меняются.
 [Контракт и воспроизведение](../../conformance/absencefinalization/README.md).
+
+## Unsigned outcome preparation reader (019)
+
+`019_absence_outcome_read.sql` после 018 добавляет только scoped Controller RC
+read API для qualified reconciled_absent proof. Проверяет terminal journal,
+selected proof/head/latest round, current trust/check/freshness и возвращает
+exact bytes + frozen admitted context. Actual signature и independently retained
+CI context заново проверяются Go consumer. SQL 001–018 sources не меняются.
+Нет записи состояния/аттестации, signer, KMS, retry, release hold или refund.
+[Контракт и воспроизведение](../../conformance/outcomepreparation/README.md).

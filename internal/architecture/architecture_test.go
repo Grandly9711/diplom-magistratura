@@ -170,6 +170,10 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	// The unsigned outcome encoder reuses the exact retained Create validator.
+	if source == "internal/aprime/adapters/outcomecodec" && destination == "internal/aprime/adapters/executorcodec" {
+		return true
+	}
 	if source == "internal/aprime/adapters/observationprojection" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/executorcodec" || destination == "internal/aprime/adapters/kubeobserve") {
 		return true
 	}
