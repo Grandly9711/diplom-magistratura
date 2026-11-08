@@ -137,7 +137,11 @@ def main():
  finally:
   if suite:report.update(checks=suite.checks,processes=suite.processes,commands=suite.run.commands,stateReads=suite.state_reads,heads=getattr(suite,'policy_heads',[]),sourceDigests=suite.source_digests,observations=getattr(suite,'observations',[]),runtimeAudit=getattr(suite,'runtime_events',[]),sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in suite.all_cases])
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
+ if report.get('passed') is not True or report.get('cleanup') is not True:
+  print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+  return 1
  print('PASS: '+str(len(report['checks']))+' signed source cases; cleanup='+str(report['cleanup']),flush=True)
+ return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())

@@ -136,7 +136,11 @@ def main():
  finally:
   if lab:report.update(checks=lab.checks,currentProcesses=lab.current_processes,currentRaces=lab.current_races,controls=lab.current_controls,sourceEvents=lab.source_events,publications=lab.publications,producerRuntime=getattr(lab,'runtime',None),inputs=lab.inputs,providerAudit=getattr(lab.p,'provider_audit',[]),commands=lab.p.run.commands,sqlCommands=lab.p.stand.commands,sourceDigests=lab.p.source_digests,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in lab.p.all_cases])
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
+ if report.get('passed') is not True or report.get('cleanup') is not True:
+  print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+  return 1
  print('PASS: '+str(len(report['checks']))+' current-checkpoint checks; cleanup='+str(report['cleanup']),flush=True)
+ return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())

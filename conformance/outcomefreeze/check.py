@@ -179,7 +179,11 @@ def main():
  finally:
   if suite:report.update(checks=suite.checks,freezeProcesses=getattr(suite,'freeze_processes',[]),freezeRaces=getattr(suite,'freeze_races',[]),frozen=getattr(suite,'frozen',[]),policies=getattr(suite,'policies',[]),sqlRed=getattr(suite,'sql_red',[]),captures=getattr(suite,'captures',[]),terminalProcesses=getattr(suite,'terminal_processes',[]),commands=suite.run.commands,sqlCommands=suite.stand.commands,sourceDigests=suite.source_digests,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in suite.all_cases])
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
+ if report.get('passed') is not True or report.get('cleanup') is not True:
+  print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+  return 1
  print('PASS: '+str(len(report['checks']))+' outcome authority/freeze cases; cleanup='+str(report['cleanup']),flush=True)
+ return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())

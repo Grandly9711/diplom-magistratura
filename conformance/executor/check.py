@@ -268,7 +268,11 @@ def main():
  finally:
   if suite:report.update(cases=suite.cases,requests=suite.hits,commands=suite.run.commands,sqlCommands=suite.stand.commands,processes=suite.processes,stateReads=suite.state_reads,sourceDigests=suite.source_digests)
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
+ if report.get('passed') is not True or report.get('cleanup') is not True:
+  print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+  return 1
  print('PASS: '+str(len(report['cases']))+' PEP cases; cleanup='+str(report['cleanup']),flush=True)
+ return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())

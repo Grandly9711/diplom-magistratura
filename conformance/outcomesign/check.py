@@ -259,7 +259,11 @@ def main():
  finally:
   if suite:report.update(checks=suite.checks,signProcesses=suite.sign_processes,signed=suite.signed,signFaults=suite.sign_faults,kmsCalls=suite.proxy.calls if suite.proxy else [],providerAudit=getattr(suite,'provider_audit',[]),captures=getattr(suite,'captures',[]),frozen=getattr(suite,'frozen',[]),policies=getattr(suite,'policies',[]),commands=suite.run.commands,sqlCommands=suite.stand.commands,sourceDigests=suite.source_digests,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in suite.all_cases])
   report['passed']=report['passed'] and report.get('cleanup',False);(out/'report.json').write_bytes(common.encoded(report,True))
+ if report.get('passed') is not True or report.get('cleanup') is not True:
+  print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+  return 1
  print('PASS: '+str(len(report['checks']))+' KMS/envelope cases; cleanup='+str(report['cleanup']),flush=True)
+ return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())

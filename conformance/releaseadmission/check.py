@@ -375,7 +375,11 @@ def main():
             report.update(checks=suite.checks,commands=suite.run.commands,processes=suite.processes,sqlCommands=suite.stand.commands)
         report['passed']=report.get('passed',False) and report.get('cleanup',False)
         (out/'report.json').write_bytes(common.encoded(report,True))
+    if report.get('passed') is not True or report.get('cleanup') is not True:
+     print('FAIL: mandatory checks or cleanup did not pass',flush=True)
+     return 1
     print(f"PASS: {len(report['checks'])} integration cases; cleanup={report['cleanup']}",flush=True)
+    return 0
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())
