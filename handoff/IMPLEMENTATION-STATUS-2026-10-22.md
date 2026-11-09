@@ -461,3 +461,20 @@ BLOCKED из-за45512a8. Inspection nonterminal/history unknown, без Resourc
 terminal evidence или KMS authority; versioned terminal v2 outcome остаётся OPEN.
 Один Codex, саморевью/локальные коммиты, общий аудит отложен.
 [Handoff и evidence](HANDOFF-codex-signed-pod-proof-2026-11-10.md).
+
+10.11.2026, qualified Pod selection: код `dce355cd`, новая025 и отдельные
+`aprime-pod-select`/`aprime-pod-selection-read`. Typed kind `qualified_present_pod/v1`
+фиксирует точный byte-pair/UID/node/image/head/qualification reference только после
+real crypto/projection/currentness; Prepare и locked Record проверяют CAS заново.
+Отдельный selector LOGIN/capability, RC/NO KEY UPDATE parent locks, immutable
+event+head atomicity, actual lost-COMMIT recovery по стабильному ID. Live02:
+14 checks,2 Create/40 Witness reads,7 selections в двух БД6+1; late-write rollback,
+queued issuer lock,9 SQL substitutions, OID/scope/ACL/RC, head/key revoke.4 новых
+Go+2 SQL named RED/restored GREEN; прежние5 Pod controls и14-check live проходят.
+Full Go47 packages/2446 PASS/zero FAIL, прежний Groovy SKIP;15 envelopes/3 trust
+bundles проверены отдельным PAE/OpenSSL. Cleanup/source pins true; исторический
+gate BLOCKED из-за45512a8. Attempt/verifying, Operation/indeterminate, hold1,
+zero bindings/outcomes сохраняются. Это metadata selection, не terminal v2
+proof или KMS permission. Следующий срез — qualified terminal consumer и отдельно
+versioned outcome/freeze/sign. Один Codex, саморевью/локальные коммиты, аудит отложен.
+[Handoff и evidence](HANDOFF-codex-pod-selection-2026-11-10.md).

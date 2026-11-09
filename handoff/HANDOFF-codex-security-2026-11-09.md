@@ -248,3 +248,13 @@ closes the reference signed-Pod collection/inspection prerequisite only. Results
 remain nonterminal/history unknown; terminal v2 verdict/outcome/KMS, production
 qualification, custody and restore stay open. Historical gate remains blocked
 by absent45512a8. Solo self-review/local commits; general audit deferred.
+
+The next [qualified Pod selection slice](HANDOFF-codex-pod-selection-2026-11-10.md),
+`dce355cd`, adds025 and separate selector/history entry points. Real locked
+crypto/currentness/CAS,7 immutable records across2 DBs, late-write rollback,
+actual lost-COMMIT stable-ID recovery, queued issuer, scope/OID/ACL/RC and nine
+proof substitutions pass14 checks. Four new Go/two SQL controls and the old Pod
+regression pass; full Go47 packages/2446 test PASS. Selection leaves verifying/
+indeterminate, hold and zero bindings/outcomes unchanged. It is historical proof
+metadata, not terminal authority. Terminal v2 outcome/KMS and the previous
+production custody/restore/qualification gates remain open; audit stays deferred.
