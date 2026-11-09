@@ -108,15 +108,27 @@ func read(path string, limit int64) ([]byte, error) {
 // RunCollect executes one explicit request with one irreversible claim. Only a
 // confirmed private-store receipt is printed; raw proof bytes are not CLI output.
 func RunCollect(ctx context.Context, configPath, retainedPath, requestID string, out io.Writer) error {
-	return run(ctx, configPath, retainedPath, requestID, out, true)
+	return run(ctx, configPath, retainedPath, requestID, out, true, nil)
 }
 
 // RunInspect emits small nonterminal factual metadata after latest-round/current
 // signature/head checks. It never creates a binding, terminal proof or KMS grant.
 func RunInspect(ctx context.Context, configPath, retainedPath string, out io.Writer) error {
-	return run(ctx, configPath, retainedPath, "", out, false)
+	return run(ctx, configPath, retainedPath, "", out, false, nil)
 }
-func run(ctx context.Context, configPath, retainedPath, requestID string, out io.Writer, collect bool) error {
+
+// WithInspector keeps the strict Controller-only composition alive while a
+// synchronous consumer uses actual assessment and retained work. The callback
+// opens its own recording connection; the inspector's primary clock/head pools
+// remain separate from those transaction locks. Returning closes both pools.
+func WithInspector(ctx context.Context, configPath, retainedPath string, use func(*pod.Service, pod.Expected, Connection) error) error {
+	if use == nil {
+		return pod.ErrProof
+	}
+	return run(ctx, configPath, retainedPath, "", io.Discard, false, use)
+}
+
+func run(ctx context.Context, configPath, retainedPath, requestID string, out io.Writer, collect bool, use func(*pod.Service, pod.Expected, Connection) error) error {
 	var c Config
 	var e pod.Expected
 	b, err := read(configPath, 1<<20)
@@ -196,6 +208,9 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 	service, err := pod.New(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust)
 	if err != nil {
 		return pod.ErrProof
+	}
+	if use != nil {
+		return use(service, e, c.Database)
 	}
 	if collect {
 		receipt, err := service.Collect(ctx, e, requestID)

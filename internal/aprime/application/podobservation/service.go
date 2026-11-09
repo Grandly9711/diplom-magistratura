@@ -178,6 +178,15 @@ type Result struct {
 	AsOf                                          time.Time
 }
 
+// Assessment describes one actually verified supplied snapshot and its earliest
+// evidence/key/qualification expiry. It is data, not a recording or terminal
+// capability; a transaction consumer must reload and assess under its own locks.
+type Assessment struct {
+	Result     Result
+	ValidUntil time.Time
+	CheckedAt  time.Time
+}
+
 // Service captures independent trust and ports; nil capabilities refuse. A
 // collector additionally requires Reader/Signer, while inspection never uses them.
 type Service struct {
@@ -280,19 +289,11 @@ func (s *Service) Inspect(ctx context.Context, e Expected) (Result, error) {
 	if err != nil {
 		return Result{}, ErrProof
 	}
-	a, err := s.validate(ctx, e, stored.Context)
+	assessed, err := s.Assess(ctx, e, stored)
+	if err != nil {
+		return Result{}, ErrProof
+	}
 	i, r := stored.Context, stored.Receipt
-	if err != nil || i.RequestState != "answered" || i.ContactCount != Contacts || !identifier.MatchString(r.VerificationID) || r.ReceivedAt.Before(i.Challenge.Identity.IssuedAt) || !r.ReceivedAt.Before(i.Challenge.Identity.ExpiresAt) || i.DatabaseNow.Before(r.ReceivedAt) || i.MaxAgeMilliseconds <= 0 || !i.DatabaseNow.Before(r.ReceivedAt.Add(time.Duration(i.MaxAgeMilliseconds)*time.Millisecond)) {
-		return Result{}, ErrProof
-	}
-	m, err := s.verifier.Verify(ctx, stored.Signed, s.trust)
-	if err != nil || m.Version != Version || m.KeyID != s.trust.KeyID || m.Challenge != i.Challenge || m.Head != e.Head || m.Qualification != e.Qualification {
-		return Result{}, ErrProof
-	}
-	result, err := s.projection.Compare(e, a.Qualification.Spec(), m.Challenge, clone(m.Responses))
-	if err != nil || ctx.Err() != nil {
-		return Result{}, ErrProof
-	}
 	// Re-read current primary state after expensive crypto/projection; an issued
 	// newer round, revocation, expiry or uncertain COMMIT must withhold this result.
 	latest, err := s.store.Current(ctx, e.Work.AttemptID)
@@ -300,12 +301,48 @@ func (s *Service) Inspect(ctx context.Context, e Expected) (Result, error) {
 		return Result{}, ErrProof
 	}
 	finalAuthority, err := s.validate(ctx, e, latest.Context)
-	if err != nil || latest.Context.RequestState != "answered" || latest.Context.ContactCount != Contacts || latest.Context.DatabaseNow.Before(i.DatabaseNow) || !finalAuthority.Qualification.CheckedAt().Before(r.ReceivedAt.Add(time.Duration(i.MaxAgeMilliseconds)*time.Millisecond)) {
+	if err != nil || latest.Context.RequestState != "answered" || latest.Context.ContactCount != Contacts || latest.Context.DatabaseNow.Before(i.DatabaseNow) || !finalAuthority.Qualification.CheckedAt().Before(assessed.ValidUntil) {
 		return Result{}, ErrProof
 	}
-	result.Profile, result.EffectHistory = Profile, "unknown"
-	result.RequestID, result.VerificationID, result.PayloadDigest, result.AsOf = i.Challenge.Identity.RequestID, r.VerificationID, stored.Signed.PayloadDigest, latest.Context.DatabaseNow
+	result := assessed.Result
+	result.AsOf = latest.Context.DatabaseNow
 	return result, nil
+}
+
+// Assess verifies exact new-frame bytes, projection and freshly read authority
+// for a coherent snapshot supplied by a transaction consumer. It does not load
+// the store or assert latestness by itself; Inspect and recording ledgers own
+// those locks/reads. A saved assessment grants no future use permission.
+func (s *Service) Assess(ctx context.Context, e Expected, stored Stored) (Assessment, error) {
+	if s == nil {
+		return Assessment{}, ErrProof
+	}
+	e.Work.Template = slices.Clone(e.Work.Template)
+	a, err := s.validate(ctx, e, stored.Context)
+	i, r := stored.Context, stored.Receipt
+	if err != nil || i.RequestState != "answered" || i.ContactCount != Contacts || !identifier.MatchString(r.VerificationID) || r.ReceivedAt.Before(i.Challenge.Identity.IssuedAt) || !r.ReceivedAt.Before(i.Challenge.Identity.ExpiresAt) || i.DatabaseNow.Before(r.ReceivedAt) || i.MaxAgeMilliseconds <= 0 || !i.DatabaseNow.Before(r.ReceivedAt.Add(time.Duration(i.MaxAgeMilliseconds)*time.Millisecond)) {
+		return Assessment{}, ErrProof
+	}
+	m, err := s.verifier.Verify(ctx, stored.Signed, s.trust)
+	if err != nil || m.Version != Version || m.KeyID != s.trust.KeyID || m.Challenge != i.Challenge || m.Head != e.Head || m.Qualification != e.Qualification {
+		return Assessment{}, ErrProof
+	}
+	result, err := s.projection.Compare(e, a.Qualification.Spec(), m.Challenge, clone(m.Responses))
+	if err != nil || ctx.Err() != nil {
+		return Assessment{}, ErrProof
+	}
+	until := i.Challenge.Identity.ExpiresAt
+	for _, bound := range []time.Time{s.trust.NotAfter, r.ReceivedAt.Add(time.Duration(i.MaxAgeMilliseconds) * time.Millisecond), a.Qualification.ValidUntil()} {
+		if bound.Before(until) {
+			until = bound
+		}
+	}
+	if !a.Qualification.CheckedAt().Before(until) {
+		return Assessment{}, ErrProof
+	}
+	result.Profile, result.EffectHistory = Profile, "unknown"
+	result.RequestID, result.VerificationID, result.PayloadDigest, result.AsOf = i.Challenge.Identity.RequestID, r.VerificationID, stored.Signed.PayloadDigest, i.DatabaseNow
+	return Assessment{Result: result, ValidUntil: until.UTC(), CheckedAt: a.Qualification.CheckedAt()}, nil
 }
 
 func (s *Service) validate(ctx context.Context, e Expected, i Context) (Authority, error) {

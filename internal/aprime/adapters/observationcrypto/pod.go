@@ -50,6 +50,15 @@ func (s *PodSigner) Sign(ctx context.Context, m pod.Message) (pod.Signed, error)
 // time/base64/null or mismatch to the separately retained key returns zero.
 type PodVerifier struct{}
 
+// PodEnvelopeDigest bounds and hashes the exact separately verified envelope.
+// It supplies no signature decision and never canonicalizes the signed bytes.
+func (PodVerifier) PodEnvelopeDigest(s pod.Signed) (string, error) {
+	if len(s.Payload) == 0 || len(s.Payload) > pod.MaxPayloadBytes || len(s.Envelope) == 0 || len(s.Envelope) > pod.MaxEnvelopeBytes || Digest(s.Payload) != s.PayloadDigest {
+		return "", pod.ErrProof
+	}
+	return Digest(s.Envelope), nil
+}
+
 func (PodVerifier) Verify(ctx context.Context, s pod.Signed, t obs.Trust) (pod.Message, error) {
 	if len(s.Payload) == 0 || len(s.Payload) > pod.MaxPayloadBytes || len(s.Envelope) == 0 || len(s.Envelope) > pod.MaxEnvelopeBytes || t.Purpose != "observation_witness" || len(t.PublicKey) != 32 || Digest(t.PublicKey) != t.KeyDigest || Digest(s.Payload) != s.PayloadDigest {
 		return pod.Message{}, pod.ErrProof
