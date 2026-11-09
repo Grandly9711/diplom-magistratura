@@ -194,26 +194,28 @@ go run . test-pipeline ./demo-app --deploy --image registry.local/demo/app --run
 `k3s-edge`, `api` и `application` — пример имён context, Deployment и
 контейнера; замените их своими. `--selector` не заменяет точную цель.
 
-## 4. Пример Jenkinsfile
+## 4. Изолированная CI-сборка
 
 ```bash
-cp Jenkinsfile.k3s.example Jenkinsfile
+cp Jenkinsfile.isolated-build.example Jenkinsfile
 ```
 
-Пример рассчитан на то, что:
+Используйте [профиль отдельного disposable agent](MINIKUBE_JENKINS_SETUP.md):
+controller executors=0, public source/cache подготовлены заранее, в build нет
+Kubernetes/deploy/admin credentials и Docker socket. Pipeline example требует
+отдельно подготовленных workflow plugins; квалифицированный core Freestyle
+исполняет `scripts/ci-isolated-build.sh` без них. Внешние launcher/deployer получают
+разные узкие capabilities после установки и проверки server admission и CNI.
+Положительный reference-прогон подтверждён на kind/Cilium, не на live k3s.
 
-- на Jenkins есть `go`, `docker` и `kubectl`;
-- kubeconfig агента содержит context кластера k3s, его имя передаётся
-  параметром `K8S_CONTEXT` (общий current-context не используется);
-- для `RUN_K3S_CHECKS` заданы `K8S_WORKLOAD` и `K8S_CONTAINER`;
-- `APP_IMAGE` это registry-qualified образ, например `registry.local/demo/app`;
-- узлы k3s могут скачать `APP_IMAGE:latest`.
+`Jenkinsfile.k3s.example` сохранён как операторский legacy demo с live/deploy
+стадиями. Он не назначается недоверенному build и не расширяет его права.
 
 ## 5. Проверки сервисов
 
-Монитор сервисов использует текущий kubectl-контекст; убедитесь, что он
-указывает на нужный кластер (в `Jenkinsfile.k3s.example` монитор запускается
-через приватный kubeconfig с одним `K8S_CONTEXT`):
+Следующие проверки запускает отдельный доверенный оператор/observer со своим
+явным kubeconfig/context, не build job. Монитор использует выбранный kubectl
+контекст; перед запуском проверьте точную цель:
 
 ```bash
 ./scripts/realtime-service-watch.sh \

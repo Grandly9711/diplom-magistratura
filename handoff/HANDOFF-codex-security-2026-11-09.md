@@ -9,7 +9,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 |---|---|---|---|
 | PLAT-04 admin k3s config | `a584f72c`: persistent private CLI prefix, read-only systemd/effective launch/PID and file metadata guard on fresh/re-run/skip; no admin copy to CI | 13 root/systemd/shell fixtures, real other-UID access denial, 6 baseline shell assertions, two protection-removal RED/restored GREEN controls | FIXED / TESTED supported fixture profile |
 | PLAT-04 separate CI principal | Same commit: exact GET-only reference Role and private short TokenRequest/tokenFile config writer | 5 file-writer methods; actual kind API, client-go positive, 10 initial Forbidden cases, two broadened-Role semantic controls and restored denial/positive reads | FIXED / TESTED reference RBAC profile |
-| PLAT-01 Jenkins capabilities | Empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases, legacy Secret exposure and binding removal/restoration; runtime-01: real Jenkins 2.580.2 build/artifact, controller executors=0, hardened actual agent/app Pods; full Go build/vet/race/gofmt green | IMPLEMENTED / API + BUILD TESTED; NetworkPolicy qualification pending |
+| PLAT-01 Jenkins capabilities | `cd53ff73`: empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases and two semantic controls; runtime-01/network-01: actual Jenkins 2.580.2 builds and hardened Pods; 20 network flows with three policy removal/restoration controls; full Go build/vet/race/gofmt green | FIXED / TESTED one-node reference profile |
 | SQL-01 caller scope hypothesis | Full installed-chain/ACL/caller-OID matrix pending; do not assume exploit | Not yet reproduced | NOT REPRODUCED |
 | Feed reader TLS session expiry | Supplied probe and pre/post-read checks pending | Not yet rerun | OPEN |
 | Running Pod profile | Versioned contract diff/ADR/probes pending; v1 stays unchanged | No nonzero Pod qualification claimed | OPEN DESIGN |
@@ -49,9 +49,9 @@ Go domain/application, signed profile, historical migration/evidence or golden
 bytes were changed. The historical gate with its missing Git revision remains
 BLOCKED / NOT REPRODUCED. Next work is PLAT-01 in the owner's priority order.
 
-## PLAT-01 bounded API/build result
+## PLAT-01 bounded API/build/network result
 
-The new `SECURITY-JENKINS-codex-2026-11-09-evidence/` packet is in progress.
+The new `SECURITY-JENKINS-codex-2026-11-09-evidence/` packet records the exact tuple.
 `api-05` passed with cleanup/source pins unchanged. The old Role let the same
 valid controller token GET a synthetic Secret (200); applying the empty Role
 changed the real response to Forbidden (403). Removing the build admission
@@ -68,8 +68,16 @@ the binary. Runtime inspect and actual admitted Pods are recorded, with the
 one-use connection value redacted. The agent had UID/GID 10001, zero effective
 capabilities and no checked Kubernetes/control/cloud/DB tokens or runtime sockets.
 The deploy identity stayed outside Jenkins. The whole owned cluster was removed.
-NetworkPolicy YAML was installed, but actual denied-connection/removal controls
-remain pending; this build does not qualify network isolation by itself.
+This first build result by itself did not qualify NetworkPolicy enforcement.
+The separate `network-01` run repeated the actual build/API checks and measured
+20 real connections: six healthy/allowed replies, ten denied replies and four
+named illegal successes after individually removing the three network policies.
+Restoration blocked those same flows, while DNS/agent→controller and live backend
+controls passed. Job→API used normal TLS and a public CA only, no job credential;
+this is network evidence, separate from the actual scoped API Forbidden checks.
+Seven Cilium barriers required exact policy names and realized endpoint revisions.
+Cleanup and source pins passed. This qualifies only the measured one-node tuple,
+not a vendor support claim for Kubernetes 1.37 or a complete containment proof.
 
 Go qualification after adding the public fixture: build/vet/race/gofmt all exit0,
 43 tested packages and 2119 test PASS events, zero FAIL events; the pre-existing

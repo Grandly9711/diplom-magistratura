@@ -1,8 +1,8 @@
 # Legacy Jenkins capability separation
 
-Status: implementation decision for the owner's PLAT-01 task. Cilium bootstrap
-readiness/cleanup tested on the pinned tuple; capability, job and NetworkPolicy
-qualification is pending. This is a legacy CI reference profile, not an A′ signed workload profile,
+Status: implemented reference profile for the owner's PLAT-01 task. Bootstrap,
+actual API/admission, real Jenkins build and NetworkPolicy removal/restoration
+controls passed on the pinned tuple. This is a legacy CI reference profile, not an A′ signed workload profile,
 release authority, Witness or Guard bypass. No user cluster is changed here.
 
 ## Capabilities and placement
@@ -79,7 +79,21 @@ No automatic production upgrade or credential rotation is part of this work.
 Bootstrap result: Kubernetes v1.37.0/Cilium 1.20.4 became Ready in 33 seconds
 with verified OCI local-import and explicit owned-node API address. Internal
 bridges have no default route to Service VIPs; the CNI uses the enrolled API IP
-with normal CA/name validation. Image digests, network isolation and readiness
+with normal CA/name validation. Image digests, bridge isolation and readiness
 budgets were retained. Earlier setup failures are preserved separately and are
 not NetworkPolicy detections. Tools/public OCI cache now live under ignored
 `tmp/security-tools/`; private temporary runs use `tmp/security-runs/` (0700).
+
+Observed qualification: `api-05` returned 32 expected Forbidden replies and both
+named capability controls; `runtime-01` and `network-01` built the real CLI on a
+disposable UID10001 agent, with controller executors=0 and no installed plugins.
+`network-01` measured 20 flows: six allowed/healthy replies, ten blocked replies,
+and four named forbidden successful replies while individually removing the
+three policies. Restored policies blocked the same flows. This includes job→API
+using only its public CA, job→neighbor, neighbor→controller and neighbor→app;
+the allowed DNS/controller dependency continued working. Seven bounded Cilium
+barriers checked exact policy names and realized endpoint revisions before I/O.
+The actual app Pod and separate deploy principal also passed their positive and
+negative API controls. All accepted runs removed their owned cluster/network.
+These results qualify this one-node reference tuple and these explicit controls;
+they do not assert vendor support for 1.37, completeness or production isolation.
