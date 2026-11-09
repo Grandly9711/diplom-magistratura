@@ -24,6 +24,10 @@ const TemplateBytesV1 = "aprime/deployment-template-bytes/v1"
 // validation does not qualify a platform or permit dispatch through a v1 policy.
 const TemplateBytesV2 = "aprime/deployment-template-bytes/v2"
 
+// TemplateBytesV2SchemaDigest pins the closed body contract independently of
+// request metadata. Qualification and the native body codec share this identity.
+const TemplateBytesV2SchemaDigest = "sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7"
+
 var (
 	// ErrConfiguration refuses absent mandatory PEP capabilities.
 	ErrConfiguration = errors.New("executor: invalid configuration")

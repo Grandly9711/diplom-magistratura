@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "qualificationID",
+    "controlDomainID",
+    "authorityKeyID",
+    "principal",
+    "version",
+    "trustEpoch",
+    "revision",
+    "issuedAt",
+    "expiresAt",
+    "active",
+    "spec"
+  ],
+  "properties": {
+    "qualificationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "controlDomainID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "authorityKeyID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "principal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "version": {
+      "type": "string",
+      "const": "aprime-platform-qualification/v1"
+    },
+    "trustEpoch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "issuedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "schemaDigest",
+        "policyVersion",
+        "target",
+        "platform"
+      ],
+      "properties": {
+        "profile": {
+          "type": "string",
+          "const": "aprime/deployment-template-bytes/v2"
+        },
+        "schemaDigest": {
+          "type": "string",
+          "const": "sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7"
+        },
+        "policyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clusterIdentity",
+            "endpointDigest",
+            "caDigest",
+            "leafSPKIDigest",
+            "artifactDigest",
+            "namespace",
+            "deployment",
+            "container",
+            "namespaceUID",
+            "serviceAccountUID",
+            "ownerAnnotation",
+            "ownerRef",
+            "serviceAccount",
+            "image"
+          ],
+          "properties": {
+            "clusterIdentity": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "endpointDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "caDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "leafSPKIDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "artifactDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "namespace": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "deployment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "container": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "namespaceUID": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "serviceAccountUID": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "ownerAnnotation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "ownerRef": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "serviceAccount": {
+              "type": "string",
+              "const": "app-runtime"
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}$"
+            }
+          }
+        },
+        "platform": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kubernetesVersion",
+            "runtimeName",
+            "runtimeVersion",
+            "cniName",
+            "cniVersion",
+            "psaVersion",
+            "psaLevel",
+            "deploymentAdmissionDigest",
+            "podAdmissionDigest",
+            "networkPolicyDigest",
+            "quotaDigest",
+            "serviceAccountPolicyDigest",
+            "runtimePolicyDigest",
+            "evidenceDigest"
+          ],
+          "properties": {
+            "kubernetesVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "runtimeName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "runtimeVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "cniName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "cniVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "psaVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "psaLevel": {
+              "type": "string",
+              "const": "restricted"
+            },
+            "deploymentAdmissionDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "podAdmissionDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "networkPolicyDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "quotaDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "serviceAccountPolicyDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "runtimePolicyDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "evidenceDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    }
+  },
+  "description": "New platform assertion only. Independent exact pins, key separation, current trust, time and cross-field digest/image rules are mandatory semantic checks."
+}

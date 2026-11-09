@@ -12,7 +12,7 @@ import (
 
 // CreateV2SchemaDigest binds the reviewed v2 schema bytes, not a document chosen
 // by a request or database. Qualification and runtime policy must agree on it.
-const CreateV2SchemaDigest = "sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7"
+const CreateV2SchemaDigest = executor.TemplateBytesV2SchemaDigest
 
 var v2Name = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 

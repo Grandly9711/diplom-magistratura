@@ -170,6 +170,11 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	// The platform assertion backend shares only the existing exact DSSE and
+	// closed JSON primitives; it has no session, policy-file or DB capability.
+	if source == "internal/aprime/adapters/platformcrypto" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson") {
+		return true
+	}
 	if source == "internal/aprime/adapters/trustcheckpointfile" && destination == "internal/aprime/adapters/strictjson" {
 		return true
 	}
