@@ -236,3 +236,15 @@ Deployment inspection over unchanged signed Witness bytes. Actual Pod/runtime
 probes remain operator evidence; they do not silently extend the signed profile.
 Old v1 terminal/outcome gates still refuse v2. Versioned signed Pod evidence and
 qualified terminal/KMS/offline v2 outcomes remain the next separate slice.
+
+10 November continuation: [signed present-Pod proof](HANDOFF-codex-signed-pod-proof-2026-11-10.md),
+code `4fce2eb7`, now supplies a separate protocol/024 gateway and collector/
+inspector. Actual kind/Cilium run passes14 checks: two Executor Creates,40
+independent Witness reads/five signed bundles, actual drift/recreation, uncertain
+charge COMMIT, scope/OID/claim/CAS/ACL and head/key revocation. Five Go and two SQL
+semantic controls plus the old v2/live regression pass; full Go47 packages/2415
+test PASS. Standalone PAE/OpenSSL verifies7 Pod envelopes/3 trust bundles. This
+closes the reference signed-Pod collection/inspection prerequisite only. Results
+remain nonterminal/history unknown; terminal v2 verdict/outcome/KMS, production
+qualification, custody and restore stay open. Historical gate remains blocked
+by absent45512a8. Solo self-review/local commits; general audit deferred.

@@ -445,3 +445,19 @@ Go46 tested packages/2364 PASS/zero FAIL, прежний Groovy SKIP. Истор
 inspection nonterminal/unbound/history unknown, signed terminal outcome v2 OPEN.
 Один Codex, саморевью/локальные коммиты, общий аудит отложен.
 [Handoff и evidence](HANDOFF-codex-executor-v2-kubernetes-2026-11-09.md).
+
+10.11.2026, signed present-Pod proof после qualified Executor v2: отдельный
+`aprime-pod-observation/v1`, collector/inspector и новая024; старые signed
+Deployment/v1 outcome профили закрыты. Одноразовый claim LOGIN/OID и8 подтверждённых
+ordinal charges, точные ограниченные GET/List, UID/RV lineage, закрытые defaults/
+security/status поля, fresh primary trust/current external head/реальная
+qualification и Witness signature. Live05:14 checks,2 Create201/40 Witness reads/
+5 signed bundles, lost-COMMIT/no-GET/no-resume, actual drift/recreation, SQL scope/
+OID/claim/ACL/CAS и head/key revoke; cleanup/source pins true.5 новых Go +2 SQL
+named RED/restored GREEN; прежние5 v2 controls и10-check live после024 проходят.
+Full Go47 tested packages/2415 PASS/zero FAIL, прежний Groovy SKIP. Отдельный
+PAE/OpenSSL проверил7 Pod envelopes и3 trust bundles. Исторический gate всё ещё
+BLOCKED из-за45512a8. Inspection nonterminal/history unknown, без ResourceBinding,
+terminal evidence или KMS authority; versioned terminal v2 outcome остаётся OPEN.
+Один Codex, саморевью/локальные коммиты, общий аудит отложен.
+[Handoff и evidence](HANDOFF-codex-signed-pod-proof-2026-11-10.md).
