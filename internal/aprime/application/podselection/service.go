@@ -37,6 +37,9 @@ type Expected struct {
 	SelectionID string
 	Pod         pod.Expected
 	Conditions  Conditions
+	// Optional independent CI pins used by verdict consumers. These constrain
+	// verified qualification data; they neither select a key nor extend the wire.
+	ControlDomainID, ClusterIdentity string
 }
 
 // Snapshot is a scoped primary RC context. The ledger must keep admitted parent,
@@ -159,12 +162,25 @@ func (s *Service) Record(ctx context.Context, p Proposal) (Receipt, error) {
 }
 
 func (s *Service) assess(ctx context.Context, e Expected, snapshot Snapshot) (Binding, error) {
+	return Assess(ctx, e, snapshot, s.assessor, s.digester)
+}
+
+// Assess repeats actual crypto/projection/current authority for a supplied
+// locked snapshot. Verdict consumers use the same rules; it does not load the
+// latest round, record a selection or authorize a future terminal write itself.
+func Assess(ctx context.Context, e Expected, snapshot Snapshot, assessor Assessor, digester Digester) (Binding, error) {
+	if assessor == nil || digester == nil || !identifier.MatchString(e.SelectionID) {
+		return Binding{}, ErrSelection
+	}
 	c := e.Conditions
 	if ctx.Err() != nil || c != snapshot.Conditions || c.AttemptState != "verifying" || c.AttemptVersion < 0 || c.OperationVersion < 0 || c.FenceEpoch < 1 || c.SelectionVersion < 0 || c.SelectionVersion == math.MaxInt64 || snapshot.LeaseUntil.IsZero() {
 		return Binding{}, ErrSelection
 	}
-	a, err := s.assessor.Assess(ctx, e.Pod, snapshot.Current)
+	a, err := assessor.Assess(ctx, e.Pod, snapshot.Current)
 	if err != nil || a.Result.Profile != pod.Profile || a.Result.DesiredState != "fields_match" || a.Result.EffectHistory != "unknown" || a.Result.AsOf.Before(snapshot.Current.Context.DatabaseNow) {
+		return Binding{}, ErrSelection
+	}
+	if e.ControlDomainID != "" && a.ControlDomainID != e.ControlDomainID || e.ClusterIdentity != "" && a.ClusterIdentity != e.ClusterIdentity {
 		return Binding{}, ErrSelection
 	}
 	until := a.ValidUntil
@@ -174,7 +190,7 @@ func (s *Service) assess(ctx context.Context, e Expected, snapshot Snapshot) (Bi
 	if until.IsZero() || a.CheckedAt.Before(snapshot.Current.Context.DatabaseNow) || !a.CheckedAt.Before(until) {
 		return Binding{}, ErrSelection
 	}
-	envelope, err := s.digester.PodEnvelopeDigest(snapshot.Current.Signed)
+	envelope, err := digester.PodEnvelopeDigest(snapshot.Current.Signed)
 	if err != nil || !hash.MatchString(envelope) {
 		return Binding{}, ErrSelection
 	}
