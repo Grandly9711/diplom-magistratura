@@ -15,6 +15,10 @@ import (
 // Profile names the explicitly owned Deployment fields, not a full-spec hash.
 const Profile = "aprime/deployment-owned-fields/v1"
 
+// ProfileV2 names the separately selected default-aware Deployment/template
+// inspection. It proves neither the running Pod nor a terminal outcome.
+const ProfileV2 = "aprime/deployment-owned-fields/v2"
+
 // ErrEvidence returns no inspection on foreign, stale, missing or ambiguous data.
 var ErrEvidence = errors.New("observation matching evidence unavailable or rejected")
 
@@ -67,16 +71,28 @@ type Service struct {
 	projection Projection
 	scope      obs.Scope
 	trust      obs.Trust
+	profile    string
 }
 
 // New fixes external trust and scope before reading a candidate. Keys are copied;
 // malformed authority is subsequently refused by Authenticate, never inferred.
 func New(store Store, verifier obs.Verifier, projection Projection, scope obs.Scope, trust obs.Trust) (*Service, error) {
+	return newService(store, verifier, projection, scope, trust, Profile)
+}
+
+// NewV2 wires only the explicit v2 inspection path. Bootstrap must supply its
+// v2 projection; existing selection/finalization/outcome services remain v1.
+// The result is read-only, unbound factual metadata, never a signing grant.
+func NewV2(store Store, verifier obs.Verifier, projection Projection, scope obs.Scope, trust obs.Trust) (*Service, error) {
+	return newService(store, verifier, projection, scope, trust, ProfileV2)
+}
+
+func newService(store Store, verifier obs.Verifier, projection Projection, scope obs.Scope, trust obs.Trust, profile string) (*Service, error) {
 	if store == nil || verifier == nil || projection == nil {
 		return nil, ErrEvidence
 	}
 	trust.PublicKey = slices.Clone(trust.PublicKey)
-	return &Service{store, verifier, projection, scope, trust}, nil
+	return &Service{store, verifier, projection, scope, trust, profile}, nil
 }
 
 // Inspect authenticates the last issued answer, binds the exact retained target
@@ -91,13 +107,17 @@ func (s *Service) Inspect(ctx context.Context, expected Expected) (Result, error
 	if err != nil || current.Round < 1 || current.RequestID == "" {
 		return Result{}, ErrEvidence
 	}
-	return Assess(ctx, expected, current, s.scope, s.trust, s.verifier, s.projection)
+	return assess(ctx, expected, current, s.scope, s.trust, s.verifier, s.projection, s.profile)
 }
 
 // Assess authenticates a supplied coherent store snapshot against retained work.
 // Selection services use the same checks inside their own locked transaction.
 // This pure assessment creates no durable selection or future-use permission.
 func Assess(ctx context.Context, expected Expected, current Current, scope obs.Scope, trust obs.Trust, verifier obs.Verifier, projection Projection) (Result, error) {
+	return assess(ctx, expected, current, scope, trust, verifier, projection, Profile)
+}
+
+func assess(ctx context.Context, expected Expected, current Current, scope obs.Scope, trust obs.Trust, verifier obs.Verifier, projection Projection, profile string) (Result, error) {
 	if ctx.Err() != nil || current.Round < 1 || current.RequestID == "" || projection == nil {
 		return Result{}, ErrEvidence
 	}
@@ -111,7 +131,7 @@ func Assess(ctx context.Context, expected Expected, current Current, scope obs.S
 	if err != nil || ctx.Err() != nil {
 		return Result{}, ErrEvidence
 	}
-	result := Result{Profile: Profile, DesiredState: "differs", Incarnation: "unbound", EffectHistory: "unknown", Round: current.Round, RequestID: q.RequestID, VerificationID: stored.Receipt.VerificationID, PayloadDigest: stored.Signed.PayloadDigest, ResponseDigest: message.Snapshot.ResponseDigest, TemplateDigest: expected.TemplateDigest, AsOf: stored.Context.DatabaseNow}
+	result := Result{Profile: profile, DesiredState: "differs", Incarnation: "unbound", EffectHistory: "unknown", Round: current.Round, RequestID: q.RequestID, VerificationID: stored.Receipt.VerificationID, PayloadDigest: stored.Signed.PayloadDigest, ResponseDigest: message.Snapshot.ResponseDigest, TemplateDigest: expected.TemplateDigest, AsOf: stored.Context.DatabaseNow}
 	if message.Snapshot.Presence == "absent" {
 		result.DesiredState = "currently_absent"
 		result.Incarnation = "absent"
