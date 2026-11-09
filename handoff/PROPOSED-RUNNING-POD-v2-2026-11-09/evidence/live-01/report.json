@@ -1,0 +1,2121 @@
+{
+  "passed": true,
+  "cleanup": true,
+  "candidateOnly": true,
+  "acceptedRuntimeProfile": false,
+  "sourceDigests": {
+    "/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09/probe.py": "sha256:c99c8fe195c05dbfcd32053ed466a060ebf89ea36c898d49f2218195f12961b4",
+    "/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09/probe_live.py": "sha256:6fd4bdf69838bc763eec017a991e4155e514b6d53e2fc15f29d2daba063d75a6",
+    "/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09/profile.schema.json": "sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7",
+    "/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09/running-probe.Dockerfile": "sha256:8905391eec3919430304cdc4bc3d7a2599bc52bb1267a00ec8891453d4c7f7f0",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/admission.json": "sha256:e212cf8966d54fc629b8c9b91c0289fe5e9e6dd67561a8594bd44f55ec3eb10d",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/stand.py": "sha256:1aa8d584939a39743d476abe18429045eb4775289c2a6cee40f7350c0a88fba9",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/api.py": "sha256:de4eb325d407ca253a6b4f205e39894d058c4697ef40a91e21219670e5da34ae",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/images.py": "sha256:55fddfe45fc1d08bc109e92ccd63414b8288221e0294d39ca5882aba2f292584",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/profiles.py": "sha256:3ba97619e64c6fe22a775139a5b30de558d16b21038cc19567cd8a4167ee3c72",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/preparation.json": "sha256:e1a278d8e33492753715ff8762e49d087b358c5b0ec46b37d085ff52f2315ef5",
+    "/home/user/Documents/diplom-magistr-main/conformance/observation/kind_stand.py": "sha256:4c3c7f3be02c386f7015fa7fa706e804d48173c10afc0a7ccaf2b286597e3de3",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind": "sha256:aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl": "sha256:6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/cilium-owned-api.yaml": "sha256:4c0f45dfc0941a29d63a95eb7e2664af2e72f98c9277e40335a3753f1a2d75dd"
+  },
+  "contractProbe": {
+    "command": [
+      "docker",
+      "run",
+      "--rm",
+      "--pull=never",
+      "--network",
+      "none",
+      "--read-only",
+      "--cap-drop=ALL",
+      "--user",
+      "1000:1000",
+      "--tmpfs",
+      "/tmp:rw,mode=1777",
+      "--mount",
+      "type=bind,src=/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09,dst=/proposal,readonly",
+      "--mount",
+      "type=bind,src=/home/user/Documents/diplom-magistr-main/handoff/PROPOSED-RUNNING-POD-v2-2026-11-09/evidence/live-01,dst=/output",
+      "sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c",
+      "python3",
+      "-I",
+      "-B",
+      "/proposal/probe.py",
+      "--image",
+      "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+      "--output",
+      "/output/requests"
+    ],
+    "exit": 0,
+    "stdout": "PASS: proposal-only schema/PAE/signature and16 signed policy refusals\n",
+    "stderr": ""
+  },
+  "contract": {
+    "acceptedRuntimeProfile": false,
+    "candidateOnly": true,
+    "corruptSignatureRefused": true,
+    "cryptographicallyValidPolicyRefusals": [
+      {
+        "case": "token-mount",
+        "reason": "const: $.spec.template.spec.automountServiceAccountToken"
+      },
+      {
+        "case": "foreign-serviceaccount",
+        "reason": "const: $.spec.template.spec.serviceAccountName"
+      },
+      {
+        "case": "root-uid",
+        "reason": "const: $.spec.template.spec.securityContext.runAsUser"
+      },
+      {
+        "case": "privileged",
+        "reason": "const: $.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation"
+      },
+      {
+        "case": "hostpath",
+        "reason": "unsupported field: $.spec.template.spec.volumes"
+      },
+      {
+        "case": "hostNetwork",
+        "reason": "unsupported field: $.spec.template.spec.hostNetwork"
+      },
+      {
+        "case": "hostPID",
+        "reason": "unsupported field: $.spec.template.spec.hostPID"
+      },
+      {
+        "case": "hostIPC",
+        "reason": "unsupported field: $.spec.template.spec.hostIPC"
+      },
+      {
+        "case": "extra-capability",
+        "reason": "unsupported field: $.spec.template.spec.containers[0].securityContext.capabilities.add"
+      },
+      {
+        "case": "secret-volume",
+        "reason": "unsupported field: $.spec.template.spec.volumes"
+      },
+      {
+        "case": "secret-env",
+        "reason": "unsupported field: $.spec.template.spec.containers[0].env"
+      },
+      {
+        "case": "unregistered-image",
+        "reason": "unregistered artifact/container"
+      },
+      {
+        "case": "resource-limit",
+        "reason": "const: $.spec.template.spec.containers[0].resources.limits.memory"
+      },
+      {
+        "case": "replica-limit",
+        "reason": "const: $.spec.replicas"
+      },
+      {
+        "case": "foreign-name",
+        "reason": "foreign target/owner"
+      },
+      {
+        "case": "foreign-namespace",
+        "reason": "foreign target/owner"
+      }
+    ],
+    "passed": true,
+    "semanticControl": "removing token opt-out constraint accepts the correctly signed forbidden body; unchanged schema refuses it"
+  },
+  "api": [
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-extra-capability",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: hardened non-root container required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-foreign-name",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"other\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact app with one replica only"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-foreign-namespace",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/other/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps is forbidden: User \"system:serviceaccount:aprime-pod-v2:candidate-mutator\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"other\""
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-foreign-serviceaccount",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-hostIPC",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: host namespaces/alternate OS/runtime forbidden"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-hostNetwork",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: host namespaces/alternate OS/runtime forbidden"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-hostPID",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: host namespaces/alternate OS/runtime forbidden"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-hostpath",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: only emptyDir; no Secret/projected/PVC/hostPath/init/ephemeral containers"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-privileged",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: hardened non-root container required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-replica-limit",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact app with one replica only"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-resource-limit",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact bounded CPU/memory/ephemeral storage required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-root-uid",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: non-root Pod and RuntimeDefault required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-secret-env",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: registered single image/container and no indirect credentials"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-secret-volume",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: only emptyDir; no Secret/projected/PVC/hostPath/init/ephemeral containers"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-token-mount",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "signed-forbidden-unregistered-image",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: registered single image/container and no indirect credentials"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "removed-candidate-binding",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 201,
+      "expected": 403,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 201,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "candidate-binding-watch-dry-run",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments?dryRun=All",
+      "status": 403,
+      "expected": [
+        201,
+        403
+      ],
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "restored-foreign-serviceaccount",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: ValidatingAdmissionPolicy 'candidate-deployment-v2' with binding 'candidate-deployment-v2' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+      }
+    },
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "case": "allowed-proposed-workload",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/aprime-pod-v2/deployments",
+      "status": 201,
+      "expected": 201,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    }
+  ],
+  "probeIdentities": [
+    {
+      "actor": "aprime-pod-v2/candidate-mutator",
+      "expiresAt": "2026-11-09T16:19:28Z",
+      "mountedInJob": false
+    }
+  ],
+  "admissionRemovalRED": {
+    "detected": true,
+    "diagnostic": "forbidden-api-succeeded: removed-candidate-binding"
+  },
+  "actualPod": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+      "creationTimestamp": "2026-11-09T16:09:30Z",
+      "generateName": "app-9f47cf9b9-",
+      "generation": 1,
+      "labels": {
+        "app": "app",
+        "pod-template-hash": "9f47cf9b9"
+      },
+      "name": "app-9f47cf9b9-7bjh7",
+      "namespace": "aprime-pod-v2",
+      "ownerReferences": [
+        {
+          "apiVersion": "apps/v1",
+          "blockOwnerDeletion": true,
+          "controller": true,
+          "kind": "ReplicaSet",
+          "name": "app-9f47cf9b9",
+          "uid": "81c5cbf7-8cec-4efb-88b5-bfac293792cd"
+        }
+      ],
+      "resourceVersion": "691",
+      "uid": "5b87578a-714d-4b61-8577-8a6ea369a394"
+    },
+    "spec": {
+      "automountServiceAccountToken": false,
+      "containers": [
+        {
+          "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+          "imagePullPolicy": "IfNotPresent",
+          "name": "app",
+          "resources": {
+            "limits": {
+              "cpu": "100m",
+              "ephemeral-storage": "64Mi",
+              "memory": "64Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "ephemeral-storage": "16Mi",
+              "memory": "16Mi"
+            }
+          },
+          "securityContext": {
+            "allowPrivilegeEscalation": false,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            },
+            "readOnlyRootFilesystem": true,
+            "runAsGroup": 10001,
+            "runAsNonRoot": true,
+            "runAsUser": 10001
+          },
+          "terminationMessagePath": "/dev/termination-log",
+          "terminationMessagePolicy": "File"
+        }
+      ],
+      "dnsPolicy": "ClusterFirst",
+      "enableServiceLinks": true,
+      "nodeName": "aprime-jenkins-149162db882c-control-plane",
+      "preemptionPolicy": "PreemptLowerPriority",
+      "priority": 0,
+      "restartPolicy": "Always",
+      "schedulerName": "default-scheduler",
+      "securityContext": {
+        "runAsGroup": 10001,
+        "runAsNonRoot": true,
+        "runAsUser": 10001,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      },
+      "serviceAccount": "app-runtime",
+      "serviceAccountName": "app-runtime",
+      "terminationGracePeriodSeconds": 30,
+      "tolerations": [
+        {
+          "effect": "NoExecute",
+          "key": "node.kubernetes.io/not-ready",
+          "operator": "Exists",
+          "tolerationSeconds": 300
+        },
+        {
+          "effect": "NoExecute",
+          "key": "node.kubernetes.io/unreachable",
+          "operator": "Exists",
+          "tolerationSeconds": 300
+        }
+      ]
+    },
+    "status": {
+      "allocatedResources": {
+        "cpu": "10m",
+        "ephemeral-storage": "16Mi",
+        "memory": "16Mi"
+      },
+      "conditions": [
+        {
+          "lastProbeTime": null,
+          "lastTransitionTime": "2026-11-09T16:09:31Z",
+          "observedGeneration": 1,
+          "status": "True",
+          "type": "PodReadyToStartContainers"
+        },
+        {
+          "lastProbeTime": null,
+          "lastTransitionTime": "2026-11-09T16:09:30Z",
+          "observedGeneration": 1,
+          "status": "True",
+          "type": "Initialized"
+        },
+        {
+          "lastProbeTime": null,
+          "lastTransitionTime": "2026-11-09T16:09:32Z",
+          "observedGeneration": 1,
+          "status": "True",
+          "type": "Ready"
+        },
+        {
+          "lastProbeTime": null,
+          "lastTransitionTime": "2026-11-09T16:09:32Z",
+          "observedGeneration": 1,
+          "status": "True",
+          "type": "ContainersReady"
+        },
+        {
+          "lastProbeTime": null,
+          "lastTransitionTime": "2026-11-09T16:09:30Z",
+          "observedGeneration": 1,
+          "status": "True",
+          "type": "PodScheduled"
+        }
+      ],
+      "containerStatuses": [
+        {
+          "allocatedResources": {
+            "cpu": "10m",
+            "ephemeral-storage": "16Mi",
+            "memory": "16Mi"
+          },
+          "containerID": "containerd://16194d05389ca5840ce3b5b928de55a43aa24cda425617fbf5c5a7db5dd3c06c",
+          "image": "docker.io/library/aprime-running-pod-candidate:20261109-v2",
+          "imageID": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+          "lastState": {},
+          "name": "app",
+          "ready": true,
+          "resources": {
+            "limits": {
+              "cpu": "100m",
+              "ephemeral-storage": "64Mi",
+              "memory": "64Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "ephemeral-storage": "16Mi",
+              "memory": "16Mi"
+            }
+          },
+          "restartCount": 0,
+          "started": true,
+          "state": {
+            "running": {
+              "startedAt": "2026-11-09T16:09:32Z"
+            }
+          },
+          "user": {
+            "linux": {
+              "gid": 10001,
+              "supplementalGroups": [
+                10001
+              ],
+              "uid": 10001
+            }
+          }
+        }
+      ],
+      "hostIP": "10.239.98.2",
+      "hostIPs": [
+        {
+          "ip": "10.239.98.2"
+        }
+      ],
+      "observedGeneration": 1,
+      "phase": "Running",
+      "podIP": "10.244.0.194",
+      "podIPs": [
+        {
+          "ip": "10.244.0.194"
+        }
+      ],
+      "qosClass": "Burstable",
+      "resources": {
+        "limits": {
+          "cpu": "100m",
+          "ephemeral-storage": "64Mi",
+          "memory": "64Mi"
+        },
+        "requests": {
+          "cpu": "10m",
+          "ephemeral-storage": "16Mi",
+          "memory": "16Mi"
+        }
+      },
+      "startTime": "2026-11-09T16:09:30Z"
+    }
+  },
+  "runtime": {
+    "effective_capabilities": "0000000000000000",
+    "env_present_AWS_ACCESS_KEY_ID": false,
+    "env_present_AWS_SECRET_ACCESS_KEY": false,
+    "env_present_BAO_TOKEN": false,
+    "env_present_DATABASE_URL": false,
+    "env_present_DOCKER_HOST": false,
+    "env_present_KUBECONFIG": false,
+    "env_present_PGPASSWORD": false,
+    "env_present_VAULT_TOKEN": false,
+    "gid": 10001,
+    "path_present_/run/containerd/containerd.sock": false,
+    "path_present_/run/jenkins-bootstrap/password": false,
+    "path_present_/var/jenkins_home": false,
+    "path_present_/var/run/docker.sock": false,
+    "path_present_/var/run/secrets/kubernetes.io/serviceaccount/token": false,
+    "uid": 10001
+  },
+  "health": "fixture HTTP status=200",
+  "stand": {
+    "tested": false,
+    "node_image": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+    "commands": [
+      {
+        "command": [
+          "tmp/security-tools/kind",
+          "version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "version",
+          "--client",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "create",
+          "--driver",
+          "bridge",
+          "--internal",
+          "--subnet",
+          "10.239.98.0/24",
+          "--gateway",
+          "10.239.98.1",
+          "aprime-jenkins-149162db882c-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kind",
+          "create",
+          "cluster",
+          "--name",
+          "aprime-jenkins-149162db882c",
+          "--image",
+          "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+          "--config",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/kind.json",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--wait",
+          "0s"
+        ],
+        "exit": 1
+      },
+      {
+        "command": [
+          "tmp/security-tools/kind",
+          "export",
+          "kubeconfig",
+          "--internal",
+          "--name",
+          "aprime-jenkins-149162db882c",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "inspect",
+          "aprime-jenkins-149162db882c-control-plane"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "view",
+          "--raw",
+          "--minify",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "set-cluster",
+          "kind-aprime-jenkins-149162db882c",
+          "--server=https://10.239.98.2:6443"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/readyz"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "quay.io/cilium/cilium",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "crictl",
+          "inspecti",
+          "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "crictl",
+          "inspecti",
+          "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "quay.io/cilium/operator-generic",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "crictl",
+          "inspecti",
+          "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "crictl",
+          "inspecti",
+          "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/cilium.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=125s",
+          "-n",
+          "kube-system",
+          "rollout",
+          "status",
+          "daemonset/cilium",
+          "--timeout=120s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=125s",
+          "-n",
+          "kube-system",
+          "rollout",
+          "status",
+          "deployment/cilium-operator",
+          "--timeout=120s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "wait",
+          "node",
+          "aprime-jenkins-149162db882c-control-plane",
+          "--for=condition=Ready",
+          "--timeout=60s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "aprime-running-pod-candidate:20261109-v2"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "save",
+          "aprime-running-pod-candidate:20261109-v2"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "docker.io/library/aprime-running-pod-candidate",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "list"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "content",
+          "get",
+          "sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "tag",
+          "docker.io/library/aprime-running-pod-candidate:20261109-v2",
+          "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-149162db882c-control-plane",
+          "crictl",
+          "inspecti",
+          "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "create",
+          "token",
+          "candidate-mutator",
+          "--duration=10m",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "delete",
+          "validatingadmissionpolicybinding",
+          "candidate-deployment-v2"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "delete",
+          "deployment",
+          "app",
+          "--ignore-not-found",
+          "--wait=true"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "rollout",
+          "status",
+          "deployment/app",
+          "--timeout=60s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "get",
+          "pods",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "exec",
+          "app-9f47cf9b9-7bjh7",
+          "--",
+          "/ci-probe",
+          "inspect"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "aprime-pod-v2",
+          "exec",
+          "app-9f47cf9b9-7bjh7",
+          "--",
+          "/ci-probe",
+          "fetch",
+          "http://127.0.0.1:8080/",
+          "200"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "validatingadmissionpolicy",
+          "candidate-deployment-v2",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "validatingadmissionpolicy",
+          "candidate-pod-v2",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kind",
+          "delete",
+          "cluster",
+          "--name",
+          "aprime-jenkins-149162db882c",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/proposed-pod-v2-sng152ym/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "rm",
+          "aprime-jenkins-149162db882c-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "tmp/security-tools/kind",
+          "get",
+          "clusters"
+        ],
+        "exit": 0
+      }
+    ],
+    "docker_subnet": "10.239.98.0/24",
+    "tool_sha256": {
+      "tmp/security-tools/kind": "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+      "tmp/security-tools/kubectl": "6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+    },
+    "node_id": "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+    "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+    "kubectl_version": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:48:06Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\"\n}",
+    "external_export_failure": {
+      "exit_code": 1,
+      "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-jenkins-149162db882c\" ...\n \u2022 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n \u2713 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f\n \u2022 Preparing nodes \ud83d\udce6   ...\n \u2713 Preparing nodes \ud83d\udce6 \n \u2022 Writing configuration \ud83d\udcdc  ...\n \u2713 Writing configuration \ud83d\udcdc\n \u2022 Starting control-plane \ud83d\udd79\ufe0f  ...\n \u2713 Starting control-plane \ud83d\udd79\ufe0f\n \u2022 Installing StorageClass \ud83d\udcbe  ...\n \u2713 Installing StorageClass \ud83d\udcbe\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-jenkins-149162db882c-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+    },
+    "server_version": {
+      "major": "1",
+      "minor": "37",
+      "emulationMajor": "1",
+      "emulationMinor": "37",
+      "minCompatibilityMajor": "1",
+      "minCompatibilityMinor": "36",
+      "gitVersion": "v1.37.0",
+      "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+      "gitTreeState": "clean",
+      "buildDate": "2026-08-26T10:44:25Z",
+      "goVersion": "go1.26.6",
+      "compiler": "gc",
+      "platform": "linux/amd64"
+    },
+    "endpoint_profile": "owned-docker-internal-ip",
+    "cilium_lock": {
+      "helmVersion": "v4.3.1",
+      "helmRelease": "https://github.com/helm/helm/releases/tag/v4.3.1",
+      "helmArchiveDigest": "sha256:0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b",
+      "helmBinaryDigest": "sha256:b66cb19f2b31f9d427632ea6c4b4a1ff89b74ecaeaee323cd166da41a7af53bd",
+      "chartURL": "https://helm.cilium.io/cilium-1.20.4.tgz",
+      "chartDigest": "sha256:505abff8385811df1a949776fc42e9f10697989a332acc86d6e8933efcb855ed",
+      "ciliumManifestDigest": "sha256:4c0f45dfc0941a29d63a95eb7e2664af2e72f98c9277e40335a3753f1a2d75dd",
+      "images": [
+        {
+          "reference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+          "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        },
+        {
+          "reference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+          "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        },
+        {
+          "reference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+          "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+        }
+      ],
+      "crane": {
+        "version": "v0.22.1",
+        "release": "https://github.com/google/go-containerregistry/releases/tag/v0.22.1",
+        "archiveDigest": "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0",
+        "binaryDigest": "sha256:8e75c326adb43b053cfd78b9b987663f8f4fe4557f4d3915905643f25c730992"
+      },
+      "oci": [
+        {
+          "name": "cilium",
+          "indexReference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+          "platformReference": "quay.io/cilium/cilium:v1.20.4@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "platformDigest": "sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "canonicalReference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577",
+          "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        },
+        {
+          "name": "cilium-operator",
+          "indexReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+          "platformReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "platformDigest": "sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "canonicalReference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1",
+          "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        },
+        {
+          "name": "jenkins",
+          "indexReference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+          "platformReference": "jenkins/jenkins:2.580.2-jdk21@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "platformDigest": "sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "canonicalReference": "docker.io/jenkins/jenkins@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "archiveDigest": "sha256:75ce387b99cb5e7b6db92938abc11713eaf4ad6afef3ca827d93a9a2345be3a7",
+          "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+        }
+      ],
+      "ociTransport": "containerd-local-import-v1",
+      "ciliumAPIProfile": "explicit-owned-node-ipv4:6443; no implicit Service VIP"
+    },
+    "image_loads": [
+      {
+        "reference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+        "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a",
+        "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577"
+      },
+      {
+        "reference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+        "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067",
+        "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1"
+      },
+      {
+        "source": "aprime-running-pod-candidate:20261109-v2",
+        "imageID": "sha256:e7d8f92bf1981be8e7affdf3818be610c3cd403819bc4fbacefa0961900758a7",
+        "qualifiedReference": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+        "publishedRegistrySignatureClaim": false
+      }
+    ],
+    "cilium_bootstrap_api": {
+      "endpoint": "https://10.239.98.2:6443",
+      "implicitServiceVIP": false,
+      "appliedManifestDigest": "sha256:02058d15f856975bb8589c0782f4e29d6d019f1e9a161bb9bae3d267cdca8594"
+    },
+    "cilium_ready": true,
+    "cleaned": true
+  },
+  "sourcesUnchanged": true,
+  "seconds": 37.5135743310002
+}

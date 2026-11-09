@@ -12,8 +12,8 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | PLAT-01 Jenkins capabilities | `cd53ff73`: empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases and two semantic controls; runtime-01/network-01: actual Jenkins 2.580.2 builds and hardened Pods; 20 network flows with three policy removal/restoration controls; full Go build/vet/race/gofmt green | FIXED / TESTED one-node reference profile |
 | SQL-01 caller scope | Confirmed on001–022; new023 owner-only historical body and SESSION_USER/OID/purpose/scoped gateway, no auto-enrollment | 6 positives/35 denials; two built-in GREEN→namedRED→restoredGREEN controls; real023 finalization/freeze/KMS regression23 cases/13 envelopes | FIXED / TESTED owned full-chain profile |
 | Feed reader TLS session expiry | Adapter rechecks actual VerifiedChains before/after Reader using the same static TLS clock; expiry403+close | Real persistent leaf/CA expiry, blocked read, fresh expired handshake and same-SPKI renewal; three GREEN→namedRED→restoredGREEN controls; full Go build/vet/race/gofmt | FIXED / TESTED loopback TLS profile |
-| Running Pod profile | Versioned contract diff/ADR/probes pending; v1 stays unchanged | No nonzero Pod qualification claimed | OPEN DESIGN |
-| OperationStore restore / root custody | Separate proposed ADRs prepared; implementation awaits owner acceptance | No restore/custody protocol implementation claimed | OPEN DESIGN |
+| Running Pod profile | Separate proposed v2 ADR, closed schema, exact body diff and Docker probes; production v1 unchanged | 16 correctly signed client/API negatives, actual Running hardened Pod, removed/restored candidate binding, unchanged-v1 positive/v2 refusal | PROPOSAL TESTED / NOT ACCEPTED OR ENABLED |
+| OperationStore restore / root custody | Separate proposed ADRs and acceptance matrices; focused source/recorded lab mount inventory | No new restore/custody protocol implementation or physical isolation proof claimed | OPEN DESIGN / READY FOR OWNER DECISION |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
 Kubernetes v1.37.0, kind v0.33.0 on the existing pinned Debian node image and an
@@ -47,7 +47,7 @@ placement, workload-creation admission or NetworkPolicy enforcement is qualified
 by this read-only CI slice. No production/user cluster, real credential rotation,
 Go domain/application, signed profile, historical migration/evidence or golden
 bytes were changed. The historical gate with its missing Git revision remains
-BLOCKED / NOT REPRODUCED. Next work is PLAT-01 in the owner's priority order.
+BLOCKED / NOT REPRODUCED. The separate PLAT-01 qualification follows below.
 
 ## PLAT-01 bounded API/build/network result
 
@@ -170,3 +170,31 @@ releases a snapshot after blocked-read expiry; checking only leaf misses CA expi
 Each must fail its named semantic assertion, with the full suite green before
 and after restoration. Full Go build/vet/race/gofmt and architecture checks pass;
 no historical protocol/golden/schema/KMS source was changed.
+
+## Reviewable design decisions
+
+The [running-Pod v2 ADR](PROPOSED-ADR-2026-11-09-RUNNING-POD-v2.md) has an exact
+closed schema, structural body diff, version/signature/consumer impact and runnable
+Docker probes in `PROPOSED-RUNNING-POD-v2-2026-11-09/`. Sixteen cryptographically
+valid prohibited bodies fail client policy and real direct API under a separate
+Mutate principal. The restored positive creates a Running hardened Pod; live-02
+compares all protected Pod/container fields against the signed desired body.
+The unchanged production v1 codec separately accepts its old example and rejects
+the proposed v2 body. No v2 path was enabled in A′, and candidate-only signatures
+are not a complete accepted release-authorization profile.
+
+Separate [OperationStore restore](PROPOSED-ADR-2026-11-09-OPERATIONSTORE-RESTORE.md)
+and [root custody](PROPOSED-ADR-2026-11-09-ROOT-CUSTODY.md) decisions include concrete
+records/lifecycle, authority/failure boundaries and future positive/negative test
+matrices. Restore selects independent monotonic one-use authority, old-primary/
+credential/channel fencing, re-enrollment and reconciliation; current no-resume
+after rollback remains. Root proposal selects offline root, scoped delegated
+deny publisher, independent semantic signing/verifier restrictions and explicit
+revocation/rotation. Unconstrained HSM Sign is insufficient.
+
+The focused `ROOT-CUSTODY-INVENTORY-2026-11-09` source/recorded-mount inventory
+keeps the file-root limitation and physical trust-domain assumptions explicit.
+These are owner-reviewable **open designs**, not implemented guarantees. They
+remain staged after owner acceptance as requested. General audit is deferred;
+the current fixes and their bounded observations do not constitute full A′
+architecture/production acceptance.
