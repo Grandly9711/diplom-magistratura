@@ -15,6 +15,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | Running Pod profile | `d52e7176`: separate native v2 body codec and explicit profile retained to transport; bootstrap/policy/transport keep v2 dispatch closed | 17 native actual-DSSE cases,16 direct-API negatives, Running candidate Pod, four named removal/restoration cycles, full Go and real v1/KMS regression | BODY PREREQUISITE IMPLEMENTED / v2 DISPATCH NOT ENABLED |
 | Platform assertion verification | `0ecb43cf`: new purpose-separated DSSE document, exact independent revision/hash/enrollment and public-only CLI | 40 real CLI processes, actual SA UID recreation, three named removal/restoration cycles; full Go45 packages/2292 PASS | ASSERTION VERIFIER IMPLEMENTED / CURRENT PROVIDER AND v2 CAPSULE OPEN |
 | Qualified v2 reference Executor | New dual-root capsule and explicit v2 entry, independent read-only current-head authority, source checks before/after TLS | Actual001–023 PG flow plus second PG/CA;12 loopback checks,5 Go+2 SQL controls, full Go46 packages/2328 PASS | REFERENCE DISPATCH IMPLEMENTED / REAL KUBERNETES AND v2 OUTCOME GATES OPEN |
+| v2 real Kubernetes / Deployment inspection | `d11da5f1`: explicit v2 PEP with actual kind/Cilium and separate signed exact Witness GET; default-aware v2 matcher |10 live checks, one runtime Create/six Witness GETs,5 Go controls + named server scope, full Go46 packages/2364 PASS | OWNED KUBERNETES / SIGNED DEPLOYMENT INSPECTION TESTED; SIGNED POD AND TERMINAL v2 OUTCOME OPEN |
 | OperationStore restore / root custody | Separate proposed ADRs and acceptance matrices; focused source/recorded lab mount inventory | No new restore/custody protocol implementation or physical isolation proof claimed | OPEN DESIGN / READY FOR OWNER DECISION |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
@@ -228,3 +229,10 @@ provider. Explicit v2 dispatch now works through real PG admission/Guard/PEP and
 loopback mTLS; old v1 stays separate. This is not yet the real Kubernetes/Witness/
 outcome path or production qualification/publisher acceptance. Independent
 authority restore/root custody remain open; no historical evidence was rewritten.
+
+The [real Kubernetes/Witness continuation](HANDOFF-codex-executor-v2-kubernetes-2026-11-09.md)
+now exercises explicit v2 Create on kind/Cilium and a separate default-aware
+Deployment inspection over unchanged signed Witness bytes. Actual Pod/runtime
+probes remain operator evidence; they do not silently extend the signed profile.
+Old v1 terminal/outcome gates still refuse v2. Versioned signed Pod evidence and
+qualified terminal/KMS/offline v2 outcomes remain the next separate slice.

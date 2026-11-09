@@ -429,3 +429,19 @@ success/refund/retry. Это reference v2 dispatch; live Kubernetes facts/publis
 Witness/default-aware v2 outcomes и production acceptance остаются OPEN.
 Один Codex, саморевью/локальные коммиты, общий аудит отложен.
 [Handoff и evidence](HANDOFF-codex-executor-capsule-v2-2026-11-09.md).
+
+09.11.2026, Executor v2 → реальный Kubernetes → signed Deployment inspection:
+новый owned kind/Cilium-профиль соединяет неизменённые001–023 Guard/PEP,
+independent head PG и два разных mTLS actor для Create/exact GET. Новый явный
+`aprime-observation-inspect-v2` проверяет подписанные точные байты Deployment,
+полный защищённый template и закрытый список API defaults. Свежесть, current
+trust, latest round и реальная подпись проверяются заново; DB valid недостаточен.
+Live03:10 checks, один Create201/no replay, Running Pod/operator UID-lineage/
+runtime probes, шесть Witness GET, actual drift/restore, forged valid/wrong key,
+отзыв и отказ старых v1 selection/terminal/outcome для v2. Cleanup/source pins
+true;5 Go GREEN→namedRED→restoredGREEN + отдельный server scope control. Full
+Go46 tested packages/2364 PASS/zero FAIL, прежний Groovy SKIP. Исторический gate
+всё ещё BLOCKED из-за45512a8. Pod-пробы пока не являются signed Witness proof;
+inspection nonterminal/unbound/history unknown, signed terminal outcome v2 OPEN.
+Один Codex, саморевью/локальные коммиты, общий аудит отложен.
+[Handoff и evidence](HANDOFF-codex-executor-v2-kubernetes-2026-11-09.md).
