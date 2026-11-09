@@ -11,7 +11,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | PLAT-04 separate CI principal | Same commit: exact GET-only reference Role and private short TokenRequest/tokenFile config writer | 5 file-writer methods; actual kind API, client-go positive, 10 initial Forbidden cases, two broadened-Role semantic controls and restored denial/positive reads | FIXED / TESTED reference RBAC profile |
 | PLAT-01 Jenkins capabilities | `cd53ff73`: empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases and two semantic controls; runtime-01/network-01: actual Jenkins 2.580.2 builds and hardened Pods; 20 network flows with three policy removal/restoration controls; full Go build/vet/race/gofmt green | FIXED / TESTED one-node reference profile |
 | SQL-01 caller scope | Confirmed on001–022; new023 owner-only historical body and SESSION_USER/OID/purpose/scoped gateway, no auto-enrollment | 6 positives/35 denials; two built-in GREEN→namedRED→restoredGREEN controls; real023 finalization/freeze/KMS regression23 cases/13 envelopes | FIXED / TESTED owned full-chain profile |
-| Feed reader TLS session expiry | Supplied probe and pre/post-read checks pending | Not yet rerun | OPEN |
+| Feed reader TLS session expiry | Adapter rechecks actual VerifiedChains before/after Reader using the same static TLS clock; expiry403+close | Real persistent leaf/CA expiry, blocked read, fresh expired handshake and same-SPKI renewal; three GREEN→namedRED→restoredGREEN controls; full Go build/vet/race/gofmt | FIXED / TESTED loopback TLS profile |
 | Running Pod profile | Versioned contract diff/ADR/probes pending; v1 stays unchanged | No nonzero Pod qualification claimed | OPEN DESIGN |
 | OperationStore restore / root custody | Separate proposed ADRs prepared; implementation awaits owner acceptance | No restore/custody protocol implementation claimed | OPEN DESIGN |
 
@@ -140,3 +140,33 @@ removed (recorded separately). Later cleanup checks the real `down()` boolean.
 The first ACL mutant granted EXECUTE without schema USAGE and remained blocked;
 the parent control correctly failed and did not count it as a detection. The
 corrected direct-LOGIN mutant has preexisting USAGE, and both restored cycles pass.
+
+## Feed reader TLS expiry
+
+The supplied independent probe is preserved byte-for-byte in the new TLS packet.
+Its same-channel counterexample was adapted to an event-controlled trusted clock,
+explicit403/close/no-snapshot and read-count assertions, avoiding sleeps and
+acceptance of EOF/setup errors as a denial. Both baseline runs showed five named
+HTTP200-vs403 failures: persistent leaf/CA expiry, blocked-read leaf/CA expiry and
+old-channel expiry after same-SPKI certificate renewal.
+
+The HTTP adapter now requires at least one complete actual TLS VerifiedChains
+path to remain valid before Reader.Read and again after it. It uses TLS's inclusive
+X.509 time bounds and the same captured trusted TLS Time function (system clock
+when nil). A dynamic GetConfigForClient profile is rejected before binding so it
+cannot substitute another clock/authentication config. Existing CA/clientAuth,
+SPKI, exact Host/route and public read-only semantics are retained.
+
+Expiry returns403 with Connection:close; pre-read expiry never calls Reader and
+post-read expiry discards its result. Loopback tests require that exact response
+before testing EOF. A fresh expired certificate is rejected specifically as
+expired; a renewed certificate with the same SPKI succeeds on a new channel while
+the old channel is denied. A separate predicate matrix checks missing/empty/nil,
+not-yet-valid and alternate complete verified paths.
+
+Focused delivery tests and three isolated-copy removal/restoration controls pass.
+Removing the first guard permits a forbidden Reader call; removing the second
+releases a snapshot after blocked-read expiry; checking only leaf misses CA expiry.
+Each must fail its named semantic assertion, with the full suite green before
+and after restoration. Full Go build/vet/race/gofmt and architecture checks pass;
+no historical protocol/golden/schema/KMS source was changed.

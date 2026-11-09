@@ -20,6 +20,8 @@ type Reader interface {
 
 // ServerOptions fixes one concrete bind address, registered DNS Host and stream.
 // TLS requires explicit client CA/time/EKU plus enrolled leaf SPKI authentication.
+// A static TLS config supplies the same trusted Time function for handshake and
+// per-request chain expiry checks; nil Time selects the adapter's system clock.
 type ServerOptions struct {
 	Address              string
 	Port                 uint16
@@ -39,9 +41,17 @@ type Server struct {
 // authority metadata. Merely listening is not evidence of a fresh publication.
 func OpenServer(o ServerOptions, reader Reader) (*Server, error) {
 	t := o.TLS
-	if reader == nil || !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || len(o.ServerName) > 253 || !dns.MatchString(o.ServerName) || t == nil || t.MinVersion < tls.VersionTLS13 || t.ClientAuth != tls.RequireAndVerifyClientCert || t.ClientCAs == nil || t.VerifyConnection == nil || len(t.Certificates) == 0 {
+	if reader == nil || !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || len(o.ServerName) > 253 || !dns.MatchString(o.ServerName) || t == nil || t.MinVersion < tls.VersionTLS13 || t.ClientAuth != tls.RequireAndVerifyClientCert || t.ClientCAs == nil || t.VerifyConnection == nil || len(t.Certificates) == 0 || t.GetConfigForClient != nil {
 		return nil, delivery.ErrDelivery
 	}
+	clock := t.Time
+	if clock == nil {
+		clock = time.Now
+	}
+	config := t.Clone()
+	config.Time = clock
+	config.NextProtos = []string{"http/1.1"}
+	config.SessionTicketsDisabled = true
 	expected := net.JoinHostPort(o.ServerName, strconv.Itoa(int(o.Port)))
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -55,7 +65,19 @@ func OpenServer(o ServerOptions, reader Reader) (*Server, error) {
 			http.NotFound(w, r)
 			return
 		}
+		if !authenticatedChainCurrent(r.TLS, clock()) {
+			w.Header().Set("Connection", "close")
+			http.Error(w, "reader authorization expired", http.StatusForbidden)
+			return
+		}
 		b, err := reader.Read(r.Context())
+		// A read may block across leaf or CA expiry. Never release its snapshot
+		// merely because the channel was authenticated before Read started.
+		if !authenticatedChainCurrent(r.TLS, clock()) {
+			w.Header().Set("Connection", "close")
+			http.Error(w, "reader authorization expired", http.StatusForbidden)
+			return
+		}
 		if err != nil || r.Context().Err() != nil || len(b) == 0 || len(b) > 65536 {
 			http.Error(w, "publication unavailable", http.StatusServiceUnavailable)
 			return
@@ -65,15 +87,35 @@ func OpenServer(o ServerOptions, reader Reader) (*Server, error) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(b)
 	})
-	config := t.Clone()
-	config.NextProtos = []string{"http/1.1"}
-	config.SessionTicketsDisabled = true
 	listener, err := net.Listen("tcp", net.JoinHostPort(o.Address, strconv.Itoa(int(o.Port))))
 	if err != nil {
 		return nil, delivery.ErrDelivery
 	}
 	h := &http.Server{Handler: handler, TLSConfig: config, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: time.Second, MaxHeaderBytes: 8192, TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
 	return &Server{http: h, listener: tls.NewListener(listener, config)}, nil
+}
+
+// authenticatedChainCurrent rechecks only chains authenticated by TLS, not
+// caller-supplied certificates or a rebuilt chain from ambient roots. At least
+// one complete verified chain must be current using TLS's inclusive time bounds.
+// This is expiry authorization, not new trust/SPKI enrollment or revocation data.
+func authenticatedChainCurrent(state *tls.ConnectionState, now time.Time) bool {
+	if state == nil || !state.HandshakeComplete || len(state.PeerCertificates) == 0 {
+		return false
+	}
+	for _, chain := range state.VerifiedChains {
+		valid := len(chain) > 0
+		for _, certificate := range chain {
+			if certificate == nil || now.Before(certificate.NotBefore) || now.After(certificate.NotAfter) {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return true
+		}
+	}
+	return false
 }
 
 // Serve handles requests until cancellation, then bounds graceful shutdown and
