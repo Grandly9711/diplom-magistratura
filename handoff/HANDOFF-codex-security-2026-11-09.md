@@ -258,3 +258,17 @@ regression pass; full Go47 packages/2446 test PASS. Selection leaves verifying/
 indeterminate, hold and zero bindings/outcomes unchanged. It is historical proof
 metadata, not terminal authority. Terminal v2 outcome/KMS and the previous
 production custody/restore/qualification gates remain open; audit stays deferred.
+
+The [qualified Pod terminal continuation](HANDOFF-codex-pod-finalization-2026-11-10.md),
+`bbab1875`, adds026 and Create-only verifying→succeeded with exact independently
+retained CI/plan/body and actual qualification physical cluster/domain binding.
+Fresh locked crypto/currentness/CAS, atomic proof/state/journal/original receipt,
+real lost-COMMIT recovery, competing finalizers and head/key revocation pass17
+live checks. Previous selection live14 checks and9 Go controls pass; full Go47
+packages/2486 test PASS. Five new Go/two SQL semantic controls pass. The allowed
+SQL credential can still assert false DB succeeded without crypto; this is
+explicitly tested as untrusted metadata, with no binding or attestation, and
+runtime/OpenSSL/v1 outcome refusal. Future v2 outcome must independently verify
+raw proof/retained CI/current authority before freeze/sign. Binding/owned Update,
+external v2 outcome/KMS, production custody/restore/qualification remain open.
+Historical gate stays blocked by45512a8; solo self-review, general audit deferred.

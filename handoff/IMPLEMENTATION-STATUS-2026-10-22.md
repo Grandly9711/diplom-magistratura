@@ -478,3 +478,20 @@ zero bindings/outcomes сохраняются. Это metadata selection, не t
 proof или KMS permission. Следующий срез — qualified terminal consumer и отдельно
 versioned outcome/freeze/sign. Один Codex, саморевью/локальные коммиты, аудит отложен.
 [Handoff и evidence](HANDOFF-codex-pod-selection-2026-11-10.md).
+
+10.11.2026, qualified Pod terminal consumer, `bbab1875`: новая026 и отдельные
+finalize/history entry points выполняют Create-only verifying→succeeded после
+повторной реальной crypto/currentness проверки под primary locks и точного
+retained CI/plan/body/physical-qualification сравнения. Proof/state/journal/
+projection/original receipt атомарны; lost COMMIT восстанавливается по stable ID,
+конкурирующие авторизации дают один terminal event. Live02:17 checks,5 Creates/
+48 Witness reads/6 signed bundles, late-write rollback, scope/OID/RC/ACL и head/
+key revoke; cleanup/source pins true.5 Go+2 SQL controls и прежние9 Go/14-check
+selection live проходят. Full Go47 packages/2486 test PASS/zero FAIL, Groovy SKIP;
+13 envelopes/3 trust bundles и wrong-key refusal проверены отдельным OpenSSL.
+Это historical DB metadata: SQL-credential способен записать ложный succeeded,
+что явно воспроизведено как untrusted; runtime/crypto его отвергают. Binding/
+owned Update/hold release/external v2 outcome/KMS не включены; следующий срез
+обязан заново проверить raw proof/retained CI/current trust до freeze/sign.
+Исторический gate BLOCKED из-за45512a8, общий аудит отложен; один Codex,
+саморевью/локальные коммиты. [Handoff и evidence](HANDOFF-codex-pod-finalization-2026-11-10.md).
