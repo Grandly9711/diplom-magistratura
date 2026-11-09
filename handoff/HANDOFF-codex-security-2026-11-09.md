@@ -13,6 +13,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | SQL-01 caller scope | Confirmed on001–022; new023 owner-only historical body and SESSION_USER/OID/purpose/scoped gateway, no auto-enrollment | 6 positives/35 denials; two built-in GREEN→namedRED→restoredGREEN controls; real023 finalization/freeze/KMS regression23 cases/13 envelopes | FIXED / TESTED owned full-chain profile |
 | Feed reader TLS session expiry | Adapter rechecks actual VerifiedChains before/after Reader using the same static TLS clock; expiry403+close | Real persistent leaf/CA expiry, blocked read, fresh expired handshake and same-SPKI renewal; three GREEN→namedRED→restoredGREEN controls; full Go build/vet/race/gofmt | FIXED / TESTED loopback TLS profile |
 | Running Pod profile | `d52e7176`: separate native v2 body codec and explicit profile retained to transport; bootstrap/policy/transport keep v2 dispatch closed | 17 native actual-DSSE cases,16 direct-API negatives, Running candidate Pod, four named removal/restoration cycles, full Go and real v1/KMS regression | BODY PREREQUISITE IMPLEMENTED / v2 DISPATCH NOT ENABLED |
+| Platform assertion verification | `0ecb43cf`: new purpose-separated DSSE document, exact independent revision/hash/enrollment and public-only CLI | 40 real CLI processes, actual SA UID recreation, three named removal/restoration cycles; full Go45 packages/2292 PASS | ASSERTION VERIFIER IMPLEMENTED / CURRENT PROVIDER AND v2 CAPSULE OPEN |
 | OperationStore restore / root custody | Separate proposed ADRs and acceptance matrices; focused source/recorded lab mount inventory | No new restore/custody protocol implementation or physical isolation proof claimed | OPEN DESIGN / READY FOR OWNER DECISION |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
@@ -211,3 +212,11 @@ The first v1 repeat was correctly rejected for adding a README during the run;
 its false status is retained, and a new fixed-source run passed. Independent
 current signed platform qualification and versioned downstream consumers are
 next. [New bounded handoff and evidence](HANDOFF-codex-running-pod-v2-2026-11-09.md).
+
+The next bounded continuation `0ecb43cf` verifies a separate signed platform
+assertion and exact independent enrollment/reference, including namespace/SA UID,
+exact image reference and policy/runtime digests. A real public-only CLI and
+controlled owned-stand issuer fixture passed40 process checks and actual SA
+recreation. This adds no production dispatch capability or dynamic rollback floor.
+The current provider/capsule lifecycle and downstream v2 consumers remain open.
+[Platform assertion handoff/evidence](HANDOFF-codex-platform-qualification-2026-11-09.md).

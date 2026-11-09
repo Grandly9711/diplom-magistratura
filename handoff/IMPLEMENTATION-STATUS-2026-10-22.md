@@ -397,3 +397,18 @@ v2 outcome. Исторический gate остаётся BLOCKED из-за о�
 исторические evidence, v1 bytes/goldens, SQL и formal не менялись. Один Codex,
 саморевью, локальные коммиты; общий аудит отложен. Restore и root custody —
 отдельные открытые решения. [Handoff и evidence](HANDOFF-codex-running-pod-v2-2026-11-09.md).
+
+09.11.2026, signed platform assertion verifier, `0ecb43cf`: новый закрытый DSSE
+профиль квалификации, отдельный purpose-root, immutable ID/revision/payload hash
+и полное сравнение независимого enrollment. Public-only `aprime-platform-verify`
+не имеет DB/Kubernetes/signing/dispatch ports. Проверены31 signed foreign Spec,
+пять вариантов reuse другого root, expiry/final clock/revocation/old/forked pins.
+Три named RED/restored GREEN; live40 CLI процессов (1 допустимый,39 отказов),
+включая реальное пересоздание SA и смену UID; cleanup/source pins true.
+Full Go45 tested packages/2292 PASS/zero FAIL, прежний Groovy SKIP. Общий gate
+остаётся красным только из-за отсутствующего45512a8. Узкий crypto import bridge
+добавлен явно, прочие запреты сохранены. Это проверка подписанного assertion,
+не production current publisher/floor или v2 dispatch. Далее — versioned capsule
+с qualification binding, fresh/fenced provider и связь с frozen body/session.
+Один Codex, саморевью/локальные коммиты, общий аудит отложен.
+[Handoff и evidence](HANDOFF-codex-platform-qualification-2026-11-09.md).
