@@ -12,7 +12,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | PLAT-01 Jenkins capabilities | `cd53ff73`: empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases and two semantic controls; runtime-01/network-01: actual Jenkins 2.580.2 builds and hardened Pods; 20 network flows with three policy removal/restoration controls; full Go build/vet/race/gofmt green | FIXED / TESTED one-node reference profile |
 | SQL-01 caller scope | Confirmed on001–022; new023 owner-only historical body and SESSION_USER/OID/purpose/scoped gateway, no auto-enrollment | 6 positives/35 denials; two built-in GREEN→namedRED→restoredGREEN controls; real023 finalization/freeze/KMS regression23 cases/13 envelopes | FIXED / TESTED owned full-chain profile |
 | Feed reader TLS session expiry | Adapter rechecks actual VerifiedChains before/after Reader using the same static TLS clock; expiry403+close | Real persistent leaf/CA expiry, blocked read, fresh expired handshake and same-SPKI renewal; three GREEN→namedRED→restoredGREEN controls; full Go build/vet/race/gofmt | FIXED / TESTED loopback TLS profile |
-| Running Pod profile | Separate proposed v2 ADR, closed schema, exact body diff and Docker probes; production v1 unchanged | 16 correctly signed client/API negatives, actual Running hardened Pod, removed/restored candidate binding, unchanged-v1 positive/v2 refusal | PROPOSAL TESTED / NOT ACCEPTED OR ENABLED |
+| Running Pod profile | `d52e7176`: separate native v2 body codec and explicit profile retained to transport; bootstrap/policy/transport keep v2 dispatch closed | 17 native actual-DSSE cases,16 direct-API negatives, Running candidate Pod, four named removal/restoration cycles, full Go and real v1/KMS regression | BODY PREREQUISITE IMPLEMENTED / v2 DISPATCH NOT ENABLED |
 | OperationStore restore / root custody | Separate proposed ADRs and acceptance matrices; focused source/recorded lab mount inventory | No new restore/custody protocol implementation or physical isolation proof claimed | OPEN DESIGN / READY FOR OWNER DECISION |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
@@ -198,3 +198,16 @@ These are owner-reviewable **open designs**, not implemented guarantees. They
 remain staged after owner acceptance as requested. General audit is deferred;
 the current fixes and their bounded observations do not constitute full A′
 architecture/production acceptance.
+
+## Native running-Pod body prerequisite
+
+Continuation `d52e7176` implements only the separate v2 body validator and explicit
+version/no-fallback boundaries. It grants no platform authority or v2 dispatch;
+the original frozen proposal's remaining acceptance gates still apply. Current
+v1 signed formats, FSM/formal/SQL and historical evidence remain unchanged.
+Full Go:44 tested packages,2201 test PASS, zero FAIL, old Groovy SKIP. Final owned
+v1/KMS regression:23 cases/13 envelopes with successful cleanup and source pins.
+The first v1 repeat was correctly rejected for adding a README during the run;
+its false status is retained, and a new fixed-source run passed. Independent
+current signed platform qualification and versioned downstream consumers are
+next. [New bounded handoff and evidence](HANDOFF-codex-running-pod-v2-2026-11-09.md).

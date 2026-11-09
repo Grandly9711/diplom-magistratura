@@ -381,3 +381,19 @@ RED→GREEN; общий/independent audit отложен. SQL 001–021/dependen
 external monotonic checkpoint/rotation/restore и publication/interop gates остаются
 OPEN; без ownership/retry/refund/CI deployment success или live state guarantee.
 [Handoff, evidence и следующий trust-state publication gate](HANDOFF-codex-outcome-offline-2026-11-08.md).
+
+09.11.2026, prerequisite running-Pod v2, `d52e7176`: отдельный native Go codec
+для закрытого тела `aprime/deployment-template-bytes/v2`; явная версия сохранена
+в opaque PEP wire. Bootstrap/policy/transport по-прежнему допускают только v1:
+без независимой текущей платформенной квалификации v2 запрещён до consume/TLS,
+до чтения credentials/DB и optional marker. Matching QualificationRef и реальная
+release-подпись не заменяют квалификацию. Четыре isolated-copy цикла GREEN→named
+RED→restored GREEN,17 native DSSE cases,16 прямых API403 и реальный Running Pod
+в candidate-only стенде. Full Go build/vet/race/gofmt:44 tested packages,2201
+test PASS, zero FAIL, прежний Groovy SKIP. Поддерживаемый v1 полный live путь
+selection/finalization/freeze/KMS:23 cases/13 envelopes, cleanup/source pins true.
+Это body prerequisite, не production v2 dispatch, Witness Pod observation или
+v2 outcome. Исторический gate остаётся BLOCKED из-за отсутствующего45512a8;
+исторические evidence, v1 bytes/goldens, SQL и formal не менялись. Один Codex,
+саморевью, локальные коммиты; общий аудит отложен. Restore и root custody —
+отдельные открытые решения. [Handoff и evidence](HANDOFF-codex-running-pod-v2-2026-11-09.md).
