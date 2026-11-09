@@ -80,7 +80,10 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	if err != nil {
 		return executor.Response{}, err
 	}
-	if w.Session != c.session || executorcodec.ValidateCreate(w) != nil {
+	// Repeat explicit version selection at the last transport boundary. This
+	// currently enrolled sender supports v1 only; upstream parsed v2 metadata is
+	// not a substitute for a new independently qualified dispatch capability.
+	if w.Session != c.session || w.TemplateProfile != executor.TemplateBytesV1 || executorcodec.ValidateCreateProfile(w.TemplateProfile, w) != nil {
 		return executor.Response{}, ErrSend
 	}
 	if err = ctx.Err(); err != nil {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"pipeline-tool/internal/aprime/adapters/executorcodec"
 	"pipeline-tool/internal/aprime/adapters/executorpolicy"
 	"pipeline-tool/internal/aprime/adapters/executorpolicyfile"
 	"pipeline-tool/internal/aprime/adapters/executorstore"
@@ -65,6 +66,15 @@ func Run(ctx context.Context, configPath, requestPath string) (app.Result, error
 		return app.Result{}, ErrConfiguration
 	}
 	request.Expected.Command.Context.Intent.Template = request.Template
+	// Fail before credential/session/DB composition and before an optional
+	// write-ahead marker. The current driving contract enrolls v1 only; parsing
+	// a candidate v2 body cannot qualify its platform or select a fallback.
+	c := request.Expected.Command
+	if c.Context.Expected.CanonicalizationVersion != app.TemplateBytesV1 || executorcodec.ValidateCreateProfile(c.Context.Expected.CanonicalizationVersion,
+		app.Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container,
+			ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, Body: request.Template}) != nil {
+		return app.Result{}, ErrConfiguration
+	}
 	captured, err := kubesession.Capture(cfg.Kubernetes.Endpoint, cfg.Kubernetes.TLS, cfg.Session)
 	if err != nil {
 		return app.Result{}, err

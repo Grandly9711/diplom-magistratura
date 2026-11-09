@@ -73,11 +73,18 @@ func (v *Validator) Check(ctx context.Context, c executor.Command, s executor.Sn
 	if p.Session != c.Session || p.ProfileRef == "" || p.ProfileRef != s.ProfileRef || p.QualificationRef == "" || p.QualificationRef != s.QualificationRef || p.Release.PublicKeyDigest == p.Artifact.Authority.PublicKeyDigest {
 		return ErrPolicy
 	}
-	if c.Context.Expected.CanonicalizationVersion != executor.TemplateBytesV1 || c.Context.Expected.SpecDigest != digest(c.Context.Intent.Template) {
+	if c.Context.Expected.SpecDigest != digest(c.Context.Intent.Template) {
 		return ErrPolicy
 	}
 	w := executor.Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, Body: c.Context.Intent.Template, Session: c.Session}
-	if executorcodec.ValidateCreate(w) != nil {
+	if executorcodec.ValidateCreateProfile(c.Context.Expected.CanonicalizationVersion, w) != nil {
+		return ErrPolicy
+	}
+	// The existing provider/capsule supports only the qualified v1 dispatch
+	// contract. A valid v2 body or a matching QualificationRef label does not
+	// resolve independent v2 platform authority. Keep this gate closed until
+	// that separately authenticated provider is implemented and enrolled.
+	if c.Context.Expected.CanonicalizationVersion != executor.TemplateBytesV1 {
 		return ErrPolicy
 	}
 	release, err := releaseauth.New(releasecrypto.Verifier{}, clock)

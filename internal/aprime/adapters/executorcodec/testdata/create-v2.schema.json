@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aprime:proposal:running-pod:v2:2026-11-09",
+  "title": "PROPOSED exact Deployment Create body, not an accepted runtime profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {"type": "string", "const": "apps/v1"},
+    "kind": {"type": "string", "const": "Deployment"},
+    "metadata": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "namespace", "annotations"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "namespace": {"$ref": "#/$defs/name"},
+        "annotations": {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": "string", "minLength": 1}}
+      }
+    },
+    "spec": {
+      "type": "object", "additionalProperties": false,
+      "required": ["replicas", "strategy", "selector", "template"],
+      "properties": {
+        "replicas": {"type": "integer", "const": 1},
+        "strategy": {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string", "const": "Recreate"}}},
+        "selector": {"type": "object", "additionalProperties": false, "required": ["matchLabels"], "properties": {"matchLabels": {"$ref": "#/$defs/labels"}}},
+        "template": {
+          "type": "object", "additionalProperties": false, "required": ["metadata", "spec"],
+          "properties": {
+            "metadata": {"type": "object", "additionalProperties": false, "required": ["labels"], "properties": {"labels": {"$ref": "#/$defs/labels"}}},
+            "spec": {
+              "type": "object", "additionalProperties": false,
+              "required": ["serviceAccountName", "automountServiceAccountToken", "securityContext", "containers"],
+              "properties": {
+                "serviceAccountName": {"type": "string", "const": "app-runtime"},
+                "automountServiceAccountToken": {"type": "boolean", "const": false},
+                "securityContext": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["runAsNonRoot", "runAsUser", "runAsGroup", "seccompProfile"],
+                  "properties": {
+                    "runAsNonRoot": {"type": "boolean", "const": true},
+                    "runAsUser": {"type": "integer", "const": 10001},
+                    "runAsGroup": {"type": "integer", "const": 10001},
+                    "seccompProfile": {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string", "const": "RuntimeDefault"}}}
+                  }
+                },
+                "containers": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/container"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"},
+    "labels": {"type": "object", "additionalProperties": false, "required": ["app"], "properties": {"app": {"$ref": "#/$defs/name"}}},
+    "container": {
+      "type": "object", "additionalProperties": false, "required": ["name", "image", "imagePullPolicy", "securityContext", "resources"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "image": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}$"},
+        "imagePullPolicy": {"type": "string", "const": "IfNotPresent"},
+        "securityContext": {
+          "type": "object", "additionalProperties": false,
+          "required": ["runAsNonRoot", "runAsUser", "runAsGroup", "allowPrivilegeEscalation", "readOnlyRootFilesystem", "capabilities"],
+          "properties": {
+            "runAsNonRoot": {"type": "boolean", "const": true},
+            "runAsUser": {"type": "integer", "const": 10001},
+            "runAsGroup": {"type": "integer", "const": 10001},
+            "allowPrivilegeEscalation": {"type": "boolean", "const": false},
+            "readOnlyRootFilesystem": {"type": "boolean", "const": true},
+            "capabilities": {"type": "object", "additionalProperties": false, "required": ["drop"], "properties": {"drop": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "string", "const": "ALL"}}}}
+          }
+        },
+        "resources": {
+          "type": "object", "additionalProperties": false, "required": ["requests", "limits"],
+          "properties": {
+            "requests": {"type": "object", "additionalProperties": false, "required": ["cpu", "memory", "ephemeral-storage"], "properties": {"cpu": {"type": "string", "const": "10m"}, "memory": {"type": "string", "const": "16Mi"}, "ephemeral-storage": {"type": "string", "const": "16Mi"}}},
+            "limits": {"type": "object", "additionalProperties": false, "required": ["cpu", "memory", "ephemeral-storage"], "properties": {"cpu": {"type": "string", "const": "100m"}, "memory": {"type": "string", "const": "64Mi"}, "ephemeral-storage": {"type": "string", "const": "64Mi"}}}
+          }
+        }
+      }
+    }
+  }
+}

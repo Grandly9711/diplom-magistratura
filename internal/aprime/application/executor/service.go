@@ -20,6 +20,10 @@ import (
 // unsupported versions fail in the concrete PEP checks.
 const TemplateBytesV1 = "aprime/deployment-template-bytes/v1"
 
+// TemplateBytesV2 names the separate closed running-Pod Create contract. Its
+// validation does not qualify a platform or permit dispatch through a v1 policy.
+const TemplateBytesV2 = "aprime/deployment-template-bytes/v2"
+
 var (
 	// ErrConfiguration refuses absent mandatory PEP capabilities.
 	ErrConfiguration = errors.New("executor: invalid configuration")
@@ -110,8 +114,11 @@ type Checks interface {
 // transport profile, credential, target or UID on failure.
 type Wire struct {
 	Namespace, Name, Container, ArtifactDigest, OwnerRef, OwnerAnnotation string
-	Body                                                                  []byte
-	Session                                                               Session
+	// TemplateProfile is copied from the frozen retained context when the PEP
+	// mints this wire; transport rejects unsupported versions before TLS.
+	TemplateProfile string
+	Body            []byte
+	Session         Session
 }
 
 // AuthorizedCommand is opaque and created only after a fresh consume COMMIT.
@@ -219,7 +226,7 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 		return Result{UseCommitted: true}, err
 	}
 	c := expected.Command
-	command := AuthorizedCommand{wire: Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, Body: slices.Clone(c.Context.Intent.Template), Session: c.Session}, once: make(chan struct{}, 1), recheck: recheck}
+	command := AuthorizedCommand{wire: Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, TemplateProfile: c.Context.Expected.CanonicalizationVersion, Body: slices.Clone(c.Context.Intent.Template), Session: c.Session}, once: make(chan struct{}, 1), recheck: recheck}
 	command.once <- struct{}{}
 	response, err := s.transport.Send(ctx, command)
 	return Result{UseCommitted: true, Response: response}, err
