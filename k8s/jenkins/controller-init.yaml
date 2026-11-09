@@ -1,0 +1,49 @@
+# Controller bootstrap only. An operator creates jenkins-bootstrap/password from
+# a private file; no default password, cluster credential or provider token here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-controller-init
+  namespace: jenkins
+data:
+  controller.groovy: |
+    import jenkins.model.Jenkins
+    import hudson.security.HudsonPrivateSecurityRealm
+    import hudson.security.FullControlOnceLoggedInAuthorizationStrategy
+
+    // Jobs must run on disposable agents, never with controller home/credentials.
+    def instance = Jenkins.get()
+    instance.setNumExecutors(0)
+    instance.setMode(hudson.model.Node.Mode.EXCLUSIVE)
+    String password
+    try {
+      password = new File('/run/jenkins-bootstrap/password').getText('UTF-8').trim()
+      if (password.length() < 24 || password.contains('replace-me')) {
+        throw new IllegalStateException('missing private operator bootstrap')
+      }
+    } catch (Exception ignored) {
+      System.err.println('Private controller bootstrap unavailable; refusing startup')
+      System.exit(1)
+    }
+    def realm = instance.getSecurityRealm()
+    if (!(realm instanceof HudsonPrivateSecurityRealm) && realm != hudson.security.SecurityRealm.NO_AUTHENTICATION) {
+      System.err.println('Unknown security realm; explicit operator upgrade required')
+      System.exit(1)
+    }
+    if (!(realm instanceof HudsonPrivateSecurityRealm)) {
+      realm = new HudsonPrivateSecurityRealm(false)
+    } else if (realm.allowsSignup() || realm.getAllUsers().any { user -> user.id != 'operator' } ||
+               !(instance.getAuthorizationStrategy() instanceof FullControlOnceLoggedInAuthorizationStrategy)) {
+      // Never promote existing job users or silently rewrite an unknown realm.
+      System.err.println('Unknown existing user/authorization profile; explicit migration required')
+      System.exit(1)
+    }
+    // Existing operator passwords are not silently rotated during restart.
+    if (!realm.getAllUsers().any { user -> user.id == 'operator' }) {
+      realm.createAccount('operator', password)
+    }
+    instance.setSecurityRealm(realm)
+    def authorization = new FullControlOnceLoggedInAuthorizationStrategy()
+    authorization.setAllowAnonymousRead(false)
+    instance.setAuthorizationStrategy(authorization)
+    instance.save()

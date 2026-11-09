@@ -1,0 +1,28 @@
+// Requires operator-prepared workflow plugins and the disposable isolated agent.
+// Core Freestyle qualification uses the same shell step without those plugins.
+// Public source/cache are baked into the registered image; no checkout token,
+// Kubernetes/deploy credential, controller executor or Docker daemon is used.
+pipeline {
+  agent { label 'ci-build-isolated' }
+  options { disableConcurrentBuilds() }
+  stages {
+    stage('Offline Build') {
+      steps {
+        sh '''
+          set -eu
+          /usr/local/bin/ci-probe inspect
+          cp -R /fixture/project/. "$WORKSPACE/"
+          cp -R /fixture/modcache "$WORKSPACE/modcache"
+          chmod -R u+w "$WORKSPACE/modcache"
+          export GOCACHE="$WORKSPACE/go-cache" GOMODCACHE="$WORKSPACE/modcache"
+          export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
+          go build -buildvcs=false -mod=readonly -o pipeline-tool .
+          ./pipeline-tool --help
+        '''
+      }
+    }
+  }
+  post {
+    success { archiveArtifacts artifacts: 'pipeline-tool', fingerprint: true }
+  }
+}

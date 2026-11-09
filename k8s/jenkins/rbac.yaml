@@ -3,22 +3,16 @@ kind: ServiceAccount
 metadata:
   name: jenkins
   namespace: jenkins
+automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: jenkins
   namespace: jenkins
-rules:
-  - apiGroups: [""]
-    resources: ["pods", "pods/log", "pods/exec", "secrets", "configmaps", "services"]
-    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
-  - apiGroups: ["apps"]
-    resources: ["deployments", "statefulsets", "replicasets"]
-    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
-  - apiGroups: ["batch"]
-    resources: ["jobs", "cronjobs"]
-    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
+# Retain the old Role name with empty rules so an operator's explicit upgrade
+# removes the former broad grants. Unknown external bindings need separate review.
+rules: []
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
