@@ -29,9 +29,17 @@ var ErrSend = errors.New("executor: exact Kubernetes call refused or unavailable
 // Creator owns one explicit IP endpoint and cloned mTLS identity. Each Send
 // authenticates TLS and rechecks current command authority before writing HTTP.
 type Creator struct {
-	origin   string
-	identity *tls.Config
-	session  executor.Session
+	origin    string
+	identity  *tls.Config
+	session   executor.Session
+	profile   string
+	authority CreateAuthority
+}
+
+// CreateAuthority authenticates current dual-root authority for one exact wire.
+// The qualified constructor requires it; a profile string/DB label is insufficient.
+type CreateAuthority interface {
+	CheckCreate(context.Context, executor.Wire) error
 }
 
 var _ executor.Transport = (*Creator)(nil)
@@ -54,7 +62,7 @@ func New(endpoint string, o securetls.Options, s executor.Session) (*Creator, er
 		return nil, ErrSend
 	}
 	identity.NextProtos = []string{"http/1.1"}
-	return &Creator{u.String(), identity, s}, nil
+	return &Creator{origin: u.String(), identity: identity, session: s, profile: executor.TemplateBytesV1}, nil
 }
 
 // NewCaptured binds the same sealed client whose metadata the policy source
@@ -67,7 +75,21 @@ func NewCaptured(captured *kubesession.Captured) (*Creator, error) {
 		return nil, ErrSend
 	}
 	identity.NextProtos = []string{"http/1.1"}
-	return &Creator{endpoint, identity, s}, nil
+	return &Creator{origin: endpoint, identity: identity, session: s, profile: executor.TemplateBytesV1}, nil
+}
+
+// NewQualifiedCaptured is a separate v2-only mode with mandatory current source.
+// Existing constructors remain v1-only. No version probing/fallback occurs.
+func NewQualifiedCaptured(captured *kubesession.Captured, authority CreateAuthority) (*Creator, error) {
+	if authority == nil {
+		return nil, ErrSend
+	}
+	c, err := NewCaptured(captured)
+	if err != nil {
+		return nil, err
+	}
+	c.profile, c.authority = executor.TemplateBytesV2, authority
+	return c, nil
 }
 
 // Send claims once and returns metadata only. Lost replies, HTTP errors and
@@ -80,10 +102,17 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	if err != nil {
 		return executor.Response{}, err
 	}
-	// Repeat explicit version selection at the last transport boundary. This
-	// currently enrolled sender supports v1 only; upstream parsed v2 metadata is
-	// not a substitute for a new independently qualified dispatch capability.
-	if w.Session != c.session || w.TemplateProfile != executor.TemplateBytesV1 || executorcodec.ValidateCreateProfile(w.TemplateProfile, w) != nil {
+	// Existing constructors keep their exact v1 guard. The separate v2 mode
+	// additionally requires current dual-root authority; body shape never selects it.
+	if c.profile == executor.TemplateBytesV1 {
+		if w.Session != c.session || w.TemplateProfile != executor.TemplateBytesV1 || executorcodec.ValidateCreateProfile(w.TemplateProfile, w) != nil {
+			return executor.Response{}, ErrSend
+		}
+	} else if c.profile == executor.TemplateBytesV2 {
+		if w.Session != c.session || w.TemplateProfile != executor.TemplateBytesV2 || executorcodec.ValidateCreateProfile(w.TemplateProfile, w) != nil || c.authority == nil || c.authority.CheckCreate(ctx, w) != nil {
+			return executor.Response{}, ErrSend
+		}
+	} else {
 		return executor.Response{}, ErrSend
 	}
 	if err = ctx.Err(); err != nil {
@@ -103,7 +132,11 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	request.GetBody = nil
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "aprime-executor/v1")
+	userAgent := "aprime-executor/v1"
+	if c.profile == executor.TemplateBytesV2 {
+		userAgent = "aprime-executor/v2"
+	}
+	request.Header.Set("User-Agent", userAgent)
 	dialOnce := make(chan struct{}, 1)
 	dialOnce <- struct{}{}
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1, ForceAttemptHTTP2: false, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}, ResponseHeaderTimeout: 5 * time.Second}
@@ -130,6 +163,10 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 		if err = recheck(call); err != nil {
 			_ = conn.Close()
 			return nil, err
+		}
+		if c.profile == executor.TemplateBytesV2 && (c.authority == nil || c.authority.CheckCreate(call, w) != nil) {
+			_ = conn.Close()
+			return nil, ErrSend
 		}
 		return conn, nil
 	}

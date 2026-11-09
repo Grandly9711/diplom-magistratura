@@ -164,9 +164,11 @@ type Clock interface {
 // Verified is an opaque observation of one check, not a cached send permit.
 // Only Service creates nonzero values; callers must recheck at each future use.
 type Verified struct {
-	binding               Binding
-	spec                  Spec
-	checkedAt, validUntil time.Time
+	binding                 Binding
+	spec                    Spec
+	checkedAt, validUntil   time.Time
+	domain, authorityDigest string
+	separateKeys            SeparateKeys
 }
 
 // Valid reports a completed local verification, never current dispatch authority.
@@ -183,6 +185,16 @@ func (v Verified) CheckedAt() time.Time { return v.checkedAt }
 
 // ValidUntil is exclusive and never exceeds the current anchor's validity.
 func (v Verified) ValidUntil() time.Time { return v.validUntil }
+
+// ControlDomainID returns the independently matched authority scope. A token
+// checked for another domain cannot be reused by an Executor policy consumer.
+func (v Verified) ControlDomainID() string { return v.domain }
+
+// AuthorityDigest identifies the actual checked public key, not an envelope hint.
+func (v Verified) AuthorityDigest() string { return v.authorityDigest }
+
+// SeparateKeys returns detached registry pins checked for trust-domain separation.
+func (v Verified) SeparateKeys() SeparateKeys { return v.separateKeys }
 
 // Service combines independent pins, crypto and clock without I/O or mutation.
 type Service struct {
@@ -245,7 +257,7 @@ func (s *Service) Verify(ctx context.Context, envelope []byte, e Expected, a Anc
 	if err = ctx.Err(); err != nil {
 		return Verified{}, err
 	}
-	return Verified{e.Binding, e.Spec, now.UTC(), d.ExpiresAt.UTC()}, nil
+	return Verified{binding: e.Binding, spec: e.Spec, checkedAt: now.UTC(), validUntil: d.ExpiresAt.UTC(), domain: e.ControlDomainID, authorityDigest: a.PublicKeyDigest, separateKeys: e.SeparateKeys}, nil
 }
 
 func validExpected(e Expected) bool {

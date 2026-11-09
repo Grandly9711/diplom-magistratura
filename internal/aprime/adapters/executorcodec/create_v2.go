@@ -20,6 +20,20 @@ var v2Name = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 // Callers still need independent release/artifact/platform authority. A parsed
 // body is never a send capability and may not be passed to the v1 path.
 func ValidateCreateV2(w executor.Wire) error {
+	return validateCreateV2(w, "")
+}
+
+// ValidateCreateV2Image additionally requires the exact independently enrolled
+// image reference, including repository. Equal content digest at another name is
+// not an enrollment update. It preserves the same frozen body bytes.
+func ValidateCreateV2Image(w executor.Wire, enrolledImage string) error {
+	if enrolledImage == "" {
+		return ErrBody
+	}
+	return validateCreateV2(w, enrolledImage)
+}
+
+func validateCreateV2(w executor.Wire, enrolledImage string) error {
 	if len(w.Body) == 0 || len(w.Body) > 1048576 || !hash.MatchString(w.ArtifactDigest) || w.OwnerRef == "" || w.OwnerAnnotation == "" || !dsse.ValidJSONEncoding(w.Body) {
 		return ErrBody
 	}
@@ -81,7 +95,7 @@ func ValidateCreateV2(w executor.Wire) error {
 		return ErrBody
 	}
 	ref := text(container["image"])
-	if !image.MatchString(ref) || strings.Contains(ref, "://") || !strings.HasSuffix(ref, "@"+w.ArtifactDigest) {
+	if !image.MatchString(ref) || strings.Contains(ref, "://") || !strings.HasSuffix(ref, "@"+w.ArtifactDigest) || enrolledImage != "" && ref != enrolledImage {
 		return ErrBody
 	}
 	security, err = requiredObject(container["securityContext"], "runAsNonRoot", "runAsUser", "runAsGroup", "allowPrivilegeEscalation", "readOnlyRootFilesystem", "capabilities")

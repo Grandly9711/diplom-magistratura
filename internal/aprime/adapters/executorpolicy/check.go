@@ -70,6 +70,17 @@ func (v *Validator) Check(ctx context.Context, c executor.Command, s executor.Sn
 	if err != nil {
 		return err
 	}
+	// This constructor remains v1-only. Matching qualification labels or a valid
+	// v2 body never select the separate dual-root qualified entry point.
+	if c.Context.Expected.CanonicalizationVersion != executor.TemplateBytesV1 {
+		return ErrPolicy
+	}
+	return checkPolicy(ctx, c, s, clock, p)
+}
+
+// checkPolicy shares the unchanged release/artifact/ledger checks. Only the
+// separate qualified entry point may select v2 after checking its opaque proof.
+func checkPolicy(ctx context.Context, c executor.Command, s executor.Snapshot, clock executor.Clock, p Policy) error {
 	if p.Session != c.Session || p.ProfileRef == "" || p.ProfileRef != s.ProfileRef || p.QualificationRef == "" || p.QualificationRef != s.QualificationRef || p.Release.PublicKeyDigest == p.Artifact.Authority.PublicKeyDigest {
 		return ErrPolicy
 	}
@@ -78,13 +89,6 @@ func (v *Validator) Check(ctx context.Context, c executor.Command, s executor.Sn
 	}
 	w := executor.Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, Body: c.Context.Intent.Template, Session: c.Session}
 	if executorcodec.ValidateCreateProfile(c.Context.Expected.CanonicalizationVersion, w) != nil {
-		return ErrPolicy
-	}
-	// The existing provider/capsule supports only the qualified v1 dispatch
-	// contract. A valid v2 body or a matching QualificationRef label does not
-	// resolve independent v2 platform authority. Keep this gate closed until
-	// that separately authenticated provider is implemented and enrolled.
-	if c.Context.Expected.CanonicalizationVersion != executor.TemplateBytesV1 {
 		return ErrPolicy
 	}
 	release, err := releaseauth.New(releasecrypto.Verifier{}, clock)

@@ -158,7 +158,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
-		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore") && dependency == "github.com/jackc/pgx/v5" {
+		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore" || source == "internal/aprime/adapters/policyheadstore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
 		return deny()
@@ -170,6 +170,9 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	if source == "internal/aprime/adapters/policyheadstore" && destination == "internal/aprime/adapters/executorpolicyfile" {
+		return true
+	}
 	// The platform assertion backend shares only the existing exact DSSE and
 	// closed JSON primitives; it has no session, policy-file or DB capability.
 	if source == "internal/aprime/adapters/platformcrypto" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson") {
@@ -209,7 +212,7 @@ func adapterBridge(source, destination string) bool {
 	if source == "internal/aprime/adapters/kubemutate" && destination == "internal/aprime/adapters/kubesession" {
 		return true
 	}
-	if source == "internal/aprime/adapters/executorpolicyfile" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson" || destination == "internal/aprime/adapters/kubesession" || destination == "internal/aprime/adapters/executorpolicy") {
+	if source == "internal/aprime/adapters/executorpolicyfile" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson" || destination == "internal/aprime/adapters/kubesession" || destination == "internal/aprime/adapters/executorpolicy" || destination == "internal/aprime/adapters/platformcrypto") {
 		return true
 	}
 	if source == "internal/aprime/adapters/executorpolicy" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/executorcodec" || destination == "internal/aprime/adapters/releasecrypto") {

@@ -98,7 +98,7 @@ func (f *fixture) verify(t *testing.T, b []byte) (q.Verified, error) {
 }
 func requireZero(t *testing.T, v q.Verified, err, want error) {
 	t.Helper()
-	if !errors.Is(err, want) || v.Valid() || v.Binding() != (q.Binding{}) || v.Spec() != (q.Spec{}) || !v.CheckedAt().IsZero() || !v.ValidUntil().IsZero() {
+	if !errors.Is(err, want) || v.Valid() || v.Binding() != (q.Binding{}) || v.Spec() != (q.Spec{}) || !v.CheckedAt().IsZero() || !v.ValidUntil().IsZero() || v.ControlDomainID() != "" || v.AuthorityDigest() != "" || v.SeparateKeys() != (q.SeparateKeys{}) {
 		t.Fatalf("failed check leaked qualification or wrong cause: %v %v", v.Binding(), err)
 	}
 }
@@ -107,7 +107,7 @@ func TestValidQualificationBindsExactIndependentEnrollment(t *testing.T) {
 	f := setup(t)
 	b := f.sign(t, nil, q.PayloadType)
 	v, err := f.verify(t, b)
-	if err != nil || !v.Valid() || v.Spec() != f.e.Spec || v.Binding() != f.e.Binding || !v.CheckedAt().Equal(f.clk.now) || !v.ValidUntil().Equal(f.d.ExpiresAt) {
+	if err != nil || !v.Valid() || v.Spec() != f.e.Spec || v.Binding() != f.e.Binding || !v.CheckedAt().Equal(f.clk.now) || !v.ValidUntil().Equal(f.d.ExpiresAt) || v.ControlDomainID() != f.e.ControlDomainID || v.AuthorityDigest() != f.a.PublicKeyDigest || v.SeparateKeys() != f.e.SeparateKeys {
 		t.Fatal("valid qualification refused", err)
 	}
 	// Changing returned values cannot substitute the retained enrollment.
