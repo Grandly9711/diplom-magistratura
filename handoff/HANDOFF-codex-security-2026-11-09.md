@@ -14,6 +14,7 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | Feed reader TLS session expiry | Adapter rechecks actual VerifiedChains before/after Reader using the same static TLS clock; expiry403+close | Real persistent leaf/CA expiry, blocked read, fresh expired handshake and same-SPKI renewal; three GREEN→namedRED→restoredGREEN controls; full Go build/vet/race/gofmt | FIXED / TESTED loopback TLS profile |
 | Running Pod profile | `d52e7176`: separate native v2 body codec and explicit profile retained to transport; bootstrap/policy/transport keep v2 dispatch closed | 17 native actual-DSSE cases,16 direct-API negatives, Running candidate Pod, four named removal/restoration cycles, full Go and real v1/KMS regression | BODY PREREQUISITE IMPLEMENTED / v2 DISPATCH NOT ENABLED |
 | Platform assertion verification | `0ecb43cf`: new purpose-separated DSSE document, exact independent revision/hash/enrollment and public-only CLI | 40 real CLI processes, actual SA UID recreation, three named removal/restoration cycles; full Go45 packages/2292 PASS | ASSERTION VERIFIER IMPLEMENTED / CURRENT PROVIDER AND v2 CAPSULE OPEN |
+| Qualified v2 reference Executor | New dual-root capsule and explicit v2 entry, independent read-only current-head authority, source checks before/after TLS | Actual001–023 PG flow plus second PG/CA;12 loopback checks,5 Go+2 SQL controls, full Go46 packages/2328 PASS | REFERENCE DISPATCH IMPLEMENTED / REAL KUBERNETES AND v2 OUTCOME GATES OPEN |
 | OperationStore restore / root custody | Separate proposed ADRs and acceptance matrices; focused source/recorded lab mount inventory | No new restore/custody protocol implementation or physical isolation proof claimed | OPEN DESIGN / READY FOR OWNER DECISION |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
@@ -220,3 +221,10 @@ controlled owned-stand issuer fixture passed40 process checks and actual SA
 recreation. This adds no production dispatch capability or dynamic rollback floor.
 The current provider/capsule lifecycle and downstream v2 consumers remain open.
 [Platform assertion handoff/evidence](HANDOFF-codex-platform-qualification-2026-11-09.md).
+
+The subsequent [qualified capsule-v2 reference path](HANDOFF-codex-executor-capsule-v2-2026-11-09.md)
+adds the separately versioned dual-root capsule and independent fresh current-head
+provider. Explicit v2 dispatch now works through real PG admission/Guard/PEP and
+loopback mTLS; old v1 stays separate. This is not yet the real Kubernetes/Witness/
+outcome path or production qualification/publisher acceptance. Independent
+authority restore/root custody remain open; no historical evidence was rewritten.

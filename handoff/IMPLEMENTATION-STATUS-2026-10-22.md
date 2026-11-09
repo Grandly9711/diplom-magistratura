@@ -412,3 +412,20 @@ Full Go45 tested packages/2292 PASS/zero FAIL, прежний Groovy SKIP. Об�
 с qualification binding, fresh/fenced provider и связь с frozen body/session.
 Один Codex, саморевью/локальные коммиты, общий аудит отложен.
 [Handoff и evidence](HANDOFF-codex-platform-qualification-2026-11-09.md).
+
+09.11.2026, qualified executor-policy capsule v2: отдельный подписанный capsule
+с qualification binding/envelope, два внешних root, immutable body/session,
+fresh independent current-head до/после проверки. Новый `aprime-executor-v2`
+сохраняет обычный locked consume/recheck и явный qualified transport до/после TLS;
+v1 форматы/entry points не расширены. Новый independent `sql/policyhead/001`
+с read-only LOGIN/OID/enrollment, primary RC и owner-only revision/digest CAS.
+Live04:12 checks, реальный001–023 intake/Guard/marker/consume, два отдельных PG/CA,
+loopback mTLS, один POST/no replay, post-TLS revoke и restore-old-files refusal,
+actual lost head-read COMMIT; cleanup/source pins true. Пять Go + два SQL named
+RED/restored GREEN; прежние4 v1+3 qualification controls сохранены. Full Go46
+tested packages/2328 PASS/zero FAIL, прежний Groovy SKIP. Исторический gate всё
+ещё BLOCKED из-за45512a8. HTTP201 — receipt, Operation indeterminate, без ownership/
+success/refund/retry. Это reference v2 dispatch; live Kubernetes facts/publisher,
+Witness/default-aware v2 outcomes и production acceptance остаются OPEN.
+Один Codex, саморевью/локальные коммиты, общий аудит отложен.
+[Handoff и evidence](HANDOFF-codex-executor-capsule-v2-2026-11-09.md).

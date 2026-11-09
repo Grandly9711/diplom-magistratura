@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Real 001-023 admission/Guard/PEP + independent read-only head + loopback mTLS.
+
+Two owned PostgreSQL instances/CA/credentials/storage are distinct. Platform facts
+and qualification issuer are explicit fixtures, not Kubernetes conformance or a
+production qualification publisher. Runtime gets only its own public/client files.
+"""
+import argparse
+import base64
+import copy
+import datetime as dt
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import time
+from types import SimpleNamespace
+import uuid
+
+ROOT=Path(__file__).resolve().parents[2]
+def module(name,path):
+    spec=importlib.util.spec_from_file_location(name,path);value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value);return value
+legacy=module('qualified_joined',ROOT/'conformance/executorjoin/check.py')
+authority=module('qualified_head_stand',ROOT/'conformance/checkpointfloor/stand.py')
+sqlbase=module('qualified_head_sessions',ROOT/'conformance/operationstore/postgresql/check.py')
+common=legacy.common
+PROFILE='aprime/deployment-template-bytes/v2'
+SCHEMA='sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7'
+GO='sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c'
+PG='sha256:8bca9649e52d948114ccc8164b55b7ab26b64e729893e420114bb5c87bf7c7cc'
+
+
+class Suite(legacy.Suite):
+    """Reuse unchanged production producer APIs; add a separately owned authority."""
+    Session=sqlbase.Session
+    digest=staticmethod(common.digest)
+    def __init__(self,*args):
+        super().__init__(*args)
+        self.tmp=self.temporary
+        self.p=SimpleNamespace(private=self.private,postgres_image=self.postgres_image,key=self.key,openssl=self.openssl)
+        self.floor=authority.Stand(self);self.authority_ready=False;self.records={};self.sql_controls=[]
+        original=self.run.container
+        def container(mounts,args,**options):
+            prepared=[]
+            for source,target,readonly in mounts:
+                if target=='/modules':source=ROOT/'tmp/security-tools/modcache'
+                elif target=='/cache':source=ROOT/'tmp/security-tools/gocache'
+                prepared.append((source,target,readonly))
+            return original(prepared,args,**options)
+        self.run.container=container
+
+    def key_public(self,name):
+        self.key(name);self.openssl(['pkey','-in','/sign/'+name+'.key','-pubout','-outform','DER','-out','/sign/'+name+'.der'])
+        public=(self.private/(name+'.der')).read_bytes()[12:]
+        assert len(public)==32
+        return public
+
+    def sign_document(self,document,kind,key):
+        payload=common.encoded(document,True);kind=kind.encode();pae=b'DSSEv1 '+str(len(kind)).encode()+b' '+kind+b' '+str(len(payload)).encode()+b' '+payload
+        (self.private/'qualified.pae').write_bytes(pae)
+        self.openssl(['pkeyutl','-sign','-rawin','-inkey','/sign/'+key+'.key','-in','/sign/qualified.pae','-out','/sign/qualified.sig'])
+        envelope=common.encoded(dict(payloadType=kind.decode(),payload=base64.b64encode(payload).decode(),signatures=[dict(keyid='untrusted-hint',sig=base64.b64encode((self.private/'qualified.sig').read_bytes()).decode())]))
+        return envelope,common.digest(payload)
+
+    def setup(self):
+        super().setup()
+        for path in sorted((ROOT/'sql/operationstore').glob('*.sql')):
+            if int(path.name.split('_')[0])>=16:self.stand.script('release_template',path.read_text())
+        self.policy['canonicalizationVersion']=PROFILE
+        self.stand.script('release_template',f"UPDATE pipeline_admission.release_domains SET spec_version='{PROFILE}' WHERE scope_id='{legacy.m.ad.SCOPE_A}';")
+        self.policy_public=self.key_public('policy-root-v2');self.platform_public=self.key_public('platform-root-v2')
+        witness=self.key_public('unused-witness-root');outcome=self.key_public('unused-outcome-root')
+        self.floor.setup();self.authority_ready=True
+        self.floor.sql((ROOT/'sql/policyhead/001_current_capsule.sql').read_text())
+        self.floor.sql(f"REVOKE aprime_floor_writer FROM {authority.WRITER},{authority.INTRUDER};REVOKE aprime_floor_recovery FROM {authority.RECOVERY};GRANT aprime_policy_head_reader TO {authority.WRITER},{authority.INTRUDER};INSERT INTO policy_head_core.identity VALUES(true,1,'{authority.SERVICE}','{authority.INCARNATION}');")
+        self.authority_client=self.floor.credentials('qualified','writer')
+        self.run.checked_container([(ROOT,'/src',True),(ROOT/'tmp/security-tools/modcache','/modules',True),(ROOT/'tmp/security-tools/gocache','/cache',False),(self.binary,'/bin-out',False)],
+            ['go','build','-buildvcs=false','-trimpath','-o','/bin-out/executor-v2','./cmd/aprime-executor-v2'],
+            env=['GOTOOLCHAIN=local','GOPROXY=off','GOSUMDB=off','GOMODCACHE=/modules','GOCACHE=/cache','CGO_ENABLED=0'],work='/src')
+        seed,_=self.input();e=seed['Context']['Expected'];target=dict(clusterIdentity=e['clusterIdentity'],endpointDigest=common.digest(self.endpoint.encode()),caDigest=common.digest((self.client/'ca.pem').read_bytes()),leafSPKIDigest=self.api_pin,namespace=e['namespace'],namespaceUID='10000000-0000-0000-0000-000000000001',deployment=e['deploymentName'],container=e['container'],ownerAnnotation='example.invalid/owner',ownerRef=legacy.m.ad.OWNER,serviceAccount='app-runtime',serviceAccountUID='20000000-0000-0000-0000-000000000001',image='registry.example.test/app@'+e['artifactDigest'],artifactDigest=e['artifactDigest'])
+        h=lambda c:'sha256:'+c*64
+        self.spec=dict(profile=PROFILE,schemaDigest=SCHEMA,policyVersion='loopback-fixture-1',target=target,
+            platform=dict(kubernetesVersion='loopback-fixture',runtimeName='fixture',runtimeVersion='1',cniName='fixture',cniVersion='1',psaLevel='restricted',psaVersion='v1.37',deploymentAdmissionDigest=h('1'),podAdmissionDigest=h('2'),networkPolicyDigest=h('3'),quotaDigest=h('4'),serviceAccountPolicyDigest=h('5'),runtimePolicyDigest=h('6'),evidenceDigest=h('7')))
+        now=dt.datetime.now(dt.timezone.utc).replace(microsecond=0);stamp=common.stamp
+        self.platform_anchor=dict(ControlDomainID=e['controlDomainID'],KeyID='platform-root-v2',Principal='fixture-platform-issuer',Purpose='platform_qualification',Status='active',TrustEpoch=1,PublicKeyDigest=common.digest(self.platform_public),NotBefore=stamp(now-dt.timedelta(minutes=1)),NotAfter=stamp(now+dt.timedelta(hours=1)))
+        self.qualification=dict(version='aprime-platform-qualification/v1',qualificationID='qualified-loopback-profile',controlDomainID=e['controlDomainID'],authorityKeyID='platform-root-v2',principal='fixture-platform-issuer',trustEpoch=1,revision=1,issuedAt=stamp(now-dt.timedelta(seconds=1)),expiresAt=stamp(now+dt.timedelta(seconds=90)),active=True,spec=self.spec)
+        self.qualification_blob,self.qualification_digest=self.sign_document(self.qualification,'application/vnd.aprime.platform-qualification.v1+json','platform-root-v2')
+        self.binding=dict(qualificationID=self.qualification['qualificationID'],revision=1,payloadDigest=self.qualification_digest)
+        raw=(self.binding['qualificationID']+'\0'+str(self.binding['revision'])+'\0'+self.binding['payloadDigest']).encode()
+        self.qualification_ref='aprime-platform-qualification/v1:'+common.digest(raw)
+        self.unused=dict(WitnessKeyDigest=common.digest(witness),OutcomeKeyDigest=common.digest(outcome))
+        self.stand.script('release_template',f"UPDATE aprime_gate.gates SET profile_ref='{PROFILE}',qualification_ref='{self.qualification_ref}';")
+
+    def input(self):
+        value,statement=super().input();e=value['Context']['Expected']
+        body=json.loads((ROOT/'internal/aprime/adapters/executorcodec/testdata/create-v2.json').read_text())
+        body['metadata'].update(name=e['deploymentName'],namespace=e['namespace'],annotations={'example.invalid/owner':legacy.m.ad.OWNER})
+        body['spec']['selector']['matchLabels']={'app':e['deploymentName']};body['spec']['template']['metadata']['labels']={'app':e['deploymentName']}
+        body['spec']['template']['spec']['containers'][0].update(name=e['container'],image='registry.example.test/app@'+e['artifactDigest'])
+        raw=common.encoded(body);value['Template']=base64.b64encode(raw).decode()
+        value['Context']['Intent']['payload_digest']=e['specDigest']=common.digest(raw)
+        e['canonicalizationVersion']=PROFILE;statement['predicate'].update(specDigest=e['specDigest'],canonicalizationVersion=PROFILE)
+        value['Material']=self.sign(statement)
+        return value,statement
+
+    def configuration(self,f,inputs,commit=True):
+        cfg,trust=super().configuration(f,inputs,commit)
+        trust['Policy'].update(ProfileRef=PROFILE,QualificationRef=self.qualification_ref)
+        now=dt.datetime.now(dt.timezone.utc).replace(microsecond=0);stamp=common.stamp
+        expiry=min(now+dt.timedelta(seconds=30),dt.datetime.fromisoformat(self.qualification['expiresAt']))
+        doc=dict(Version='aprime-executor-policy/v2',PolicyID='policy:'+f.aid,ControlDomainID=self.policy['authority']['controlDomainID'],AuthorityKeyID='policy-root-v2',Principal='fixture-policy-issuer',TrustEpoch=1,Revision=1,IssuedAt=stamp(now-dt.timedelta(seconds=1)),ExpiresAt=stamp(expiry),Active=True,Command=copy.deepcopy(cfg['Expected']['Command']),BodyDigest=common.digest(base64.b64decode(cfg['Template'])),CADigest=self.spec['target']['caDigest'],ServerName=cfg['KubernetesTLS']['ServerName'],Policy=dict(Value=trust['Policy'],ReleasePublicKey=trust['ReleasePublicKey'],ArtifactPublicKey=trust['ArtifactPublicKey']),Qualification=self.binding,QualificationEnvelope=base64.b64encode(self.qualification_blob).decode(),PlatformRoot=dict(KeyID=self.platform_anchor['KeyID'],PublicKeyDigest=self.platform_anchor['PublicKeyDigest'],TrustEpoch=1))
+        blob,digest=self.sign_document(doc,'application/vnd.aprime.executor-policy.v2+json','policy-root-v2')
+        enrollment=str(uuid.uuid4());pin=dict(ServiceID=authority.SERVICE,IncarnationID=authority.INCARNATION,EnrollmentID=enrollment,PolicyID=doc['PolicyID'],MinimumRevision=1,MinimumDigest=digest)
+        self.floor.sql(f"INSERT INTO policy_head_core.enrollments VALUES('{enrollment}','{doc['PolicyID']}');INSERT INTO policy_head_core.history(enrollment_id,revision,payload_digest,active) VALUES('{enrollment}',1,'{digest}',true);INSERT INTO policy_head_core.heads VALUES('{enrollment}',1);INSERT INTO policy_head_core.principals SELECT rolname,oid,'{enrollment}','executor_policy_v2_reader' FROM pg_roles WHERE rolname='{authority.WRITER}';")
+        anchor=dict(PolicyID=doc['PolicyID'],ControlDomainID=doc['ControlDomainID'],KeyID='policy-root-v2',Principal='fixture-policy-issuer',Purpose='executor_policy',Status='active',TrustEpoch=1,PublicKey=base64.b64encode(self.policy_public).decode(),NotBefore=self.platform_anchor['NotBefore'],NotAfter=self.platform_anchor['NotAfter'])
+        platform=copy.deepcopy(self.platform_anchor)
+        # The application Anchor omits key bytes on JSON wire. The driving
+        # config has a separately trusted explicit key, never from the capsule.
+        policy=dict(PolicyFile='/client/capsule.json',Anchor=anchor,Head=pin,PlatformAnchor=platform,ExpectedPlatform=self.spec,**self.unused)
+        bootstrap=dict(Version='aprime-executor/v2',Policy=policy,PlatformPublicKey=base64.b64encode(self.platform_public).decode(),Session=cfg['Expected']['Command']['Session'],Kubernetes=dict(Endpoint=cfg['Endpoint'],TLS=cfg['KubernetesTLS']),Database=cfg['Database'],Authority=dict(Address=self.floor.address,Port=self.floor.port,Name='floor',User=authority.WRITER,TLS=dict(CAFile='/authority/ca.pem',CertificateFile='/authority/db.pem',KeyFile='/authority/db.key',ServerName='floor.fixture.test',LeafSPKIDigest=self.floor.pin)))
+        self.records[f.aid]=dict(doc=doc,blob=blob,bootstrap=bootstrap,enrollment=enrollment,digest=digest,revision=1)
+        return cfg,trust
+
+    def invoke(self,cfg,trust):
+        r=self.records[cfg['Expected']['Command']['AttemptID']]
+        request=dict(Expected=cfg['Expected'],Template=cfg['Template'],MarkerVersion=cfg.get('CommitMarkerVersion',0))
+        (self.client/'bootstrap.json').write_bytes(common.encoded(r['bootstrap']));(self.client/'request.json').write_bytes(common.encoded(request));(self.client/'capsule.json').write_bytes(r['blob'])
+        (self.out/'public'/f'qualified-{len(self.processes):03d}.json').write_bytes(common.encoded(dict(Bootstrap=r['bootstrap'],Request=request,Capsule=base64.b64encode(r['blob']).decode()),True))
+        command=['docker','run','--rm','--pull=never','--network','host','--read-only','--cap-drop=ALL','--security-opt','no-new-privileges','--user',f'{os.getuid()}:{os.getgid()}','--label',self.run.label,
+            '--mount',f'type=bind,src={self.client},dst=/client,readonly','--mount',f'type=bind,src={self.authority_client},dst=/authority,readonly','--mount',f'type=bind,src={self.binary},dst=/binary,readonly',self.run.image,'/binary/executor-v2','/client/bootstrap.json','/client/request.json']
+        result=self.run.command(command,timeout=45);self.processes.append(dict(stage='qualified-executor',**result))
+        return result,json.loads(result['stdout']) if result['stdout'] else None
+
+    def revoke(self,f):
+        r=self.records[f.aid]
+        self.floor.sql(f"SELECT policy_head_api.publish('{r['enrollment']}',{r['revision']},'{r['digest']}','{r['digest']}',false);")
+        r['revision']+=1
+
+    def cases(self):
+        f,inputs=self.flow('qualified-create');cfg,trust=self.configuration(f,inputs);before=len(self.hits)
+        run,result=self.invoke(cfg,trust)
+        assert run['exitCode']==0 and result['UseCommitted'] and result['Response']['StatusCode']==201 and len(self.hits)==before+1,run
+        state=self.state(f);assert state['uses']==['unused','use_authorized'] and state['holds']==1 and state['operation']=='indeterminate' and state['dispatch']=='may_have_been_sent' and state['reservations']==['consumed','consumed'],state
+        assert self.hits[-1]['bodyDigest']==common.digest(base64.b64decode(cfg['Template']))
+        run,result=self.invoke(cfg,trust);assert run['exitCode']==1 and len(self.hits)==before+1 and self.state(f)==state,run
+        self.mark('real-001-023-admission-Guard-marker-consume-qualified-v2-frozen-POST-and-no-replay')
+        f,inputs=self.flow('independent-revocation');cfg,trust=self.configuration(f,inputs);before=len(self.hits);accepts=len(self.tls_accepts)
+        self.handshake_hook=lambda:self.revoke(f)
+        try:run,result=self.invoke(cfg,trust)
+        finally:self.handshake_hook=None
+        assert run['exitCode']==1 and result['UseCommitted'] and len(self.hits)==before and len(self.tls_accepts)==accepts+1,run
+        state=self.state(f);assert state['uses']==['unused','use_authorized'] and state['holds']==1 and state['reservations']==['consumed','consumed'],state
+        self.mark('actual-independent-head-revocation-after-completed-TLS-burns-use-and-refuses-HTTP')
+        run,result=self.invoke(cfg,trust)
+        assert run['exitCode']==1 and not result['UseCommitted'] and len(self.hits)==before and self.state(f)==state,run
+        self.mark('fresh-process-with-restored-local-capsule-config-cannot-roll-back-independent-head')
+        for fault in ('policy-signature','platform-signature','foreign-command','old-policy','foreign-policy-head'):
+            f,inputs=self.flow(fault);cfg,trust=self.configuration(f,inputs);r=self.records[f.aid];before=len(self.hits)
+            if fault=='foreign-command':cfg['Expected']['Command']['CommandRef']='foreign'
+            elif fault=='old-policy':r['blob']=common.encoded(dict(Version='aprime-executor-policy/v1'))
+            elif fault=='foreign-policy-head':r['bootstrap']['Policy']['Head']['IncarnationID']=str(uuid.uuid4())
+            else:
+                if fault=='platform-signature':
+                    blob=base64.b64decode(r['doc']['QualificationEnvelope']);frame=json.loads(blob);signature=bytearray(base64.b64decode(frame['signatures'][0]['sig']));signature[0]^=1;frame['signatures'][0]['sig']=base64.b64encode(signature).decode();r['doc']['QualificationEnvelope']=base64.b64encode(common.encoded(frame)).decode()
+                    # Correct policy signature/current exact head, bad INNER signature.
+                    r['doc']['Revision']=2
+                    r['blob'],new=self.sign_document(r['doc'],'application/vnd.aprime.executor-policy.v2+json','policy-root-v2')
+                    self.floor.sql(f"SELECT policy_head_api.publish('{r['enrollment']}',1,'{r['digest']}','{new}',true);")
+                    r.update(revision=2,digest=new)
+                else:
+                    frame=json.loads(r['blob']);signature=bytearray(base64.b64decode(frame['signatures'][0]['sig']));signature[0]^=1;frame['signatures'][0]['sig']=base64.b64encode(signature).decode();r['blob']=common.encoded(frame)
+            run,result=self.invoke(cfg,trust)
+            assert run['exitCode']==1 and result and not result['UseCommitted'] and len(self.hits)==before and self.state(f)['uses'] is None,run
+            self.mark('actual-'+fault+'-refused-before-marker-consume-and-target-TLS')
+
+    def close(self):
+        clean=True
+        try:clean=self.floor.close() is True
+        finally:clean=super().close() is True and clean
+        return clean
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
+    out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
+    def pins():
+        files=[p for name in ('cmd','internal','conformance','sql','scripts') for p in (ROOT/name).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+list(ROOT.glob('*.go'))+[ROOT/'go.mod',ROOT/'go.sum']
+        return {str(p.relative_to(ROOT)):common.digest(p.read_bytes()) for p in sorted(set(files))}
+    report=dict(passed=False,cleanup=False,sourceDigests=pins());suite=None;start=time.monotonic()
+    try:
+        private=ROOT/'tmp/security-runs';private.mkdir(mode=0o700,parents=True,exist_ok=True);assert private.stat().st_mode&0o777==0o700
+        with tempfile.TemporaryDirectory(prefix='executor-qualified-',dir=private) as tmp:
+            suite=Suite(out,GO,PG,Path(tmp),'172.30.223.0/24')
+            try:suite.setup();suite.cases();report.update(passed=True,versions=suite.versions,binaryDigest=common.digest((suite.binary/'executor-v2').read_bytes()))
+            finally:report['cleanup']=suite.close() is True
+    except Exception as error:report.update(passed=False,errorType=type(error).__name__,diagnostic=str(error))
+    if suite:report.update(checks=suite.checks,processes=suite.processes,hits=suite.hits,tlsAccepts=suite.tls_accepts,stateReads=suite.state_reads,sqlSessions=[dict(name=c.name,transcript=c.transcript) for c in suite.all_cases],authorityCommands=suite.floor.commands,authoritySQL=suite.floor.transcript,commands=suite.run.commands)
+    report['sourcesUnchanged']=report['sourceDigests']==pins();report['seconds']=time.monotonic()-start
+    report['passed']=report['passed'] is True and report['cleanup'] is True and report['sourcesUnchanged']
+    (out/'report.json').write_bytes(common.encoded(report,True))
+    print('PASS: qualified v2 dual-root/independent-head/real PG/loopback mTLS' if report['passed'] else 'FAIL: qualified v2 or mandatory condition')
+    return 0 if report['passed'] else 1
+
+
+if __name__=='__main__':raise SystemExit(main())
