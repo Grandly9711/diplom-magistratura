@@ -17,6 +17,17 @@ m = importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 base, q, sql = m.base, m.q, m.sql
 POSTGRES = 'postgres@sha256:bd5dfa494a5a259704365813dbfa5fa6b3e69be7348d43b547f540c730478583'
 base.IMAGE = POSTGRES
+MIGRATION = ROOT/'sql/operationstore/023_scoped_signature_checks.sql'
+
+
+def seed_acl_probes(stand, name):
+    """Hostile retained/direct/default grants are synthetic operator inputs."""
+    stand.script(name,"""CREATE ROLE scope_acl_direct LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+      GRANT USAGE ON SCHEMA pipeline_api,pipeline_admission TO scope_acl_direct;
+      GRANT EXECUTE ON FUNCTION pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text)
+        TO scope_acl_direct,scope_controller_a;
+      ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT EXECUTE ON FUNCTIONS TO scope_acl_direct;
+      ALTER DEFAULT PRIVILEGES FOR ROLE pipeline_owner GRANT EXECUTE ON FUNCTIONS TO scope_acl_direct;""")
 
 
 def install(stand, name):
@@ -52,6 +63,10 @@ class Flow(m.Flow):
         authorizer = self.c.connect('admit_authorizer_'+self.suffix)
         self.pin = json.loads(authorizer.value(sql('release_admission_policy','authorizer')))
         doc = self.doc
+        # The admitted-intent identity is unique per real target. Each new
+        # positive/incident proof needs its own workload, not another active
+        # intent illegally reusing the previous workload's immutable identity.
+        doc['name'] = 'scope-'+self.iid.replace('-','')
         doc['authorization'] = self.fixture_authorization
         doc['principal'] = self.pin['authority']['principal']
         expected = dict(controlDomainID=self.pin['authority']['controlDomainID'],

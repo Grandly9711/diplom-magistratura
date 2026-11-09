@@ -10,10 +10,10 @@ with its separate packet in `0461048f`; it is not counted as a security fix here
 | PLAT-04 admin k3s config | `a584f72c`: persistent private CLI prefix, read-only systemd/effective launch/PID and file metadata guard on fresh/re-run/skip; no admin copy to CI | 13 root/systemd/shell fixtures, real other-UID access denial, 6 baseline shell assertions, two protection-removal RED/restored GREEN controls | FIXED / TESTED supported fixture profile |
 | PLAT-04 separate CI principal | Same commit: exact GET-only reference Role and private short TokenRequest/tokenFile config writer | 5 file-writer methods; actual kind API, client-go positive, 10 initial Forbidden cases, two broadened-Role semantic controls and restored denial/positive reads | FIXED / TESTED reference RBAC profile |
 | PLAT-01 Jenkins capabilities | `cd53ff73`: empty controller Role; external launcher/deployer; PSA and fail-closed field admission; fresh private controller home and disposable offline build | API-05: 32 Forbidden cases and two semantic controls; runtime-01/network-01: actual Jenkins 2.580.2 builds and hardened Pods; 20 network flows with three policy removal/restoration controls; full Go build/vet/race/gofmt green | FIXED / TESTED one-node reference profile |
-| SQL-01 caller scope hypothesis | Full installed-chain/ACL/caller-OID matrix pending; do not assume exploit | Not yet reproduced | NOT REPRODUCED |
+| SQL-01 caller scope | Confirmed on001–022; new023 owner-only historical body and SESSION_USER/OID/purpose/scoped gateway, no auto-enrollment | 6 positives/35 denials; two built-in GREEN→namedRED→restoredGREEN controls; real023 finalization/freeze/KMS regression23 cases/13 envelopes | FIXED / TESTED owned full-chain profile |
 | Feed reader TLS session expiry | Supplied probe and pre/post-read checks pending | Not yet rerun | OPEN |
 | Running Pod profile | Versioned contract diff/ADR/probes pending; v1 stays unchanged | No nonzero Pod qualification claimed | OPEN DESIGN |
-| OperationStore restore / root custody | Separate decisions and acceptance matrices pending | No new restore/custody protocol claimed | OPEN DESIGN |
+| OperationStore restore / root custody | Separate proposed ADRs prepared; implementation awaits owner acceptance | No restore/custody protocol implementation claimed | OPEN DESIGN |
 
 P1 packet: `SECURITY-K3S-codex-2026-11-09-evidence/`. The actual kind profile was
 Kubernetes v1.37.0, kind v0.33.0 on the existing pinned Debian node image and an
@@ -90,3 +90,53 @@ before admission. API-04 hit the asynchronous binding cache. API-05 uses a bound
 dry-run watch barrier, followed by the same real negative/removal/restored-positive
 calls. No schema/setup refusal counts as a semantic detection, and no security
 condition, authority, TTL, resource or timeout was increased to obtain PASS.
+
+## SQL-01 confirmed and fixed
+
+`72826219` preserves the full-chain counterexample: legitimate registered A/B
+Controllers each record their own unverifiable result, then A records invalid
+for B with SQLSTATE00000. Full001–022 was installed, with effective PUBLIC,
+direct/default/group LOGIN ACL, membership/SET ROLE and registry/OID inventories.
+This confirms the static hypothesis; no cryptographic claim is made for the
+SQL metadata fixtures.
+
+New `023_scoped_signature_checks.sql` moves the unchanged historical body to an
+owner-only function, removes retained/default/direct grants, and keeps the public
+API signature behind an owner-owned scoped gateway. The actual SESSION_USER,
+pinned role OID, controller purpose/membership and immutable
+evidence→Request→Attempt→Effect→admitted Plan scope are required before writing.
+Nested SECURITY DEFINER calls do not turn current_user/owner into caller authority.
+No historical migration, finalization semantics or permanent-invalid policy changed.
+
+`green-03` and all three restored/initial green phases of `controls-02` passed
+six own results and35 expected refusals. Every denial compares the full signature
+ledger, selections, Attempts and Operations before/after. A/B valid, invalid and
+unverifiable with correct/foreign bundles, nested calls, SET ROLE, unknown/wrong
+purpose/deleted/recreated LOGINs, direct/default/private-helper access and own
+write-once/permanent-invalid policy are included. The two controls each require
+GREEN→named semantic RED→restored GREEN: remove scope predicate; regrant retained
+helper EXECUTE to the synthetic direct LOGIN already possessing schema USAGE.
+
+`live-01` adds022/023 to the existing real outcome-sign suite, keeping all its
+positive/negative cases and budgets. Actual kind/Witness/Controller selection,
+qualified absence finalization, frozen payload and UBI OpenBao KMS path passed23
+cases with13 signed envelopes. Lost replies, concurrent signers, current expiry,
+scope/OID, budget, actual signature and no-extra-Kubernetes-I/O tests passed.
+Cleanup/source pins are true. Only public module/cache mounts were remapped from
+lost `/tmp` to the persistent ignored workspace cache.
+
+Install023 quiescently after022 as the trusted owner. Every runtime Controller
+must already have an explicit operator-approved observation principal purpose,
+scope and current role OID; group membership is insufficient. The migration does
+not guess scopes or auto-enroll old broad LOGINs. This does not permit primary
+restore or grant SQL the ability to verify DSSE.
+
+New packet `SECURITY-SQL-SCOPE-codex-2026-11-09-evidence/` preserves setup failures:
+incorrect composite nonce extraction, a duplicate authorizer fixture envelope,
+an incorrect evidence column assumption and repeated target identity collision.
+None counts as a scope denial. First-wrapper cleanup called the wrong method;
+the failed status remains false, and the exact owned container was then manually
+removed (recorded separately). Later cleanup checks the real `down()` boolean.
+The first ACL mutant granted EXECUTE without schema USAGE and remained blocked;
+the parent control correctly failed and did not count it as a detection. The
+corrected direct-LOGIN mutant has preexisting USAGE, and both restored cycles pass.
