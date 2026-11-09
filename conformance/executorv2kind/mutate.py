@@ -45,7 +45,7 @@ def main():
 
         path = 'internal/aprime/adapters/observationprojection/v2.go'
         mutants = [
-            ('protected-fields', change(path, 'if !exists || !sameV2(value, got, path+"."+key) {', 'if !exists || false && !sameV2(value, got, path+"."+key) {'),
+            ('protected-fields', change(path, 'if !exists || !sameProjected(value, got, path+"."+key, defaults) {', 'if !exists || false && !sameProjected(value, got, path+"."+key, defaults) {'),
              'TestV2WitnessProtectedFieldsAndDefaults/token', 'unsafe v2 observed fields accepted:'),
             ('unknown-field', change(path, 'if !allowed || !reflect.DeepEqual(value, want) {', 'if allowed && !reflect.DeepEqual(value, want) {'),
              'TestV2WitnessProtectedFieldsAndDefaults/unknown-spec', 'unsafe v2 observed fields accepted:'),

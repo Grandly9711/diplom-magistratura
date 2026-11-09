@@ -62,7 +62,7 @@ class Suite(qualified.Suite):
         self.thread.join(timeout=3)
         self.server = None
         self.key('observe')
-        self.kubernetes = kube.Stand(self.temporary / 'cluster/kind', *self.cluster_args, self.out)
+        self.kubernetes = getattr(self, 'stand_factory', kube.Stand)(self.temporary / 'cluster/kind', *self.cluster_args, self.out)
         self.kubernetes.up(self.private)
         self.endpoint, self.api_pin, self.credential = self.kubernetes.endpoint, self.kubernetes.pin, self.kubernetes.credential
         self.policy['clusterIdentity'] = self.kubernetes.identity

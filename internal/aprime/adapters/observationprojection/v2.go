@@ -94,6 +94,10 @@ var v2Defaults = map[string]any{
 }
 
 func sameV2(desired, actual any, path string) bool {
+	return sameProjected(desired, actual, path, v2Defaults)
+}
+
+func sameProjected(desired, actual any, path string, defaults map[string]any) bool {
 	switch d := desired.(type) {
 	case map[string]any:
 		a, ok := actual.(map[string]any)
@@ -102,7 +106,7 @@ func sameV2(desired, actual any, path string) bool {
 		}
 		for key, value := range d {
 			got, exists := a[key]
-			if !exists || !sameV2(value, got, path+"."+key) {
+			if !exists || !sameProjected(value, got, path+"."+key, defaults) {
 				return false
 			}
 		}
@@ -110,7 +114,7 @@ func sameV2(desired, actual any, path string) bool {
 			if _, exists := d[key]; exists {
 				continue
 			}
-			want, allowed := v2Defaults[path+"."+key]
+			want, allowed := defaults[path+"."+key]
 			if !allowed || !reflect.DeepEqual(value, want) {
 				return false
 			}
@@ -122,7 +126,7 @@ func sameV2(desired, actual any, path string) bool {
 			return false
 		}
 		for i := range d {
-			if !sameV2(d[i], a[i], path+".*") {
+			if !sameProjected(d[i], a[i], path+".*", defaults) {
 				return false
 			}
 		}
