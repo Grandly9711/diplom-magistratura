@@ -222,5 +222,3 @@ if __name__ == '__main__':
         raise SystemExit(main())
     except (ValueError,KeyError,OSError,TypeError,IndexError,StopIteration) as error:
         print('FAIL:',error);raise SystemExit(1)
-
-
