@@ -301,3 +301,22 @@ snapshot packaging and foreign-signer fixture errors.678 files bind to code;
 cleanup/source pins true. Whole gate still blocked by45512a8. External independent
 v2 consumer, production custody/restore/current policy distribution, binding and
 owned Update remain open. Solo self-review/local commits; general audit deferred.
+
+The [independent v2 consumer continuation](HANDOFF-codex-pod-outcome-consumer-2026-11-10.md),
+`c994e14a` + `5f57b2ee`, adds public-only explicit-AsOf and mandatory floor/head
+current consumers without changing original profiles/SQL/formal/goldens. Actual
+outer ECDSA precedes parsing; independent CI/plan/physical target, both signed
+key states, Witness, qualification, protected Pod projection and deadlines all
+reverify. Current uses confirmed independent CAS/local persistence and repeated
+active head reads, refuses config AsOf/fallback, and preserves known deny under
+local rollback/recovery. Live1 Create/8 reads,50 offline vectors/15 current calls,
+real lost floor COMMIT and separate recovery role pass; all services stop before
+network-none offline matrix. Seven source/two CLI controls and full Go48 packages/
+2654 PASS succeed. A first floor mutant survived the one-step test and remains
+FAILED; an added two-step rollback test detects it without weakening the old case.
+Saved-byte OpenSSL verifies actual valid/malicious signatures separately.696 code
+inputs bind to Git; cleanup/source pins true. Whole historical gate still blocked
+by45512a8. V2 SecurityOperator-to-signed-state publication/delivery, active refresh,
+production custody/whole-authority restore, binding/owned Update remain open.
+Current trust is bounded KNOWN state, not global latest or distributed atomicity.
+Solo self-review/local commits; general audit stays deferred.

@@ -532,3 +532,26 @@ external v2 offline/current consumer, binding/owned Update, custody/restore и
 policy distribution остаются OPEN; профиль unknown/unbound сохранён. Один Codex,
 саморевью/локальные коммиты, общий аудит отложен.
 [Handoff и evidence](HANDOFF-codex-pod-outcome-kms-2026-11-10.md).
+
+10.11.2026, independent v2 outcome consumer, `c994e14a` + regression `5f57b2ee`:
+отдельные public-only offline и обязательный floor/head current CLI проверяют
+реальный P256/DSSE до parsing, independent CI/plan/target, оба root-signed state,
+Witness/qualification/Pod projection и прежние receipt/challenge/deadline.
+Профиль succeeded/fields_match/unknown/unbound сохранён. Offline — только explicit
+AsOf/CurrentTrust=false; current использует wall clock, свежий active policy head
+до/после crypto и после exact confirmed remote/local checkpoint persistence.
+Live01:1 Create/8 Witness reads/1 marker-backed KMS envelope,50 offline-векторов
+(48 negative) и15 current-процессов; actual lost floor COMMIT, отдельный recovery
+LOGIN, deny/rollback/recovery и head revoke проходят. После остановки всех сервисов
+offline replay byte-identical/network-none.24 adversarial operator KMS re-signs
+отдельны от runtime accounting.7 Go controls GREEN/named RED/restored GREEN и2
+compiled CLI exit controls; полный Go48 packages/2654 PASS/zero FAIL, Groovy SKIP.
+OpenSSL:49 valid outer records/1 fake refusal,4 valid+2 invalid distinct inner,
+14 root frames. Первоначально surviving one-step floor mutant честно сохранён
+как FAIL; прежний тест оставлен, добавлен двухшаговый rollback с правильным future
+floor digest.696 code inputs/3 prepared inputs привязаны к Git, cleanup/source
+pins true. Whole historical gate BLOCKED из-за45512a8. V2 SecurityOperator signed
+state publication/delivery, active refresh/custody/whole-authority restore,
+binding/owned Update остаются OPEN; current — fresh KNOWN state, не глобальная
+latest-revocation или distributed atomicity. Один Codex, саморевью/локальные
+коммиты, общий аудит отложен. [Handoff и evidence](HANDOFF-codex-pod-outcome-consumer-2026-11-10.md).
