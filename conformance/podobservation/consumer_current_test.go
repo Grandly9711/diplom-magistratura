@@ -114,7 +114,7 @@ func TestPodConsumerCurrentHeadRechecks(t *testing.T) {
 	}
 }
 func TestPodConsumerCurrentPersistenceAndTimeRefusals(t *testing.T) {
-	for _, fault := range []string{"lost-commit", "stale-reply", "expires-in-commit", "expires-after-receipt", "backward-clock", "restored-below-floor", "AsOf-config", "missing-head"} {
+	for _, fault := range []string{"lost-commit", "stale-reply", "expires-in-commit", "expires-after-receipt", "backward-clock", "restored-below-floor", "restored-two-steps-below-floor", "AsOf-config", "missing-head"} {
 		t.Run(fault, func(t *testing.T) {
 			v, store, clock, _, p, c := currentConsumer(t)
 			switch fault {
@@ -134,6 +134,15 @@ func TestPodConsumerCurrentPersistenceAndTimeRefusals(t *testing.T) {
 				clock.now = clock.now.Add(-time.Second)
 			case "restored-below-floor":
 				c.Floor.Sequence++
+			case "restored-two-steps-below-floor":
+				future := store.head
+				future.Sequence += 2
+				hash, err := (trustcheckpointfile.Codec{}).HeadDigest(future)
+				if err != nil {
+					t.Fatal(err)
+				}
+				c.Floor.Sequence = future.Sequence
+				c.Floor.Digest = hash
 			case "AsOf-config":
 				c.Trust.Trust.AsOf = clock.now
 			case "missing-head":

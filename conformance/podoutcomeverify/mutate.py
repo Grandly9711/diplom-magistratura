@@ -39,7 +39,7 @@ def main():
             ('physical-qualification',change('internal/aprime/application/platformqualification/service.go','if d.Spec != e.Spec','if false && d.Spec != e.Spec'),
              'TestPodConsumerSignedSemanticRefusals/qualification-signed-foreign','actual outer signature waived invalid v2 proof:'),
             ('current-floor',change('internal/aprime/application/outcomecurrent/service.go','h.Sequence < f.Sequence','false && h.Sequence < f.Sequence'),
-             'TestPodConsumerCurrentPersistenceAndTimeRefusals/restored-below-floor','unconfirmed/stale v2 current result released:'),
+             'TestPodConsumerCurrentPersistenceAndTimeRefusals/restored-two-steps-below-floor','unconfirmed/stale v2 current result released:'),
             ('post-persistence-head',change(live,'now.Before(saved.CheckedAt) || !now.Before(result.ValidUntil) || !s.head(ctx, e)','now.Before(saved.CheckedAt) || !now.Before(result.ValidUntil)'),
              'TestPodConsumerCurrentHeadRechecks/after-persistence','stale v2 current head produced success:'),
             ('post-receipt-expiry',change(live,'end.Before(now) || !end.Before(result.ValidUntil) || ctx.Err() != nil','end.Before(now) || ctx.Err() != nil'),
