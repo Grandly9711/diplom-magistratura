@@ -511,3 +511,24 @@ external v2 attestation/verification, binding/owned Update, custody/restore ос
 OPEN. Expired proof не обновляется автоматически; distributed atomicity нет.
 Исторический gate BLOCKED из-за45512a8; один Codex, саморевью/локальные коммиты,
 общий аудит отложен. [Handoff и evidence](HANDOFF-codex-pod-outcome-freeze-2026-11-10.md).
+
+10.11.2026, v2 KMS signing, initial `6a938272` + signer-role hardening `11e62d2a`:
+новая028 и отдельные sign/history CLI подписывают ровно027 frozen payload/PAE
+после actual locked proof/CI/qualification/root/current-head проверок. Только
+подтверждённый marker COMMIT выдаёт одноразовые два KMS-контакта; fixed funded
+budget не сбрасывает uncertainty. Реальные SPKI/version/P256 DER/DSSE проверки,
+one canonical envelope+audit, lost marker/accept COMMIT recovery, concurrency,
+TLS/post-Sign revocation и false DB envelope/frozen-byte poison refusal проходят.
+Саморевью выявило унаследованный Controller issuer: членство теперь INHERIT FALSE,
+SET FALSE с явным clock grant; signing API отвергает широкую конфигурацию.
+Final live07:28 checks,17 Creates/136 Witness reads, OpenBao UBI2.7.2 nonexportable
+server key, без Alpine.5 Go+3 SQL semantic controls; прежние8 Go/22-check freeze
+regression проходят. Full Go48 packages/2576 test PASS/zero FAIL, Groovy SKIP;
+отдельный PAE/OpenSSL проверяет41 сохранённую запись envelope, включая replay и
+partial-run duplicates, плюс2 false signature refusals.678 source files привязаны
+к code commit, cleanup/source pins true; все неудачные harness/gate прогоны
+сохранены отдельно. Whole historical gate BLOCKED из-за45512a8. Independent
+external v2 offline/current consumer, binding/owned Update, custody/restore и
+policy distribution остаются OPEN; профиль unknown/unbound сохранён. Один Codex,
+саморевью/локальные коммиты, общий аудит отложен.
+[Handoff и evidence](HANDOFF-codex-pod-outcome-kms-2026-11-10.md).

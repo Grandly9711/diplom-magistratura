@@ -1,0 +1,286 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "admissionregistration.k8s.io/v1",
+      "kind": "ValidatingAdmissionPolicy",
+      "metadata": {
+        "name": "executor-v2-deployment",
+        "annotations": {
+          "pipeline-tool.example/purpose": "Legacy CI field/target constraint; no A-prime signed profile change"
+        }
+      },
+      "spec": {
+        "failurePolicy": "Fail",
+        "paramKind": {
+          "apiVersion": "v1",
+          "kind": "ConfigMap"
+        },
+        "matchConstraints": {
+          "resourceRules": [
+            {
+              "apiGroups": [
+                "apps"
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "deployments"
+              ]
+            }
+          ]
+        },
+        "variables": [
+          {
+            "name": "p",
+            "expression": "object.spec.template.spec"
+          },
+          {
+            "name": "c",
+            "expression": "variables.p.containers[0]"
+          },
+          {
+            "name": "sa",
+            "expression": "\"app-runtime\""
+          },
+          {
+            "name": "container",
+            "expression": "\"app\""
+          },
+          {
+            "name": "uid",
+            "expression": "10001"
+          }
+        ],
+        "validations": [
+          {
+            "expression": "object.metadata.name == 'test-app' && object.spec.replicas == 1",
+            "message": "ci-profile: exact app with one replica only",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "variables.p.serviceAccountName == variables.sa && has(variables.p.automountServiceAccountToken) && variables.p.automountServiceAccountToken == false",
+            "message": "ci-profile: exact ServiceAccount and token opt-out required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.hostNetwork) || variables.p.hostNetwork == false) && (!has(variables.p.hostPID) || variables.p.hostPID == false) && (!has(variables.p.hostIPC) || variables.p.hostIPC == false) && (!has(variables.p.os) || variables.p.os.name == \"linux\") && !has(variables.p.runtimeClassName)",
+            "message": "ci-profile: host namespaces/alternate OS/runtime forbidden",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.volumes) || size(variables.p.volumes) <= 2 && variables.p.volumes.all(v, has(v.emptyDir) && has(v.emptyDir.sizeLimit) && v.emptyDir.sizeLimit == params.data.volumeLimit)) && (!has(variables.p.imagePullSecrets) || size(variables.p.imagePullSecrets) == 0) && (!has(variables.p.initContainers) || size(variables.p.initContainers) == 0) && (!has(variables.p.ephemeralContainers) || size(variables.p.ephemeralContainers) == 0)",
+            "message": "ci-profile: only emptyDir; no Secret/projected/PVC/hostPath/init/ephemeral containers",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "size(variables.p.containers) == 1 && variables.c.name == variables.container && variables.c.image in params.data.images.split(\",\") && (!has(variables.c.envFrom) || size(variables.c.envFrom) == 0) && (!has(variables.c.env) || variables.c.env.all(e, !has(e.valueFrom)))",
+            "message": "ci-profile: registered single image/container and no indirect credentials",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "has(variables.p.securityContext) && variables.p.securityContext.runAsNonRoot == true && variables.p.securityContext.runAsUser == variables.uid && variables.p.securityContext.runAsGroup == variables.uid && variables.p.securityContext.seccompProfile.type == \"RuntimeDefault\"",
+            "message": "ci-profile: non-root Pod and RuntimeDefault required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "has(variables.c.securityContext) && variables.c.securityContext.runAsNonRoot == true && variables.c.securityContext.runAsUser == variables.uid && variables.c.securityContext.runAsGroup == variables.uid && variables.c.securityContext.allowPrivilegeEscalation == false && (!has(variables.c.securityContext.privileged) || variables.c.securityContext.privileged == false) && variables.c.securityContext.readOnlyRootFilesystem == true && variables.c.securityContext.capabilities.drop == [\"ALL\"] && (!has(variables.c.securityContext.capabilities.add) || size(variables.c.securityContext.capabilities.add) == 0)",
+            "message": "ci-profile: hardened non-root container required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "size(variables.c.resources.requests) == 3 && size(variables.c.resources.limits) == 3 && variables.c.resources.requests[\"cpu\"] == params.data.requestCPU && variables.c.resources.requests[\"memory\"] == params.data.requestMemory && variables.c.resources.limits[\"cpu\"] == params.data.limitCPU && variables.c.resources.limits[\"memory\"] == params.data.limitMemory && variables.c.resources.requests[\"ephemeral-storage\"] == params.data.requestStorage && variables.c.resources.limits[\"ephemeral-storage\"] == params.data.limitStorage",
+            "message": "ci-profile: exact bounded CPU/memory/ephemeral storage required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.volumes) || size(variables.p.volumes) == 0)",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "variables.c.imagePullPolicy == 'IfNotPresent' && (!has(variables.c.command) || size(variables.c.command)==0) && (!has(variables.c.args) || size(variables.c.args)==0) && (!has(variables.c.env) || size(variables.c.env)==0) && (!has(variables.c.envFrom) || size(variables.c.envFrom)==0) && (!has(variables.c.volumeMounts) || size(variables.c.volumeMounts)==0)",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "object.metadata.annotations == {'example.invalid/owner':'00000000-0000-0000-0000-00000000d201'}",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "object.spec.strategy.type == 'Recreate' && !has(object.spec.strategy.rollingUpdate)",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "admissionregistration.k8s.io/v1",
+      "kind": "ValidatingAdmissionPolicyBinding",
+      "metadata": {
+        "name": "executor-v2-deployment"
+      },
+      "spec": {
+        "policyName": "executor-v2-deployment",
+        "validationActions": [
+          "Deny"
+        ],
+        "matchResources": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "pipeline-tool.example/candidate-profile": "running-v2"
+            }
+          }
+        },
+        "paramRef": {
+          "name": "executor-v2-policy",
+          "namespace": "test-ns",
+          "parameterNotFoundAction": "Deny"
+        }
+      }
+    },
+    {
+      "apiVersion": "admissionregistration.k8s.io/v1",
+      "kind": "ValidatingAdmissionPolicy",
+      "metadata": {
+        "name": "executor-v2-pod",
+        "annotations": {
+          "pipeline-tool.example/purpose": "Legacy CI field/target constraint; no A-prime signed profile change"
+        }
+      },
+      "spec": {
+        "failurePolicy": "Fail",
+        "paramKind": {
+          "apiVersion": "v1",
+          "kind": "ConfigMap"
+        },
+        "matchConstraints": {
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods"
+              ]
+            }
+          ]
+        },
+        "variables": [
+          {
+            "name": "p",
+            "expression": "object.spec"
+          },
+          {
+            "name": "c",
+            "expression": "variables.p.containers[0]"
+          },
+          {
+            "name": "sa",
+            "expression": "\"app-runtime\""
+          },
+          {
+            "name": "container",
+            "expression": "\"app\""
+          },
+          {
+            "name": "uid",
+            "expression": "10001"
+          }
+        ],
+        "validations": [
+          {
+            "expression": "object.metadata.name.startsWith('test-app-')",
+            "message": "ci-profile: only app workload Pods",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "variables.p.serviceAccountName == variables.sa && has(variables.p.automountServiceAccountToken) && variables.p.automountServiceAccountToken == false",
+            "message": "ci-profile: exact ServiceAccount and token opt-out required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.hostNetwork) || variables.p.hostNetwork == false) && (!has(variables.p.hostPID) || variables.p.hostPID == false) && (!has(variables.p.hostIPC) || variables.p.hostIPC == false) && (!has(variables.p.os) || variables.p.os.name == \"linux\") && !has(variables.p.runtimeClassName)",
+            "message": "ci-profile: host namespaces/alternate OS/runtime forbidden",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.volumes) || size(variables.p.volumes) <= 2 && variables.p.volumes.all(v, has(v.emptyDir) && has(v.emptyDir.sizeLimit) && v.emptyDir.sizeLimit == params.data.volumeLimit)) && (!has(variables.p.imagePullSecrets) || size(variables.p.imagePullSecrets) == 0) && (!has(variables.p.initContainers) || size(variables.p.initContainers) == 0) && (!has(variables.p.ephemeralContainers) || size(variables.p.ephemeralContainers) == 0)",
+            "message": "ci-profile: only emptyDir; no Secret/projected/PVC/hostPath/init/ephemeral containers",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "size(variables.p.containers) == 1 && variables.c.name == variables.container && variables.c.image in params.data.images.split(\",\") && (!has(variables.c.envFrom) || size(variables.c.envFrom) == 0) && (!has(variables.c.env) || variables.c.env.all(e, !has(e.valueFrom)))",
+            "message": "ci-profile: registered single image/container and no indirect credentials",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "has(variables.p.securityContext) && variables.p.securityContext.runAsNonRoot == true && variables.p.securityContext.runAsUser == variables.uid && variables.p.securityContext.runAsGroup == variables.uid && variables.p.securityContext.seccompProfile.type == \"RuntimeDefault\"",
+            "message": "ci-profile: non-root Pod and RuntimeDefault required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "has(variables.c.securityContext) && variables.c.securityContext.runAsNonRoot == true && variables.c.securityContext.runAsUser == variables.uid && variables.c.securityContext.runAsGroup == variables.uid && variables.c.securityContext.allowPrivilegeEscalation == false && (!has(variables.c.securityContext.privileged) || variables.c.securityContext.privileged == false) && variables.c.securityContext.readOnlyRootFilesystem == true && variables.c.securityContext.capabilities.drop == [\"ALL\"] && (!has(variables.c.securityContext.capabilities.add) || size(variables.c.securityContext.capabilities.add) == 0)",
+            "message": "ci-profile: hardened non-root container required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "size(variables.c.resources.requests) == 3 && size(variables.c.resources.limits) == 3 && variables.c.resources.requests[\"cpu\"] == params.data.requestCPU && variables.c.resources.requests[\"memory\"] == params.data.requestMemory && variables.c.resources.limits[\"cpu\"] == params.data.limitCPU && variables.c.resources.limits[\"memory\"] == params.data.limitMemory && variables.c.resources.requests[\"ephemeral-storage\"] == params.data.requestStorage && variables.c.resources.limits[\"ephemeral-storage\"] == params.data.limitStorage",
+            "message": "ci-profile: exact bounded CPU/memory/ephemeral storage required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "(!has(variables.p.volumes) || size(variables.p.volumes) == 0)",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          },
+          {
+            "expression": "variables.c.imagePullPolicy == 'IfNotPresent' && (!has(variables.c.command) || size(variables.c.command)==0) && (!has(variables.c.args) || size(variables.c.args)==0) && (!has(variables.c.env) || size(variables.c.env)==0) && (!has(variables.c.envFrom) || size(variables.c.envFrom)==0) && (!has(variables.c.volumeMounts) || size(variables.c.volumeMounts)==0)",
+            "message": "candidate-v2: exact proposed security profile required",
+            "reason": "Forbidden"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "admissionregistration.k8s.io/v1",
+      "kind": "ValidatingAdmissionPolicyBinding",
+      "metadata": {
+        "name": "executor-v2-pod"
+      },
+      "spec": {
+        "policyName": "executor-v2-pod",
+        "validationActions": [
+          "Deny"
+        ],
+        "matchResources": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "pipeline-tool.example/candidate-profile": "running-v2"
+            }
+          }
+        },
+        "paramRef": {
+          "name": "executor-v2-policy",
+          "namespace": "test-ns",
+          "parameterNotFoundAction": "Deny"
+        }
+      }
+    }
+  ]
+}

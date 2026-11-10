@@ -284,3 +284,20 @@ PASS succeed. No KMS/signature/binding/retry/hold release is enabled. Expired
 proof/rotation rewrite and production custody/restore/current policy distribution
 remain open; historical45512a8 blocks the whole gate. Solo self-review/local
 commits; broader audit stays deferred. Failed issuer/SQL runs remain preserved.
+
+The [v2 KMS signing continuation](HANDOFF-codex-pod-outcome-kms-2026-11-10.md),
+`6a938272` + `11e62d2a`, adds028 with confirmed marker/two-contact grant, exact
+frozen PAE, restricted real UBI Transit nonexportable P256, actual returned/saved
+DSSE verification and atomic canonical envelope/audit. Fixed round budget retains
+uncertainty; actual lost marker/accept COMMIT, concurrent signers, TLS/post-Sign
+revocation, DB fake envelope and frozen poison refusals pass28 live checks over
+17 Creates/136 Witness reads. Self-review fixed inherited Controller issuance:
+required membership keeps LOGIN/OID enrollment with INHERIT FALSE/SET FALSE,
+clock granted explicitly, and signing APIs reject broad memberships. Five new
+Go/three SQL controls plus eight former Go/22-check freeze regression pass.
+Full Go48 packages/2576 PASS; saved-byte OpenSSL41 envelope-record checks and two
+false signatures pass. Earlier failures remain failed/source-pinned, including
+snapshot packaging and foreign-signer fixture errors.678 files bind to code;
+cleanup/source pins true. Whole gate still blocked by45512a8. External independent
+v2 consumer, production custody/restore/current policy distribution, binding and
+owned Update remain open. Solo self-review/local commits; general audit deferred.
