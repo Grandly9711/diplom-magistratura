@@ -53,6 +53,17 @@ func RunPod(ctx context.Context, path string, output io.Writer) error {
 	if err != nil || strictjson.Decode(data, &c, 65536) != nil || c.Version != "aprime-pod-trust-state-publish/v2" {
 		return pub.ErrPublication
 	}
+	return RunPodConfig(ctx, c, output)
+}
+
+// RunPodConfig reopens the explicit v2 one-shot protocol from already decoded
+// operator config. A bounded publisher supervisor uses it for exact replay with
+// a fresh connection after uncertainty; it has no consumer/floor capability.
+// Only a confirmed publication is encoded, using the same rules as RunPod.
+func RunPodConfig(ctx context.Context, c PodConfig, output io.Writer) error {
+	if c.Version != "aprime-pod-trust-state-publish/v2" {
+		return pub.ErrPublication
+	}
 	return run(ctx, c.Publisher, output, true)
 }
 
