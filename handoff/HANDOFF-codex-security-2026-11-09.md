@@ -272,3 +272,15 @@ runtime/OpenSSL/v1 outcome refusal. Future v2 outcome must independently verify
 raw proof/retained CI/current authority before freeze/sign. Binding/owned Update,
 external v2 outcome/KMS, production custody/restore/qualification remain open.
 Historical gate stays blocked by45512a8; solo self-review, general audit deferred.
+
+The [v2 outcome/pre-KMS freeze continuation](HANDOFF-codex-pod-outcome-freeze-2026-11-10.md),
+`5c944fd0`, adds027, a separate root-signed policy/profile and unsigned exact
+Statement/PAE freeze. Actual proof/current head/qualification/CI/authority checks
+repeat under locks; atomic audit and stable time/command survive lost COMMIT.
+False DB succeeded with wrong key cannot prepare/freeze. An allowed SQL byte
+poison cannot pass the future exact-byte guard. Final22-check live,8 Go/two SQL
+controls, former17-check terminal live/five controls and full Go48 packages/2555
+PASS succeed. No KMS/signature/binding/retry/hold release is enabled. Expired
+proof/rotation rewrite and production custody/restore/current policy distribution
+remain open; historical45512a8 blocks the whole gate. Solo self-review/local
+commits; broader audit stays deferred. Failed issuer/SQL runs remain preserved.

@@ -495,3 +495,19 @@ owned Update/hold release/external v2 outcome/KMS не включены; сле�
 обязан заново проверить raw proof/retained CI/current trust до freeze/sign.
 Исторический gate BLOCKED из-за45512a8, общий аудит отложен; один Codex,
 саморевью/локальные коммиты. [Handoff и evidence](HANDOFF-codex-pod-finalization-2026-11-10.md).
+
+10.11.2026, v2 present-Pod outcome/pre-KMS freeze, `5c944fd0`: отдельные027,
+policy media/version/predicate, prepare/freeze/history CLI и schema/golden.
+Точный retained CI/plan/native body, actual Witness/qualification/current head
+и outcome root проверяются заново под primary locks; одно immutable payload/PAE
+и обязательный audit event на Attempt, stable issuedAt/command replay и actual
+lost-COMMIT recovery. Live04:22 checks,6 Creates/48 Witness reads, scope/OID/RC,
+late audit rollback, policy/head/key revoke, false DB succeeded и SQL byte poison
+refusal перед будущим Sign.8 Go+2 SQL controls, прежние5 terminal controls и17-check
+live проходят. Full Go48 packages/2555 test PASS/zero FAIL, Groovy SKIP; отдельный
+OpenSSL проверил20 Pod/5 trust/26 policy frames и отрицательные подписи. Cleanup/
+source pins true,667 source files привязаны к коммиту. Payload unsigned: KMS,
+external v2 attestation/verification, binding/owned Update, custody/restore остаются
+OPEN. Expired proof не обновляется автоматически; distributed atomicity нет.
+Исторический gate BLOCKED из-за45512a8; один Codex, саморевью/локальные коммиты,
+общий аудит отложен. [Handoff и evidence](HANDOFF-codex-pod-outcome-freeze-2026-11-10.md).
