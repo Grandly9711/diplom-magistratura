@@ -13,7 +13,28 @@ import (
 	"pipeline-tool/internal/aprime/adapters/dsse"
 	freeze "pipeline-tool/internal/aprime/application/outcomefreeze"
 	signing "pipeline-tool/internal/aprime/application/outcomesign"
+	pod "pipeline-tool/internal/aprime/application/podoutcome"
 )
+
+// BuildEnvelope accepts only a v2-authority candidate already derived by the
+// typed Pod checks. It wraps the provider DER over exact stored PAE, never JSON
+// regenerated for signing, and returns nothing unless actual ECDSA verifies.
+func (v PodVerifier) BuildEnvelope(ctx context.Context, c freeze.Candidate, signature []byte) ([]byte, error) {
+	if c.Authority.Policy.Version != pod.AuthorityVersion || c.Authority.Policy.PredicateType != pod.PredicateType {
+		return nil, signing.ErrSigning
+	}
+	return (Verifier{}).BuildEnvelope(ctx, c, signature)
+}
+
+// VerifyEnvelope adds an explicit v2 policy boundary to the shared exact P-256
+// primitive. It verifies raw bytes; semantic CI/currentness checks stay with
+// PodService and cannot be replaced by a database accepted label or keyid hint.
+func (PodVerifier) VerifyEnvelope(ctx context.Context, c freeze.Candidate, envelope []byte) error {
+	if c.Authority.Policy.Version != pod.AuthorityVersion || c.Authority.Policy.PredicateType != pod.PredicateType {
+		return signing.ErrSigning
+	}
+	return (Verifier{}).VerifyEnvelope(ctx, c, envelope)
+}
 
 // BuildEnvelope wraps the KMS's ASN.1 DER signature around the exact frozen
 // Statement. It verifies the resulting ECDSA/DSSE envelope before returning any
