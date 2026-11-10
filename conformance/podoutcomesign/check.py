@@ -40,6 +40,12 @@ class Suite(freeze.Suite):
   self.spki=base64.b64decode(''.join(line for line in self.transit.public.splitlines() if not line.startswith('-----')))
   (self.private/'bao-outcome.pem').write_text(self.transit.public);(self.out/'public/kms-outcome.pem').write_text(self.transit.public);self.versions['kms']=self.transit.info
   self.stand.script('postgres',f'CREATE ROLE {SIGNER} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;GRANT pipeline_pod_controller,pipeline_pod_outcome_signer TO {SIGNER};')
+  privilege=f"has_function_privilege('{SIGNER}','pipeline_api.issue_pod_observation(uuid,uuid,uuid,uuid,bigint)','EXECUTE')"
+  assert self.stand.script('release_template','SELECT '+privilege+';').strip()=='t','old inherited Controller privilege counterexample absent'
+  self.stand.script('postgres',f'GRANT pipeline_pod_controller TO {SIGNER} WITH INHERIT FALSE, SET FALSE;')
+  enrollment=json.loads(self.stand.script('release_template',f"SELECT json_build_object('member',pg_has_role('{SIGNER}','pipeline_pod_controller','MEMBER'),'inherit',pg_has_role('{SIGNER}','pipeline_pod_controller','USAGE'),'set',pg_has_role('{SIGNER}','pipeline_pod_controller','SET'),'issue',{privilege},'read',has_function_privilege('{SIGNER}','pipeline_api.read_current_pod_observation(uuid)','EXECUTE'),'clock',has_function_privilege('{SIGNER}','pipeline_api.pod_clock()','EXECUTE'));"))
+  assert enrollment==dict(member=True,inherit=False,set=False,issue=False,read=False,clock=True),enrollment
+  self.sign_controls.append(dict(name='Controller-membership',oldInheritedIssue=True,enrollment=enrollment))
   self.stand.script('release_template',f"INSERT INTO pipeline_admission.pod_principals SELECT rolname,oid,'controller','{m.ad.SCOPE_A}',NULL FROM pg_roles WHERE rolname='{SIGNER}';")
   self.cert('pod-signer-db',SIGNER,'clientAuth');hba=self.stand.script('postgres','SHOW hba_file;').strip();path=self.private/'signer-hba.conf'
   roles=['admit_authorizer_a','admit_intake_a','admit_guard_a',joined.EXECUTOR,'opstore_controller','opstore_witness',freeze.terminal.selected.pod.POD_LOGIN,freeze.terminal.selected.LOGIN,freeze.terminal.LOGIN,freeze.LOGIN,SIGNER]
@@ -61,6 +67,7 @@ class Suite(freeze.Suite):
    for a,b in [('pod_outcome_actor','pod_signing_actor'),('pod_outcome_observation','pod_signing_observation'),('pod_outcome_proof','pod_signing_proof'),('pod_outcome_freeze_context','pod_signing_freeze_context')]:old=old.replace(a,b)
    assert old==body(new,name.replace('pod_outcome','pod_signing'))
   self.mark('actual-UBI-Transit-nonexportable-P256-restricted-token-distinct-signer-and-literal027-read-rules')
+  self.mark('actual-Controller-membership-keeps-enrollment-without-inherited-collection-or-SET-ROLE')
 
  def configure_pod(self,f,inputs):
   super().configure_pod(f,inputs);self.flows+=1;r=self.records[f.aid]
@@ -107,6 +114,24 @@ class Suite(freeze.Suite):
   state=self.sign_accounting(f);assert state['accepted']==state['events']==1;self.signed.append(dict(result=result,state=state));(self.out/'public'/('envelope-'+str(len(self.signed))+'.json')).write_bytes(envelope);return result
 
  def sign_sql_controls(self,f,request,stored):
+  query=f"SELECT pipeline_api.load_pod_outcome_signing('{request['Outcome']['FinalizationID']}','{freeze.AUTHORITY}');"
+  definition=bytes.fromhex(f.c.admin.value("SELECT encode(convert_to(pg_get_functiondef('pipeline_admission.pod_signing_actor()'::regprocedure),'UTF8'),'hex');")).decode().rstrip().rstrip(';')+';'
+  anchor=" OR pg_has_role(SESSION_USER,'pipeline_pod_controller','USAGE') OR pg_has_role(SESSION_USER,'pipeline_pod_controller','SET')";assert definition.count(anchor)==1
+  self.stand.script('postgres',f'GRANT pipeline_pod_controller TO {SIGNER} WITH INHERIT TRUE, SET FALSE;')
+  try:
+   self.signer.expect(query,'42501','signer capability denied','broad Controller signer accepted')
+   f.c.admin.ok(definition.replace(anchor,''))
+   try:
+    try:self.signer.expect(query,'42501','signer capability denied','inherited-Controller-signer-was-accepted')
+    except m.base.OracleFailure as error:
+     assert str(error).startswith('inherited-Controller-signer-was-accepted:') and 'got 00000:' in str(error),error;self.sign_controls.append(dict(name='signer-membership',detected=True,diagnostic=str(error)))
+    else:raise AssertionError('signer membership removal had no RED')
+   finally:f.c.admin.ok(definition)
+   self.signer.expect(query,'42501','signer capability denied','restored signer membership guard missing')
+  finally:self.stand.script('postgres',f'GRANT pipeline_pod_controller TO {SIGNER} WITH INHERIT FALSE, SET FALSE;')
+  self.stand.script('postgres',f'GRANT pipeline_pod_controller TO {SIGNER} WITH INHERIT FALSE, SET TRUE;')
+  try:self.signer.expect(query,'42501','signer capability denied','SET-capable Controller signer accepted')
+  finally:self.stand.script('postgres',f'GRANT pipeline_pod_controller TO {SIGNER} WITH INHERIT FALSE, SET FALSE;')
   frame=dict(payloadType='application/vnd.in-toto+json',payload=base64.b64encode(base64.b64decode(stored['Payload'])+b' ').decode(),signatures=[dict(keyid=freeze.KEY,sig=base64.b64encode(b'not P256 DER').decode())]);blob=common.encoded(frame)
   query=f"SELECT pipeline_api.accept_pod_outcome_envelope('{request['Outcome']['FinalizationID']}','{request['CommandID']}','{freeze.AUTHORITY}',decode('{blob.hex()}','hex'),'{common.digest(blob)}');"
   self.signer.expect(query,'23514','does not bind frozen payload','v2 SQL accepted another payload')
@@ -120,7 +145,7 @@ class Suite(freeze.Suite):
    else:raise AssertionError('v2 envelope payload removal had no RED')
   finally:f.c.admin.ok(definition)
   self.signer.expect(query,'23514','does not bind frozen payload','restored v2 payload guard missing')
-  role='foreign_pod_signer';self.stand.script('postgres',f'CREATE ROLE {role} LOGIN;GRANT pipeline_pod_controller,pipeline_pod_outcome_signer TO {role};')
+  role='foreign_pod_signer';self.stand.script('postgres',f'CREATE ROLE {role} LOGIN;GRANT pipeline_pod_outcome_signer TO {role};GRANT pipeline_pod_controller TO {role} WITH INHERIT FALSE, SET FALSE;')
   f.c.admin.ok(f"INSERT INTO pipeline_admission.pod_principals SELECT rolname,oid,'controller','{m.ad.SCOPE_B}',NULL FROM pg_roles WHERE rolname='{role}';");foreign=f.c.connect(role);query=f"SELECT pipeline_api.read_pod_outcome_attestation('{f.aid}');"
   foreign.expect(query,'23514','not found in scope','foreign v2 signed history readable')
   definition=bytes.fromhex(f.c.admin.value("SELECT encode(convert_to(pg_get_functiondef('pipeline_api.read_pod_outcome_attestation(uuid)'::regprocedure),'UTF8'),'hex');")).decode().rstrip().rstrip(';')+';'
@@ -142,7 +167,7 @@ class Suite(freeze.Suite):
   replay=self.accepted(f,self.sign_outcome(request),stored);assert replay['Replayed'] and replay['Envelope']==result['Envelope'] and len(self.proxy.calls)==start+2;self.mark('current-verified-v2-replay-preserves-canonical-envelope-with-no-new-KMS-contact');self.sign_sql_controls(f,request,stored)
   for role in ['opstore_controller',freeze.LOGIN,freeze.terminal.LOGIN,freeze.terminal.selected.LOGIN,freeze.terminal.selected.pod.POD_LOGIN]:
    f.c.connect(role).expect(f"SELECT pipeline_api.begin_pod_outcome_signature('{request['Outcome']['FinalizationID']}','{uuid.uuid4()}','{freeze.AUTHORITY}');",'42501','permission denied','old role received v2 signer grant')
-  for sql in ['SELECT * FROM pipeline_admission.pod_outcome_attestations;',f"SELECT pipeline_api.freeze_pod_outcome('{request['Outcome']['FinalizationID']}','{uuid.uuid4()}','{freeze.AUTHORITY}',NULL,NULL,NULL);",f"SELECT pipeline_api.fund_pod_outcome_signing('{f.aid}',3);",f"SELECT pipeline_api.finalize_pod('{f.aid}','{{}}');"]:self.signer.expect(sql,'42501','permission denied','signer got raw/freeze/funding/terminal privilege')
+  for sql in ['SELECT * FROM pipeline_admission.pod_outcome_attestations;','SELECT pipeline_api.issue_pod_observation(NULL,NULL,NULL,NULL,0);','SELECT pipeline_api.read_current_pod_observation(NULL);','SET ROLE pipeline_pod_controller;',f"SELECT pipeline_api.freeze_pod_outcome('{request['Outcome']['FinalizationID']}','{uuid.uuid4()}','{freeze.AUTHORITY}',NULL,NULL,NULL);",f"SELECT pipeline_api.fund_pod_outcome_signing('{f.aid}',3);",f"SELECT pipeline_api.finalize_pod('{f.aid}','{{}}');"]:self.signer.expect(sql,'42501','permission denied','signer got raw/collection/SET/freeze/funding/terminal privilege')
   self.signer.ok('BEGIN ISOLATION LEVEL REPEATABLE READ;');self.signer.expect(f"SELECT pipeline_api.load_pod_outcome_signing('{request['Outcome']['FinalizationID']}','{freeze.AUTHORITY}');",'25001','READ COMMITTED','signer accepted stale RC');self.signer.ok('ROLLBACK;');self.mark('actual-distinct-signer-no-freeze-fund-terminal-raw-DML-and-RC-refusals')
   for mode in ['wrong-SPKI','bad-DER','wrong-version','lost-sign','read-only-token','late-audit']:
    f,request,stored=self.frozen_case('v2-'+mode);start=self.proxy.reset(mode);cfg=None

@@ -7,7 +7,11 @@ ResourceBinding, owned Update, effect retry, refund or hold release is enabled.
 External offline/current v2 acceptance remains a separate consumer gate.
 
 A distinct signer LOGIN/OID/purpose/scope gets only signing/history APIs and its
-own primary/head credentials. It cannot freeze payload, finalize, self-fund or
+own primary/head credentials plus the read-only primary clock. Its required024
+Controller membership must be provisioned WITH INHERIT FALSE, SET FALSE; signing
+APIs refuse inherited or SET-capable Controller membership. Actual
+LOGIN/OID enrollment remains mandatory, without inheriting request issuance or
+collection reads. It cannot freeze payload, finalize, self-fund or
 access tables/owner role. Private terminal/proof readers copy027 rules literally
 under the new signer capability;027 functions, APIs and profiles stay unchanged.
 The KMS token permits only one immutable version's read/sign profile. No private

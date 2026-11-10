@@ -37,7 +37,8 @@ END LOOP; END $$;
 
 CREATE FUNCTION pipeline_admission.pod_signing_actor() RETURNS pipeline_admission.pod_principals
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
- IF NOT pg_has_role(SESSION_USER,'pipeline_pod_outcome_signer','MEMBER') THEN
+ IF NOT pg_has_role(SESSION_USER,'pipeline_pod_outcome_signer','MEMBER')
+ OR pg_has_role(SESSION_USER,'pipeline_pod_controller','USAGE') OR pg_has_role(SESSION_USER,'pipeline_pod_controller','SET') THEN
   RAISE EXCEPTION 'Pod outcome signer capability denied' USING ERRCODE='42501'; END IF;
  RETURN pipeline_admission.pod_actor('controller');
 END $$;
@@ -310,6 +311,10 @@ DO $$ DECLARE obj RECORD; acl RECORD; BEGIN
  END LOOP;
 END $$;
 GRANT EXECUTE ON FUNCTION pipeline_api.fund_pod_outcome_signing(UUID,BIGINT) TO pipeline_outcome_security;
+-- Enrollment needs024 Controller membership for actual LOGIN/OID validation,
+-- but must use WITH INHERIT FALSE, SET FALSE. Grant only its clock explicitly;
+-- no collection/issuance API follows from the signing capability itself.
+GRANT EXECUTE ON FUNCTION pipeline_api.pod_clock() TO pipeline_pod_outcome_signer;
 GRANT EXECUTE ON FUNCTION pipeline_api.load_pod_outcome_signing(UUID,UUID),pipeline_api.begin_pod_outcome_signature(UUID,UUID,UUID),pipeline_api.load_pod_outcome_signature_completion(UUID,UUID,UUID),pipeline_api.accept_pod_outcome_envelope(UUID,UUID,UUID,BYTEA,TEXT),pipeline_api.read_pod_outcome_attestation(UUID) TO pipeline_pod_outcome_signer;
 COMMENT ON TABLE pipeline_admission.pod_outcome_signing_budgets IS 'Outcome SecurityOperator-funded immutable round limit, monotonic used count matched to immutable markers. Two possible KMS contacts charged up front per round; no refund/reset after uncertainty.';
 COMMENT ON TABLE pipeline_admission.pod_outcome_signing_rounds IS 'Immutable write-ahead marker per explicit signing command, two conservatively possible metadata/sign contacts before network. Replaying a marker grants no new I/O; new explicit round signs the SAME frozen payload.';
