@@ -169,6 +169,7 @@ type Verified struct {
 	checkedAt, validUntil   time.Time
 	domain, authorityDigest string
 	separateKeys            SeparateKeys
+	envelope                []byte
 }
 
 // Valid reports a completed local verification, never current dispatch authority.
@@ -195,6 +196,10 @@ func (v Verified) AuthorityDigest() string { return v.authorityDigest }
 
 // SeparateKeys returns detached registry pins checked for trust-domain separation.
 func (v Verified) SeparateKeys() SeparateKeys { return v.separateKeys }
+
+// Envelope returns detached exact authenticated public bytes for a versioned
+// outcome consumer. Retaining them grants no future qualification or signing.
+func (v Verified) Envelope() []byte { return slices.Clone(v.envelope) }
 
 // Service combines independent pins, crypto and clock without I/O or mutation.
 type Service struct {
@@ -225,6 +230,7 @@ func (s *Service) Verify(ctx context.Context, envelope []byte, e Expected, a Anc
 	if !validAnchor(a, e) {
 		return Verified{}, ErrTrust
 	}
+	envelope = slices.Clone(envelope)
 	a.PublicKey = slices.Clone(a.PublicKey)
 	start, err := s.clock.Now(ctx)
 	if err != nil {
@@ -257,7 +263,7 @@ func (s *Service) Verify(ctx context.Context, envelope []byte, e Expected, a Anc
 	if err = ctx.Err(); err != nil {
 		return Verified{}, err
 	}
-	return Verified{binding: e.Binding, spec: e.Spec, checkedAt: now.UTC(), validUntil: d.ExpiresAt.UTC(), domain: e.ControlDomainID, authorityDigest: a.PublicKeyDigest, separateKeys: e.SeparateKeys}, nil
+	return Verified{binding: e.Binding, spec: e.Spec, checkedAt: now.UTC(), validUntil: d.ExpiresAt.UTC(), domain: e.ControlDomainID, authorityDigest: a.PublicKeyDigest, separateKeys: e.SeparateKeys, envelope: envelope}, nil
 }
 
 func validExpected(e Expected) bool {

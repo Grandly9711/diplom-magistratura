@@ -188,6 +188,9 @@ type Assessment struct {
 	// ControlDomainID and ClusterIdentity come from the actually verified
 	// qualification, so a verdict consumer can bind independent CI expectations.
 	ControlDomainID, ClusterIdentity string
+	// Qualification retains the actual opaque check and exact public envelope
+	// for versioned outcome serialization; callers must reverify at each use.
+	Qualification q.Verified
 }
 
 // Service captures independent trust and ports; nil capabilities refuse. A
@@ -345,7 +348,7 @@ func (s *Service) Assess(ctx context.Context, e Expected, stored Stored) (Assess
 	}
 	result.Profile, result.EffectHistory = Profile, "unknown"
 	result.RequestID, result.VerificationID, result.PayloadDigest, result.AsOf = i.Challenge.Identity.RequestID, r.VerificationID, stored.Signed.PayloadDigest, i.DatabaseNow
-	return Assessment{Result: result, ValidUntil: until.UTC(), CheckedAt: a.Qualification.CheckedAt(), ControlDomainID: a.Qualification.ControlDomainID(), ClusterIdentity: a.Qualification.Spec().Target.ClusterIdentity}, nil
+	return Assessment{Result: result, ValidUntil: until.UTC(), CheckedAt: a.Qualification.CheckedAt(), ControlDomainID: a.Qualification.ControlDomainID(), ClusterIdentity: a.Qualification.Spec().Target.ClusterIdentity, Qualification: a.Qualification}, nil
 }
 
 func (s *Service) validate(ctx context.Context, e Expected, i Context) (Authority, error) {

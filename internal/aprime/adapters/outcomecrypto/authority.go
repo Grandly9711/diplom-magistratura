@@ -16,6 +16,7 @@ import (
 	"pipeline-tool/internal/aprime/adapters/dsse"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
 	freeze "pipeline-tool/internal/aprime/application/outcomefreeze"
+	pod "pipeline-tool/internal/aprime/application/podoutcome"
 	sig "pipeline-tool/internal/aprime/application/signature"
 )
 
@@ -28,6 +29,20 @@ type Verifier struct{}
 // policy. The returned Policy comes from those same authenticated bytes; unknown
 // fields, duplicate aliases, wrong SPKI/algorithm or malformed encoding refuse.
 func (Verifier) VerifyAuthority(ctx context.Context, envelope []byte, anchor freeze.Anchor) (freeze.Authority, error) {
+	return verifyAuthority(ctx, envelope, anchor, freeze.AuthorityPayloadType)
+}
+
+// PodVerifier authenticates only the explicitly versioned v2 outcome policy.
+// It cannot reinterpret a v1 policy or select a root from an envelope key hint.
+type PodVerifier struct{}
+
+// VerifyAuthority shares the strict crypto/codec primitive with v1 while fixing
+// a distinct authenticated media type. The application enforces all v2 claims.
+func (PodVerifier) VerifyAuthority(ctx context.Context, envelope []byte, anchor freeze.Anchor) (freeze.Authority, error) {
+	return verifyAuthority(ctx, envelope, anchor, pod.AuthorityPayloadType)
+}
+
+func verifyAuthority(ctx context.Context, envelope []byte, anchor freeze.Anchor, payloadType string) (freeze.Authority, error) {
 	if len(envelope) == 0 || len(envelope) > 16384 || Digest(envelope) != anchor.BundleDigest || len(anchor.RootPublicKey) != 32 || Digest(anchor.RootPublicKey) != anchor.RootKeyDigest {
 		return freeze.Authority{}, freeze.ErrFreeze
 	}
@@ -41,7 +56,7 @@ func (Verifier) VerifyAuthority(ctx context.Context, envelope []byte, anchor fre
 	if err != nil || base64.StdEncoding.EncodeToString(payload) != frame.Payload || len(payload) > 8192 {
 		return freeze.Authority{}, freeze.ErrFreeze
 	}
-	verified, err := (dsse.Backend{}).Verify(ctx, envelope, sig.Expected{PayloadType: freeze.AuthorityPayloadType, Digest: Digest(payload), PublicKey: anchor.RootPublicKey})
+	verified, err := (dsse.Backend{}).Verify(ctx, envelope, sig.Expected{PayloadType: payloadType, Digest: Digest(payload), PublicKey: anchor.RootPublicKey})
 	if err != nil {
 		return freeze.Authority{}, freeze.ErrFreeze
 	}

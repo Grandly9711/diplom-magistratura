@@ -1,5 +1,5 @@
-// Package outcomecodec serializes observed-absence preparation and the separate
-// authority-bound frozen Statement profile. It never signs or publishes bytes;
+// Package outcomecodec serializes separate absence-v1 and present-Pod-v2
+// preparation/frozen Statement profiles. It never signs or publishes bytes;
 // storage confirmation and later KMS qualification belong to their consumers.
 package outcomecodec
 
