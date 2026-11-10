@@ -36,6 +36,26 @@ type Config struct {
 	}
 }
 
+// PodConfig is a separately selected v2 publisher. Publisher retains the generic
+// KeyState pins/file schema; Version must be aprime-pod-trust-state-publish/v2.
+// Legacy configs cannot select this path implicitly from candidate bytes.
+type PodConfig struct {
+	Version   string
+	Publisher Config
+}
+
+// RunPod publishes one v2 SecurityOperator deny through 029's isolated SQL
+// enrollment. Its root-file custody and confirmed-commit rules match Run.
+// Failure emits no metadata; success is administrative publication only.
+func RunPod(ctx context.Context, path string, output io.Writer) error {
+	data, err := read(path, 65536)
+	var c PodConfig
+	if err != nil || strictjson.Decode(data, &c, 65536) != nil || c.Version != "aprime-pod-trust-state-publish/v2" {
+		return pub.ErrPublication
+	}
+	return run(ctx, c.Publisher, output, true)
+}
+
 // Run publishes one current deny event and emits public delivery metadata only
 // after confirmed freeze/accept/delivery commits and file durability. It does not
 // retry or print credentials; any error emits nothing and requires explicit replay.
@@ -43,6 +63,13 @@ func Run(ctx context.Context, path string, output io.Writer) error {
 	data, err := read(path, 65536)
 	var cfg Config
 	if err != nil || strictjson.Decode(data, &cfg, 65536) != nil {
+		return pub.ErrPublication
+	}
+	return run(ctx, cfg, output, false)
+}
+
+func run(ctx context.Context, cfg Config, output io.Writer, pod bool) error {
+	if output == nil {
 		return pub.ErrPublication
 	}
 	root, err := observationcrypto.ReadPublicKey(cfg.RootPublicKey)
@@ -83,7 +110,14 @@ func Run(ctx context.Context, path string, output io.Writer) error {
 		defer cancel()
 		_ = store.Close(cleanup)
 	}()
-	s, err := pub.New(pub.Ports{Store: store, Codec: truststatecrypto.Codec{}, Signer: signer, Sink: sink, States: outcomecrypto.Verifier{}, Authority: outcomecrypto.Verifier{}, Witness: observationcrypto.Verifier{}}, pub.Config{Anchor: cfg.Anchor, AuthorityID: cfg.AuthorityID, BaselineEnvelope: baseline, Delegation: delegation})
+	ports := pub.Ports{Store: store, Codec: truststatecrypto.Codec{}, Signer: signer, Sink: sink, States: outcomecrypto.Verifier{}, Authority: outcomecrypto.Verifier{}, Witness: observationcrypto.Verifier{}}
+	constructor := pub.New
+	if pod {
+		ports.Store = &observationstore.PodTrustState{Store: store}
+		ports.Authority = outcomecrypto.PodVerifier{}
+		constructor = pub.NewPod
+	}
+	s, err := constructor(ports, pub.Config{Anchor: cfg.Anchor, AuthorityID: cfg.AuthorityID, BaselineEnvelope: baseline, Delegation: delegation})
 	if err != nil {
 		return err
 	}

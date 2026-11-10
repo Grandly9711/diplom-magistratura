@@ -48,8 +48,17 @@ class Lab:
   cfg=copy.deepcopy(config or self.config);e=copy.deepcopy(expected or self.expected);raw=envelope if envelope is not None else self.envelope
   for suffix,data in [('config.json',common.encoded(cfg)),('expected.json',common.encoded(e)),('envelope.json',raw)]: (self.public/(name+'-'+suffix)).write_bytes(data)
   self.cases.append(dict(name=name,ok=ok,configDigest=common.digest(common.encoded(cfg)),expectedDigest=common.digest(common.encoded(e)),envelopeDigest=common.digest(raw)))
- def setup(self):
-  p=self.p;p.setup()
+ def prepare(self):
+  """Provision one real producer/enrollment; callers add their own independent checks.
+
+  No consumer failure scenario is skipped by setup: it calls this method then
+  the original complete current/offline matrix. Other suites compose this
+  preparation explicitly, without overriding producer fixture methods.
+  """
+  self.p.setup();self.enroll()
+ def enroll(self):
+  """Build/enroll after the owned producer is provisioned; no scenarios run here."""
+  p=self.p
   p.run.checked_container([(ROOT,'/src',True),(ROOT/'tmp/security-tools/modcache','/modules',True),(ROOT/'tmp/security-tools/gocache','/cache',False),(p.binary,'/bin-out',False)],['go','build','-buildvcs=false','-trimpath','-o','/bin-out/','./cmd/aprime-pod-outcome-verify','./cmd/aprime-pod-outcome-current'],env=['GOTOOLCHAIN=local','GOPROXY=off','GOSUMDB=off','GOMODCACHE=/modules','GOCACHE=/cache','CGO_ENABLED=0'],work='/src')
   self.configure_roles()
   f,request,frozen=p.frozen_case('v2-independent-consumer');self.f=f;self.request=request;self.expected=copy.deepcopy(request['Outcome']);self.expected['Pod']=copy.deepcopy(p.pod_expected)
@@ -70,7 +79,10 @@ class Lab:
    doc=dict(version=STATE_VERSION,snapshotID=sid,controlDomainID=self.policy['controlDomainID'],scopeID=self.policy['scopeID'],scope=copy.deepcopy(pc['Scope']),purpose=purpose,epoch=epoch,revision=3,keyID=kid,keyDigest=kdigest,bundleDigest=bdigest,status='active',issuedAt=common.stamp(now),notBefore=common.stamp(now-dt.timedelta(seconds=1)),notAfter=common.stamp(now+dt.timedelta(seconds=30)))
    digest=self.seal(group.lower()+'-state.json',doc,key);trust[group]['State']=dict(SnapshotID=sid,ScopeID=self.policy['scopeID'],ControlDomainID=self.policy['controlDomainID'],Purpose=purpose,EnvelopeDigest=digest,RootKeyDigest=rdigest,MinimumEpoch=epoch,MinimumRevision=3,RootNotBefore=fc['Authority']['Anchor']['RootNotBefore'],RootNotAfter=fc['Authority']['Anchor']['RootNotAfter']);self.states[group]=(doc,key)
   self.p.floor.sql(f"INSERT INTO policy_head_core.principals SELECT rolname,oid,'{pc['Head']['EnrollmentID']}','executor_policy_v2_reader' FROM pg_roles WHERE rolname='{HEAD_USER}';")
-  self.vector('valid',ok=True);self.offline(self.cases[0]);self.current_cases();self.build_vectors()
+  self.vector('valid',ok=True)
+ def setup(self):
+  self.prepare();p=self.p;f=self.f
+  self.offline(self.cases[0]);self.current_cases();self.build_vectors()
   assert p.sign_accounting(f)==self.inputs['producerAccounting'],'consumer or operator re-sign changed runtime accounting'
   assert not list(self.public.glob('*.key'));self.mark('actual-v2-KMS-envelope-independent-CI-roots-and-no-producer-runtime-accounting-change')
  def configure_roles(self):

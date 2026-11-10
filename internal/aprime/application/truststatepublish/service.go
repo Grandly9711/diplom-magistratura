@@ -108,8 +108,9 @@ type Config struct {
 // Service owns one independently enrolled stream. Construction clones public
 // buffers and performs no I/O; invalid/missing authority returns no service.
 type Service struct {
-	p Ports
-	c Config
+	p   Ports
+	c   Config
+	pod bool
 }
 
 // New requires one explicit purpose/root/stream and all concrete capabilities.
@@ -127,7 +128,7 @@ func New(p Ports, c Config) (*Service, error) {
 	c.Anchor.RootPublicKey = slices.Clone(c.Anchor.RootPublicKey)
 	c.BaselineEnvelope = slices.Clone(c.BaselineEnvelope)
 	c.Delegation = slices.Clone(c.Delegation)
-	return &Service{p, c}, nil
+	return &Service{p: p, c: c}, nil
 }
 
 // Publish freezes exact bytes with confirmed COMMIT, signs only if no accepted
@@ -200,7 +201,7 @@ func (s *Service) baseline(ctx context.Context) (offline.KeyState, error) {
 	if a.Purpose == freeze.Purpose {
 		anchor := freeze.Anchor{AuthorityID: c.AuthorityID, ScopeID: a.ScopeID, ControlDomainID: a.ControlDomainID, BundleDigest: b.BundleDigest, RootKeyDigest: a.RootKeyDigest, MinimumEpoch: b.Epoch, MinimumRevision: 1, RootNotBefore: a.RootNotBefore, RootNotAfter: a.RootNotAfter, RootPublicKey: slices.Clone(a.RootPublicKey)}
 		auth, err := s.p.Authority.VerifyAuthority(ctx, slices.Clone(c.Delegation), anchor)
-		if err != nil || !auth.ValidAt(anchor, b.Scope, b.ControlDomainID, b.IssuedAt) || auth.Policy.Epoch != b.Epoch || auth.Policy.KeyID != b.KeyID || auth.Policy.PublicKeyDigest != b.KeyDigest {
+		if err != nil || !s.validAuthority(auth, anchor, b) || auth.Policy.Epoch != b.Epoch || auth.Policy.KeyID != b.KeyID || auth.Policy.PublicKeyDigest != b.KeyDigest {
 			return offline.KeyState{}, ErrPublication
 		}
 	} else {
@@ -216,7 +217,7 @@ func (s *Service) current(ctx context.Context, v Snapshot) (offline.KeyState, []
 	b, err := s.baseline(ctx)
 	a := s.c.Anchor
 	if err != nil || !sameState(b, v.Baseline) || v.RootKeyDigest != a.RootKeyDigest || v.AuthorityID != s.c.AuthorityID || v.Revision <= b.Revision || v.Epoch < b.Epoch ||
-		(v.Status != "revoked" && v.Status != "suspected") || (b.Purpose == freeze.Purpose && (v.Status != "revoked" || v.Source.Kind != "outcome_authority" || v.Source.ID != s.c.AuthorityID)) ||
+		(v.Status != "revoked" && v.Status != "suspected") || (b.Purpose == freeze.Purpose && (v.Status != "revoked" || v.Source.Kind != s.outcomeSource() || v.Source.ID != s.c.AuthorityID)) ||
 		(b.Purpose == "observation_witness" && (v.Source.Kind != "witness_key" || v.Source.ID != b.KeyID)) ||
 		v.Source.Revision < 1 || v.Source.Actor == "" || v.Source.ActorOID < 1 || v.Source.RecordedAt.IsZero() || v.Source.RecordedAt.After(v.IssuedAt) ||
 		v.IssuedAt.IsZero() || v.DatabaseNow.Before(v.IssuedAt) || !v.DatabaseNow.Before(v.NotAfter) || v.IssuedAt.Before(a.RootNotBefore) || v.NotAfter.After(a.RootNotAfter) ||
