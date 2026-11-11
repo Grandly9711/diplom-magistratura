@@ -92,12 +92,14 @@ ALTER TABLE pipeline_core.cluster_identities ENABLE TRIGGER admission_provenance
         body = common.encoded(self.kubernetes.protected)
         e, intent = value['Context']['Expected'], value['Context']['Intent']
         artifact = self.kubernetes.image.split('@')[1]
+        name = self.kubernetes.protected['metadata']['name']
+        intent['name'] = e['deploymentName'] = name
         e.update(clusterIdentity=self.kubernetes.identity, artifactDigest=artifact, specDigest=common.digest(body))
         intent.update(payload_digest=e['specDigest'], artifact_digest=artifact)
         value['Template'] = base64.b64encode(body).decode()
         statement = json.loads(base64.b64decode(value['Material']['Payload']))
         statement['subject'][0]['digest']['sha256'] = artifact.removeprefix('sha256:')
-        statement['predicate'].update(clusterIdentity=e['clusterIdentity'], specDigest=e['specDigest'])
+        statement['predicate'].update(clusterIdentity=e['clusterIdentity'], specDigest=e['specDigest'], deploymentName=name)
         value['Material'] = self.sign(statement)
         return value
 
@@ -123,7 +125,7 @@ ALTER TABLE pipeline_core.cluster_identities ENABLE TRIGGER admission_provenance
         h = lambda v: common.digest(common.encoded(v, True))
         target = dict(clusterIdentity=self.kubernetes.identity, endpointDigest=common.digest(self.endpoint.encode()),
             caDigest=common.digest(self.kubernetes.ca.read_bytes()), leafSPKIDigest=self.api_pin, namespace=kube.NAMESPACE,
-            namespaceUID=ns['metadata']['uid'], deployment=kube.NAME, container='app', ownerAnnotation='example.invalid/owner',
+            namespaceUID=ns['metadata']['uid'], deployment=self.kubernetes.protected['metadata']['name'], container='app', ownerAnnotation='example.invalid/owner',
             ownerRef=kube.OWNER, serviceAccount='app-runtime', serviceAccountUID=sa['metadata']['uid'],
             image=self.kubernetes.image, artifactDigest=self.kubernetes.image.split('@')[1])
         platform = dict(kubernetesVersion=self.kubernetes.report['server_version']['gitVersion'], runtimeName='containerd',
@@ -154,7 +156,8 @@ ALTER TABLE pipeline_core.cluster_identities ENABLE TRIGGER admission_provenance
         return super().flow(*args, **kwargs)
 
     def prepared(self, inputs, observation_ttl=600000):
-        code, status = self.kubernetes.request('observe', 'GET', kube.TARGET)
+        target = kube.COLLECTION + '/' + self.kubernetes.protected['metadata']['name']
+        code, status = self.kubernetes.request('observe', 'GET', target)
         assert code == 404, ('actual pre-read must be absent', code, status)
         return super().prepared(inputs, observation_ttl)
 

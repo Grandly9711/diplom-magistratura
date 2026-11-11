@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Install a durable local Create scope and run one approved work item in Docker."""
 import argparse
+from contextlib import contextmanager
 import datetime as dt
+import fcntl
 import ipaddress
 import json
 import os
@@ -16,6 +18,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = Path(__file__).resolve().parent
 COMPOSE = PROFILE / 'dispatch-compose.yaml'
+ANCHOR_COMPOSE = PROFILE / 'dispatch-anchor-compose.yaml'
 STATE = ROOT / 'tmp/dispatch-work'
 rotation = runpy.run_path(str(PROFILE / 'rotate-local-tls.py'))
 local = rotation['local']
@@ -26,6 +29,10 @@ CONTAINERS = {role: prefix + '-' + role for role in ('operationstore', 'policy-h
 CONTAINERS['kubernetes'] = prefix + '-kind-control-plane'
 NETWORKS = {role: name + '-net' for role, name in CONTAINERS.items()}
 NETWORKS['kubernetes'] = prefix + '-kind-network'
+ANCHOR_CONTAINER = prefix + '-anchor'
+ANCHOR_NETWORK = ANCHOR_CONTAINER + '-net'
+V1, V2 = 'aprime-dispatch-docker/v1', 'aprime-dispatch-docker/v2'
+TRANSITION = STATE / 'anchor-transition.json'
 MOUNTS = {'/client': 'client', '/authority': 'policy-client', '/fence': 'fence-client'}
 DB_FILES = ('ca.pem', 'db.pem', 'db.key')
 CLIENT_FILES = DB_FILES + ('kube-ca.pem', 'kube.pem', 'kube.key')
@@ -89,12 +96,35 @@ class Bootstrap(restore['Suite']):
         return stand
 
 
-def topology():
+@contextmanager
+def dispatch_lock():
+    """Serialize one working job or profile transition within this scope."""
+    fd = os.open(STATE / '.dispatch.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'r+') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def compose_digest(anchored):
+    if anchored:
+        return common.digest(common.encoded([common.digest(path.read_bytes()) for path in (COMPOSE, ANCHOR_COMPOSE)]))
+    return common.digest(COMPOSE.read_bytes())
+
+
+def operator_file(legacy=False):
+    anchored = STATE / 'operator-v2.json'
+    return anchored if not legacy and anchored.is_file() else STATE / 'operator.json'
+
+
+def topology(anchored=False):
     """Bind each persisted service to its internal Docker network and storage."""
     result = {}
-    for role, name in CONTAINERS.items():
+    containers, networks = dict(CONTAINERS), dict(NETWORKS)
+    if anchored:
+        containers['anchor'], networks['anchor'] = ANCHOR_CONTAINER, ANCHOR_NETWORK
+    for role, name in containers.items():
         service = inspect('container', name)
-        network = inspect('network', NETWORKS[role])
+        network = inspect('network', networks[role])
         attachment = service['NetworkSettings']['Networks']
         require(service['State']['Running'] and not service['State']['Restarting']
                 and network['Internal'] and network['Driver'] == 'bridge' and set(attachment) == {network['Name']},
@@ -116,7 +146,7 @@ def topology():
                     'unexpected PostgreSQL storage or route: ' + role)
         result[role] = dict(Name=name, ID=service['Id'], Network=network['Name'], NetworkID=network['Id'],
                             Address=endpoint['IPAddress'])
-    require(len({item['NetworkID'] for item in result.values()}) == len(CONTAINERS), 'shared dispatch network')
+    require(len({item['NetworkID'] for item in result.values()}) == len(containers), 'shared dispatch network')
     return result
 
 
@@ -151,10 +181,13 @@ def work_directory(work_id):
     return directory
 
 
-def mounted_clients(directory):
+def mounted_clients(directory, anchored=False):
     result = {target: STATE / name for target, name in MOUNTS.items()}
     result['/work'] = directory
     expected = {'/client': CLIENT_FILES, '/authority': DB_FILES, '/fence': DB_FILES, '/work': WORK_FILES}
+    if anchored:
+        result.update({'/client': STATE / 'client-v2', '/anchor': STATE / 'anchor-client'})
+        expected['/anchor'] = DB_FILES
     for target, source in result.items():
         require(source.is_dir() and source.resolve() == source and source.stat().st_mode & 0o077 == 0,
                 'expected a private dispatch mount')
@@ -167,8 +200,9 @@ def mounted_clients(directory):
 
 def installed_image(operator):
     """Require the installed local enrollment, Compose profile and image identity."""
-    require(operator['Project'] == local.PROJECT and operator['Version'] == 'aprime-dispatch-docker/v1'
-            and operator['Topology'] == topology() and operator['ComposeDigest'] == common.digest(COMPOSE.read_bytes()),
+    anchored = operator['Version'] == V2
+    require(operator['Project'] == local.PROJECT and operator['Version'] in (V1, V2)
+            and operator['Topology'] == topology(anchored) and operator['ComposeDigest'] == compose_digest(anchored),
             'dispatch enrollment, Compose profile or Docker identity changed')
     image = operator['Image']
     require(local.docker('image', 'inspect', '--format', '{{.Id}}', image['Tag']).strip() == image['ID'],
@@ -180,7 +214,10 @@ def approved_config(operator, work_id, work):
     """Check a retained work configuration against the installed route and scope."""
     config = local.read(work / 'proxy.json')
     route = {key: config['Executor'][key] for key in ('Kubernetes', 'Database', 'Authority')}
-    require(route == operator['Route'] and config['Fence'] == operator['Fence']
+    anchored = operator['Version'] == V2
+    require(config['Version'] == ('aprime-dispatch-proxy/v2' if anchored else 'aprime-dispatch-proxy/v1')
+            and (config.get('Anchor') == operator['Anchor'] if anchored else 'Anchor' not in config)
+            and route == operator['Route'] and config['Fence'] == operator['Fence']
             and config['Executor']['Policy']['PolicyFile'] == '/work/capsule.json'
             and config['Work'] == dict(operator['Scope'], WorkID=str(work_id)),
             'approved work does not match the installed dispatch scope')
@@ -191,8 +228,10 @@ def run_work(operator, work_id):
     """Submit one Docker job with the enrolled route, image and private work files."""
     image = installed_image(operator)
     work = work_directory(work_id)
-    mounts = mounted_clients(work)
+    anchored = operator['Version'] == V2
+    mounts = mounted_clients(work, anchored)
     approved_config(operator, work_id, work)
+    networks = {role: service['Network'] for role, service in operator['Topology'].items()}
     user = f'{os.getuid()}:{os.getgid()}'
     environment = dict(local.COMPOSE_ENV, COMPOSE_IGNORE_ORPHANS='true',
                        APRIME_DISPATCH_IMAGE=image['Tag'], APRIME_DISPATCH_USER=user,
@@ -201,10 +240,13 @@ def run_work(operator, work_id):
                        APRIME_DISPATCH_SOURCE_NETWORK=NETWORKS['operationstore'],
                        APRIME_DISPATCH_POLICY_NETWORK=NETWORKS['policy-head'],
                        APRIME_DISPATCH_FENCE_NETWORK=NETWORKS['fence'], APRIME_DISPATCH_KUBE_NETWORK=NETWORKS['kubernetes'])
+    files = ['--file', str(COMPOSE)]
+    if anchored:
+        files += ['--file', str(ANCHOR_COMPOSE)]
+        environment.update(APRIME_DISPATCH_ANCHOR=str(mounts['/anchor']), APRIME_DISPATCH_ANCHOR_NETWORK=networks['anchor'])
     name = prefix + '-job-' + uuid.uuid4().hex[:12]
     argv = ['docker', 'compose', '--env-file', '/dev/null', '--project-name', local.PROJECT,
-            '--file', str(COMPOSE), 'run', '--no-deps', '--no-TTY',
-            '--interactive=false', '--name', name, 'dispatch-proxy']
+            *files, 'run', '--no-deps', '--no-TTY', '--interactive=false', '--name', name, 'dispatch-proxy']
     process = subprocess.run(argv, cwd=ROOT, env=environment, stdin=subprocess.DEVNULL,
                              capture_output=True, text=True, timeout=55)
     job = inspect('container', name)
@@ -217,13 +259,13 @@ def run_work(operator, work_id):
             and host['ReadonlyRootfs'] and not host['Privileged'] and 'ALL' in host['CapDrop']
             and any(item.startswith('no-new-privileges') for item in host['SecurityOpt'])
             and host['RestartPolicy']['Name'] in ('', 'no') and not host['PortBindings']
-            and set(job['NetworkSettings']['Networks']) == set(NETWORKS.values())
+            and set(job['NetworkSettings']['Networks']) == set(networks.values())
             and actual == mounts and len(job['Mounts']) == len(mounts)
             and job['Args'] == ['run', '/work/proxy.json', '/work/request.json']
             and state['Status'] == 'exited' and state['ExitCode'] == process.returncode,
             'unexpected proxy job configuration or exit')
     return process, dict(Name=name, ID=job['Id'], ExitCode=state['ExitCode'],
-                         ReadOnlyMounts=sorted(actual), Networks=sorted(NETWORKS.values()))
+                         ReadOnlyMounts=sorted(actual), Networks=sorted(networks.values()))
 
 
 def prepare_work(suite, image, topology_before):
@@ -289,7 +331,8 @@ def qualify(suite, operator, work_id, work):
 
 def read_installed_record(role, database, statement):
     """Read one structured record from a dedicated primary as the local operator."""
-    raw = local.sql(CONTAINERS[role], database, f'BEGIN READ ONLY; {statement}; COMMIT;')
+    name = ANCHOR_CONTAINER if role == 'anchor' else CONTAINERS[role]
+    raw = local.sql(name, database, f'BEGIN READ ONLY; {statement}; COMMIT;')
     require(bool(raw), 'retained dispatch record missing: ' + role)
     return json.loads(raw)
 
@@ -352,6 +395,28 @@ WHERE i.singleton AND e.enrollment_id = '{enrollment}'
     return dict(MarkerID=str(marker_id), Operation=operation, Fence=fence, Policy=policy)
 
 
+def retained_anchor(config, recorded):
+    """Read the independently retained baseline and current head for this scope."""
+    work, anchor = config['Work'], config['Anchor']
+    aid, lid, enrolled = (uuid.UUID(value) for value in (work['AuthorityID'], work['LineageID'], anchor['ID']))
+    sid = restore['q'](work['ScopeID'])
+    state = read_installed_record('anchor', anchor['Database']['Name'], f"""
+SELECT jsonb_build_object('Revision', s.revision, 'Halted', s.halted_at IS NOT NULL,
+ 'Head', latest.digest, 'Baseline', baseline.digest, 'CreateHead', create_head.digest)
+FROM dispatch_anchor_core.scopes s
+JOIN dispatch_anchor_core.history latest USING (anchor_id, authority_id, lineage_id, scope_id, revision)
+JOIN dispatch_anchor_core.history baseline USING (anchor_id, authority_id, lineage_id, scope_id)
+JOIN dispatch_anchor_core.history create_head USING (anchor_id, authority_id, lineage_id, scope_id)
+WHERE (s.anchor_id, s.authority_id, s.lineage_id, s.scope_id) = ('{enrolled}','{aid}','{lid}',{sid})
+  AND baseline.revision=1 AND create_head.revision={int(recorded['Revision'])}
+""")
+    journal = local.sql(CONTAINERS['fence'], config['Fence']['Name'],
+        f"BEGIN READ ONLY; SELECT dispatch_fence_core.journal_head('{aid}','{lid}',{sid}); COMMIT;")
+    require(not state['Halted'] and state['Baseline'] == recorded['Baseline'] and state['CreateHead'] == recorded['Head']
+            and state['Head'] == journal and state['Revision'] >= recorded['Revision'], 'anchored journal changed or stopped')
+    return state
+
+
 def live_deployment(config, retained, uid, kubectl):
     """Read the original Deployment through the explicit operator kubeconfig."""
     kubeconfig = STATE / 'cluster/kind/operator.kubeconfig'
@@ -375,9 +440,11 @@ def live_deployment(config, retained, uid, kubectl):
     return dict(Namespace=metadata['namespace'], Name=metadata['name'], UID=uid, AvailableReplicas=replicas)
 
 
-def verify_create(kubectl):
+def verify_create(kubectl, *, legacy=False):
     """Read the recorded Create and verify its live continuity without running a job."""
-    operator, report = (local.read(STATE / name) for name in ('operator.json', 'rollout.json'))
+    operator = local.read(operator_file(legacy))
+    anchored = operator['Version'] == V2
+    report = local.read(STATE / ('rollout-v2.json' if anchored else 'rollout.json'))
     image = installed_image(operator)
     work_id = operator['QualificationWork']
     require(report['passed'] is True and report['workID'] == work_id and report['image'] == image,
@@ -386,6 +453,8 @@ def verify_create(kubectl):
     config = approved_config(operator, work_id, work)
     retained = retained_create(operator, report, config, local.read(work / 'request.json'))
     deployment = live_deployment(config, retained, report['deploymentUID'], kubectl)
+    if anchored:
+        retained['Anchor'] = retained_anchor(config, report['anchorReceipt'])
     floor, containers = delivery_snapshot()
     return dict(Verified=True, WorkID=work_id, Deployment=deployment, Retained=retained,
                 Floor=dict(Sequence=floor['sequence'], Digest=floor['checkpointDigest'],
@@ -458,6 +527,7 @@ def main():
     launch.add_argument('work_id', type=uuid.UUID)
     verify = actions.add_parser('verify')
     verify.add_argument('--kubectl', type=Path, required=True)
+    verify.add_argument('--legacy', action='store_true')
     args = parser.parse_args()
     require(__debug__ and os.getuid() != 0 and not any(os.getenv(k) for k in ('DOCKER_HOST', 'DOCKER_CONTEXT'))
             and local.docker('context', 'show').strip() == 'default', 'expected the local default Docker operator')
@@ -466,9 +536,12 @@ def main():
             setup(args)
         return 0
     if args.action == 'verify':
-        print(json.dumps(verify_create(args.kubectl), indent=2))
+        print(json.dumps(verify_create(args.kubectl, legacy=args.legacy), indent=2))
         return 0
-    process, _ = run_work(local.read(STATE / 'operator.json'), args.work_id)
+    with dispatch_lock():
+        operator = local.read(operator_file())
+        require(operator['Version'] == V2 or not TRANSITION.exists(), 'anchored rollout is pending')
+        process, _ = run_work(operator, args.work_id)
     sys.stdout.write(process.stdout)
     sys.stderr.write(process.stderr)
     return process.returncode

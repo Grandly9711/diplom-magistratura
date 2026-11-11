@@ -1,0 +1,14 @@
+services:
+  dispatch-proxy:
+    networks: [anchor]
+    volumes:
+      - type: bind
+        source: "${APRIME_DISPATCH_ANCHOR:?set the independent anchor client directory}"
+        target: /anchor
+        read_only: true
+        bind: {create_host_path: false}
+
+networks:
+  anchor:
+    external: true
+    name: "${APRIME_DISPATCH_ANCHOR_NETWORK:?set the independent anchor network}"

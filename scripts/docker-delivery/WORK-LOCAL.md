@@ -108,6 +108,33 @@ Create scope остаётся операторской процедурой. Е�
 прервался после подготовки задания, `attempt.json` помогает сверить
 маркер и внешнее разрешение до решения о дальнейшем действии.
 
+### Переход действующего Create на v2
+
+Команда использует текущий OperationStore, policy head, Dispatch Authority
+и kind. Она добавляет отдельную PostgreSQL якоря со своим PGDATA, CA, LOGIN
+и внутренней сетью. Прежний Create и Deployment сохраняются. Для нового
+задания в том же namespace выделены отдельные lane и точная цель
+`test-ns/test-app-anchor`. Прежний mutator отзывается в Kubernetes, а
+исходная отметка его журнала сохраняется в остановленном scope якоря.
+
+~~~sh
+python3 -I -B scripts/docker-delivery/dispatch-anchor-local.py \
+  --kubectl "$APRIME_KUBECTL" --anchor-subnet 172.30.239.0/24 \
+  --output tmp/dispatch-anchor-rollout
+~~~
+
+Proxy v2 получает отдельный read-only mount `/anchor` в дополнении
+[Compose](dispatch-anchor-compose.yaml). После положительного Create
+и проверки повтора `dispatch-local.py run` выбирает закреплённый профиль v2.
+`dispatch-local.py verify` сверяет также независимый якорь.
+Флаг `verify --legacy` читает исходную запись Create и прежний Deployment.
+
+Переход сохраняет `anchor-transition.json` в каталоге оператора.
+После начала запуска при неизвестном результате сначала сверяют именно
+его WorkID, SQL Use и Kubernetes audit. Этот журнал исключает
+автоматический запуск ещё одной работы в неопределённом состоянии.
+
+[Профиль защиты журнала](../../sql/dispatchanchor/README.md) ·
 [Развёртывание и восстановление Dispatch Authority](../../sql/dispatchfence/README.md)
 
 ## Проверка доставки
