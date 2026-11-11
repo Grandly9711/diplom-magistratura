@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "/home/user/Documents/code/diplom-magistr/scripts/docker-delivery/dispatch-anchor-local.py", line 555, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/Documents/code/diplom-magistr/scripts/docker-delivery/dispatch-anchor-local.py", line 551, in main
+    run(args)
+    ~~~^^^^^^
+  File "/home/user/Documents/code/diplom-magistr/scripts/docker-delivery/dispatch-anchor-local.py", line 473, in run
+    revoke_previous_policy(suite)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/user/Documents/code/diplom-magistr/scripts/docker-delivery/dispatch-anchor-local.py", line 405, in revoke_previous_policy
+        previous = suite.floor.sql(f"""
+                   ~~~~~~~~~~~~~~~^^^^^
+    SELECT h.revision,e.payload_digest,e.active
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    FROM policy_head_core.heads h JOIN policy_head_core.history e USING(enrollment_id,revision)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    WHERE h.enrollment_id={enrollment};
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    """).strip().split('|')
+    ^^^^
+  File "/home/user/Documents/code/diplom-magistr/conformance/checkpointfloor/stand.py", line 28, in sql
+    def sql(self,text,database='floor'):return self.command(self.psql(database),text)
+                                               ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Documents/code/diplom-magistr/conformance/dispatchrestore/check.py", line 183, in relocate
+    return run(argv, *values, **options)
+  File "/home/user/Documents/code/diplom-magistr/conformance/checkpointfloor/stand.py", line 26, in command
+    r=subprocess.run(args,input=data,capture_output=True,text=True,timeout=60);self.commands.append(dict(command=args,exitCode=r.returncode,stdout=r.stdout,stderr=r.stderr));assert r.returncode==0,(args,r.stderr[-1500:],r.stdout[-1500:]);return r.stdout
+                                                                                                                                                                                     ^^^^^^^^^^^^^^^
+AssertionError: (['docker', 'exec', '-i', '-e', 'PGOPTIONS=-c statement_timeout=15000', 'aprime-delivery-work-dispatch-policy-head', 'psql', '-X', '-qAt', '-v', 'VERBOSITY=verbose', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'floor'], 'psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  Peer authentication failed for user "postgres"\n', '')

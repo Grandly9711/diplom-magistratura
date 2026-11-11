@@ -61,3 +61,10 @@ PostgreSQL. На Docker-стенде откат вызвал остановку 
 Create. Возврат актуального журнала сохранил остановку. Рабочий floor
 и checkpoint сверены чтением.
 [Реализация и результаты](HANDOFF-DISPATCH-ANCHOR-2026-11-11.md)
+
+## Proxy v2 в рабочем Docker
+
+Независимый якорь установлен в рабочем контуре. Новый одобренный
+Create для `test-ns/test-app-anchor` получил HTTP 201, повтор
+заблокирован. Исходный Use, прежний Deployment, floor и checkpoint
+сохранены. [Развёртывание и проверка](HANDOFF-DISPATCH-ANCHOR-DOCKER-2026-11-11.md)
