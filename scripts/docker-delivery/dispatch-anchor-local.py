@@ -74,7 +74,9 @@ class Installed(ops['Bootstrap']):
         self.database = previous['Route']['Database']['Name']
         self.address, self.port = (previous['Route']['Database'][key] for key in ('Address', 'Port'))
         self.db_pin = previous['Route']['Database']['TLS']['LeafSPKIDigest']
-        self.floor.address = previous['Route']['Authority']['Address']
+        policy_db = previous['Route']['Authority']
+        self.floor.address, self.floor.port = policy_db['Address'], policy_db['Port']
+        self.floor.pin = policy_db['TLS']['LeafSPKIDigest']
         self.authority.aid = previous['Scope']['AuthorityID']
         self.authority.lid = previous['Scope']['LineageID']
         self.authority.connection = previous['Fence']
