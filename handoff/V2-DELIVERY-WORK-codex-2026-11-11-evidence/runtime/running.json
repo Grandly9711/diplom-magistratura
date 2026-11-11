@@ -1,0 +1,214 @@
+{
+  "passed": true,
+  "schedules": {
+    "relay": {
+      "id": "b2ecc7638b336d9ebf5bb3bb24b60e5ecac55c0e04bc1ffd88c26f9bed80ee01",
+      "running": true,
+      "interval": "2s",
+      "mounts": {
+        "/config.json": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/relay.json",
+          false
+        ],
+        "/source": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/source-tls",
+          false
+        ],
+        "/queue": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/queue-tls",
+          false
+        ]
+      },
+      "confirmedTransitions": 5,
+      "minimumGapSeconds": 2.000107
+    },
+    "consumer": {
+      "id": "12b2cc2ba19365aae4f5e32d024c13a2055a879b5a75d3030dd9a42d724a9221",
+      "running": true,
+      "interval": "2s",
+      "mounts": {
+        "/floor-client": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/floor-tls",
+          false
+        ],
+        "/feed": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/feed-client",
+          false
+        ],
+        "/public": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/public",
+          false
+        ],
+        "/checkpoint": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/checkpoint",
+          true
+        ],
+        "/config.json": [
+          "/home/user/Documents/code/diplom-magistr/tmp/delivery-work/follow.json",
+          false
+        ]
+      },
+      "confirmedTransitions": 4,
+      "minimumGapSeconds": 2.000167
+    }
+  },
+  "databases": {
+    "operationstore": {
+      "id": "c68a35c304ec1e80368d654f14b075d4166e1b6134d27f2b893d655cb1f64961",
+      "running": true,
+      "source": "source-data",
+      "image": "sha256:8bca9649e52d948114ccc8164b55b7ab26b64e729893e420114bb5c87bf7c7cc",
+      "hba": [
+        {
+          "type": "local",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "postgres"
+          ],
+          "method": "peer"
+        },
+        {
+          "type": "local",
+          "database": [
+            "case_2"
+          ],
+          "users": [
+            "pod_witness_security"
+          ],
+          "method": "peer"
+        },
+        {
+          "type": "local",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        },
+        {
+          "type": "hostssl",
+          "database": [
+            "case_2"
+          ],
+          "users": [
+            "pod_relay_reader"
+          ],
+          "method": "cert"
+        },
+        {
+          "type": "hostssl",
+          "database": [
+            "case_2"
+          ],
+          "users": [
+            "pod_publish_witness"
+          ],
+          "method": "cert"
+        },
+        {
+          "type": "host",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        },
+        {
+          "type": "host",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        }
+      ]
+    },
+    "floor": {
+      "id": "2a7b42b5d3c7b199f1f05ea01954e123cf943ea828798516715f19bdee5904b1",
+      "running": true,
+      "source": "floor-data",
+      "image": "sha256:8bca9649e52d948114ccc8164b55b7ab26b64e729893e420114bb5c87bf7c7cc",
+      "hba": [
+        {
+          "type": "local",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "postgres"
+          ],
+          "method": "peer"
+        },
+        {
+          "type": "local",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        },
+        {
+          "type": "hostssl",
+          "database": [
+            "floor"
+          ],
+          "users": [
+            "pod_relay_enqueuer"
+          ],
+          "method": "cert"
+        },
+        {
+          "type": "hostssl",
+          "database": [
+            "floor"
+          ],
+          "users": [
+            "pod_consumer_floor"
+          ],
+          "method": "cert"
+        },
+        {
+          "type": "host",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        },
+        {
+          "type": "host",
+          "database": [
+            "all"
+          ],
+          "users": [
+            "all"
+          ],
+          "method": "reject"
+        }
+      ]
+    }
+  },
+  "images": {
+    "relay": "sha256:e3b847120c9413236b0b5e9957733c4d2fc017963e4ddeb84b016cce86bcd02f",
+    "consumer": "sha256:0df2ec1cbc006cffb00ffb14829e9b70fd054d6a546735e6dbdef85b539e8f95"
+  },
+  "feed": {
+    "id": "ac3f681755add311184423d7845b6a54217137f23478a1904be14b0a44b547d6",
+    "running": true,
+    "port": 59017
+  },
+  "envSHA256": "3fe848ff47a85680c60e07d37f69d525e4dca0a29a341d3970df58fc76a276c1",
+  "workerOnlyCredentialMounts": true
+}
