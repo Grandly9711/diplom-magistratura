@@ -150,7 +150,7 @@ INSERT INTO pipeline_admission.dispatch_lanes SELECT '{LANE}','{m.ad.SCOPE_A}','
   f.intake,f.planner,f.worker,f.observer,f.guard=(f.sessions[p] for p in m.ad.PURPOSES);f.coordinator=c.connect('admit_coordinator_a')
   f.doc=copy.deepcopy(inputs['Context']['Intent']);f.body=base64.b64decode(inputs['Template']);f.doc['template_hex']=f.body.hex();f.iid=f.doc['intent_id']
   f.sid,f.osid,f.pid,f.aid,f.oid,f.gid=[str(uuid.uuid4()) for _ in range(6)]
-  f.op=f.planner.value(sql('prepare_admitted_plan',f.iid,1,f.pid));f.issue(f.sid);f.issue(f.osid,'observer');f.append();f.digest=f.planner.value(sql('seal_admitted_plan',f.pid,1));f.create_effect();f.propose()
+  f.op=f.planner.value(sql('prepare_admitted_plan',f.iid,f.doc['revision'],f.pid));f.issue(f.sid);f.issue(f.osid,'observer');f.append();f.digest=f.planner.value(sql('seal_admitted_plan',f.pid,1));f.create_effect();f.propose()
   f.observer.value(sql('observe_admitted_item',f.pid,0,f.osid,f.oid,'missing','trusted',observation_ttl));inputs['Guard']=dict(AttemptID=f.aid,ObservationID=f.oid,DecisionID=f.gid,Reason='policy:allow',TTLMillis=60000)
   return f
 
@@ -167,7 +167,7 @@ INSERT INTO pipeline_admission.dispatch_lanes SELECT '{LANE}','{m.ad.SCOPE_A}','
    f.guard.value('SELECT pipeline_api.record_released_guard('+','.join([q(f.aid),q(f.oid),q(f.gid),q('fixture-forged-valid'),'60000',q(json.dumps(self.policy))+'::jsonb'])+');')
   else:self.process('guard','guard',inputs)
   f.episode,f.command=[str(uuid.uuid4()) for _ in range(2)]
-  f.coordinator.value(sql('pin_dispatch_session',f.sid,self.credential));f.coordinator.value(sql('fund_dispatch_budget',f.episode,f.iid,1,f.sid,*limits,600000))
+  f.coordinator.value(sql('pin_dispatch_session',f.sid,self.credential));f.coordinator.value(sql('fund_dispatch_budget',f.episode,f.iid,f.doc['revision'],f.sid,*limits,600000))
   if reserve:self.reserve(f)
   return f,inputs
 

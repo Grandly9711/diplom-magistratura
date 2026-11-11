@@ -145,6 +145,33 @@ class Installed(ops['Bootstrap']):
         stand.protected['spec']['template']['metadata']['labels'] = {'app': TARGET_NAME}
         self.kubernetes = stand
 
+    def input(self):
+        """Use a new signed revision of a staged intent only before any local consume."""
+        value = super().input()
+        cluster = q(str(uuid.UUID(self.old_request['Expected']['Marker']['Gate']['Cluster'])))
+        head = source_sql(self.database, f"""
+SELECT jsonb_build_object('IntentID',h.intent_id,'Stream',h.stream,'Version',h.version,
+ 'Revision',h.revision,'Consumed',EXISTS (
+    SELECT 1 FROM pipeline_admission.plans p
+    JOIN pipeline_admission.effects e USING(plan_id)
+    JOIN pipeline_core.effect_attempts a USING(effect_id)
+    JOIN aprime_gate.markers m ON m.attempt_id=a.attempt_id::text
+    JOIN aprime_gate.use_events u USING(store_uuid,cluster_id,marker_id)
+    WHERE p.intent_id=h.intent_id AND u.state='use_authorized'))
+FROM pipeline_admission.heads h JOIN pipeline_core.accepted_intents i
+  ON (h.intent_id,h.revision)=(i.intent_id,i.revision)
+WHERE i.cluster_identity_id={cluster} AND i.owner_instance_id={q(kube.OWNER)}
+  AND i.namespace={q(kube.NAMESPACE)} AND i.workload_name={q(TARGET_NAME)} AND i.container_name='app';
+""")
+        if head:
+            current = json.loads(head)
+            require(not current['Consumed'] and current['Version']==current['Revision'],
+                    'staged intent requires reconciliation before another release')
+            value['Context']['Intent'].update(intent_id=current['IntentID'], stream=current['Stream'],
+                                              revision=current['Revision']+1)
+            value['Head'] = current['Version']
+        return value
+
     def reserve(self, flow):
         joined = restore['owned'].joined
         text = flow.worker.value(joined.sql('reserve_admitted_dispatch', flow.aid, self.lane, flow.command, flow.episode, 0))
