@@ -135,7 +135,7 @@ class Lab(delivery.Lab):
             assert query(f"SELECT has_table_privilege({q(role)},{q(table)},'SELECT,INSERT,UPDATE,DELETE,TRUNCATE');").strip() == 'f'
         self.mark('actual-separated-relay-SQL-capabilities-purpose-LOGIN-OID-and-primary-fence')
 
-    def relay_command(self, group, policy=None, port=None):
+    def relay_configuration(self, group, policy=None, port=None):
         scope = dict(zip(('ServiceID', 'IncarnationID', 'CheckpointID', 'EnrollmentID', 'Purpose'),
                          self.scope(group, group), strict=True), SnapshotID=self.b.sid(group))
         source = copy.deepcopy(self.b.c.pc['Database'])
@@ -144,8 +144,11 @@ class Lab(delivery.Lab):
         floor = self.b.c.connection(ENQUEUER, '/queue')
         if port is not None:
             floor.update(Address='127.0.0.1', Port=port)
-        config = dict(Version='aprime-pod-trust-state-delivery-relay/v2', Policy=policy or self.policy_wait,
-                      Scope=scope, Source=source, Floor=floor)
+        return dict(Version='aprime-pod-trust-state-delivery-relay/v2', Policy=policy or self.policy_wait,
+                    Scope=scope, Source=source, Floor=floor)
+
+    def relay_command(self, group, policy=None, port=None):
+        config = self.relay_configuration(group, policy, port)
         path = self.relay_config / (uuid.uuid4().hex + '.json')
         path.write_bytes(common.encoded(config))
         cmd = ['docker', 'run', '--rm', '--pull=never', '--network', 'host', '--read-only', '--cap-drop=ALL',

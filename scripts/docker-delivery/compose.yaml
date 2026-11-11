@@ -1,0 +1,67 @@
+x-worker: &worker
+  pull_policy: never
+  network_mode: host
+  init: true
+  user: "${APRIME_DELIVERY_UID:-1000}:${APRIME_DELIVERY_GID:-1000}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  stop_grace_period: 10s
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  relay:
+    <<: *worker
+    image: "aprime-v2-delivery-relay:${APRIME_DELIVERY_TAG:-local}"
+    command: ["${APRIME_RELAY_INTERVAL:-2s}", /config.json]
+    volumes:
+      - type: bind
+        source: "${APRIME_RELAY_CONFIG:?set the relay config path}"
+        target: /config.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_RELAY_SOURCE_TLS:?set the source reader TLS directory}"
+        target: /source
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_RELAY_FLOOR_TLS:?set the queue enqueuer TLS directory}"
+        target: /queue
+        read_only: true
+        bind: {create_host_path: false}
+
+  consumer:
+    <<: *worker
+    image: "aprime-v2-delivery-consumer:${APRIME_DELIVERY_TAG:-local}"
+    command: ["${APRIME_RUN_NEXT_INTERVAL:-2s}", run-next, /config.json, "${APRIME_DELIVERY_PURPOSE:?set outcome_attestation or observation_witness}"]
+    volumes:
+      - type: bind
+        source: "${APRIME_CONSUMER_CONFIG:?set the consumer config path}"
+        target: /config.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_CONSUMER_FLOOR_TLS:?set the consumer floor TLS directory}"
+        target: /floor-client
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_CONSUMER_FEED_TLS:?set the consumer feed TLS directory}"
+        target: /feed
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_CONSUMER_PUBLIC:?set the consumer public trust directory}"
+        target: /public
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_CONSUMER_CHECKPOINT:?set the enrolled checkpoint directory}"
+        target: /checkpoint
+        bind: {create_host_path: false}

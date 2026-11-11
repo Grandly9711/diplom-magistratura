@@ -73,11 +73,15 @@ class Lab(cycle.Lab):
                        + self.sql_args(target, group) + ',' + ','.join(map(literal, values)) + ');')
         return state['revision']
 
-    def job_command(self, target, group, action, revision=None, *, port=None, policy=None):
+    def job_configuration(self, target, group, *, port=None, policy=None):
         cfg = dict(Version='aprime-pod-trust-state-follow/v2', Policy=policy or self.policy(attempts=2, window=8000),
                    Fetch=self.b.fetch_config(target, group))
         if port is not None:
             cfg['Fetch']['Consumer']['FloorAuthority']['Database'].update(Address='127.0.0.1', Port=port)
+        return cfg
+
+    def job_command(self, target, group, action, revision=None, *, port=None, policy=None):
+        cfg = self.job_configuration(target, group, port=port, policy=policy)
         path = self.b.c.live / ('delivery-' + uuid.uuid4().hex + '.json')
         path.write_bytes(common.encoded(cfg))
         command = ['docker', 'run', '--rm', '--pull=never', '--network', 'host', '--read-only', '--cap-drop=ALL',
