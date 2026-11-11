@@ -90,6 +90,16 @@ Dispatch Authority и помещает `proxy.json`, `request.json` и `capsule.
 python3 -I -B scripts/docker-delivery/dispatch-local.py run <WorkID>
 ~~~
 
+Команда проверки читает сохранённый Create, действующий Deployment,
+три хранилища и floor с checkpoint. Она проверяет исходный UID,
+локальный consume и внешнее разрешение, а также установленный
+Docker-профиль. Для этой проверки нужен операторский kubeconfig
+из регистрации scope.
+
+~~~sh
+python3 -I -B scripts/docker-delivery/dispatch-local.py verify --kubectl "$APRIME_KUBECTL"
+~~~
+
 Долговременные сертификаты локального scope выдаются на 30 дней.
 Время Guard, release authorization, квалификации и policy capsule
 проверяется на каждую работу по действующим правилам v2. Планировщик

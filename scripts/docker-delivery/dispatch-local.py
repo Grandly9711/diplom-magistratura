@@ -200,22 +200,34 @@ def mounted_clients(directory):
     return result
 
 
-def run_work(operator, work_id):
-    """Submit one Docker job with the enrolled route, image and private work files."""
+def installed_image(operator):
+    """Require the installed local enrollment, Compose profile and image identity."""
     require(operator['Project'] == local.PROJECT and operator['Version'] == 'aprime-dispatch-docker/v1'
             and operator['Topology'] == topology() and operator['ComposeDigest'] == common.digest(COMPOSE.read_bytes()),
             'dispatch enrollment, Compose profile or Docker identity changed')
     image = operator['Image']
     require(local.docker('image', 'inspect', '--format', '{{.Id}}', image['Tag']).strip() == image['ID'],
             'installed proxy image changed')
-    work = work_directory(work_id)
-    mounts = mounted_clients(work)
+    return image
+
+
+def approved_config(operator, work_id, work):
+    """Check a retained work configuration against the installed route and scope."""
     config = local.read(work / 'proxy.json')
     route = {key: config['Executor'][key] for key in ('Kubernetes', 'Database', 'Authority')}
     require(route == operator['Route'] and config['Fence'] == operator['Fence']
             and config['Executor']['Policy']['PolicyFile'] == '/work/capsule.json'
             and config['Work'] == dict(operator['Scope'], WorkID=str(work_id)),
             'approved work does not match the installed dispatch scope')
+    return config
+
+
+def run_work(operator, work_id):
+    """Submit one Docker job with the enrolled route, image and private work files."""
+    image = installed_image(operator)
+    work = work_directory(work_id)
+    mounts = mounted_clients(work)
+    approved_config(operator, work_id, work)
     user = f'{os.getuid()}:{os.getgid()}'
     environment = dict(local.COMPOSE_ENV, COMPOSE_IGNORE_ORPHANS='true',
                        APRIME_DISPATCH_IMAGE=image['Tag'], APRIME_DISPATCH_USER=user,
@@ -310,6 +322,112 @@ def qualify(suite, operator, work_id, work):
                 images=suite.versions)
 
 
+def read_installed_record(role, database, statement):
+    """Read one structured record from a dedicated primary as the local operator."""
+    raw = local.sql(CONTAINERS[role], database, f'BEGIN READ ONLY; {statement}; COMMIT;')
+    require(bool(raw), 'retained dispatch record missing: ' + role)
+    return json.loads(raw)
+
+
+def retained_create(operator, report, config, request):
+    """Bind the recorded Create to the three actual, independent stores."""
+    expected = request['Expected']
+    marker = expected['Marker']
+    store, cluster, marker_id = (uuid.UUID(value) for value in
+                                 (marker['Gate']['Store']['UUID'], marker['Gate']['Cluster'], marker['MarkerID']))
+    database = config['Executor']['Database']['Name']
+    operation = read_installed_record('operationstore', database, f"""
+SELECT jsonb_build_object('AttemptID', m.attempt_id, 'ClusterIdentity', c.identity_digest,
+       'KubeSystemUID', c.kube_system_uid, 'GateStage', g.stage, 'GateVersion', g.gate_version, 'Uses',
+       (SELECT jsonb_agg(jsonb_build_object('Version', u.ledger_version,
+                'State', u.state, 'InvocationID', u.invocation_id) ORDER BY u.ledger_version)
+        FROM aprime_gate.use_events u WHERE (u.store_uuid, u.cluster_id, u.marker_id) =
+                                             (m.store_uuid, m.cluster_id, m.marker_id)))
+FROM aprime_gate.markers m
+JOIN aprime_gate.gates g USING (store_uuid, cluster_id)
+JOIN pipeline_core.cluster_identities c ON c.cluster_identity_id = m.cluster_id
+WHERE (m.store_uuid, m.cluster_id, m.marker_id) = ('{store}', '{cluster}', '{marker_id}')
+""")
+    uses = operation['Uses'] or []
+    require(operation['AttemptID'] == expected['Command']['AttemptID']
+            and operation['ClusterIdentity'] == config['Executor']['Session']['ClusterIdentity']
+            and [item['State'] for item in uses] == ['unused', 'use_authorized']
+            and uses[-1]['InvocationID'] == expected['InvocationID'],
+            'the recorded local marker and consume did not survive')
+    work = config['Work']
+    authority_id, lineage_id, work_id = (uuid.UUID(work[key]) for key in ('AuthorityID', 'LineageID', 'WorkID'))
+    scope_id = restore['q'](work['ScopeID'])
+    fence = read_installed_record('fence', operator['Fence']['Name'], f"""
+SELECT jsonb_build_object('Epoch', s.epoch, 'Opened', s.opened, 'StoreID', s.store_id, 'Use', to_jsonb(u),
+       'UseCount', (SELECT count(*) FROM dispatch_fence_core.uses x
+                    WHERE (x.authority_id, x.lineage_id, x.scope_id) = (s.authority_id, s.lineage_id, s.scope_id)))
+FROM dispatch_fence_core.scopes s
+JOIN dispatch_fence_core.uses u USING (authority_id, lineage_id, scope_id)
+WHERE (s.authority_id, s.lineage_id, s.scope_id, u.work_id) = ('{authority_id}', '{lineage_id}', {scope_id}, '{work_id}')
+""")
+    receipt = fence['Use']
+    require(fence['Epoch'] == work['Epoch'] and fence['Opened'] and fence['StoreID'] == str(store)
+            and receipt == report['dispatchUse'] and receipt['marker_id'] == str(marker_id)
+            and receipt['invocation_id'] == expected['InvocationID'],
+            'the recorded independent dispatch use or epoch changed')
+    pin = config['Executor']['Policy']['Head']
+    enrollment, minimum = uuid.UUID(pin['EnrollmentID']), int(pin['MinimumRevision'])
+    policy = read_installed_record('policy-head', config['Executor']['Authority']['Name'], f"""
+SELECT jsonb_build_object('ServiceID', i.service_id, 'IncarnationID', i.incarnation_id,
+       'PolicyID', e.policy_id, 'MinimumDigest', pinned.payload_digest, 'Revision', latest.revision,
+       'Digest', latest.payload_digest, 'Active', latest.active)
+FROM policy_head_core.identity i CROSS JOIN policy_head_core.enrollments e
+JOIN policy_head_core.heads h USING (enrollment_id)
+JOIN policy_head_core.history latest USING (enrollment_id, revision)
+JOIN policy_head_core.history pinned ON pinned.enrollment_id = e.enrollment_id AND pinned.revision = {minimum}
+WHERE i.singleton AND e.enrollment_id = '{enrollment}'
+""")
+    require(all(policy[key] == pin[key] for key in ('ServiceID', 'IncarnationID', 'PolicyID', 'MinimumDigest'))
+            and policy['Revision'] >= minimum, 'the retained policy-head enrollment or pin changed')
+    return dict(MarkerID=str(marker_id), Operation=operation, Fence=fence, Policy=policy)
+
+
+def live_deployment(config, retained, uid, kubectl):
+    """Read the original Deployment through the explicit operator kubeconfig."""
+    kubeconfig = STATE / 'cluster/kind/operator.kubeconfig'
+    require(kubeconfig.is_file() and kubeconfig.resolve() == kubeconfig, 'operator kubeconfig unavailable')
+    endpoint = config['Executor']['Kubernetes']['Endpoint']
+    argv = [str(kubectl.resolve(strict=True)), '--kubeconfig', str(kubeconfig), '--server', endpoint, '--request-timeout=8s']
+
+    def get(*args):
+        return subprocess.check_output([*argv, *args], text=True, timeout=12)
+
+    require(get('get', '--raw', '/readyz').strip() == 'ok', 'registered Kubernetes is not ready')
+    namespace = json.loads(get('get', 'namespace', 'kube-system', '-o', 'json'))
+    require(namespace['metadata']['uid'] == retained['Operation']['KubeSystemUID'], 'registered Kubernetes identity changed')
+    target = config['Executor']['Policy']['ExpectedPlatform']['target']
+    deployment = json.loads(get('-n', target['namespace'], 'get', 'deployment', target['deployment'], '-o', 'json'))
+    metadata, status = deployment['metadata'], deployment['status']
+    replicas = deployment['spec']['replicas']
+    require(metadata['uid'] == uid and status.get('observedGeneration') == metadata['generation']
+            and replicas > 0 and status.get('availableReplicas') == replicas,
+            'the recorded Deployment is missing, replaced or unavailable')
+    return dict(Namespace=metadata['namespace'], Name=metadata['name'], UID=uid, AvailableReplicas=replicas)
+
+
+def verify_create(kubectl):
+    """Read the recorded Create and verify its live continuity without running a job."""
+    operator, report = (local.read(STATE / name) for name in ('operator.json', 'rollout.json'))
+    image = installed_image(operator)
+    work_id = operator['QualificationWork']
+    require(report['passed'] is True and report['workID'] == work_id and report['image'] == image,
+            'the enrolled Create report changed')
+    work = work_directory(work_id)
+    config = approved_config(operator, work_id, work)
+    retained = retained_create(operator, report, config, local.read(work / 'request.json'))
+    deployment = live_deployment(config, retained, report['deploymentUID'], kubectl)
+    floor, containers = delivery_snapshot()
+    return dict(Verified=True, WorkID=work_id, Deployment=deployment, Retained=retained,
+                Floor=dict(Sequence=floor['sequence'], Digest=floor['checkpointDigest'],
+                           CheckpointInode=floor['checkpointInode'], SourceRevision=floor['source']['Revision']),
+                DeliveryContainers=len(containers))
+
+
 def setup(args):
     require(not STATE.exists() and STATE.parent.resolve() == ROOT / 'tmp', 'dispatch scope already exists or has unsafe state')
     subnets = [ipaddress.IPv4Network(getattr(args, field)) for field in ('source_subnet', 'policy_subnet', 'fence_subnet', 'kind_subnet')]
@@ -373,12 +491,17 @@ def main():
         init.add_argument('--' + name + '-subnet', default=f'172.30.{octet}.0/24')
     launch = actions.add_parser('run')
     launch.add_argument('work_id', type=uuid.UUID)
+    verify = actions.add_parser('verify')
+    verify.add_argument('--kubectl', type=Path, required=True)
     args = parser.parse_args()
     require(__debug__ and os.getuid() != 0 and not any(os.getenv(k) for k in ('DOCKER_HOST', 'DOCKER_CONTEXT'))
             and local.docker('context', 'show').strip() == 'default', 'expected the local default Docker operator')
     if args.action == 'init':
         with local.maintenance():
             setup(args)
+        return 0
+    if args.action == 'verify':
+        print(json.dumps(verify_create(args.kubectl), indent=2))
         return 0
     process, _ = run_work(local.read(STATE / 'operator.json'), args.work_id)
     sys.stdout.write(process.stdout)
