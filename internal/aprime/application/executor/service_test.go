@@ -54,7 +54,7 @@ func (c *checks) Check(context.Context, Command, Snapshot, Clock) error { c.call
 type transport struct {
 	calls, writes int
 	last          AuthorizedCommand
-	before        func()
+	before, after func()
 	err           error
 }
 
@@ -72,6 +72,9 @@ func (t *transport) Send(ctx context.Context, c AuthorizedCommand) (Response, er
 		return Response{}, err
 	}
 	t.writes++
+	if t.after != nil {
+		t.after()
+	}
 	return Response{201, "response-digest"}, t.err
 }
 func fixture() (*Service, *ledger, *checks, *transport, Expected) {
@@ -301,6 +304,66 @@ func TestProtectedDispatchConfirmsIndependentBurn(t *testing.T) {
 				if calls != 0 {
 					t.Fatal("unconfirmed local authority reached the independent burn")
 				}
+			}
+		})
+	}
+}
+
+type recoveryGateFunc func(context.Context) (DispatchFence, func(), error)
+
+func (f recoveryGateFunc) Hold(ctx context.Context) (DispatchFence, func(), error) {
+	return f(ctx)
+}
+
+func TestRecoveryGateCoversEntireTransport(t *testing.T) {
+	for _, phase := range []string{"confirmed", "lost response", "frozen"} {
+		t.Run(phase, func(t *testing.T) {
+			_, ledger, checks, transport, expected := fixture()
+			held, releases, burns := false, 0, 0
+			if phase == "lost response" {
+				transport.err = errors.New("connection lost")
+			}
+			transport.after = func() {
+				if !held || burns != 1 {
+					t.Fatal("gate must still hold after the exact request is written")
+				}
+			}
+			gate := recoveryGateFunc(func(_ context.Context) (DispatchFence, func(), error) {
+				if ledger.uses != 1 || transport.calls != 0 {
+					t.Fatal("gate must follow the local commit and precede transport")
+				}
+				if phase == "frozen" {
+					return nil, nil, ErrDispatchRecovery
+				}
+				held = true
+				return burnFunc(func(_ context.Context, got Expected) error {
+						burns++
+						if !held || got.InvocationID != expected.InvocationID {
+							t.Fatal("burn escaped the recovery hold")
+						}
+						return nil
+					}), func() {
+						if transport.writes != 1 {
+							t.Fatal("recovery hold released before transport")
+						}
+						releases++
+						held = false
+					}, nil
+			})
+			service, err := NewRecoverable(ledger, checks, transport, gate)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := service.Execute(context.Background(), expected)
+			if !got.UseCommitted || held {
+				t.Fatalf("lost consume or recovery hold leaked: %+v %v", got, err)
+			}
+			if phase == "frozen" {
+				if !errors.Is(err, ErrDispatchRecovery) || transport.calls != 0 || burns != 0 || releases != 0 {
+					t.Fatalf("frozen gate reached transport: %+v %v", got, err)
+				}
+			} else if err != transport.err || transport.writes != 1 || releases != 1 {
+				t.Fatalf("transport did not finish under one hold: %+v %v", got, err)
 			}
 		})
 	}

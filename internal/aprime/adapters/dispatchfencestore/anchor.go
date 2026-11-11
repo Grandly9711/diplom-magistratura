@@ -27,8 +27,13 @@ func (s *Store) advanceAnchor(ctx context.Context, before, after string) error {
 		return executor.ErrDispatchJournal
 	}
 	var status string
-	err = tx.QueryRow(ctx, `SELECT dispatch_anchor_api.advance($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)`,
-		s.anchorID, s.pin.AuthorityID, s.pin.LineageID, s.pin.ScopeID, before, after).Scan(&status)
+	query := `SELECT dispatch_anchor_api.advance($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)`
+	args := []any{s.anchorID, s.pin.AuthorityID, s.pin.LineageID, s.pin.ScopeID, before, after}
+	if s.continuity != nil {
+		query = `SELECT dispatch_anchor_api.advance_recoverable($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text,$7::uuid,$8::text)`
+		args = append(args, s.incarnation, s.instance)
+	}
+	err = tx.QueryRow(ctx, query, args...).Scan(&status)
 	if err != nil || (status != "advanced" && status != "mismatch" && status != "halted") {
 		return executor.ErrDispatchJournal
 	}

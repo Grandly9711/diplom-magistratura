@@ -125,7 +125,9 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	}
 	addressExpected := net.JoinHostPort(u.Hostname(), port)
 	endpoint := c.origin + "/apis/apps/v1/namespaces/" + url.PathEscape(w.Namespace) + "/deployments?fieldManager=a-prime-executor"
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(w.Body))
+	dispatch, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(dispatch, http.MethodPost, endpoint, bytes.NewReader(w.Body))
 	if err != nil {
 		return executor.Response{}, ErrSend
 	}
@@ -160,11 +162,17 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 			_ = conn.Close()
 			return nil, ErrSend
 		}
-		if err = recheck(call); err != nil {
+		// http.Transport can detach its dial context from request cancellation.
+		// Run the pre-write checks under the bounded request context itself.
+		if err = recheck(dispatch); err != nil {
 			_ = conn.Close()
 			return nil, err
 		}
-		if c.profile == executor.TemplateBytesV2 && (c.authority == nil || c.authority.CheckCreate(call, w) != nil) {
+		if c.profile == executor.TemplateBytesV2 && (c.authority == nil || c.authority.CheckCreate(dispatch, w) != nil) {
+			_ = conn.Close()
+			return nil, ErrSend
+		}
+		if dispatch.Err() != nil {
 			_ = conn.Close()
 			return nil, ErrSend
 		}
@@ -175,6 +183,8 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	response, err := client.Do(request)
 	if err != nil {
 		switch {
+		case errors.Is(err, executor.ErrDispatchRecovery):
+			return executor.Response{}, executor.ErrDispatchRecovery
 		case errors.Is(err, executor.ErrDispatchRollback):
 			return executor.Response{}, executor.ErrDispatchRollback
 		case errors.Is(err, executor.ErrDispatchJournal):

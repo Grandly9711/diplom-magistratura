@@ -85,10 +85,18 @@ type ConnectionOptions struct {
 	TLS            *tls.Config
 }
 
-// AnchorOptions pins the independently administered journal anchor for v2.
+// AnchorOptions pins the independently administered journal anchor.
 type AnchorOptions struct {
 	ConnectionOptions
-	ID string
+	ID         string
+	Continuity *ContinuityOptions
+}
+
+// ContinuityOptions fixes the independently enrolled v3 recovery gate and the
+// expected physical database incarnation of the anchor.
+type ContinuityOptions struct {
+	ConnectionOptions
+	Incarnation, Instance string
 }
 
 // Options binds the journal primary and exactly one pinned use. An Anchor
@@ -99,12 +107,12 @@ type Options struct {
 	Anchor *AnchorOptions
 }
 
-// Store is a bounded one-use port. It connects freshly at burn time and has
+// Store is a bounded one-use port. It opens fresh sessions and has
 // no authority to enroll work, reset history, reopen a scope or retry COMMIT.
 type Store struct {
-	config, anchor *pgx.ConnConfig
-	pin            Pin
-	anchorID       string
+	config, anchor, continuity      *pgx.ConnConfig
+	pin                             Pin
+	anchorID, incarnation, instance string
 }
 
 var _ executor.DispatchFence = (*Store)(nil)
@@ -134,6 +142,17 @@ func New(o Options) (*Store, error) {
 			return nil, executor.ErrDispatchJournal
 		}
 		s.anchorID = o.Anchor.ID
+		if c := o.Anchor.Continuity; c != nil {
+			if !uuid.MatchString(c.Incarnation) || !anchorInstance.MatchString(c.Instance) {
+				return nil, executor.ErrDispatchRecovery
+			}
+			s.continuity, err = configuration(c.ConnectionOptions, "aprime-dispatch-continuity/v1")
+			if err != nil {
+				return nil, executor.ErrDispatchRecovery
+			}
+			s.continuity.RuntimeParams["idle_in_transaction_session_timeout"] = "35000"
+			s.incarnation, s.instance = c.Incarnation, c.Instance
+		}
 	}
 	return s, nil
 }
@@ -166,10 +185,20 @@ func closeConnection(conn *pgx.Conn) {
 	_ = conn.Close(cleanup)
 }
 
-// Burn verifies the exact receipt and, for v2, confirms the separate journal
-// anchor while holding the source scope lock. Any uncertain COMMIT denies I/O.
+// Burn verifies a legacy fence receipt and, for v2, confirms the separate
+// anchor while holding the source scope lock. V3 requires Hold first.
 func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
-	if s == nil || s.config == nil || ctx.Err() != nil || !uuid.MatchString(expected.Marker.MarkerID) || !reference(expected.InvocationID) {
+	if s == nil || s.config == nil {
+		return executor.ErrDispatchFence
+	}
+	if s.continuity != nil {
+		return executor.ErrDispatchRecovery
+	}
+	return s.burn(ctx, expected)
+}
+
+func (s *Store) burn(ctx context.Context, expected executor.Expected) error {
+	if ctx.Err() != nil || !uuid.MatchString(expected.Marker.MarkerID) || !reference(expected.InvocationID) {
 		return executor.ErrDispatchFence
 	}
 	work, err := Describe(expected.Command)
@@ -202,10 +231,14 @@ func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
 		expected.Marker.MarkerID, expected.InvocationID}
 	var before, after string
 	if s.anchor != nil {
+		function := "burn_anchored"
+		if s.continuity != nil {
+			function = "burn_recoverable"
+		}
 		query = `SELECT (receipt).authority_id::text, (receipt).lineage_id::text, (receipt).scope_id::text,
 			(receipt).work_id::text, (receipt).epoch, (receipt).marker_id::text, (receipt).invocation_id::text,
 			(receipt).command_digest, (receipt).permit_id::text, (receipt).sequence, before_digest, after_digest
-			FROM dispatch_fence_api.burn_anchored` + parameters + ",$13::uuid)"
+			FROM dispatch_fence_api.` + function + parameters + ",$13::uuid)"
 		args = append(args, s.anchorID)
 		fields = append(fields, &before, &after)
 	}

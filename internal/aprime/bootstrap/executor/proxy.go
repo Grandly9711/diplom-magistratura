@@ -38,6 +38,28 @@ type JournalAnchor struct {
 	Database Connection
 }
 
+// ProxyConfigV3 fixes the restore-enabled profile. It requires both the
+// independently pinned registry and the actual anchor database incarnation.
+type ProxyConfigV3 struct {
+	Version  string
+	Executor ConfigV2
+	Fence    Connection
+	Work     dispatchfencestore.Pin
+	Anchor   RecoverableAnchor
+}
+
+// RecoverableAnchor names an exact anchor and an independently controlled
+// registry which can freeze its Create capability during an operator restore.
+type RecoverableAnchor struct {
+	ID, Incarnation, Instance string
+	Database, Continuity      Connection
+}
+
+type selectedAnchor struct {
+	JournalAnchor
+	recoverable *RecoverableAnchor
+}
+
 // RunProxy performs one qualified Create through a mandatory independent fence.
 // A refused or uncertain commit preserves any local consume and emits no POST.
 func RunProxy(ctx context.Context, configPath, requestPath string) (app.Result, error) {
@@ -67,15 +89,32 @@ func RunProxy(ctx context.Context, configPath, requestPath string) (app.Result, 
 			return app.Result{}, err
 		}
 		options.Anchor = &dispatchfencestore.AnchorOptions{ConnectionOptions: connection, ID: anchor.ID}
+		if recovery := anchor.recoverable; recovery != nil {
+			for _, primary := range []Connection{cfg.Executor.Database, cfg.Executor.Authority, cfg.Fence, anchor.Database} {
+				if !independent(recovery.Continuity, primary) {
+					return app.Result{}, ErrConfiguration
+				}
+			}
+			connection, err := fenceConnection(recovery.Continuity)
+			if err != nil {
+				return app.Result{}, err
+			}
+			options.Anchor.Continuity = &dispatchfencestore.ContinuityOptions{
+				ConnectionOptions: connection, Incarnation: recovery.Incarnation, Instance: recovery.Instance,
+			}
+		}
 	}
 	fence, err := dispatchfencestore.New(options)
 	if err != nil {
 		return app.Result{}, err
 	}
-	return runV2(ctx, cfg.Executor, request, fence)
+	if options.Anchor != nil && options.Anchor.Continuity != nil {
+		return runV2(ctx, cfg.Executor, request, nil, fence)
+	}
+	return runV2(ctx, cfg.Executor, request, fence, nil)
 }
 
-func readProxyConfig(path string) (ProxyConfig, *JournalAnchor, error) {
+func readProxyConfig(path string) (ProxyConfig, *selectedAnchor, error) {
 	const limit = 65536
 	data, err := readInput(path, limit)
 	if err != nil {
@@ -85,12 +124,19 @@ func readProxyConfig(path string) (ProxyConfig, *JournalAnchor, error) {
 	if strictjson.Decode(data, &old, limit) == nil && old.Version == "aprime-dispatch-proxy/v1" {
 		return old, nil, nil
 	}
-	var current ProxyConfigV2
-	if strictjson.Decode(data, &current, limit) != nil || current.Version != "aprime-dispatch-proxy/v2" || current.Anchor.ID == "" {
+	var v2 ProxyConfigV2
+	if strictjson.Decode(data, &v2, limit) == nil && v2.Version == "aprime-dispatch-proxy/v2" && v2.Anchor.ID != "" {
+		cfg := ProxyConfig{Version: v2.Version, Executor: v2.Executor, Fence: v2.Fence, Work: v2.Work}
+		return cfg, &selectedAnchor{JournalAnchor: v2.Anchor}, nil
+	}
+	var v3 ProxyConfigV3
+	if strictjson.Decode(data, &v3, limit) != nil || v3.Version != "aprime-dispatch-proxy/v3" ||
+		v3.Anchor.ID == "" || v3.Anchor.Incarnation == "" || v3.Anchor.Instance == "" || v3.Anchor.Continuity.Address == "" {
 		return ProxyConfig{}, nil, ErrConfiguration
 	}
-	cfg := ProxyConfig{Version: current.Version, Executor: current.Executor, Fence: current.Fence, Work: current.Work}
-	return cfg, &current.Anchor, nil
+	cfg := ProxyConfig{Version: v3.Version, Executor: v3.Executor, Fence: v3.Fence, Work: v3.Work}
+	anchor := JournalAnchor{ID: v3.Anchor.ID, Database: v3.Anchor.Database}
+	return cfg, &selectedAnchor{JournalAnchor: anchor, recoverable: &v3.Anchor}, nil
 }
 
 func independent(a, b Connection) bool {

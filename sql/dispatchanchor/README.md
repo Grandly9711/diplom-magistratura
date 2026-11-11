@@ -57,4 +57,5 @@ COMMIT также запрещают отправку. Если якорь по�
 Совместный откат обоих хранилищ требует внешнего подтверждения
 непрерывности. Уже отправленный POST сверяется через Witness.
 
-[Проверка в отдельном Docker-контуре](../../conformance/dispatchanchor/check.py)
+[Проверка в отдельном Docker-контуре](../../conformance/dispatchanchor/check.py) ·
+[Восстановление якоря в профиле v3](../dispatchcontinuity/README.md)

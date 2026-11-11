@@ -44,6 +44,8 @@ var (
 	ErrDispatchJournal = fmt.Errorf("%w: dispatch journal continuity refused or unconfirmed", ErrDispatchFence)
 	// ErrDispatchRollback reports a confirmed independent stop for divergent history.
 	ErrDispatchRollback = fmt.Errorf("%w: dispatch journal rollback or divergence detected", ErrDispatchFence)
+	// ErrDispatchRecovery refuses a frozen or unconfirmed independent incarnation.
+	ErrDispatchRecovery = fmt.Errorf("%w: anchor recovery continuity refused or unconfirmed", ErrDispatchFence)
 )
 
 // Session is the independently captured MutateOwned capability, bound to its
@@ -177,6 +179,13 @@ type DispatchFence interface {
 	Burn(context.Context, Expected) error
 }
 
+// DispatchRecoveryGate holds the independent incarnation gate across the exact
+// one-shot transport call. A successful hold supplies the only usable burn port
+// and a release function. A refusal grants no transport access.
+type DispatchRecoveryGate interface {
+	Hold(context.Context) (DispatchFence, func(), error)
+}
+
 // Result preserves consumption even when no response arrives. UseCommitted=true
 // with any error requires normal unknown-outcome classification; it never proves
 // NO_EFFECT or permits resending. False means commit was not confirmed, not that
@@ -193,6 +202,7 @@ type Service struct {
 	checks    Checks
 	transport Transport
 	fence     DispatchFence
+	recovery  DispatchRecoveryGate
 }
 
 // New wires mandatory capabilities without I/O. Typed nil ports are composition errors.
@@ -215,6 +225,20 @@ func NewFenced(ledger Ledger, checks Checks, transport Transport, fence Dispatch
 		return nil, err
 	}
 	service.fence = fence
+	return service, nil
+}
+
+// NewRecoverable composes a proxy that must hold an external recovery gate
+// until its one allowed transport call returns.
+func NewRecoverable(ledger Ledger, checks Checks, transport Transport, recovery DispatchRecoveryGate) (*Service, error) {
+	if recovery == nil {
+		return nil, ErrConfiguration
+	}
+	service, err := New(ledger, checks, transport)
+	if err != nil {
+		return nil, err
+	}
+	service.recovery = recovery
 	return service, nil
 }
 
@@ -258,14 +282,25 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 	if err = recheck(ctx); err != nil {
 		return Result{UseCommitted: true}, err
 	}
+	fence := s.fence
+	if s.recovery != nil {
+		held, release, err := s.recovery.Hold(ctx)
+		if err != nil || held == nil || release == nil {
+			return Result{UseCommitted: true}, ErrDispatchRecovery
+		}
+		defer release()
+		fence = held
+	}
 	beforeWrite := recheck
-	if s.fence != nil {
+	if fence != nil {
 		beforeWrite = func(ctx context.Context) error {
 			if err := recheck(ctx); err != nil {
 				return err
 			}
-			if err := s.fence.Burn(ctx, expected); err != nil {
+			if err := fence.Burn(ctx, expected); err != nil {
 				switch {
+				case errors.Is(err, ErrDispatchRecovery):
+					return ErrDispatchRecovery
 				case errors.Is(err, ErrDispatchRollback):
 					return ErrDispatchRollback
 				case errors.Is(err, ErrDispatchJournal):

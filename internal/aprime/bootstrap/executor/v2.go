@@ -50,10 +50,10 @@ func RunV2(ctx context.Context, configPath, requestPath string) (app.Result, err
 	if read(configPath, &cfg, 65536) != nil || read(requestPath, &request, 3<<20) != nil {
 		return app.Result{}, ErrConfiguration
 	}
-	return runV2(ctx, cfg, request, nil)
+	return runV2(ctx, cfg, request, nil, nil)
 }
 
-func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.DispatchFence) (app.Result, error) {
+func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.DispatchFence, recovery app.DispatchRecoveryGate) (app.Result, error) {
 	if cfg.Version != "aprime-executor/v2" || request.MarkerVersion < 0 || len(cfg.PlatformPublicKey) != 32 {
 		return app.Result{}, ErrConfiguration
 	}
@@ -113,10 +113,13 @@ func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.Dispatc
 		return app.Result{}, err
 	}
 	var service *app.Service
-	if fence == nil {
-		service, err = app.New(store, checks, transport)
-	} else {
+	switch {
+	case recovery != nil:
+		service, err = app.NewRecoverable(store, checks, transport, recovery)
+	case fence != nil:
 		service, err = app.NewFenced(store, checks, transport, fence)
+	default:
+		service, err = app.New(store, checks, transport)
 	}
 	if err != nil {
 		return app.Result{}, err
