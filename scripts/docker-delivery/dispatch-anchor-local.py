@@ -119,7 +119,7 @@ class Installed(ops['Bootstrap']):
         self.qualification = json.loads(base64.b64decode(frame['payload']))
         self.qualification_revision = self.qualification['revision']
         require(self.key_digest == self.policy['authority']['publicKeyDigest']
-                and common.digest(self.policy_public) == policy['Anchor']['PublicKeyDigest']
+                and self.policy_public == base64.b64decode(policy['Anchor']['PublicKey'], validate=True)
                 and self.platform_public == base64.b64decode(cfg['PlatformPublicKey'])
                 and common.digest(self.artifact_public) == doc['Policy']['Value']['Artifact']['Authority']['publicKeyDigest'],
                 'retained operator signing custody differs from its pins')
