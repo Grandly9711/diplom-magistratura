@@ -182,8 +182,8 @@ TLS, `/readyz`, server version, RBAC и apiserver audit. Endpoint фиксиру
 только стенду; рабочий kubeconfig владельца не читается. Реальные пять RBAC 403, exact GET URI,
 подписи/проверка двух наблюдений и cleanup прошли в указанном internal-профиле.
 Реплики workload равны нулю; запуска Pod/эффекта это не доказывает. Результаты и
-оставшиеся границы — в [отчёте 06.11](../../handoff/HANDOFF-codex-observation-docker-2026-11-06.md).
+оставшиеся границы — в [отчёте 06.11](../../handoff/ARCHIVE.md#handoff-implementation-observation-docker-2026-11-06.md).
 
 Операторские credentials, signing keys и TLS keys удаляются в cleanup, binary
 artifacts и приватные state directories не входят в handoff. Отчёты и точная
-область проверенного — в [handoff](../../handoff/HANDOFF-codex-witness-runtime-2026-10-28.md).
+область проверенного — в [handoff](../../handoff/ARCHIVE.md#handoff-implementation-witness-runtime-2026-10-28.md).

@@ -1,8 +1,8 @@
 # К24: отдельная роль для suspend
 
-Срез Codex поверх `001_gate.sql` и SR-02…05. Старые SQL/runner
+Срез Implementation поверх `001_gate.sql` и SR-02…05. Старые SQL/runner
 сохранены; это additive conformance migration, не production operation-store
-rollout. По поручению владельца проведён отдельный проход саморевью Codex;
+rollout. По поручению владельца проведён отдельный проход саморевью Implementation;
 это не независимое review Claude. Общий коммит разрешён владельцем.
 
 Оператор одноразового стенда применяет `roles.sql`, `roles_suspender.sql`
@@ -91,5 +91,5 @@ typed observation, scope/purpose, commit profile, receipt и timeout прове�
 новой ролью. Старый runner 42/26 сохранён отдельно и проверяет исходный kernel.
 Счётчики suite не складываются в доказательство полной регистрации или B3.
 
-[Спецификация ред. 6](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md),
-[отчёт с фактическим результатом](../../handoff/HANDOFF-codex-dispatch-gate-suspender-2026-10-16.md).
+[Спецификация ред. 6](../../handoff/ARCHIVE.md#dispatch-gate-store-boundary-implementation-2026-10-15.md),
+[отчёт с фактическим результатом](../../handoff/ARCHIVE.md#handoff-implementation-dispatch-gate-suspender-2026-10-16.md).

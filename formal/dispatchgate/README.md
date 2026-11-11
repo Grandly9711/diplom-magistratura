@@ -1,12 +1,12 @@
 # Ограниченная TLA+ модель dispatch gate
 
-Срез Codex, 16.10.2026: К20 и принятые К22/К23
-[спецификации gate/store](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md).
-Исходная модель К20 независимо рассмотрена Claude: GR-01/02 закрыты
-[перепроверкой](../../handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md),
-TR-01 — [отдельной перепроверкой](../../handoff/RECHECK-claude-tr01-2026-10-15.md).
-**Расширение регистрации независимо рассмотрено Claude без блокирующих
-замечаний** ([review](../../handoff/REVIEW-claude-dispatch-gate-registration-tla-2026-10-16.md)),
+Срез Implementation, 16.10.2026: К20 и принятые К22/К23
+[спецификации gate/store](../../handoff/ARCHIVE.md#dispatch-gate-store-boundary-implementation-2026-10-15.md).
+Исходная модель К20 независимо рассмотрена Reviewer: GR-01/02 закрыты
+[перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-dispatch-gate-model-2026-10-15.md),
+TR-01 — [отдельной перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-tr01-2026-10-15.md).
+**Расширение регистрации независимо рассмотрено Reviewer без блокирующих
+замечаний** ([review](../../handoff/ARCHIVE.md#review-reviewer-dispatch-gate-registration-tla-2026-10-16.md)),
 commit `555c056`; ограничение чувствительности TL-01 описано ниже. Runtime не подключён.
 
 `DispatchGate.tla` описывает атомарные store-переходы, process-local permit и
@@ -70,7 +70,7 @@ Go/SQL/TLA+ не доказана. `go test ./...` эту модель не за
 отключены, прежний К20 проверяется повторно. Isolation новой регистрации
 не подменяет прежнюю проверку admission-паузы двух кластеров.
 Точные states/depth/timing — в
-[итоговом run](../../handoff/DISPATCH-GATE-REGISTRATION-TLA-codex-2026-10-16-evidence/run2/run.json).
+[итоговом run](../../handoff/ARCHIVE.md#dispatch-gate-registration-tla-implementation-2026-10-16-evidence).
 Старые принятые runs сохранены с их effective источниками.
 
 ## Переходы и границы
@@ -113,7 +113,7 @@ marker/consume/refusal/certificate, auto-open, сохранение qualificatio
 AnnounceGeneration/Incident: qualified в Prepare/CommitMarker/Consume и
 incarnation в CommitMarker/Consume и Refuse поглощаются проверкой Open.
 Три копии без этих guards в Registration исчерпывают те же 519 192 состояния
-без нарушения ([проверка Claude](../../handoff/REVIEW-claude-dispatch-gate-registration-tla-2026-10-16.md)).
+без нарушения ([проверка Reviewer](../../handoff/ARCHIVE.md#review-reviewer-dispatch-gate-registration-tla-2026-10-16.md)).
 Поэтому их необходимость отдельно мутантами не подтверждена; roster guards
 различимы, так как лёгкая смена roster оставляет Open. При добавлении
 requalification понадобятся отдельные мутанты incarnation/qualified guards.
@@ -146,8 +146,8 @@ retry, Operation lifecycle, Advisor, Witness protocol, Argo CD, обычный P
 resume, requalification, конкретные SQL locks/WAL/restore и transport retry
 не проверяются. Атомарность store actions и достаточность proof даны средой.
 
-[SQL К22/К23](../../sql/dispatchgate/README.md) независимо проверен Claude;
+[SQL К22/К23](../../sql/dispatchgate/README.md) независимо проверен Reviewer;
 формальная модель не расширяет область SQL/Go приёмки автоматически.
 Полные DG/AC/CT/B3 — NOT RUN, B3 выключен.
 Итоговый handoff нового среза —
-[здесь](../../handoff/HANDOFF-codex-dispatch-gate-registration-tla-2026-10-16.md).
+[здесь](../../handoff/ARCHIVE.md#handoff-implementation-dispatch-gate-registration-tla-2026-10-16.md).

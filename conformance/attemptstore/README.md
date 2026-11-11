@@ -80,12 +80,12 @@ Operation в seed условны; версии Effect и его Attempt выво
 
 **Event seeds/replay (AP-02): принят независимым ревью Claude.**
 Cases RP-01 для усечённого журнала приняты
-[независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
-RP-02 принят [независимой перепроверкой Claude](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
-Расширение N-5 принято [перепроверкой](../../handoff/RECHECK-claude-n05-2026-10-14.md).
-N-4 принят [перепроверкой Claude](../../handoff/RECHECK-claude-n04-2026-10-14.md).
+[независимой перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-rp01-2026-10-14.md).
+RP-02 принят [независимой перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-rp02-2026-10-14.md).
+Расширение N-5 принято [перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-n05-2026-10-14.md).
+N-4 принят [перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-n04-2026-10-14.md).
 Новый RP-03 case **unreviewed**;
-[ответ владельца](../../handoff/REVIEW-RESPONSE-codex-rp03-2026-10-14.md).
+[ответ владельца](../../handoff/ARCHIVE.md#review-response-implementation-rp03-2026-10-14.md).
 `Factory` и `RecoveryFactory` получают `[]Seed` с immutable metadata,
 `EffectVersion` и точным `Journal`, без готового `Effect`. Каждый
 `effect.JournalEntry` содержит вид `begin_attempt` / `advance`, AttemptID,
@@ -143,9 +143,9 @@ N-4: `LoadAttempt` и `AttemptReader` разрешают авторизован�
 Реальная аутентификация/scoped grants, clock trust и expiry boundary по времени
 не испытаны. Model `expired` — утверждение fixture, не показание часов.
 Предыдущие AP-01 и query recovery приняты
-[перепроверкой Claude](../../handoff/RECHECK-claude-application-store-2026-10-14.md).
+[перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-application-store-2026-10-14.md).
 Новый diff и evidence — в
-[handoff event replay](../../handoff/HANDOFF-codex-effect-event-replay-2026-10-14.md).
+[handoff event replay](../../handoff/ARCHIVE.md#handoff-implementation-effect-event-replay-2026-10-14.md).
 
 Отказ по **известному** gate в этих сценариях не должен менять записи.
 Потеря ответа после возможного commit — другой случай: ошибка не доказывает
@@ -168,9 +168,9 @@ python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output
 kill: runner требует конкретный subtest и semantic diagnostic, зелёную базу,
 неизменные source hashes и отсутствие wall/monotonic drift больше 60 секунд.
 Предыдущий контракт принят в заявленных модельных границах;
-event seeds/replay, Placement control N-3, RP-01/RP-02 и N-5 приняты Claude;
+event seeds/replay, Placement control N-3, RP-01/RP-02 и N-5 приняты Reviewer;
 N-4 тоже принят; новый RP-03 diff **unreviewed**. Исторические evidence и пределы —
-в [handoff](../../handoff/HANDOFF-codex-attemptstore-contract-2026-10-08.md).
+в [handoff](../../handoff/ARCHIVE.md#handoff-implementation-attemptstore-contract-2026-10-08.md).
 
 ## Потеря ответа после proposal commit
 
@@ -228,10 +228,10 @@ Recovery runner использует Go overlays для 12 нарушений se
 требует конкретный named FAIL и diagnostic, зелёную базу, отсутствие data race
 и неизменные source hashes. Никакие repository Go-исходники не переписываются.
 Предыдущий recovery набор принят как спецификация модели; перевод factory на
-event seeds и journal checks принят Claude; обязательный SetJournal тоже
+event seeds и journal checks принят Reviewer; обязательный SetJournal тоже
 принят перепроверкой RP-01. RP-02 и N-4 тоже приняты независимой перепроверкой;
 новый RP-03 case **unreviewed**.
-[Исторический handoff и evidence](../../handoff/HANDOFF-codex-attemptstore-recovery-2026-10-08.md).
+[Исторический handoff и evidence](../../handoff/ARCHIVE.md#handoff-implementation-attemptstore-recovery-2026-10-08.md).
 
 ## Чтение после перезапуска клиента
 
@@ -286,14 +286,14 @@ python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output
 Runner проверяет 12 нарушений query/runtime model через overlays: требуется
 named semantic FAIL, зелёная база, отсутствие data race и совпадение source
 hashes. Выходной каталог должен быть новым. Предыдущие 28 scenarios приняты
-Claude; перевод на event seeds/journal checks тоже принят в
-[ревью AP-02](../../handoff/REVIEW-claude-effect-event-replay-2026-10-14.md).
+Reviewer; перевод на event seeds/journal checks тоже принят в
+[ревью AP-02](../../handoff/ARCHIVE.md#review-reviewer-effect-event-replay-2026-10-14.md).
 Расширение factory для RP-01 принято
-[перепроверкой](../../handoff/RECHECK-claude-rp01-2026-10-14.md).
-RP-02 принят [перепроверкой](../../handoff/RECHECK-claude-rp02-2026-10-14.md).
+[перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-rp01-2026-10-14.md).
+RP-02 принят [перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-rp02-2026-10-14.md).
 Четыре `expired-claim/*` cases N-4 приняты
-[перепроверкой](../../handoff/RECHECK-claude-n04-2026-10-14.md).
-[Исторический handoff](../../handoff/HANDOFF-codex-attemptstore-query-recovery-2026-10-09.md).
+[перепроверкой](../../handoff/ARCHIVE.md#recheck-reviewer-n04-2026-10-14.md).
+[Исторический handoff](../../handoff/ARCHIVE.md#handoff-implementation-attemptstore-query-recovery-2026-10-09.md).
 
 Проверка нового replay и чувствительности journal oracles:
 

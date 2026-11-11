@@ -50,5 +50,5 @@ clock, C5 и attestation. Plan/events/result — raw privileged fixture payloads
 TLS/password. Duplicate physical registration между domains (RSM-02b) остаётся
 открытой policy. Полные RSM/FZ и Go conformance Run здесь не объявляются PASS.
 
-[Handoff](../../../handoff/HANDOFF-codex-scoped-read-authority-2026-10-17.md),
-[self-review](../../../handoff/REVIEW-codex-scoped-read-authority-self-2026-10-17.md).
+[Handoff](../../../handoff/ARCHIVE.md#handoff-implementation-scoped-read-authority-2026-10-17.md),
+[self-review](../../../handoff/ARCHIVE.md#review-implementation-scoped-read-authority-self-2026-10-17.md).

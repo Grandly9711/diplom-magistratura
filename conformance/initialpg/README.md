@@ -95,5 +95,5 @@ root обязан задавать deadline, эти настройки не ог
 создаёт operator fixture; immutable acceptance/enrollment ещё не реализованы.
 Сигнатуры, Guard, C5/dispatch, процессы и Argo этим срезом не добавлены.
 
-Авторское ревью Codex завершено; независимой приёмки Claude нет.
-[Отчёт](../../handoff/HANDOFF-codex-go-initial-writer-2026-10-17.md).
+Авторское ревью Implementation завершено; независимой приёмки Reviewer нет.
+[Отчёт](../../handoff/ARCHIVE.md#handoff-implementation-go-initial-writer-2026-10-17.md).

@@ -4,7 +4,7 @@
 Run4: неизменённый `finalizationstore.Run`, **10 групп / 57 PASS events** с
 `-race`, без SKIP; контейнер удалён. Родители и подслучаи входят в 57, это не
 57 независимых инвариантов. Два live profile mutants дают ожидаемый `PRA02`;
-четыре unit mutants обнаружены. Независимого ревью Claude ещё нет.
+четыре unit mutants обнаружены. Независимого ревью Reviewer ещё нет.
 
 Это отдельный Go-модуль с `replace pipeline-tool => ../..`: root module
 сохраняет стандартную библиотеку без pgx dependency. Обычный root `go test
@@ -72,4 +72,4 @@ runtime composition root. UUID-native profile не обещает совмест
 Run1 отклонён до Docker из-за недоступного module inventory; run2/первые
 negative outputs — из-за неверного счётчика runner. Они сохранены отдельно.
 
-[Отчёт, self-review и границы](../../handoff/HANDOFF-codex-go-pg-reader-2026-10-17.md).
+[Отчёт, self-review и границы](../../handoff/ARCHIVE.md#handoff-implementation-go-pg-reader-2026-10-17.md).

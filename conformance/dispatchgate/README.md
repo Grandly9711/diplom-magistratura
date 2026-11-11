@@ -4,10 +4,10 @@
 прямыми вызовами. Импорт пакета не открывает БД и не подключает dispatch к CLI.
 Единственная текущая factory — тестовая mutex-модель в `model_test.go`.
 Первоначальный срез рассмотрен
-[Claude](../../handoff/REVIEW-claude-dispatch-gate-model-2026-10-15.md): блокирующих
+[Reviewer](../../handoff/ARCHIVE.md#review-reviewer-dispatch-gate-model-2026-10-15.md): блокирующих
 замечаний нет. Исправления GR-01/02 описаны в
-[ответе Codex](../../handoff/REVIEW-RESPONSE-codex-gate-model-gr01-gr02-2026-10-15.md)
-и закрыты [независимой перепроверкой Claude](../../handoff/RECHECK-claude-dispatch-gate-model-2026-10-15.md).
+[ответе Implementation](../../handoff/ARCHIVE.md#review-response-implementation-gate-model-gr01-gr02-2026-10-15.md)
+и закрыты [независимой перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-dispatch-gate-model-2026-10-15.md).
 Отдельная [TLA+ модель](../../formal/dispatchgate/README.md) также рассмотрена;
 дополнение TR-01 с пятым witness ожидает короткой перепроверки.
 
@@ -20,7 +20,7 @@ python3 -I -B handoff/DISPATCH-GATE-RECHECK-codex-2026-10-15-evidence/run-mutant
 только через временные Go overlays. Требуется зелёная база, FAIL конкретного
 сценария с ожидаемой смысловой диагностикой, отсутствие build failure/data race
 и неизменность hashes исходников. Исторический RED DGR-05 и итоговые результаты —
-в [handoff](../../handoff/HANDOFF-codex-dispatch-gate-model-2026-10-15.md).
+в [handoff](../../handoff/ARCHIVE.md#handoff-implementation-dispatch-gate-model-2026-10-15.md).
 
 | Случаи из спецификации | Что проверяет этот срез | Что остаётся открытым |
 |---|---|---|

@@ -5,15 +5,15 @@
 `001–014` с gate `001 + 003`, actual preparation/budget reservation/marker и
 настоящим Go Executor PEP. Это explicit disposable profile, не production upgrade;
 прежние SQL не менялись. [Контракт и команды](../../conformance/executorjoin/README.md),
-[саморевью и evidence](../../handoff/HANDOFF-codex-executor-join-2026-11-07.md).
+[саморевью и evidence](../../handoff/ARCHIVE.md#handoff-implementation-executor-join-2026-11-07.md).
 
-Срез Claude, 16.10.2026, по поручению владельца закрыть ограничения SQL, названные в статье. Задача — [WIP](../../handoff/WIP-claude-sql-attempt-invariants-2026-10-16.md).
+Срез Reviewer, 16.10.2026, по поручению владельца закрыть ограничения SQL, названные в статье. Задача — [WIP](../../handoff/ARCHIVE.md#wip-reviewer-sql-attempt-invariants-2026-10-16.md).
 
-Дополнение Codex 16.10: после [независимого review](../../handoff/REVIEW-codex-sql-attempt-invariants-2026-10-16.md)
+Дополнение Implementation 16.10: после [независимого review](../../handoff/ARCHIVE.md#review-implementation-sql-attempt-invariants-2026-10-16.md)
 runner усилен по SAI-01/02: чужой proof не завершает absence/NO_EFFECT,
 terminal row не принимает диагностическое UPDATE; добавлены три mutants.
 Сама SQL-миграция не менялась. Фактическая приёмка дополнения — в
-[отчёте Codex](../../handoff/HANDOFF-codex-sql-attempt-review-fixes-2026-10-16.md).
+[отчёте Implementation](../../handoff/ARCHIVE.md#handoff-implementation-sql-attempt-review-fixes-2026-10-16.md).
 
 `001_attempt_invariants.sql` — **conformance-миграция поверх исторического входа**: целевой схемы 12.09 и пакета 28.09 из [`handoff/witness-signature-check-2026-09-28/`](../../handoff/witness-signature-check-2026-09-28/). В пакет входят role bootstrap, research logging и миграции Witness 22.09 и 28.09. Это не утраченная v1 от 13.09 и не принятая база operation store. Файлы пакета не меняются. CLI и Go-код миграцию не используют.
 
@@ -36,7 +36,7 @@ terminal row не принимает диагностическое UPDATE; до
 
 ## 002: состояние Attempt и журнал в одной транзакции
 
-Дополнение Codex, 16.10: [`002_attempt_journal.sql`](002_attempt_journal.sql)
+Дополнение Implementation, 16.10: [`002_attempt_journal.sql`](002_attempt_journal.sql)
 применяется после `001`, **до первой попытки**. Миграция берёт
 `ACCESS EXCLUSIVE` на Attempts и их журнал, требует обе таблицы пустыми и
 отказывает `23514`, если история уже есть. Backfill и обновление действующего
@@ -72,12 +72,12 @@ COMMIT не даёт разрешения на повтор Effect; это не 
 блокировки: COMMIT победителя оставляет ожидающему 0 строк; ROLLBACK позволяет
 ему выполнить один переход. Проверены независимые Attempts, ROLLBACK,
 savepoint, сбой журнала в операторе с двумя Attempts и завершение backend
-до COMMIT. Это авторское саморевью Codex; независимая перепроверка не заявляется.
-[Отчёт и ограничения](../../handoff/HANDOFF-codex-attempt-journal-2026-10-16.md).
+до COMMIT. Это авторское саморевью Implementation; независимая перепроверка не заявляется.
+[Отчёт и ограничения](../../handoff/ARCHIVE.md#handoff-implementation-attempt-journal-2026-10-16.md).
 
 ## 003: выбранный Witness proof, CAS и повтор завершения
 
-Дополнение Codex: [`003_witness_finalize.sql`](003_witness_finalize.sql)
+Дополнение Implementation: [`003_witness_finalize.sql`](003_witness_finalize.sql)
 ставится после `001`/`002`, до первого Attempt. Установка на непустую таблицу
 отвергается `23514` без оставшихся DDL/ACL. API доступен только Controller:
 
@@ -132,7 +132,7 @@ API-проверками proof, binding и terminal immutability. Есть **7 �
 lock barriers** новых гонок: два порядка finalizers; изменение key/bundle/
 epoch/invalid-check перед завершением; завершение перед revoke. Смена epoch
 — привилегированная fixture, не новый SecurityOperator API.
-[Отчёт и evidence](../../handoff/HANDOFF-codex-witness-finalize-2026-10-16.md).
+[Отчёт и evidence](../../handoff/ARCHIVE.md#handoff-implementation-witness-finalize-2026-10-16.md).
 
 ### Дополнение: rollback доверия, concurrent replay и check binding
 
@@ -147,9 +147,9 @@ signature_check_id при другой действительной провер
 У новых сценариев шесть дополнительных серверных lock barriers. Два новых
 мутанта демонстрируют неверный replay result и сохранение чужого check
 при корректном terminal state; не утверждается, что они проходили весь
-прежний набор. [Handoff](../../handoff/HANDOFF-codex-finalize-recovery-2026-10-16.md).
+прежний набор. [Handoff](../../handoff/ARCHIVE.md#handoff-implementation-finalize-recovery-2026-10-16.md).
 
-Отдельная [спецификация нового store](../../handoff/WITNESS-FINALIZATION-STORE-BOUNDARY-codex-2026-10-16.md)
+Отдельная [спецификация нового store](../../handoff/ARCHIVE.md#witness-finalization-store-boundary-implementation-2026-10-16.md)
 различает stable command, current access key и historical read, связывает
 Operation/Effect/Attempt CAS, scope/lease и common gate. Это TARGET без новых
 портов, runtime или принятой схемы. Расширенный исторический прогон не
@@ -188,7 +188,7 @@ python3 -I -B handoff/WITNESS-FINALIZE-RECOVERY-codex-2026-10-16-evidence/audit.
 `finalize.py` использует тот же изолированный стенд, ставит три миграции
 перед фикстурами и снимает точные inputs. Его RED на `002` показывает прямые
 writer-success/absence. Установка/ACL/NULL UUID дополнительно проверены
-[`probe.py`](../../handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/probe.py)
+[`probe.py`](../../handoff/ARCHIVE.md#witness-finalize-implementation-2026-10-16-evidence)
 в отдельном контейнере. Этот скрипт использует новый фиксированный каталог
 `probe` рядом с собой и отказывает, если каталог уже существует; сохранённые
 результаты не перезаписывает.
@@ -211,8 +211,8 @@ Runner `check.py` создаёт свой контейнер без сети и 
 
 ## 004: evidence этого target и после dispatch
 
-Срез Claude, 22.10.2026, закрывает FW-01/FW-02
-[независимого ревью](../../handoff/REVIEW-claude-journal-finalize-k24-2026-10-22.md)
+Срез Reviewer, 22.10.2026, закрывает FW-01/FW-02
+[независимого ревью](../../handoff/ARCHIVE.md#review-reviewer-journal-finalize-k24-2026-10-22.md)
 для триггера R2 из `001`. [`004_witness_evidence_binding.sql`](004_witness_evidence_binding.sql)
 ставится после `001`/`002`/`003`; существующие строки не переписываются,
 DDL выполняется под блокировкой `SHARE ROW EXCLUSIVE` таблицы Attempts.
@@ -239,11 +239,11 @@ Executor.
 
 Runner `binding.py` проверяет: RED на `001–003` (6 сценариев), 5 мутантов,
 GREEN (9), регрессию всех сценариев `001`/`002`/`003` и тестов 22.09/28.09.
-[Отчёт](../../handoff/HANDOFF-claude-witness-evidence-binding-2026-10-22.md).
+[Отчёт](../../handoff/ARCHIVE.md#handoff-reviewer-witness-evidence-binding-2026-10-22.md).
 
 ## 005: привязка именно выбранного proof
 
-Дополнение Codex к `004`: [`005_selected_witness_binding.sql`](005_selected_witness_binding.sql)
+Дополнение Implementation к `004`: [`005_selected_witness_binding.sql`](005_selected_witness_binding.sql)
 устанавливается после `001–004`, до создания первого Attempt. Под
 `ACCESS EXCLUSIVE` проверяет наличие приватного предиката `004` и пустую
 таблицу Attempts; отказ — `23514`. Online upgrade и исправление прежних
@@ -265,7 +265,7 @@ CAS, блокировки доверия и historical replay сохранены
 RT-01 закрыт дополнением `006` (`275725e`): цель и идентичность уже созданного
 Effect неизменяемы. Сам guard `005` требует этой защиты; на цепочке без `006`
 writer ещё может перенацелить Effect. Независимая приёмка — в
-[ревью Codex](../../handoff/REVIEW-codex-effect-identity-2026-10-22.md).
+[ревью Implementation](../../handoff/ARCHIVE.md#review-implementation-effect-identity-2026-10-22.md).
 TI-01 остаётся открытым: первоначальную цель и Guard пока можно записать
 в обход принятого намерения/плана; см. раздел `006` ниже.
 
@@ -278,12 +278,12 @@ python3 -I -B handoff/SELECTED-WITNESS-BINDING-codex-2026-10-22-evidence/probe.p
 же попытки уже есть другой привязанный proof того же verdict; проверяет точный
 SQLSTATE, диагностическое сообщение и неизменность данных. Второй проверяет
 отказы установки и прежние семь recovery-сценариев на `001–005`.
-[Отчёт и границы приёмки](../../handoff/HANDOFF-codex-selected-witness-binding-2026-10-22.md).
-[Независимая перепроверка `004`](../../handoff/REVIEW-codex-witness-evidence-binding-2026-10-22.md).
+[Отчёт и границы приёмки](../../handoff/ARCHIVE.md#handoff-implementation-selected-witness-binding-2026-10-22.md).
+[Независимая перепроверка `004`](../../handoff/ARCHIVE.md#review-implementation-witness-evidence-binding-2026-10-22.md).
 
 ## 006: неизменяемая цель Effect
 
-Срез Claude для RT-01: [`006_effect_identity_immutable.sql`](006_effect_identity_immutable.sql)
+Срез Reviewer для RT-01: [`006_effect_identity_immutable.sql`](006_effect_identity_immutable.sql)
 устанавливается после `004` (и `005`) под `SHARE ROW EXCLUSIVE` на `effects`;
 без `004` отказывает с `23514` до DDL. Триггер `effect_identity_immutable`
 разрешает менять в `pipeline_core.effects` только `state`, `state_version` и
@@ -304,8 +304,8 @@ Runner показывает RED на `001–005` для трёх трасс RT-0
 `001–004+006`. В регрессию входят все сценарии `001–005`, recovery `003` и
 исторические тесты 22.09/28.09. Сценарии `004` идут без `005`, потому что
 `005` отказывает раньше и со своей диагностикой.
-[Отчёт](../../handoff/HANDOFF-claude-effect-identity-2026-10-22.md).
-[Независимое ревью Codex](../../handoff/REVIEW-codex-effect-identity-2026-10-22.md)
+[Отчёт](../../handoff/ARCHIVE.md#handoff-reviewer-effect-identity-2026-10-22.md).
+[Независимое ревью Implementation](../../handoff/ARCHIVE.md#review-implementation-effect-identity-2026-10-22.md)
 на `03f8675`: `006` принята для исторического профиля, RT-01 закрыт. Повтор
 runner'а и дополнительный probe (новый столбец, точный DETAIL, байты функции)
 — exit 0.
@@ -313,8 +313,8 @@ runner'а и дополнительный probe (новый столбец, то
 `006` закрывает только **изменение** цели. Writer по-прежнему может **создать**
 Effect на произвольную цель: ресурс вне плана, дописанный в принятый план или
 одноимённый Deployment на другом кластере. Он же может вставить решение Guard.
-Это TI-01 (High, владелец Codex), см.
-[ревью целостности цели](../../handoff/REVIEW-claude-target-integrity-2026-10-22.md).
+Это TI-01 (High, владелец Implementation), см.
+[ревью целостности цели](../../handoff/ARCHIVE.md#review-reviewer-target-integrity-2026-10-22.md).
 Поэтому `004–006` доказывают «proof о записанной цели этого Effect», а не
 «о правильной цели». Там же — отрицательные тесты текущей цепочки: прямая
 запись runtime-ролей в таблицы Witness и попытки обойти триггеры
@@ -326,8 +326,8 @@ Effect на произвольную цель: ресурс вне плана, �
 [`007_plan_admission.sql`](007_plan_admission.sql) реализует узкую границу
 на исторической conformance-схеме `001–006`. Авторские проверки GREEN,
 независимое ревью реализации ожидается; TI-01 пока не закрыт.
-[Контракт с ответами PB-01…PB-07](../../handoff/PLAN-ADMISSION-STORE-BOUNDARY-codex-2026-10-22.md),
-[результаты и evidence](../../handoff/HANDOFF-codex-plan-admission-2026-10-23.md).
+[Контракт с ответами PB-01…PB-07](../../handoff/ARCHIVE.md#plan-admission-store-boundary-implementation-2026-10-22.md),
+[результаты и evidence](../../handoff/ARCHIVE.md#handoff-implementation-plan-admission-2026-10-23.md).
 Утверждения о доступном writer обходе в предыдущих разделах относятся к
 профилю до `007`.
 
@@ -382,7 +382,7 @@ FW-03/FW-04 и промышленная миграция остаются отд
 после `007`. Закрывает runtime raw DML в `pipeline_security`, `evidence_objects`,
 fence/epochs и доступ к sequence epoch. `pipeline_authorizer` и
 `pipeline_coordinator` — отдельные роли и purpose/scope в registry; лишний
-EXECUTE у writer не подменяет их. [Handoff и evidence](../../handoff/HANDOFF-codex-admission-authority-2026-10-23.md).
+EXECUTE у writer не подменяет их. [Handoff и evidence](../../handoff/ARCHIVE.md#handoff-implementation-admission-authority-2026-10-23.md).
 
 Authorizer записывает metadata внешней DSSE-проверки по operator-owned зеркалу
 bundle `release_authority`: pin/version, active/current policy, один signer и
@@ -440,7 +440,7 @@ python3 -I -B conformance/operationstore/postgresql/release_scope.py --output <�
 Авторский результат: 3 RED на `008`, 17 GREEN, 6 mutants, 70 регрессий на
 `001–009`; два дополнительных ACL RED/GREEN и два отказа установки. Общий
 gate 11/11; GitHub-hosted run не наблюдался из-за отсутствия доступа к API.
-[Handoff и доказательства](../../handoff/HANDOFF-codex-release-scope-2026-10-26.md).
+[Handoff и доказательства](../../handoff/ARCHIVE.md#handoff-implementation-release-scope-2026-10-26.md).
 Независимая приёмка `009` завершена в `f0b1b1e`: AU-01…AU-03 закрыты.
 TI-01 остаётся открыт. AD-03/AD-04/AD-05, per-Attempt
 coordinator sessions и новый Operation outcome ещё не входят в этот срез.
@@ -468,9 +468,9 @@ python3 -I -B conformance/operationstore/postgresql/operation_outcome.py --outpu
 Авторский итог: 2 RED на `009`, 26 GREEN, 7 мутантов поведения/прав, 85
 регрессий, 3 проверки установки и 3 их мутанта; current gate 11/11,
 actionlint exit 0. Workflow содержит отдельный шаг runner; hosted run не
-выполнялся. Независимая приёмка AD-05 выполнена Claude в `afd1b29`. AD-03/AD-04 и FSM Attempt
+выполнялся. Независимая приёмка AD-05 выполнена Reviewer в `afd1b29`. AD-03/AD-04 и FSM Attempt
 этим срезом не меняются.
-[Handoff и evidence](../../handoff/HANDOFF-codex-operation-outcome-2026-10-26.md).
+[Handoff и evidence](../../handoff/ARCHIVE.md#handoff-implementation-operation-outcome-2026-10-26.md).
 
 ## 011: owner search_path и регистрация роли по OID
 
@@ -497,7 +497,7 @@ python3 -I -B conformance/operationstore/postgresql/authority_hygiene.py --outpu
 hosted run не наблюдался. Независимая приёмка `011` ожидается.
 AD-03/AD-04, новый общий store, crypto и роль OID в отдельном gate-профиле
 этой миграцией не закрываются.
-[Handoff и evidence](../../handoff/HANDOFF-codex-authority-hygiene-2026-10-26.md).
+[Handoff и evidence](../../handoff/ARCHIVE.md#handoff-implementation-authority-hygiene-2026-10-26.md).
 
 ## Границы
 
@@ -566,14 +566,14 @@ runner не нужна. `--only name[,name]` запускает подмноже
 Наличие отдельного aprime_gate отвергается до квалифицированного связывания
 ledger: общей runtime-схемы, PEP/TLS/Ed25519/DSSE, scoped lease/HA эта миграция
 не реализует. `001–011` и прежние evidence не переписаны.
-[Первое решение](../../handoff/HANDOFF-codex-attempt-sessions-2026-10-26.md);
-[матрица и SE-01](../../handoff/HANDOFF-codex-cancellation-matrix-2026-10-28.md);
-[отказ Operation и SE-02](../../handoff/HANDOFF-codex-operation-expiry-2026-10-28.md).
+[Первое решение](../../handoff/ARCHIVE.md#handoff-implementation-attempt-sessions-2026-10-26.md);
+[матрица и SE-01](../../handoff/ARCHIVE.md#handoff-implementation-cancellation-matrix-2026-10-28.md);
+[отказ Operation и SE-02](../../handoff/ARCHIVE.md#handoff-implementation-operation-expiry-2026-10-28.md).
 
 Исторический bootstrap после `012` не перезапускать: он восстанавливает широкие
 права `pipeline_writer`. Native runner проверяет каталог своего одноразового стенда, включая column grants.
 
-SE-03: [отказ после доказанного failed_no_effect](../../handoff/HANDOFF-codex-no-effect-expiry-2026-10-28.md)
+SE-03: [отказ после доказанного failed_no_effect](../../handoff/ARCHIVE.md#handoff-implementation-no-effect-expiry-2026-10-28.md)
 сохраняет прежнюю отправку и доказательство, прекращая только дальнейшую admission.
 
 
@@ -589,7 +589,7 @@ legacy-shaped proof без byte row. Это функциональный про�
 цепочкой, не единый production installer. Сама SQL не проверяет Ed25519.
 
 Код, проверенные границы и NOT RUN kind/govulncheck — в
-[handoff runtime](../../handoff/HANDOFF-codex-witness-runtime-2026-10-28.md);
+[handoff runtime](../../handoff/ARCHIVE.md#handoff-implementation-witness-runtime-2026-10-28.md);
 запуск — в [conformance/observation](../../conformance/observation/README.md).
 
 ## Captured response и last-issued inspection (016)

@@ -1,18 +1,18 @@
 # Кандидат conformance B08: conditional SSA
 
-Срез Codex, 01.10.2026. **К13 принят владельцем. POST Create → условная миграция
-владения → полный SSA Update проверены Codex на v1.37.0: 21 live-случай и
+Срез Implementation, 01.10.2026. **К13 принят владельцем. POST Create → условная миграция
+владения → полный SSA Update проверены Implementation на v1.37.0: 21 live-случай и
 33 офлайн-проверки PASS, exit 0; полный B08 gate не пройден.**
-[Отчёт и точные артефакты](../../handoff/REVIEW-RESPONSE-codex-b08-k13-2026-10-01.md)
+[Отчёт и точные артефакты](../../handoff/ARCHIVE.md#review-response-implementation-b08-k13-2026-10-01.md)
 содержат совпадающие source hashes до/после и manifest вне каталога стенда.
-Предыдущие 9 live PASS Claude относятся к прежней full-SSA fixture редакции.
-Первый live-прогон исходного кандидата у Claude
+Предыдущие 9 live PASS Reviewer относятся к прежней full-SSA fixture редакции.
+Первый live-прогон исходного кандидата у Reviewer
 получил FAIL `fresh` / D1 на apiserver v1.37.0:
-[отчёт](../../handoff/B08-LIVE-claude-2026-10-01.md). Codex этот прогон не повторял.
+[отчёт](../../handoff/ARCHIVE.md#b08-live-reviewer-2026-10-01.md). Implementation этот прогон не повторял.
 Это тестовый клиент на Go standard library, не trusted Kubernetes adapter.
 Он не реализует Guard, enrollment, ResourceBinding, PEP или ObservationWitness.
 Основание: `handoff/POTENTIAL-BUGS-AND-GATES.md` B08/I05 и
-[выбор D1 / ответ D5](../../handoff/REVIEW-RESPONSE-codex-b08-d1-d5-2026-10-01.md).
+[выбор D1 / ответ D5](../../handoff/ARCHIVE.md#review-response-implementation-b08-d1-d5-2026-10-01.md).
 
 ## Точный кандидат запроса
 
@@ -116,9 +116,9 @@ diff -u "$B08_EVIDENCE_DIR/source-before.sha256" "$B08_EVIDENCE_DIR/source-after
 
 Приёмка требует совпадающих source hashes, exit 0 и всех live cases PASS.
 Промежуточная редакция, отдельные PASS и SKIP не закрывают gate.
-Claude исправил
-[S1: ложный успех остановки](../../handoff/REVIEW-RESPONSE-claude-b08-stand-s1-2026-10-01.md).
-Codex проверил новые хэши, offline fault injection и live down: процессы завершены,
+Reviewer исправил
+[S1: ложный успех остановки](../../handoff/ARCHIVE.md#review-response-reviewer-b08-stand-s1-2026-10-01.md).
+Implementation проверил новые хэши, offline fault injection и live down: процессы завершены,
 четыре порта свободны. При ошибке сигналов или незавершённом процессе down теперь
 возвращает ошибку, сохраняя PID/state. Evidence хранится отдельно и при purge.
 
@@ -195,7 +195,7 @@ oracle и live-проверки. Это не production classifier B09.
 
 `fresh` — обязательный положительный контроль для всего набора. Подтесты выполняются
 независимо: PASS отдельных отказов при FAIL `fresh` не доказывает preconditions.
-По первому live-отчёту Claude POST с manager `a-prime-executor` → image-only Apply
+По первому live-отчёту Reviewer POST с manager `a-prime-executor` → image-only Apply
 того же manager получает FieldManagerConflict из-за managedFields ownership (D1).
 Текущий кандидат использует POST, отдельную условную миграцию, затем full-template
 SSA без replicas. На v1.37.0 положительные контроли работают без самоконфликта.
@@ -231,12 +231,12 @@ Create/Create с промежуточным удалением, Update/Create, S
 несколько старых Attempt, отозванная авторизация, I31/DSSE и finalizer здесь не
 проверяются. Этот срез не включает B3 автоматически и не замораживает CRD/SQL.
 
-Во время сдачи появился отдельный [B08-ext пакет Claude](../../handoff/B08-EXT-claude-2026-10-01.md)
+Во время сдачи появился отдельный [B08-ext пакет Reviewer](../../handoff/ARCHIVE.md#b08-ext-reviewer-2026-10-01.md)
 с Create/Create, concurrent Update и реальным PSA Pod. Его результаты не входят
-в наши 21 live-случай. [Независимое ревью](../../handoff/REVIEW-codex-b08ext-2026-10-01.md)
+в наши 21 live-случай. [Независимое ревью](../../handoff/ARCHIVE.md#review-implementation-b08ext-2026-10-01.md)
 воспроизвело baseline с -race и три FAIL-мутанта. После
-[ответа Claude](../../handoff/REVIEW-RESPONSE-claude-b08ext-2026-10-01.md)
-[перепроверка на новых хэшах](../../handoff/REVIEW-codex-b08ext-recheck-2026-10-01.md)
+[ответа Reviewer](../../handoff/ARCHIVE.md#review-response-reviewer-b08ext-2026-10-01.md)
+[перепроверка на новых хэшах](../../handoff/ARCHIVE.md#review-implementation-b08ext-recheck-2026-10-01.md)
 закрыла EXT-01 scope oracle и EXT-02 точное тело поздней миграции:
 200 Create и 200 Update раундов с -race PASS, все четыре мутанта FAIL,
 исходный и поздний К13 body совпали. B08/B3 остаются открытыми.

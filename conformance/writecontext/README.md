@@ -3,7 +3,7 @@
 **TESTED prototype**, 17.10.2026, база b03768b, PostgreSQL 18.6. Run5:
 **32 GREEN, 23/23 mutants, 1 expected RED**, 1226 SQL calls, 18 подтверждённых
 server barriers, 112 function receipts, cleanup true. Авторская проверка;
-независимой приёмки Claude нет.
+независимой приёмки Reviewer нет.
 
 Это следующий подготовительный срез после read adapter. Функция
 `write_api.lock_attempt_context` проверяет составной work key, отдельные
@@ -104,4 +104,4 @@ TLS/парольного auth, HA или crash durability. Старые authorit
 Первый Go write adapter и unchanged AttemptStore conformance остаются TARGET;
 UUID profile всё ещё несовместим с opaque fixtures без отдельного решения.
 
-[Отчёт и self-review](../../handoff/HANDOFF-codex-write-context-2026-10-17.md).
+[Отчёт и self-review](../../handoff/ARCHIVE.md#handoff-implementation-write-context-2026-10-17.md).

@@ -45,7 +45,7 @@ RED — named OracleFailure после успешных SQL, не setup/timeout/
 snapshots, Docker lifecycle/cleanup. Он не запускает Docker; для другого output
 нужна отдельная сверка его transcript, без перезаписи run1.
 
-[Отчёт](../../../handoff/HANDOFF-codex-read-snapshot-2026-10-17.md) описывает
+[Отчёт](../../../handoff/ARCHIVE.md#handoff-implementation-read-snapshot-2026-10-17.md) описывает
 границы. Go driver/adapter, scoped FK/locks, proof/check, lease/clock и C5
 по-прежнему TARGET. Поведение всей схемы A′ из toy snapshot не следует.
 
@@ -53,7 +53,7 @@ snapshots, Docker lifecycle/cleanup. Он не запускает Docker; для
 raw SQL-прототип с реальными LOGIN/OID grants и composite FK. Run3: 21 GREEN,
 26/26 мутантов; это ещё не SQL factory к Go Run и не полный authoritative store.
 
-Следующий отдельный [Go codec experiment](../../../handoff/HANDOFF-codex-materialization-2026-10-17.md):
+Следующий отдельный [Go codec experiment](../../../handoff/ARCHIVE.md#handoff-implementation-materialization-2026-10-17.md):
 16 typed documents прошли JSONB → domain materialization, 14/14 mutants.
 Скрипт `materialization.py` запускает его на таком же disposable image. Документы
 хранятся целиком как privileged fixtures; joins из scoped rows и Go DB reader

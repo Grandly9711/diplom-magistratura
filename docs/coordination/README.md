@@ -6,8 +6,8 @@
 
 | Исполнитель | Результат | Состояние области |
 |---|---|---|
-| Astra / текущий Codex | M0.1 завершён; M0.3a завершён; выполнена итоговая приёмка и усиление M0.5 | `internal/generator/**`, `internal/projectfs/**`, `internal/cli/**`, `internal/integration/**`, общий план и отчёты |
-| Claude / Fable, запущен пользователем | Подготовил исходную реализацию F1/F2 для M0.5 и handoff | Работа принята после дополнительных исправлений Astra; исключительное владение снято |
+| Astra / текущий Implementation | M0.1 завершён; M0.3a завершён; выполнена итоговая приёмка и усиление M0.5 | `internal/generator/**`, `internal/projectfs/**`, `internal/cli/**`, `internal/integration/**`, общий план и отчёты |
+| Reviewer / Fable, запущен пользователем | Подготовил исходную реализацию F1/F2 для M0.5 и handoff | Работа принята после дополнительных исправлений Astra; исключительное владение снято |
 
 M0.3a сохраняет реальные исходы build/test/benchmark и scanner lifecycle. M0.3b остаётся отдельной задачей: для Kubescape нужно разнести policy denial и process/runtime failure на проверенной закреплённой версии инструмента.
 

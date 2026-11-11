@@ -61,7 +61,7 @@ gate, claim и proof metadata сохраняются. Перед выходом 
 проверки, включая свежий lease после последнего DML/trigger wait.
 
 Отмена операции и закрытие gate разрешают классификацию по [контракту §6.2/§7](../../handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md)
-и [gate boundary](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md).
+и [gate boundary](../../handoff/ARCHIVE.md#dispatch-gate-store-boundary-implementation-2026-10-15.md).
 Для этого добавлен приватный classification checkpoint; прежний checkpoint
 **новой** Attempt с обязательной active Operation не изменён.
 

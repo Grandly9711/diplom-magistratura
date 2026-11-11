@@ -1,11 +1,11 @@
 ---
 name: review-a-prime
-description: Independently review an A′ diploma/product change by Codex, Astra, or Copilot, including security invariants, PostgreSQL transitions, Kubernetes ownership, Go cryptography, DSSE attestation, Argo CD, and scientific claims. Use when receiving another agent's diff, reported bug, refactoring opportunity, test result, or milestone acceptance request; produce reproducible read-only findings without silently editing the reviewed slice.
+description: Independently review an A′ diploma/product change by Implementation, Astra, or Copilot, including security invariants, PostgreSQL transitions, Kubernetes ownership, Go cryptography, DSSE attestation, Argo CD, and scientific claims. Use when receiving another agent's diff, reported bug, refactoring opportunity, test result, or milestone acceptance request; produce reproducible read-only findings without silently editing the reviewed slice.
 ---
 
 # Review A′
 
-Codex and Astra are peer leads. Review the other's change from its actual diff and test evidence. Do not edit the reviewed owner's files during a review; suggest a small correction or refactor and let the owner apply it. One lead may separately own a different implementation slice. Copilot's routine diffs receive a full lead review every time; a second lead spot-checks failures or security-adjacent changes.
+Implementation and Astra are peer leads. Review the other's change from its actual diff and test evidence. Do not edit the reviewed owner's files during a review; suggest a small correction or refactor and let the owner apply it. One lead may separately own a different implementation slice. Copilot's routine diffs receive a full lead review every time; a second lead spot-checks failures or security-adjacent changes.
 
 ## Review loop
 

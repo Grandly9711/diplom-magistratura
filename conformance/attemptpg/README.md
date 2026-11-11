@@ -8,7 +8,7 @@ AttemptKey. Runtime composition root и полный AttemptStore ещё не р
 
 Root использует стандартный database/sql без новых зависимостей. Этот отдельный
 Go module закрепляет прежний pgx **5.11.0**. Проверено на **Go1.27.1 / PG18.6**
-с race binary. Авторская проверка Codex; независимой приёмки Claude нет.
+с race binary. Авторская проверка Implementation; независимой приёмки Reviewer нет.
 
 ## Read contract
 

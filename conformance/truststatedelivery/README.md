@@ -126,5 +126,5 @@ active issuer/restoration/new-root rotation, globally unseen revocations,
 HA/load, physical storage/power loss and whole-world rollback are outside this
 profile. A compromised/restored feed can withhold updates. Initial roots,
 transport enrollment, independent floor authority, filesystem/owner and clock
-remain trust assumptions. Work/self-review are by one Codex; general/independent
+remain trust assumptions. Work/self-review are by one Implementation; general/independent
 audit remains deferred.

@@ -93,4 +93,4 @@ JSONB не сохраняет исходные signed bytes или потеря�
 10 групп / 57 PASS events с `-race`. Это отдельная приёмка чтения, без writer.
 Полные FZ/RSM/C5 из этих семи групп не следуют.
 
-[Отчёт и self-review](../../handoff/HANDOFF-codex-sql-projection-2026-10-17.md).
+[Отчёт и self-review](../../handoff/ARCHIVE.md#handoff-implementation-sql-projection-2026-10-17.md).

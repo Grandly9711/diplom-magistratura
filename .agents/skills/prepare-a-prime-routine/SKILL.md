@@ -1,11 +1,11 @@
 ---
 name: prepare-a-prime-routine
-description: Prepare and check narrowly scoped Copilot work for the A′ diploma/product repository. Use when delegating inventory, fixtures, documentation, approved-schema scaffolding, safe mechanical refactoring, or other routine tasks to Copilot, and when reviewing its diff before integration. Keep trust, security and scientific decisions with Codex and Astra.
+description: Prepare and check narrowly scoped Copilot work for the A′ diploma/product repository. Use when delegating inventory, fixtures, documentation, approved-schema scaffolding, safe mechanical refactoring, or other routine tasks to Copilot, and when reviewing its diff before integration. Keep trust, security and scientific decisions with Implementation and Astra.
 ---
 
 # Prepare A′ routine work
 
-Copilot is a routine contributor; Codex and Astra remain peer technical leads. Do not assume an external Copilot session exists. Produce a copyable task when direct delegation is unavailable, and review returned code before integration.
+Copilot is a routine contributor; Implementation and Astra remain peer technical leads. Do not assume an external Copilot session exists. Produce a copyable task when direct delegation is unavailable, and review returned code before integration.
 
 ## Assign only bounded work
 

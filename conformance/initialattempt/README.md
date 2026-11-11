@@ -116,4 +116,4 @@ SetupFailure. Frozen before воспроизводит неверную кате
 Отклонённые setup runs сохранены, не засчитаны. Root build/vet/race/gofmt и
 семь предыдущих auditors прошли; один старый optional Groovy SKIP.
 
-[Отчёт и ограничения](../../handoff/HANDOFF-codex-initial-attempt-2026-10-17.md).
+[Отчёт и ограничения](../../handoff/ARCHIVE.md#handoff-implementation-initial-attempt-2026-10-17.md).

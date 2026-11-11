@@ -110,4 +110,4 @@ profile; backup restoration needs a separately anchored incarnation protocol.
 No multi-host HA, recurring network publication/refresh worker, new-root/key
 rotation, active restoration or globally unseen revocation guarantee is supplied.
 Historical public-only commands keep their separate contracts. Work and
-self-review are by one Codex; general/independent audit remains deferred.
+self-review are by one Implementation; general/independent audit remains deferred.

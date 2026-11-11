@@ -48,7 +48,7 @@ expiry. Оно не вызывает runtime read, не делает replay и �
 
 **TESTED после self-review:** 10 групп, 57 PASS events с родительскими subtests,
 17/17 обнаруженных overlay-вариантов модели. Это 10 групп сценариев,
-не 57 независимых инвариантов. [Исправления и текущая проверка](../../handoff/RECHECK-codex-finalization-self-2026-10-17.md)
+не 57 независимых инвариантов. [Исправления и текущая проверка](../../handoff/ARCHIVE.md#recheck-implementation-finalization-self-2026-10-17.md)
 содержат команды, evidence и границы результата. Первоначальные 9 групп
 не замечали потерю целых предыдущих Attempts: mutant проходил 50 PASS events.
 Это подтверждённый и исправленный пробел FQR-02, а не дефект PostgreSQL-адаптера.

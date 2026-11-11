@@ -16,7 +16,7 @@ Use the owner's current ADRs and repository as authority. The references here ar
 
 ## Boundaries and roles
 
-Codex and Astra are peer technical leads. Each may implement a clearly owned slice. Review the other's diff and propose specific changes **without editing the other's owned files as part of review**. The owner of that slice applies accepted fixes; the reviewer reproduces and verifies. Exchange a short handoff: commit/diff, scope, test evidence, open risks. Do not accept or reject a security finding solely on an agent's authority. Use `review-a-prime` for peer review.
+Implementation and Astra are peer technical leads. Each may implement a clearly owned slice. Review the other's diff and propose specific changes **without editing the other's owned files as part of review**. The owner of that slice applies accepted fixes; the reviewer reproduces and verifies. Exchange a short handoff: commit/diff, scope, test evidence, open risks. Do not accept or reject a security finding solely on an agent's authority. Use `review-a-prime` for peer review.
 
 Give Copilot only bounded mechanical work: inventories, fixtures, documentation synchronization, scaffolding from an approved schema, dead-code cleanup. Review its full diff, especially defaults and failure branches, before integration. Use `prepare-a-prime-routine` for assignments. Never route policy, cryptography, SQL privileges, state transitions, target ownership, cluster mutation, or release authorization decisions to Copilot.
 

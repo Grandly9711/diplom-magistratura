@@ -9,7 +9,7 @@ SQL сам выводит состояние и journal Input. Полный `Att
 **TESTED:** PostgreSQL 18.6, Go1.27.1, pgx5.11.0; **21 live case / 22 PASS
 receipts**, **5/5 live controls + 1/1 driver cleanup control**, 26 PASS receipts
 нового root unit suite. Общие проверки **16/16**, 20 тестируемых root packages.
-Ревью авторское; независимое ревью Claude предстоит.
+Ревью авторское; независимое ревью Reviewer предстоит.
 
 ## API и транзакция
 

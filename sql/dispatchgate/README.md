@@ -1,21 +1,21 @@
 # PostgreSQL: изолированное ядро dispatch gate
 
-Срез Codex, 16.10.2026. SQL-код выполняет ограниченную часть
-[gate/store ред. 5](../../handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md):
+Срез Implementation, 16.10.2026. SQL-код выполняет ограниченную часть
+[gate/store ред. 5](../../handoff/ARCHIVE.md#dispatch-gate-store-boundary-implementation-2026-10-15.md):
 общий cluster parent, marker/consume/refusal, checkpoint закрытия и переходы
 roster/incarnation по К22/К23. Срез 38/20 независимо рассмотрен и воспроизведён
-[Claude](../../handoff/REVIEW-claude-dispatch-gate-roster-sql-2026-10-16.md),
+[Reviewer](../../handoff/ARCHIVE.md#review-reviewer-dispatch-gate-roster-sql-2026-10-16.md),
 блокирующих замечаний нет, commit `0e9b83d`. Исправления SR-02…05 ниже
-независимо перепроверены Claude (42/26), commit `a378206`. По SR-01 отдельная
+независимо перепроверены Reviewer (42/26), commit `a378206`. По SR-01 отдельная
 роль приостановки добавлена кандидатом К24: [миграция 002 и её приёмка](README-SUSPENDER.md).
 Ниже описан базовый `001_gate.sql`; после 002 право suspend получает отдельная
-роль, а platform его теряет. К24 проверен саморевью Codex по поручению владельца;
-независимое review Claude этим не подменяется.
+роль, а platform его теряет. К24 проверен саморевью Implementation по поручению владельца;
+независимое review Reviewer этим не подменяется.
 Это **исполняемый conformance kernel с привилегированными fixtures**.
 Он не является новой принятой базой operation store, migration для существующей
 БД или реализацией Go `DispatchStore`/`GateChangeStore`. CLI его не подключает.
-Утраченная SQL v1 не использована. Исходный срез рассмотрен Claude без blockers.
-Ответ на SG-01/02 описан в [перепроверке Codex](../../handoff/REVIEW-RESPONSE-codex-sql-sg01-sg02-2026-10-16.md);
+Утраченная SQL v1 не использована. Исходный срез рассмотрен Reviewer без blockers.
+Ответ на SG-01/02 описан в [перепроверке Implementation](../../handoff/ARCHIVE.md#review-response-implementation-sql-sg01-sg02-2026-10-16.md);
 SG-01/02 закрыты независимой перепроверкой в review выше.
 
 ## Договор и authority
@@ -28,7 +28,7 @@ SG-01/02 закрыты независимой перепроверкой в rev
 Open(P0) здесь устанавливает только fixture, а не runtime API.
 
 Решение по вопросу §4.1
-[приёмочной карты Claude](../../handoff/SQL-GATE-ACCEPTANCE-claude-2026-10-15.md):
+[приёмочной карты Reviewer](../../handoff/ARCHIVE.md#sql-gate-acceptance-reviewer-2026-10-15.md):
 отдельный DB LOGIN на authenticated worker principal. Защищённая таблица
 `principals` связывает `session_user` с WorkerID и purpose, а `executor_scopes`
 с exact store/physical cluster/domain/placement/coordination. Общая group роль
@@ -243,10 +243,10 @@ exact retry/replay и второе observation с сохранённым active 
 и возвращают в receipt ID observation вместо active incident.
 
 Точные результаты и область приёмки — в
-[исходном handoff](../../handoff/HANDOFF-codex-dispatch-gate-sql-2026-10-16.md) и
-[ответе SG-01/02](../../handoff/REVIEW-RESPONSE-codex-sql-sg01-sg02-2026-10-16.md) и
-[срезе К22/К23](../../handoff/HANDOFF-codex-dispatch-gate-roster-2026-10-16.md).
-Текущая правка — [ответ SR-02…05](../../handoff/REVIEW-RESPONSE-codex-sql-sr02-sr05-2026-10-16.md).
+[исходном handoff](../../handoff/ARCHIVE.md#handoff-implementation-dispatch-gate-sql-2026-10-16.md) и
+[ответе SG-01/02](../../handoff/ARCHIVE.md#review-response-implementation-sql-sg01-sg02-2026-10-16.md) и
+[срезе К22/К23](../../handoff/ARCHIVE.md#handoff-implementation-dispatch-gate-roster-2026-10-16.md).
+Текущая правка — [ответ SR-02…05](../../handoff/ARCHIVE.md#review-response-implementation-sql-sr02-sr05-2026-10-16.md).
 Обычный `go test ./...` этот Python/PostgreSQL набор не запускает.
 
 ## Следующая работа

@@ -7,7 +7,7 @@
 
 Это узкий deploy-only профиль для дальнейшей реализации. Поля опираются на
 [контракт §5](../../handoff/DRAFT-SECUREWORKLOAD-CONTRACT-2026-09-29.md) и
-[уточнение binding](../../handoff/DRAFT-ADR-codex-SecureWorkload-2026-10-01.md).
+[уточнение binding](../../handoff/ARCHIVE.md#draft-adr-implementation-secureworkload-2026-10-01.md).
 Он не означает принятие владельцем всего проекта К4/К12, CRD или канонизации.
 Predicate URI и версия spec projection задаются внешней политикой; домен проекта
 не выдумывается. `example.invalid` и `example-spec/v1` в тестах — только фикстуры.
@@ -32,7 +32,7 @@ operator configuration. При отказе до вывода результат
 
 `expected.json` поступает от доверенного intake/policy provider независимо от
 подписи. Его пример есть в
-[фикстуре](../../handoff/RELEASE-VERIFIER-codex-2026-11-06-evidence/docker-run1/inputs/valid-pretty/expected.json).
+[фикстуре](../../handoff/ARCHIVE.md#release-verifier-implementation-2026-11-06-evidence).
 `controlDomainID` берётся из проверенной регистрации ControlDomain/store;
 `canonicalizationVersion` и `specDigest` — от закреплённого upstream codec.
 Этот checker их не вычисляет, не проверяет CR UID/generation и не удостоверяет
