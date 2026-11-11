@@ -265,7 +265,8 @@ class Suite(owned.Suite):
         self.kubernetes.kube('-n', kube.NAMESPACE, 'delete', 'rolebinding', binding)
         deadline = time.monotonic() + 5
         while True:
-            code, status = self.kubernetes.request('mutate', 'POST', kube.COLLECTION + '?dryRun=All', kube.body())
+            code, status = self.kubernetes.request('mutate', 'POST', kube.COLLECTION + '?dryRun=All',
+                                                    self.kubernetes.protected)
             if code == 403 and 'cannot create resource' in status['message']:
                 break
             assert code == 201 and time.monotonic() < deadline, (code, status)
