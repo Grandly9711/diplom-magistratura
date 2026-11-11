@@ -39,3 +39,8 @@ race PASS. Сроки и границы запусков указаны в от�
 Deployment подтверждён отдельным GET. Рабочий floor и checkpoint
 сохранили последовательность 3.
 [Отчёт развёртывания](HANDOFF-DISPATCH-DOCKER-2026-11-11.md)
+
+Штатный перезапуск четырёх контейнеров Create сохранил маркер,
+внешнее разрешение, policy head, UID Deployment и рабочий checkpoint.
+Команда `dispatch-local.py verify` повторяет сверку чтением.
+[Отчёт перезапуска](HANDOFF-DISPATCH-RESTART-2026-11-11.md)
