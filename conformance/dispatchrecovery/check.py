@@ -35,6 +35,8 @@ def rejected(call, diagnostic):
 class Suite(restore['Suite']):
     """Restore the actual pre-dispatch database and reopen only after fencing."""
 
+    recovered_database = RESTORED_DB
+
     def stand_factory(self, path, *args):
         return kube.DataBackedStand(path, *args, node_storage=self.temporary / 'kind-data',
                                     owner_label=self.run.label, additional_audit_users=(NEW_MUTATOR,))
@@ -109,7 +111,7 @@ class Suite(restore['Suite']):
 
     def rotate_store_certificate(self, config):
         """Require a fresh client CN for the existing scoped LOGIN on the restored DB."""
-        connection = dict(config['Executor']['Database'], Name=RESTORED_DB)
+        connection = dict(config['Executor']['Database'], Address=self.address, Name=self.recovered_database)
         login = connection['User']
         identity = login + '_recovered'
         self.cert('dispatch-db-client-next', identity, 'clientAuth')
@@ -126,7 +128,7 @@ class Suite(restore['Suite']):
         ident = self.stand.script('postgres', 'SHOW ident_file').strip()
         previous = self.stand.run(exec_pg + ['cat', hba])
         before = f'hostssl all {login} 0.0.0.0/0 cert\n'
-        after = f'hostssl {RESTORED_DB} {login} 0.0.0.0/0 cert map=dispatch_recovery\n'
+        after = f'hostssl {self.recovered_database} {login} 0.0.0.0/0 cert map=dispatch_recovery\n'
         assert previous.count(before) == 1, 'expected one original OperationStore executor route'
         self.stand.run(exec_pg + ['dd', 'of=' + ident, 'status=none'],
                        f'dispatch_recovery {identity} {login}\n')
@@ -136,12 +138,12 @@ class Suite(restore['Suite']):
         assert self.stand.script('postgres', 'SELECT pg_reload_conf()').strip() == 't'
         next_client = self.psql(self.network, connection, directory)
         result = self.run.command(next_client + ['-c', 'SELECT session_user,current_database()'], timeout=15)
-        assert result['exitCode'] == 0 and result['stdout'].strip() == f'{login}|{RESTORED_DB}', result
+        assert result['exitCode'] == 0 and result['stdout'].strip() == f'{login}|{self.recovered_database}', result
         old_client = self.psql(self.network, connection, self.client)
         refusal = self.refused_connection(old_client, 'certificate authentication failed')
         for name in ('db.pem', 'db.key'):
             shutil.copyfile(directory / name, self.client / name)
-        return dict(clientCN=identity, database=RESTORED_DB, login=login, oldCertificateRefused=refusal)
+        return dict(clientCN=identity, database=self.recovered_database, login=login, oldCertificateRefused=refusal)
 
     def retire_authority_login(self, config):
         authority = self.authority
@@ -230,9 +232,16 @@ class Suite(restore['Suite']):
         assert event['responseObject']['metadata']['uid'] == uid, event
         return uid
 
+    def take_recovery_point(self):
+        return self.backup(OLD_DB)
+
+    def recover_operationstore(self, backup):
+        self.restore(backup, self.recovered_database)
+        return dict(backupDigest='sha256:' + hashlib.sha256(backup).hexdigest())
+
     def cases(self, report):
         self.stand.script('postgres', f'CREATE DATABASE {OLD_DB} TEMPLATE release_template;')
-        backup = self.backup(OLD_DB)
+        point = self.take_recovery_point()
         first, inputs = self.flow('before-recovery', database=OLD_DB)
         config, work = self.protect(first, inputs, True)
         assert self.authority.uses() == []
@@ -258,8 +267,8 @@ class Suite(restore['Suite']):
         kube_fence = self.rotate_kubernetes_login()
         self.mark('retired SQL sessions and fresh connections refused; old Kubernetes TLS channel loses Create')
 
-        self.restore(backup, RESTORED_DB)
-        markers = self.stand.script(RESTORED_DB, 'SELECT count(*) FROM aprime_gate.markers '
+        recovery = self.recover_operationstore(point)
+        markers = self.stand.script(self.recovered_database, 'SELECT count(*) FROM aprime_gate.markers '
                                     f'WHERE marker_id={q(uses[0]["marker_id"])}').strip()
         assert markers == '0' and self.authority.uses() == uses
         db_fence['restoredRoute'] = self.rotate_store_certificate(config)
@@ -268,10 +277,9 @@ class Suite(restore['Suite']):
         self.kubernetes.absent()  # Explicit operator cleanup of the reconciled fixture Deployment.
         fence = dict(operationStore=db_fence, dispatchAuthority=login_fence, kubernetes=kube_fence,
                      revokedPolicy=dict(enrollmentID=policy['enrollment'], revision=policy['revision']))
-        reconcile = dict(backupDigest='sha256:' + hashlib.sha256(backup).hexdigest(),
-                         restoredDatabase=RESTORED_DB, oldMarkerCount=int(markers), priorUse=uses[0],
+        reconcile = dict(recovery, restoredDatabase=self.recovered_database, oldMarkerCount=int(markers), priorUse=uses[0],
                          observedDeploymentUID=old_uid, observedAfterOperatorDeletion=404)
-        self.mark('backup restored and old OperationStore certificate refused on the recovered route')
+        self.mark('old marker absent and old OperationStore certificate refused on the recovered route')
 
         directory = self.prepare_next_login(scope, epoch)
         fence_digest = common.digest(common.encoded(fence, True))
@@ -291,9 +299,9 @@ class Suite(restore['Suite']):
         rejected(lambda: self.authority.enroll(work, False, epoch=epoch), 'one_registration_per_request')
         self.mark('NOLOGIN enrollment keeps epoch closed; active replacement opens it without re-enrolling old work')
 
-        fresh, inputs = self.flow('after-recovery', database=RESTORED_DB)
+        fresh, inputs = self.flow('after-recovery', database=self.recovered_database)
         config, new_work = self.protect(fresh, inputs, False, epoch=epoch)
-        assert new_work['RequestID'] != work['RequestID'] and config['Executor']['Database']['Name'] == RESTORED_DB
+        assert new_work['RequestID'] != work['RequestID'] and config['Executor']['Database']['Name'] == self.recovered_database
         new_uid = self.create(config, NEW_MUTATOR, 2)
         records = self.authority.uses()
         assert len(records) == 2 and records[0] == uses[0] and new_uid != old_uid
