@@ -24,7 +24,7 @@ kube-apiserver фиксируется как неопределённый исх
 Executor v2, независимого Witness, KMS и consumer проверялись на одноразовых
 стендах. Точный охват указан в отчётах. Интеграция с Argo CD через CRD,
 проверка HA и эксперимент Recovery Advisor остаются проектными этапами.
-[Миграции](sql/operationstore/README.md) · [Последний отчёт v2](handoff/HANDOFF-codex-v2-delivery-work-2026-11-11.md)
+[Миграции](sql/operationstore/README.md) · [Последний отчёт v2](handoff/HANDOFF-codex-v2-delivery-tls-rotation-2026-11-11.md)
 
 ## Сборка и проверки
 

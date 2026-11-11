@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Rotate the dedicated local contour's TLS and extend its existing Witness root pin."""
+
+import argparse
+import base64
+import datetime as dt
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import uuid
+
+PROFILE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('local_delivery', PROFILE / 'work-local.py')
+local = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(local)
+STATE = local.STATE
+PENDING = STATE / 'tls-rotation-pending.json'
+SETTINGS = dict(ssl_ca_file='ca.pem', ssl_cert_file='server.pem', ssl_key_file='server.key')
+DBS = {'source': local.SOURCE, 'floor': local.FLOOR}
+CONFIGS = ('relay.json', 'follow.json', 'publisher/config.json', 'feed/config.json', 'operator.json')
+TLS_FILES = {
+    *CONFIGS,
+    *(f'{folder}/{name}' for folder in ('source-tls', 'publisher', 'queue-tls', 'floor-tls')
+      for name in ('ca.pem', 'db.pem', 'db.key')),
+    *(f'feed/{name}' for name in ('ca.pem', 'server.pem', 'server.key')),
+    *(f'feed-client/{name}' for name in ('ca.pem', 'reader.pem', 'reader.key')),
+}
+PG = 'sha256:8bca9649e52d948114ccc8164b55b7ab26b64e729893e420114bb5c87bf7c7cc'
+TLS_PATH = re.compile(r'delivery-tls/(?:[a-z0-9-]+/)?(?:ca\.pem|server\.pem|server\.key)')
+
+
+def require(condition, diagnostic):
+    if not condition:
+        raise RuntimeError(diagnostic)
+
+
+def stamp(t):
+    return t.isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+def digest(data):
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
+def encode(value):
+    return (json.dumps(value, indent=2) + '\n').encode()
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.tls-')
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        sync_directory(path.parent)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def configured(paths):
+    return {path: local.read(paths / path) for path in CONFIGS}
+
+
+def connections(configs):
+    relay = configs['relay.json']
+    consumer = configs['follow.json']['Fetch']['Consumer']
+    return (
+        ('source', 'reader', 'source-tls', relay['Source']),
+        ('source', 'publisher', 'publisher', configs['publisher/config.json']['Publisher']['Publisher']['Database']),
+        ('floor', 'enqueuer', 'queue-tls', relay['Floor']),
+        ('floor', 'writer', 'floor-tls', consumer['FloorAuthority']['Database']),
+    )
+
+
+def anchors(configs):
+    return (
+        configs['follow.json']['Fetch']['Consumer']['Verification']['Trust']['Witness']['State'],
+        configs['publisher/config.json']['Publisher']['Publisher']['Anchor'],
+    )
+
+
+def snapshot(meta):
+    scope = meta['scope']
+    sid = uuid.UUID(scope['SnapshotID'])
+    head = local.floor_head(scope)
+    checkpoint = (STATE / 'checkpoint/head.json').read_bytes()
+    require(base64.b64decode(head['Body']) == checkpoint, 'local checkpoint disagrees with the independent floor')
+    require(head['Digest'] == digest(checkpoint), 'checkpoint digest mismatch')
+    source = json.loads(local.sql(local.SOURCE, meta['sourceDatabase'], f"""
+SELECT jsonb_build_object('Revision', h.revision, 'Blocked', h.blocked, 'RootDigest', s.root_key_digest,
+    'BundleDigest', s.bundle_digest, 'KeyID', s.key_id,
+    'EnvelopeDigest', p.envelope_digest, 'ReportedDigest', j.envelope_digest)
+FROM pipeline_admission.pod_trust_state_heads h
+JOIN pipeline_admission.pod_trust_state_streams s USING(snapshot_id)
+LEFT JOIN pipeline_admission.pod_trust_state_publications p USING(snapshot_id,revision)
+LEFT JOIN pipeline_admission.pod_trust_state_job_reports j USING(snapshot_id,revision)
+WHERE h.snapshot_id='{sid}';"""))
+    roles = {}
+    for container, names in ((local.SOURCE, (local.READER, local.PUBLISHER, local.OPERATOR)),
+                             (local.FLOOR, (local.QUEUE, local.WRITER))):
+        keys = ','.join(f"'{name}'" for name in names)
+        roles[container] = json.loads(local.sql(container, 'postgres',
+            f"SELECT jsonb_object_agg(rolname, oid) FROM pg_roles WHERE rolname IN ({keys});"))
+        require(set(roles[container]) == set(names), 'required scoped LOGIN missing')
+    retained = ('checkpoint/head.json', 'checkpoint/lock', 'publication/head.json', 'public/witness-root.pem',
+                'public/witness-trust.json', 'publisher/root.pem',
+                'publisher/baseline.json', 'publisher/delegation.json', 'delivery.env')
+    # Keep fingerprints of public/state files in the journal. The signing key
+    # stays in place outside every copy and every rotation/probe mount.
+    files = {name: digest((STATE / name).read_bytes()) for name in retained}
+    return dict(scope=scope, sequence=head['Sequence'], checkpointDigest=head['Digest'],
+                checkpointInode=(STATE / 'checkpoint/head.json').stat().st_ino, source=source,
+                roleOIDs=roles, retainedDigests=files)
+
+
+def settings(container):
+    fields = ','.join(f"'{key}',current_setting('{key}')" for key in SETTINGS)
+    return json.loads(local.sql(container, 'postgres', f'SELECT jsonb_build_object({fields});'))
+
+
+def set_settings(container, values):
+    require(values.keys() == SETTINGS.keys() and all(TLS_PATH.fullmatch(v) for v in values.values()),
+            'unexpected PostgreSQL TLS path')
+    for key, path in values.items():
+        local.sql(container, 'postgres', f"ALTER SYSTEM SET {key}='{path}';")
+    require(local.sql(container, 'postgres', 'SELECT pg_reload_conf();') == 't', 'PostgreSQL reload refused')
+    local.await_value(lambda: settings(container) == values, 'active TLS settings of ' + container)
+
+
+def stage_db(container, generation, staged):
+    pgdata = local.sql(container, 'postgres', 'SHOW data_directory;')
+    require(re.fullmatch(r'/var/lib/postgresql/[a-zA-Z0-9/_-]+', pgdata), 'unexpected PostgreSQL data directory')
+    relative = 'delivery-tls/' + generation
+    dest = pgdata + '/' + relative
+    local.docker('exec', '-u', 'postgres', container, 'mkdir', '-m', '700', dest)
+    for filename in SETTINGS.values():
+        local.docker('exec', '-i', '-u', 'postgres', container, 'sh', '-c', 'umask 077; cat > "$1"', 'copy',
+                     dest + '/' + filename, data=(staged / filename).read_text())
+    return {key: relative + '/' + filename for key, filename in SETTINGS.items()}
+
+
+def command(image, mounts, argv, *, offline=False):
+    return ['docker', 'run', '--rm', '--pull=never', '--network', 'none' if offline else 'host',
+            '--read-only', '--cap-drop=ALL', '--security-opt', 'no-new-privileges',
+            '--user', f'{os.getuid()}:{os.getgid()}', '--tmpfs', '/tmp:rw,noexec,mode=1777',
+            *[value for src, dest, rw in mounts for value in local.bind(src, dest, writable=rw)],
+            image, *argv]
+
+
+def run(argv):
+    result = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+    if result.returncode:
+        raise RuntimeError(f'{argv[0]} operation returned {result.returncode}: {result.stderr[-1800:]}')
+    return result.stdout
+
+
+def prepare(rotation, generation, days, configs, before):
+    old, new = rotation / 'old', rotation / 'new'
+    old.mkdir(mode=0o700)
+    new.mkdir(mode=0o700)
+    meta = configs['operator.json']
+    issuer = configs['feed/config.json']
+    hosts = (configs['relay.json']['Source']['TLS']['ServerName'],
+             configs['relay.json']['Floor']['TLS']['ServerName'], issuer['ServerName'])
+    require(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]*', h) for h in hosts), 'unexpected server name')
+    current, publisher = anchors(configs)
+    require(current == publisher and current['RootNotAfter'] == meta['rootValidUntil']
+            and current['RootKeyDigest'] == before['source']['RootDigest']
+            and current['SnapshotID'] == meta['scope']['SnapshotID'] and current['Purpose'] == local.PURPOSE,
+            'Witness enrollment pins disagree')
+    deadline = dt.datetime.now(dt.timezone.utc).replace(microsecond=0) + dt.timedelta(days=days)
+    require(deadline > dt.datetime.fromisoformat(current['RootNotAfter']), 'requested date must extend Witness enrollment')
+
+    with tempfile.TemporaryDirectory(prefix='issue-', dir=rotation) as tmp:
+        scratch = Path(tmp)
+        run(command(meta['processImage'], [(scratch, '/issue', True), (PROFILE / 'issue-local-tls.sh', '/issue.sh', False)],
+                    ['sh', '/issue.sh', str(days), *hosts, generation], offline=True))
+        pins = {domain: digest((scratch / domain / 'server.spki').read_bytes()) for domain in (*DBS, 'feed')}
+        issuer['TLS']['ClientSPKIDigest'] = digest((scratch / 'feed/reader.spki').read_bytes())
+        for domain, leaf, folder, connection in connections(configs):
+            connection['TLS']['LeafSPKIDigest'] = pins[domain]
+            for filename, name in (('ca.pem', 'ca.pem'), ('db.pem', leaf + '.pem'), ('db.key', leaf + '.key')):
+                atomic(new / folder / filename, (scratch / domain / name).read_bytes())
+        configs['follow.json']['Fetch']['Feed']['TLS']['LeafSPKIDigest'] = pins['feed']
+        for folder, files in (
+            ('feed', ('ca.pem', 'server.pem', 'server.key')),
+            ('feed-client', ('ca.pem', 'reader.pem', 'reader.key')),
+        ):
+            for filename in files:
+                atomic(new / folder / filename, (scratch / 'feed' / filename).read_bytes())
+        for domain in DBS:
+            for filename in SETTINGS.values():
+                atomic(rotation / ('db-' + domain) / filename, (scratch / domain / filename).read_bytes())
+
+    current['RootNotAfter'] = publisher['RootNotAfter'] = meta['rootValidUntil'] = stamp(deadline)
+    for filename, config in configs.items():
+        atomic(new / filename, encode(config))
+    files = [str(p.relative_to(new)) for p in sorted(new.rglob('*')) if p.is_file()]
+    require(set(files) == TLS_FILES, 'unexpected staged TLS file inventory')
+    for filename in files:
+        require((STATE / filename).is_file() and not (STATE / filename).is_symlink(), 'unexpected active input type')
+        atomic(old / filename, (STATE / filename).read_bytes())
+    require(all(digest((new / folder / 'ca.pem').read_bytes()) != digest((old / folder / 'ca.pem').read_bytes())
+                for folder in ('source-tls', 'queue-tls', 'feed-client')), 'fresh issuers required')
+    return files
+
+
+def stop():
+    local.compose('stop', '--timeout', '10', 'relay', 'consumer')
+    local.owned(local.FEED)
+    local.docker('stop', '--time', '10', local.FEED)
+
+
+def logs(container):
+    result = subprocess.run(['docker', 'logs', '--tail', '160', container], text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+    require(result.returncode == 0, 'worker logs unavailable')
+    return [json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+
+
+def start():
+    local.docker('start', local.FEED)
+    started = local.owned(local.FEED)['State']['StartedAt']
+    local.await_value(lambda: '"Stage":"listening"' in local.docker('logs', '--since', started, local.FEED),
+                      'rotated feed')
+    # Atomic file replacement changes the inode. Compose rebinds each config
+    # file by recreating only the two scheduled containers.
+    local.compose('up', '-d', '--force-recreate', '--no-build', '--pull', 'never', 'relay', 'consumer')
+    return {role: local.worker_id(role) for role in ('relay', 'consumer')}
+
+
+FEED_PROBE = r"""
+import base64
+import hashlib
+import http.client
+import json
+import socket
+import ssl
+import subprocess
+import sys
+host, port, stream, pin = sys.argv[1:5]
+ctx = ssl.create_default_context(cafile='/trust/ca.pem')
+ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+ctx.load_cert_chain('/client/reader.pem', '/client/reader.key')
+try:
+    with socket.create_connection(('127.0.0.1', int(port)), timeout=5) as raw:
+        with ctx.wrap_socket(raw, server_hostname=host) as sock:
+            cert = sock.getpeercert(binary_form=True)
+            pem = subprocess.check_output(['openssl','x509','-inform','DER','-pubkey','-noout'], input=cert)
+            spki = subprocess.check_output(['openssl','pkey','-pubin','-outform','DER'], input=pem)
+            actual = 'sha256:' + hashlib.sha256(spki).hexdigest()
+            if actual != pin:
+                raise RuntimeError('feed SPKI mismatch')
+            sock.sendall(f'GET /v1/trust-state/{stream} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n'.encode())
+            res = http.client.HTTPResponse(sock)
+            res.begin()
+            body = res.read(65537)
+            if res.status != 200:
+                raise RuntimeError(f'feed returned HTTP {res.status}')
+            if len(body) > 65536:
+                raise RuntimeError('feed response outside bound')
+            raw_env = base64.b64decode(json.loads(body)['Envelope'], validate=True)
+            print(json.dumps({'SPKI': actual, 'HTTPStatus': res.status, 'EnvelopeDigest': 'sha256:' + hashlib.sha256(raw_env).hexdigest()}))
+except ssl.SSLError as err:
+    if isinstance(err, ssl.SSLCertVerificationError):
+        raise
+    print(json.dumps({'TLSAlert': str(err)}))
+    sys.exit(3)
+"""
+
+
+def probes(configs, worker_ids, old=None):
+    for service, cid in worker_ids.items():
+        local.await_value(lambda: any(e.get('Stage') in ('pending', 'read-confirmed') for e in logs(cid)), service + ' SQL read')
+    meta = configs['operator.json']
+    results = {}
+    for _, _, folder, conn in connections(configs):
+        def db_argv(client):
+            ssl = conn['TLS']
+            require(all(re.fullmatch(r'[a-zA-Z0-9_.:-]+', str(conn[k])) for k in ('Address', 'Port', 'Name', 'User')),
+                    'unexpected local SQL selector')
+            dsn = (f"host={ssl['ServerName']} hostaddr={conn['Address']} port={conn['Port']} dbname={conn['Name']}"
+                   f" user={conn['User']} sslmode=verify-full sslrootcert=/trust/ca.pem sslcert=/client/db.pem"
+                   " sslkey=/client/db.key ssl_min_protocol_version=TLSv1.3 connect_timeout=4")
+            return command(PG, [(STATE / folder, '/trust', False), (client, '/client', False)],
+                           ['psql', '-X', '-w', '-qAt', dsn, '-c',
+                            "SELECT session_user || '|' || version FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl;"])
+        observed = run(db_argv(STATE / folder)).strip()
+        require(observed == conn['User'] + '|TLSv1.3', 'actual TLS SQL identity mismatch')
+        results[folder] = {'LOGIN': conn['User'], 'Protocol': 'TLSv1.3'}
+        if old:
+            denied = subprocess.run(db_argv(old / folder), capture_output=True, text=True, timeout=12)
+            message = denied.stderr.lower()
+            require(denied.returncode != 0 and not denied.stdout and 'certificate' in message
+                    and ('alert' in message or 'authentication failed' in message), 'prior SQL TLS chain was not refused')
+            results[folder]['PriorClientRejected'] = True
+
+    feed = configs['follow.json']['Fetch']['Feed']
+    def feed_argv(client):
+        return command(meta['processImage'], [(STATE / 'feed-client', '/trust', False), (client, '/client', False)],
+                       ['python3', '-I', '-B', '-c', FEED_PROBE, feed['TLS']['ServerName'], str(feed['Port']),
+                        meta['scope']['SnapshotID'], feed['TLS']['LeafSPKIDigest']])
+    observed = json.loads(run(feed_argv(STATE / 'feed-client')))
+    require(observed['EnvelopeDigest'] == local.read(STATE / 'publication/head.json')['Anchor']['EnvelopeDigest'],
+            'feed returned a different envelope')
+    results['feed'] = observed
+    if old:
+        denied = subprocess.run(feed_argv(old / 'feed-client'), capture_output=True, text=True, timeout=12)
+        require(denied.returncode == 3 and 'TLSAlert' in json.loads(denied.stdout),
+                'prior HTTPS client chain was not refused')
+        observed['PriorClientRejected'] = True
+    return results
+
+
+def apply(rotation, files, db_settings):
+    require(len(files) == len(TLS_FILES) and set(files) == TLS_FILES, 'invalid rotation file inventory')
+    for name in files:
+        path = STATE / name
+        require(path.parent.resolve() == path.parent, 'unexpected TLS destination directory')
+        atomic(path, (rotation / name).read_bytes())
+    for domain, container in DBS.items():
+        set_settings(container, db_settings[domain])
+
+
+def accept(rotation, name):
+    os.replace(PENDING, rotation / name)
+    sync_directory(STATE)
+    sync_directory(rotation)
+
+
+def recover(plan):
+    generation = plan['Generation']
+    require(re.fullmatch(r'tls-[0-9]{8}t[0-9]{6}z-[a-f0-9]{8}', generation), 'invalid rotation journal')
+    rotation = STATE / 'tls-rotations' / generation
+    # Recovery only restores TLS and registration files. It never replaces a
+    # PostgreSQL volume, enrollment, queue, published snapshot or checkpoint.
+    stop()
+    old = configured(rotation / 'old')
+    before = snapshot(old['operator.json'])
+    apply(rotation / 'old', plan['Files'], plan['OldDB'])
+    workers = start()
+    probes(old, workers)
+    require(snapshot(old['operator.json']) == before, 'contour state changed during recovery')
+    accept(rotation, 'rolled-back.json')
+    return {'RolledBack': generation, 'Preserved': before}
+
+
+def rotate(days):
+    configs = configured(STATE)
+    meta = configs['operator.json']
+    require(meta['project'] == local.PROJECT and meta['purpose'] == local.PURPOSE
+            and configs['relay.json']['Scope'] == meta['scope'], 'local contour mismatch')
+    for container in (*DBS.values(), local.FEED):
+        require(local.owned(container)['State']['Running'], 'local authority is not running')
+    for role in ('relay', 'consumer'):
+        local.worker_id(role)
+    before = snapshot(meta)
+    generation = 'tls-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dt%H%M%Sz') + '-' + uuid.uuid4().hex[:8]
+    rotation = STATE / 'tls-rotations' / generation
+    rotation.mkdir(parents=True, mode=0o700)
+    files = prepare(rotation, generation, days, configs, before)
+    new_db = {domain: stage_db(container, generation, rotation / ('db-' + domain)) for domain, container in DBS.items()}
+    plan = dict(Generation=generation, Files=files, Before=before,
+                OldDB={domain: settings(container) for domain, container in DBS.items()}, NewDB=new_db)
+    atomic(PENDING, encode(plan))
+    start_at = time.monotonic()
+    try:
+        stop()
+        require(snapshot(meta) == before, 'contour advanced while preparing rotation')
+        apply(rotation / 'new', files, new_db)
+        workers = start()
+        results = probes(configs, workers, rotation / 'old')
+        require(snapshot(meta) == before, 'rotation changed the floor, checkpoint or enrollment')
+        report = dict(Generation=generation, PreviousRootValidUntil=local.read(rotation / 'old/operator.json')['rootValidUntil'],
+                      RootValidUntil=meta['rootValidUntil'], WorkerContainers=workers, TLS=results,
+                      Preserved=before, CutoverSeconds=round(time.monotonic() - start_at, 3))
+        atomic(rotation / 'result.json', encode(report))
+    except BaseException:
+        recover(plan)
+        raise
+    accept(rotation, 'accepted.json')
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest='action', required=True)
+    command_parser = actions.add_parser('rotate')
+    command_parser.add_argument('--days', type=int, default=30)
+    actions.add_parser('recover')
+    args = parser.parse_args()
+    require(__debug__ and os.getuid() != 0 and STATE.resolve() == STATE, 'expected the private local contour')
+    require(not any(os.getenv(k) for k in ('DOCKER_HOST', 'DOCKER_CONTEXT'))
+            and local.docker('context', 'show').strip() == 'default', 'expected local Docker context')
+    with local.maintenance(allow_pending=args.action == 'recover'):
+        if args.action == 'recover':
+            require(PENDING.is_file(), 'no pending TLS rotation')
+            result = recover(local.read(PENDING))
+        else:
+            require(1 <= args.days <= 365, 'TLS lifetime must be between 1 and 365 days')
+            result = rotate(args.days)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    main()
