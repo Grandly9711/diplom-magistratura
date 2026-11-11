@@ -55,7 +55,8 @@ floor CAS, the worker stops and records attention when it can confirm that
 report. The operator can separately run the existing read-only recovery
 command to reconcile a lagging checkpoint. After a lost report reply, status
 can show the committed completion. A repeated run of a claimed job refuses.
-Jobs for future revisions are selected and queued by the floor operator.
+The [automatic delivery setup](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md)
+adds a scoped relay and `run-next` for confirmed future publications.
 
 ## Checks
 

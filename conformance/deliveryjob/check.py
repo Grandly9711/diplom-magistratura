@@ -73,8 +73,8 @@ class Lab(cycle.Lab):
                        + self.sql_args(target, group) + ',' + ','.join(map(literal, values)) + ');')
         return state['revision']
 
-    def call_job(self, name, target, group, action, revision=None, *, expect=0, port=None):
-        cfg = dict(Version='aprime-pod-trust-state-follow/v2', Policy=self.policy(attempts=2, window=8000),
+    def job_command(self, target, group, action, revision=None, *, port=None, policy=None):
+        cfg = dict(Version='aprime-pod-trust-state-follow/v2', Policy=policy or self.policy(attempts=2, window=8000),
                    Fetch=self.b.fetch_config(target, group))
         if port is not None:
             cfg['Fetch']['Consumer']['FloorAuthority']['Database'].update(Address='127.0.0.1', Port=port)
@@ -84,7 +84,7 @@ class Lab(cycle.Lab):
                    '--security-opt', 'no-new-privileges', '--user', f'{os.getuid()}:{os.getgid()}', '--label', self.p.run.label]
         mounts = [(self.b.c.live, '/live', True), (self.p.binary, '/binary', True),
                   (self.b.c.credentials[WORKER], '/floor-client', True)]
-        if action == 'run':
+        if action != 'status':
             mounts.extend([(self.b.public, '/public', True), (self.b.feed_client, '/feed', True),
                            (self.b.targets[target][0], '/checkpoint', False)])
         for source, dest, readonly in mounts:
@@ -92,6 +92,10 @@ class Lab(cycle.Lab):
         command += [self.p.run.image, '/binary/' + BINARY, action, '/live/' + path.name, self.scope(target, group)[4]]
         if revision is not None:
             command.append(str(revision))
+        return command
+
+    def call_job(self, name, target, group, action, revision=None, *, expect=0, port=None):
+        command = self.job_command(target, group, action, revision, port=port)
         p = self.p.run.command(command, timeout=45)
         events = [json.loads(line) for line in p['stderr'].splitlines() if line.startswith('{')]
         record = dict(name=name, target=target, purpose=group, action=action, revision=revision, process=p, events=events)

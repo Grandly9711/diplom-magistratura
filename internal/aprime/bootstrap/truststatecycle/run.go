@@ -65,6 +65,15 @@ func (e events) Record(_ context.Context, v cycle.Event) error {
 	return json.NewEncoder(e.writer).Encode(v)
 }
 
+// Environment connects bounded administrative polling to wall time and its
+// separate diagnostic stream. A missing writer makes the environment invalid.
+func Environment(diagnostics io.Writer) cycle.Environment {
+	if diagnostics == nil {
+		return cycle.Environment{}
+	}
+	return cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}
+}
+
 type publishAttempt struct {
 	config publisher.PodConfig
 	event  *pub.Event
@@ -149,7 +158,7 @@ func Publish(ctx context.Context, path string, output, diagnostics io.Writer) er
 	if err != nil {
 		return err
 	}
-	r, err := cycle.PublishUntil(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}, c.Policy, publishAttempt{config: c.Publisher})
+	r, err := cycle.PublishUntil(ctx, Environment(diagnostics), c.Policy, publishAttempt{config: c.Publisher})
 	if err != nil {
 		return err
 	}
@@ -176,7 +185,7 @@ func PublishEvent(ctx context.Context, c PublishConfig, event pub.Event, diagnos
 	}
 	ctx, cancel := context.WithDeadline(ctx, event.NotAfter)
 	defer cancel()
-	r, err := cycle.PublishUntil(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}},
+	r, err := cycle.PublishUntil(ctx, Environment(diagnostics),
 		c.Policy, publishAttempt{config: c.Publisher, event: &event})
 	return r.Publication, err
 }
@@ -255,6 +264,6 @@ func follow(ctx context.Context, c FollowConfig, purpose string, pin *current.De
 	if err != nil {
 		return cycle.AdoptionResult{}, cycle.ErrCycle
 	}
-	return cycle.Follow(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}},
+	return cycle.Follow(ctx, Environment(diagnostics),
 		c.Policy, fetchAttempt{source}, adoptAttempt{config: c.Fetch.Consumer, pin: pin}, purpose)
 }

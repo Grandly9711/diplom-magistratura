@@ -28,12 +28,12 @@ func (f follower) Deliver(ctx context.Context, pin current.DeliveryPin) (current
 	return cycle.FollowDelivery(ctx, f.config, pin, f.events)
 }
 
-// Run inspects one scope or delivers its selected revision. Status opens only
-// the floor job gateways. Run uses the pinned feed and consumer's public roots
-// after claim confirmation and prints only a confirmed administrative result.
+// Run inspects one scope or delivers its explicit or latest queued revision.
+// Only confirmed claims open the pinned feed and consumer's public roots.
+// Output confirms administrative status or a completed delivery report.
 func Run(ctx context.Context, action, path, purpose string, revision int64, out, diagnostics io.Writer) error {
-	if out == nil || diagnostics == nil || (action != "status" && action != "run") ||
-		revision < 0 || action == "run" && revision == 0 || ctx.Err() != nil {
+	if out == nil || diagnostics == nil || (action != "status" && action != "run" && action != "run-next") ||
+		revision < 0 || action == "run" && revision == 0 || action == "run-next" && revision != 0 || ctx.Err() != nil {
 		return job.ErrJob
 	}
 	config, err := cycle.ReadFollowConfig(path)
@@ -67,10 +67,13 @@ func Run(ctx context.Context, action, path, purpose string, revision int64, out,
 		_ = store.Close(cleanup)
 	}()
 	var status job.Status
-	if action == "status" {
+	switch action {
+	case "status":
 		status, err = store.Read(ctx, revision)
-	} else {
+	case "run":
 		status, err = job.Run(ctx, store, follower{config, diagnostics}, clock{}, scope, revision)
+	case "run-next":
+		status, err = job.RunNext(ctx, store, follower{config, diagnostics}, cycle.Environment(diagnostics), config.Policy, scope)
 	}
 	if err != nil || ctx.Err() != nil {
 		return job.ErrJob

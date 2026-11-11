@@ -30,7 +30,7 @@ func (s PodPublicationJobs) Read(ctx context.Context, snapshotID string, revisio
 func (s PodPublicationJobs) Claim(ctx context.Context, snapshotID string, revision int64) (job.Claim, error) {
 	var claim job.Claim
 	const query = "SELECT pipeline_api.claim_pod_trust_state_job($1::uuid, $2::bigint)"
-	if err := s.write(ctx, query, &claim, snapshotID, revision); err != nil {
+	if err := s.Store.confirmedJobQuery(ctx, query, &claim, snapshotID, revision); err != nil {
 		return job.Claim{}, err
 	}
 	return claim, nil
@@ -42,17 +42,17 @@ func (s PodPublicationJobs) Claim(ctx context.Context, snapshotID string, revisi
 func (s PodPublicationJobs) Report(ctx context.Context, snapshotID string, revision int64, token, digest string) (job.Status, error) {
 	var status job.Status
 	const query = "SELECT pipeline_api.report_pod_trust_state_job($1::uuid, $2::bigint, $3::uuid, $4::text)"
-	if err := s.write(ctx, query, &status, snapshotID, revision, token, digest); err != nil {
+	if err := s.Store.confirmedJobQuery(ctx, query, &status, snapshotID, revision, token, digest); err != nil {
 		return job.Status{}, err
 	}
 	return status, nil
 }
 
-func (s PodPublicationJobs) write(ctx context.Context, query string, result any, args ...any) error {
-	if s.Store == nil || s.Store.conn == nil || ctx.Err() != nil {
+func (s *Store) confirmedJobQuery(ctx context.Context, query string, result any, args ...any) error {
+	if s == nil || s.conn == nil || ctx.Err() != nil {
 		return ErrStore
 	}
-	tx, err := s.Store.conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	tx, err := s.conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return ErrStore
 	}

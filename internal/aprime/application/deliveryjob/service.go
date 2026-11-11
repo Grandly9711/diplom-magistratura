@@ -97,13 +97,18 @@ type Clock interface{ Now() time.Time }
 // Run begins transfer after confirmed claim and sends at most one report.
 // Failure leaves the claim intact. The caller uses status for reconciliation.
 func Run(ctx context.Context, store Store, follower Follower, clock Clock, scope Scope, revision int64) (Status, error) {
+	return run(ctx, store, follower, clock, scope, revision, nil)
+}
+
+func run(ctx context.Context, store Store, follower Follower, clock Clock, scope Scope, revision int64, expected *current.DeliveryPin) (Status, error) {
 	if store == nil || follower == nil || clock == nil || !scope.Valid() || revision < 1 || ctx.Err() != nil {
 		return Status{}, ErrJob
 	}
 	claim, err := store.Claim(ctx, revision)
 	job := claim.Job
 	if err != nil || ctx.Err() != nil || !id.MatchString(claim.Token) || !job.Valid() ||
-		job.State != "claimed" || job.Scope != scope || job.Pin.Revision != revision {
+		job.State != "claimed" || job.Scope != scope || job.Pin.Revision != revision ||
+		expected != nil && !job.Pin.Equal(*expected) {
 		return Status{}, ErrJob
 	}
 

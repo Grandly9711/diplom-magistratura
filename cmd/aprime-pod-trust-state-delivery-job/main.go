@@ -17,8 +17,20 @@ import (
 
 func main() {
 	if len(os.Args) < 4 || len(os.Args) > 5 ||
-		(os.Args[1] != "status" && (os.Args[1] != "run" || len(os.Args) != 5)) ||
 		(os.Args[3] != current.Outcome && os.Args[3] != current.Witness) {
+		usage()
+	}
+	switch os.Args[1] {
+	case "status":
+	case "run":
+		if len(os.Args) != 5 {
+			usage()
+		}
+	case "run-next":
+		if len(os.Args) != 4 {
+			usage()
+		}
+	default:
 		usage()
 	}
 	var revision int64
@@ -40,6 +52,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Использование aprime-pod-trust-state-delivery-job status CONFIG PURPOSE [REVISION] или run CONFIG PURPOSE REVISION")
+	fmt.Fprintln(os.Stderr, "Использование aprime-pod-trust-state-delivery-job status CONFIG PURPOSE [REVISION] или run CONFIG PURPOSE REVISION или run-next CONFIG PURPOSE")
 	os.Exit(2)
 }

@@ -18,9 +18,9 @@ kube-apiserver фиксируется как неопределённый исх
 | ObservationWitness | `aprime-pod-witness`, независимое чтение и подписанное наблюдение Running Pod |
 | Outcome | `aprime-pod-outcome-freeze` и `aprime-pod-outcome-sign`, фиксация точных байтов и подпись через KMS |
 | Consumer | `aprime-pod-outcome-verify` для офлайн-проверки и `aprime-pod-outcome-current` с независимым floor |
-| Trust state | `aprime-pod-trust-state-job`, `aprime-trust-state-serve` и `aprime-pod-trust-state-delivery-job`, отдельные задания [публикации](conformance/truststatejob/README.md) и [доставки](conformance/deliveryjob/README.md) подписанных событий отзыва |
+| Trust state | `aprime-pod-trust-state-job`, `aprime-trust-state-serve`, `aprime-pod-trust-state-delivery-relay` и `aprime-pod-trust-state-delivery-job run-next`. [Настройка автоматической доставки v2](handoff/APRIME-V2-DELIVERY-DISPATCH.md) |
 
-Миграции OperationStore доходят до `030`. Сценарии release admission,
+Миграции OperationStore доходят до `031`. Сценарии release admission,
 Executor v2, независимого Witness, KMS и consumer проверялись на одноразовых
 стендах. Точный охват указан в отчётах. Интеграция с Argo CD через CRD,
 проверка HA и эксперимент Recovery Advisor остаются проектными этапами.
