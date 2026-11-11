@@ -1,10 +1,9 @@
 -- Witness evidence must be about this Effect's target and taken after the
 -- dispatch outcome phase began. Closes FW-01/FW-02 of
--- handoff/REVIEW-claude-journal-finalize-k24-2026-10-22.md for the R2 trigger
--- of 001 (Claude's slice). Apply after 001/002/003 on the historical
+-- REVIEW-reviewer-journal-finalize-k24-2026-10-22.md in handoff/ARCHIVE.md
+-- for the R2 trigger of 001. Apply after 001/002/003 on the historical
 -- conformance profile; existing rows are not rewritten. Not a production
 -- store, not cryptography, not a Witness freshness or latest-answer policy.
--- Claude, 22.10.2026.
 BEGIN;
 -- Serialize with Attempt transitions so no verdict commits under the old rule
 -- while the new one is installed.

@@ -9,9 +9,11 @@ import argparse
 import difflib
 import hashlib
 import importlib.util
+import io
 import json
-import tarfile
 from pathlib import Path
+import runpy
+import tarfile
 import time
 import uuid
 
@@ -25,7 +27,15 @@ MIGRATION = base.ROOT / "sql/operationstore/012_attempt_sessions.sql"
 HYGIENE = base.ROOT / "sql/operationstore/011_authority_hygiene.sql"
 VECTORS = base.ROOT / "internal/adapters/postgresql/admissioncodec/testdata/plan-v2.json"
 GO_TEST = VECTORS.parent.parent / "plan_v2_test.go"
-PREDECESSOR_ARCHIVE = base.ROOT / 'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/raw-runs.tar.gz'
+ARCHIVE_SCRIPT = base.ROOT / 'scripts/archived-evidence.py'
+archive = runpy.run_path(str(ARCHIVE_SCRIPT))
+SESSION_PACKET = 'ATTEMPT-SESSIONS-implementation-2026-10-26-evidence'
+PREDECESSORS = {
+    'predecessor': (SESSION_PACKET, 'raw-runs.tar.gz'),
+    'owner': (SESSION_PACKET, 'owner-decision/raw-runs.tar.gz'),
+    'expiry': ('CANCELLATION-MATRIX-implementation-2026-10-28-evidence', 'raw-runs.tar.gz'),
+    'no-effect': ('OPERATION-EXPIRY-implementation-2026-10-28-evidence', 'raw-runs.tar.gz'),
+}
 PREDECESSOR_SHA256 = '8b533ce82911f30baae975ae4c4d324c31c04328c324cf3c744bd9cdcf8941e4'
 PROPOSAL_SESSIONS = {}
 
@@ -1117,20 +1127,29 @@ def predecessor_sql():
     Never extract archive paths to disk. Only this regular, bounded member with
     the literal predecessor SHA-256 can supply the missing-feature RED baseline.
     """
-    with tarfile.open(PREDECESSOR_ARCHIVE) as archive:
-        member=archive.getmember('run10/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
-        if not member.isfile() or member.size>1048576:
-            raise base.SetupFailure('invalid predecessor member')
-        data=archive.extractfile(member).read()
-    if hashlib.sha256(data).hexdigest()!=PREDECESSOR_SHA256:
-        raise base.SetupFailure('predecessor source hash mismatch')
+    return read_predecessor('predecessor', 'run10', PREDECESSOR_SHA256)
+
+
+def read_predecessor(key, run, expected_digest):
+    packet, relative = PREDECESSORS[key]
+    raw = archive['read_file'](packet, relative)
+    with tarfile.open(fileobj=io.BytesIO(raw), mode='r:*') as bundle:
+        member = bundle.getmember(run + '/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
+        if not member.isfile() or member.size > 1048576:
+            raise base.SetupFailure('invalid ' + key + ' predecessor member')
+        data = bundle.extractfile(member).read()
+    if hashlib.sha256(data).hexdigest() != expected_digest:
+        raise base.SetupFailure(key + ' predecessor source hash mismatch')
     return data.decode('utf-8')
 
 
 def sources():
     paths={**hygiene.sources(),str(HERE.relative_to(base.ROOT)):base.digest(HERE),
            str(HYGIENE.relative_to(base.ROOT)):base.digest(HYGIENE)}
-    paths_to_check=[base.ROOT/'handoff/OPERATION-EXPIRY-codex-2026-10-28-evidence/raw-runs.tar.gz',base.ROOT/'handoff/CANCELLATION-MATRIX-codex-2026-10-28-evidence/raw-runs.tar.gz',base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz',PREDECESSOR_ARCHIVE,VECTORS,GO_TEST,base.ROOT/'handoff/diagrams/09-effect-attempt-state.mmd']
+    for packet, relative in PREDECESSORS.values():
+        paths['historical/' + packet + '/' + relative] = hashlib.sha256(archive['read_file'](packet, relative)).hexdigest()
+    paths_to_check = [VECTORS, GO_TEST, base.ROOT / 'handoff/diagrams/09-effect-attempt-state.mmd',
+                      ARCHIVE_SCRIPT, base.ROOT / 'handoff/archive-index.json']
     paths_to_check += list((base.ROOT/'internal/aprime/attempt').glob('*.go'))+list((base.ROOT/'internal/aprime/effect').glob('*.go'))
     for path in paths_to_check:
         paths[str(path.relative_to(base.ROOT))]=base.digest(path)
@@ -1182,40 +1201,24 @@ def main():
         report['red'].append(record)
         base.require(not record['accepted'] and 'Proposed cancellation unavailable: got 42883' in record.get('oracle_failure',''),
                      'wrong Proposed baseline failure')
-        owner_archive=base.ROOT/'handoff/ATTEMPT-SESSIONS-codex-2026-10-26-evidence/owner-decision/raw-runs.tar.gz'
-        with tarfile.open(owner_archive) as archive:
-            member=archive.getmember('owner-run3/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
-            if not member.isfile() or member.size>1048576:raise base.SetupFailure('invalid owner predecessor member')
-            owner_before=archive.extractfile(member).read()
-        if hashlib.sha256(owner_before).hexdigest()!='9211932aaeef0c112163a1f82fc8d770f1dfc9d82e0b6d615a5a30d26f7c11d9':
-            raise base.SetupFailure('owner predecessor source mismatch')
-        install(stand,'tpl_owner_before',owner_before.decode())
+        owner_before = read_predecessor('owner', 'owner-run3', '9211932aaeef0c112163a1f82fc8d770f1dfc9d82e0b6d615a5a30d26f7c11d9')
+        install(stand, 'tpl_owner_before', owner_before)
         for name,fn,diagnostic in [('use_fact_acl',use_fact_acl,'runtime still writes use facts:'),
                                  ('reserved_coordinator',lambda c:reserved_technical(c,'session'),'coordinator Reserved cancellation unavailable: got 42883'),
                                  ('receipt_before_marker',receipt_before_marker,'worker poisoned Proposed with receipt')]:
             record=base.run_case(stand,'tpl_owner_before',name,fn,out/('red-owner-'+name))
             report['red'].append(record)
             base.require(not record['accepted'] and diagnostic in record.get('oracle_failure',''),'wrong owner-2 RED: '+name)
-        matrix_archive=base.ROOT/'handoff/CANCELLATION-MATRIX-codex-2026-10-28-evidence/raw-runs.tar.gz'
-        with tarfile.open(matrix_archive) as archive:
-            member=archive.getmember('owner2-run3/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
-            if not member.isfile() or member.size>1048576:raise base.SetupFailure('invalid expiry predecessor member')
-            expiry_before=archive.extractfile(member).read()
-        if hashlib.sha256(expiry_before).hexdigest()!='b0a05682475fb1e54e21f8c8a65cbc4f616237f20607b88daac794f78b926d90':raise base.SetupFailure('expiry predecessor source mismatch')
-        install(stand,'tpl_expiry_before',expiry_before.decode())
+        expiry_before = read_predecessor('expiry', 'owner2-run3', 'b0a05682475fb1e54e21f8c8a65cbc4f616237f20607b88daac794f78b926d90')
+        install(stand, 'tpl_expiry_before', expiry_before)
         for name,fn,diagnostic in [('before_attempt',expired_operation,'expired Operation rejection unavailable: got 42883'),
                                  ('after_technical',lambda c:expired_operation(c,True),'expired Operation rejection unavailable: got 42883'),
                                  ('terminal_priority',terminal_priority,'technical cancellation bypassed final cause')]:
             record=base.run_case(stand,'tpl_expiry_before',name,fn,out/('red-expiry-'+name))
             report['red'].append(record)
             base.require(not record['accepted'] and diagnostic in record.get('oracle_failure',''),'wrong SE-02 RED: '+name)
-        no_effect_archive=base.ROOT/'handoff/OPERATION-EXPIRY-codex-2026-10-28-evidence/raw-runs.tar.gz'
-        with tarfile.open(no_effect_archive) as archive:
-            member=archive.getmember('expiry-run1/sources/sql/operationstore/012_attempt_sessions.sql.snapshot')
-            if not member.isfile() or member.size>1048576:raise base.SetupFailure('invalid no-effect predecessor member')
-            no_effect_before=archive.extractfile(member).read()
-        if hashlib.sha256(no_effect_before).hexdigest()!='e21b21b3405d8d8fc3d57352f59f9d2a903eddf9246eaf96a0cdc2eb07d6cd6b':raise base.SetupFailure('no-effect predecessor source mismatch')
-        install(stand,'tpl_no_effect_before',no_effect_before.decode())
+        no_effect_before = read_predecessor('no-effect', 'expiry-run1', 'e21b21b3405d8d8fc3d57352f59f9d2a903eddf9246eaf96a0cdc2eb07d6cd6b')
+        install(stand, 'tpl_no_effect_before', no_effect_before)
         for name,fn in [('receipt',no_effect_then_expiry),('witness',lambda c:no_effect_then_expiry(c,True))]:
             record=base.run_case(stand,'tpl_no_effect_before',name,fn,out/('red-no-effect-'+name))
             report['red'].append(record)

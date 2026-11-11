@@ -4,8 +4,7 @@ This checkout contains the A′ command-line components, PostgreSQL migrations,
 conformance suites and revision-pinned evidence. Start with [README.md](README.md)
 for current entry points. Read [the package layout ADR](handoff/ADR-2026-10-22-PACKAGE-LAYOUT.md),
 [the threat model](handoff/THREAT-MODEL-2026-10-22.md) and the relevant handoff before
-changing an authority boundary. The original archive context and older test
-instructions are preserved under `handoff/`.
+changing an authority boundary. Find original reports and older test instructions in the [Git catalogue](handoff/ARCHIVE.md).
 
 Shared skills live in `.agents/skills/`. Use `implement-a-prime` for an implementation
 slice and follow its entity-comment guidance for public types and entry points.

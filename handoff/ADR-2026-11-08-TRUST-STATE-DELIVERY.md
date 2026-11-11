@@ -31,5 +31,4 @@ Feed storage/owner and transport/root enrollment/clock remain trusted. Restored
 or malicious feeds can withhold newer publications; the consumer cannot infer
 unseen revocations from HTTPS. Active baselines do not become perpetually fresh.
 Recurring worker, latest/availability policy, active issuer/refresh, root rotation,
-HA/load and physical storage failure remain separate protocols. One Codex works
-and self-reviews; the general/independent audit remains deferred by owner.
+HA/load and physical storage failure remain separate protocols. One developer implements the change and performs self-review. The owner deferred the general audit.

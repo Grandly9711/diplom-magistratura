@@ -87,7 +87,7 @@ boundary case. Сохранение профиля до commit остаётся 
 ```sh
 python3 -I -B conformance/uncertainattempt/run.py --output /tmp/aprime-uncertainty-new
 python3 -I -B conformance/uncertainattempt/verify.py --output /tmp/aprime-uncertainty-checks-new
-python3 -I -B handoff/UNCERTAIN-ATTEMPT-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit UNCERTAIN-ATTEMPT
 ```
 
 Output directory должен быть новым. Runner создаёт только собственный контейнер

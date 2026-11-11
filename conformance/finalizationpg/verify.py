@@ -30,7 +30,7 @@ def main():
         ("driver_vet", ["go", "vet", "./..."], ROOT / "conformance/finalizationpg"),
     ]
     for name in ["SELF-REVIEW-finalization", "READ-SNAPSHOT", "SCOPED-READ-AUTHORITY", "MATERIALIZATION", "SQL-PROJECTION"]:
-        checks.append((name, ["python3", "-I", "-B", "handoff/" + name + "-codex-2026-10-17-evidence/audit.py"], ROOT))
+        checks.append((name, ["python3", "-I", "-B", "scripts/check-historical-evidence.py", "--original-audit", name], ROOT))
     results = []
     for name, cmd, cwd in checks:
         started = time.monotonic()

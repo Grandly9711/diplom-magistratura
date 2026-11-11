@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PG_MODULES = ("attemptpg", "finalizationpg", "initialpg", "uncertainpg", "uncertaintyflowpg")
 SOURCE_TREES = ("cmd", "internal", "conformance", "scripts", "sql", "formal", "testdata", "vendor",
                 "handoff/witness-signature-check-2026-09-28")
-ROOT_MANIFESTS = ("go.mod", "go.sum", "go.work", "go.work.sum")
+ROOT_MANIFESTS = ("go.mod", "go.sum", "go.work", "go.work.sum", "handoff/archive-index.json")
 
 
 def sources():

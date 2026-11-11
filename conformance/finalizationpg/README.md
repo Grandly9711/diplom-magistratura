@@ -17,7 +17,7 @@ python3 -I -B conformance/finalizationpg/run.py --output /tmp/aprime-fz-new
 python3 -I -B conformance/finalizationpg/run.py --variant without_read_only --output /tmp/aprime-fz-rw-new
 python3 -I -B conformance/finalizationpg/run.py --variant repeatable_read --output /tmp/aprime-fz-rr-new
 python3 -I -B conformance/finalizationpg/review.py --output /tmp/aprime-fz-unit-new
-python3 -I -B handoff/GO-PG-READER-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit GO-PG-READER
 ```
 
 Нужны Python 3, Go с race/cgo, Docker и уже установленный pinned image

@@ -6,6 +6,7 @@ and do not treat missing local notes as proof of their historical preservation.
 """
 import ast
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -20,8 +21,10 @@ spec.loader.exec_module(history)
 
 class ScopePolicyTests(unittest.TestCase):
     def source(self, name):
-        directory = history.ROOT / history.packet(name)
-        return (directory / "audit.py").read_bytes(), json.loads((directory / "packaging.json").read_text())
+        path = history.packet(name).as_posix()
+        read = history.archive["git_bytes"]
+        return (read("show", history.REVISION + ":" + path + "/audit.py"),
+                json.loads(read("show", history.REVISION + ":" + path + "/packaging.json")))
 
     def test_only_one_guard_is_added_and_all_original_code_survives(self):
         for name in history.ADJUSTED:
@@ -35,7 +38,8 @@ class ScopePolicyTests(unittest.TestCase):
                 guard = loops[0].body.pop(0)
                 self.assertIsInstance(guard, ast.If)
                 self.assertIsInstance(guard.body[0], ast.Continue)
-                self.assertEqual({value.value for value in guard.test.comparators[0].elts}, set(history.LOCAL_CLAIMS))
+                self.assertEqual({hashlib.sha256(value.value.encode()).hexdigest()
+                                  for value in guard.test.comparators[0].elts}, set(history.LOCAL_CLAIM_PINS))
                 self.assertEqual(ast.dump(original), ast.dump(adjusted))
 
     def test_changed_auditor_cannot_receive_an_exclusion(self):
@@ -67,43 +71,42 @@ class PacketIntegrityTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="aprime-history-integrity-")
         self.addCleanup(self.temporary.cleanup)
-        self.accepted = Path(self.temporary.name) / "accepted"
-        self.current = Path(self.temporary.name) / "current"
-        for root in [self.accepted, self.current]:
-            data = root / "handoff/sample-evidence/data.json"
-            data.parent.mkdir(parents=True)
-            data.write_text('{"accepted":true}\n')
+        self.current = Path(self.temporary.name)
+        self.packet = "sample-evidence"
+        self.original = history.archive["Entry"](self.packet, "tree", "a" * 40)
+        self.accepted = {self.packet: self.original}
+        self.archived = dict(self.accepted)
 
-    def test_equal_packet_and_unrelated_runtime_change(self):
+    def test_equal_tree_and_unrelated_runtime_change(self):
         (self.current / "README.md").write_text("updated runtime documentation\n")
-        source = self.current / "internal/new-scenario/service.go"
-        source.parent.mkdir(parents=True)
-        source.write_text("package scenario\n")
-        self.assertEqual(history.check_packets(self.accepted, self.current), 1)
+        self.assertEqual(history.check_packets(self.accepted, self.archived, self.current), 1)
 
-    def test_changed_receipt_is_rejected(self):
-        (self.current / "handoff/sample-evidence/data.json").write_text('{"accepted":false}\n')
-        with self.assertRaisesRegex(RuntimeError, "packet bytes changed"):
-            history.check_packets(self.accepted, self.current)
+    def test_changed_packet_tree_is_rejected(self):
+        self.archived[self.packet] = self.original._replace(oid="b" * 40)
+        with self.assertRaisesRegex(RuntimeError, "packet tree changed or missing"):
+            history.check_packets(self.accepted, self.archived, self.current)
 
-    def test_missing_or_extra_packet_file_is_rejected(self):
-        data = self.current / "handoff/sample-evidence/data.json"
-        data.rename(data.with_name("extra.json"))
-        with self.assertRaisesRegex(RuntimeError, "packet inventory changed"):
-            history.check_packets(self.accepted, self.current)
+    def test_missing_packet_tree_is_rejected(self):
+        del self.archived[self.packet]
+        with self.assertRaisesRegex(RuntimeError, "packet tree changed or missing"):
+            history.check_packets(self.accepted, self.archived, self.current)
 
-    def test_symlink_is_rejected_even_with_identical_bytes(self):
-        data = self.current / "handoff/sample-evidence/data.json"
-        data.unlink()
-        data.symlink_to(self.accepted / "handoff/sample-evidence/data.json")
-        with self.assertRaisesRegex(RuntimeError, "symlink in evidence"):
-            history.check_packets(self.accepted, self.current)
+    def test_duplicate_current_packet_is_rejected(self):
+        path = self.current / "handoff" / self.packet
+        path.mkdir(parents=True)
+        with self.assertRaisesRegex(RuntimeError, "packet reintroduced"):
+            history.check_packets(self.accepted, self.archived, self.current)
+
+    def test_dangling_current_packet_symlink_is_rejected(self):
+        path = self.current / "handoff" / self.packet
+        path.parent.mkdir()
+        path.symlink_to(self.current / "missing")
+        with self.assertRaisesRegex(RuntimeError, "packet reintroduced"):
+            history.check_packets(self.accepted, self.archived, self.current)
 
     def test_new_packet_is_not_an_extension_of_historical_inventory(self):
-        new = self.current / "handoff/new-slice-evidence/result.json"
-        new.parent.mkdir()
-        new.write_text("{}\n")
-        self.assertEqual(history.check_packets(self.accepted, self.current), 1)
+        (self.current / "handoff" / "new-slice-evidence").mkdir(parents=True)
+        self.assertEqual(history.check_packets(self.accepted, self.archived, self.current), 1)
 
 
 if __name__ == "__main__":

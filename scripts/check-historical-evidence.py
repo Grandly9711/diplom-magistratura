@@ -9,16 +9,19 @@ not a fresh test run, independent review, or reproduction of every original clai
 """
 import argparse
 import ast
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+archive = runpy.run_path(str(ROOT / "scripts/archived-evidence.py"))
 REVISION = "45512a800a3db5471acf5e532b513176fa11b4a1"
 PROFILE = "historical-protocol-evidence-v1"
 NAMES = (
@@ -27,9 +30,11 @@ NAMES = (
     "INITIAL-ATTEMPT", "GO-INITIAL-WRITER", "GO-ATTEMPT-READER",
     "UNCERTAIN-ATTEMPT", "GO-UNCERTAINTY-WRITER", "UNCERTAINTY-SERVICE",
 )
-LOCAL_CLAIMS = {
-    "qodana.yaml": "0fdb3f8902feecdd5f352b39b9cbb383d4768e4020e45e57c3dbc80fd5a3a21a",
-    "handoff/WIP-claude-review-witness-finalize-journal-k24-2026-10-16.md":
+# Exact path and claimed data digests from the original declarations.
+LOCAL_CLAIM_PINS = {
+    "4e68a1f32b6f8d2d731d5d9a7aed51a3cbf67f2f15e68ac029f1ff7c2f87acab":
+        "0fdb3f8902feecdd5f352b39b9cbb383d4768e4020e45e57c3dbc80fd5a3a21a",
+    "31dd66186780a86405b8fd140c1c877f6ddd9c609072886185025e864bc21c4e":
         "05f2617b948f481d7a3543649e2c784dcc3e24faeaa987eb72370f3ec8e8126e",
 }
 # Source pins make this a policy for exactly these archived auditors, not a
@@ -56,7 +61,25 @@ def sha(path):
 def packet(name):
     require(name in NAMES, "unknown historical packet")
     date = "2026-10-18" if name == "UNCERTAINTY-SERVICE" else "2026-10-17"
-    return Path("handoff") / f"{name}-codex-{date}-evidence"
+    alias = f"{name}-implementation-{date}-evidence"
+    return Path("handoff") / archive["entry"](alias, REVISION).name
+
+
+def local_claims(tree, name, manifest):
+    """Recover the original excluded paths from their pinned declarations."""
+    def path_digest(key):
+        return hashlib.sha256(key.encode()).hexdigest()
+
+    if name == "GO-PG-READER":
+        declarations = [node for node in ast.walk(tree) if isinstance(node, ast.Assign) and
+                        len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "foreign"]
+        require(len(declarations) == 1, "local-preservation declaration changed")
+        claims = ast.literal_eval(declarations[0].value)
+    else:
+        claims = {key: value for key, value in manifest["current_files"].items() if path_digest(key) in LOCAL_CLAIM_PINS}
+    require({path_digest(key): value for key, value in claims.items()} == LOCAL_CLAIM_PINS,
+            "local-preservation path/digest changed")
+    return claims
 
 
 def scoped_auditor(source, name, manifest):
@@ -75,17 +98,10 @@ def scoped_auditor(source, name, manifest):
     loop = loops[0]
     require(isinstance(loop.target, ast.Tuple) and len(loop.target.elts) == 2 and
             all(isinstance(item, ast.Name) for item in loop.target.elts), "local-preservation target changed")
-    if name == "GO-PG-READER":
-        declarations = [node for node in ast.walk(tree) if isinstance(node, ast.Assign) and
-                        len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "foreign"]
-        require(len(declarations) == 1, "local-preservation declaration changed")
-        claims = ast.literal_eval(declarations[0].value)
-    else:
-        claims = {key: value for key, value in manifest["current_files"].items() if key in LOCAL_CLAIMS}
-    require(claims == LOCAL_CLAIMS, "local-preservation path/digest changed")
+    claims = local_claims(tree, name, manifest)
     guard = ast.If(
         test=ast.Compare(left=ast.Name(id=loop.target.elts[0].id, ctx=ast.Load()),
-                         ops=[ast.In()], comparators=[ast.Tuple(elts=[ast.Constant(key) for key in LOCAL_CLAIMS], ctx=ast.Load())]),
+                         ops=[ast.In()], comparators=[ast.Tuple(elts=[ast.Constant(key) for key in claims], ctx=ast.Load())]),
         body=[ast.Continue()], orelse=[])
     loop.body.insert(0, ast.copy_location(guard, loop))
     return ast.fix_missing_locations(tree)
@@ -117,21 +133,24 @@ def packet_inventory(root):
     return files
 
 
-def check_packets(accepted, current):
-    """Refuse changed, missing or extra packet bytes in the current checkout.
-
-    Runtime source and ordinary documentation may evolve independently. Packet
-    integrity is compared with Git, rather than trusting an edited manifest.
-    """
-    expected, actual = packet_inventory(accepted), packet_inventory(current)
-    # New packets after this historical revision are separate evidence. Existing
-    # packet directories must retain their exact inventory, even for extra files.
-    roots = {str(Path(path).parts[1]) for path in expected}
-    actual = {path: value for path, value in actual.items() if Path(path).parts[1] in roots}
-    require(set(actual) == set(expected), "historical packet inventory changed")
-    for path, original in expected.items():
-        require(sha(actual[path]) == sha(original), "historical packet bytes changed: " + path)
+def check_packets(expected, archived, current):
+    """Verify that each old packet retains its exact tree and only the archive copy."""
+    for name, original in expected.items():
+        require(archived.get(name) == original, "historical packet tree changed or missing: " + name)
+        require(not os.path.lexists(current / "handoff" / name), "historical packet reintroduced: " + name)
     return len(expected)
+
+
+@contextmanager
+def original_tree():
+    """Export the original layout and attach the read-only Git object store."""
+    with tempfile.TemporaryDirectory(prefix="aprime-history-") as directory:
+        tree = Path(directory)
+        archive["export_tree"](REVISION, tree)
+        git_directory = archive["git_bytes"]("rev-parse", "--absolute-git-dir").decode().strip()
+        environment = dict(archive["git_environment"](), GIT_DIR=git_directory, GIT_WORK_TREE=str(tree),
+                           GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1")
+        yield tree, environment
 
 
 def execute(command, tree, environment, output, label):
@@ -153,18 +172,17 @@ def verify(output):
               "full_original_audits_reproduced": False, "fresh_runtime_tests": False,
               "independent_review": False, "checks": []}
     try:
-        with tempfile.TemporaryDirectory(prefix="aprime-history-") as directory:
-            temporary = Path(directory)
-            tree = temporary / "tree"
-            tree.mkdir()
-            archive = temporary / "accepted.tar"
-            with archive.open("wb") as stream:
-                subprocess.run(["git", "archive", "--format=tar", REVISION], cwd=ROOT, stdout=stream, check=True)
-            with tarfile.open(archive) as stream:
-                stream.extractall(tree, filter="data")
-            report["packet_files_checked"] = check_packets(tree, ROOT)
-            git_directory = subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, text=True).strip()
-            environment = dict(os.environ, GIT_DIR=git_directory, GIT_WORK_TREE=str(tree), GIT_OPTIONAL_LOCKS="0")
+        with original_tree() as (tree, environment):
+            expected = {name: item for name, item in archive["tree_entries"](REVISION).items()
+                        if item.kind == "tree" and name.endswith("-evidence")}
+            archived = {item.name: item for item in archive["catalogue"]().values()}
+            report["packet_trees_checked"] = check_packets(expected, archived, ROOT)
+            names = archive["git_bytes"]("ls-tree", "-r", "--name-only", "-z", REVISION, "--", "handoff")
+            pinned_files = {name for name in names.decode().split("\0")
+                            if name and Path(name).parts[1] in expected}
+            exported_files = packet_inventory(tree)
+            require(set(exported_files) == pinned_files, "exported historical packet inventory changed")
+            report["packet_files_checked"] = len(exported_files)
             for name in NAMES:
                 entry = {"name": name, "verified": False, "mode": "original", "excluded_claims": []}
                 report["checks"].append(entry)
@@ -175,13 +193,15 @@ def verify(output):
                     require(entry["auditor_sha256"] == ADJUSTED[name][0], "historical auditor pin changed")
                     # Preserve the original refusal as evidence, rather than
                     # making it disappear behind a successful scoped result.
+                    manifest = json.loads((path.parent / "packaging.json").read_text())
+                    claims = local_claims(ast.parse(path.read_bytes()), name, manifest)
                     strict = execute(command, tree, environment, output, name + ".original")
                     require(strict.returncode == 1 and "FileNotFoundError" in strict.stderr and
-                            any(str(tree / key) in strict.stderr for key in LOCAL_CLAIMS), "unexpected original audit outcome")
+                            any(str(tree / key) in strict.stderr for key in claims), "unexpected original audit outcome")
                     entry["original_exit_code"] = strict.returncode
                     entry["mode"] = "protocol-evidence-only"
                     entry["excluded_claims"] = [{"path": key, "claimed_sha256": digest, "status": "not_reproduced"}
-                                                for key, digest in LOCAL_CLAIMS.items()]
+                                                for key, digest in claims.items()]
                     command = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--_worker", str(tree), name]
                 derived = tree / packet(name) / DERIVED[name] if name in DERIVED else None
                 saved = derived.read_bytes() if derived is not None else None
@@ -208,6 +228,7 @@ def verify(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--original-audit", choices=NAMES, help="run one unmodified auditor on the pinned revision")
     parser.add_argument("--require-full-original", action="store_true",
                         help="return failure while original local-preservation claims remain unreproduced")
     parser.add_argument("--_worker", nargs=2, metavar=("TREE", "NAME"), help=argparse.SUPPRESS)
@@ -215,6 +236,17 @@ def main():
     if args._worker:
         worker(Path(args._worker[0]), args._worker[1])
         return 0
+    if args.original_audit:
+        if args.output or args.require_full_original:
+            parser.error("--original-audit is a separate strict check")
+        try:
+            with original_tree() as (tree, environment):
+                path = tree / packet(args.original_audit) / "audit.py"
+                return subprocess.run([sys.executable, "-I", "-B", str(path)], cwd=tree,
+                                      env=environment, timeout=90).returncode
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
+            print(f"Original historical audit unavailable: {error}", file=sys.stderr)
+            return 1
     if args.output is None:
         parser.error("--output is required")
     report = verify(args.output)

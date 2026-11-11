@@ -12,6 +12,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import runpy
 import threading
 import time
 import types
@@ -30,10 +31,19 @@ KEY = dict(A, operation_version=10, effect_version=1)
 FRAGMENTS = {"PWC01": "write context requires", "PWC02": "write context key or authority rejected", "PWC03": "write context eligibility rejected"}
 
 
-def sources():
+def source_inputs():
+    archive_script = ROOT / "scripts/archived-evidence.py"
+    archive = runpy.run_path(str(archive_script))
     files = [SOURCE, Path(__file__).resolve(), AUTHORITY, HELPER, Path(auth.TRANSPORT),
-             ROOT / "internal/aprime/application/ports.go", ROOT / "handoff/DISPATCH-GATE-STORE-BOUNDARY-codex-2026-10-15.md"]
-    return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+             ROOT / "internal/aprime/application/ports.go", archive_script, ROOT / "handoff/archive-index.json"]
+    inputs = {str(path.relative_to(ROOT)): path.read_bytes() for path in files}
+    note = "DISPATCH-GATE-STORE-BOUNDARY-implementation-2026-10-15.md"
+    inputs["historical/" + note] = archive["read_file"](note)
+    return inputs
+
+
+def source_digests(inputs):
+    return {path: hashlib.sha256(data).hexdigest() for path, data in inputs.items()}
 
 
 def functions(source):
@@ -336,10 +346,12 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     out = p.parse_args().output.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    initial, source = sources(), SOURCE.read_text()
-    for path in initial:
+    inputs = source_inputs()
+    initial = source_digests(inputs)
+    source = inputs[str(SOURCE.relative_to(ROOT))].decode()
+    for path, data in inputs.items():
         target = out / "sources" / (path + ".snapshot")
-        target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes((ROOT / path).read_bytes())
+        target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
     stand = base.Stand(out)
     report = {"accepted": False, "base": "b03768b", "sources_before": initial, "green": [], "mutants": [], "image": base.IMAGE}
     cases = {"ready": ready, "authority": authority, "read_only_grant": read_only_grant,
@@ -441,7 +453,7 @@ def main():
         report["error"] = repr(exc)
     finally:
         report["cleanup"] = stand.down(); report["commands"] = stand.commands
-        report["sources_after"] = sources(); report["sources_unchanged"] = initial == report["sources_after"]
+        report["sources_after"] = source_digests(source_inputs()); report["sources_unchanged"] = initial == report["sources_after"]
         report["seconds"] = time.monotonic() - started
         report["host_suspended"] = abs(time.time() - wall - report["seconds"]) > 5
         report["accepted"] &= report["cleanup"] and report["sources_unchanged"] and not report["host_suspended"]

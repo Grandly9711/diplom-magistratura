@@ -71,13 +71,13 @@ python3 -I -B scripts/check-aprime.py --live-postgres --output /tmp/aprime-uncer
 Старый `verify.py` и прямой `audit.py` относятся к прежнему layout/evidence.
 Их исторические assertions запускает pinned profile текущего gate; новый layout
 не требует редактирования старых packets. Сравнение переноса — в
-`handoff/HANDOFF-codex-uncertainty-layout-2026-10-23.md`.
+[`HANDOFF-implementation-uncertainty-layout-2026-10-23.md`](../../handoff/ARCHIVE.md#handoff-implementation-uncertainty-layout-2026-10-23.md).
 
 Runner для ожидаемого отрицательного контроля возвращает 0 только при точном
 семантическом падении указанного теста; внутренний Go exit при этом 1. Аудитор
 проверяет сохранённые байты и результаты, а не запускает свежую БД и не выдаёт
 независимую приёмку. Авторский разбор и отклонённый запуск описаны в
-`handoff/HANDOFF-codex-uncertainty-service-2026-10-18.md`.
+[`HANDOFF-implementation-uncertainty-service-2026-10-18.md`](../../handoff/ARCHIVE.md#handoff-implementation-uncertainty-service-2026-10-18.md).
 
 ## Границы
 

@@ -78,7 +78,7 @@ python3 -I -B conformance/initialpg/run.py --output /tmp/aprime-initial-go-new
 python3 -I -B conformance/initialpg/run.py --variant inherit_read_only --output /tmp/aprime-initial-go-negative-new
 python3 -I -B conformance/initialpg/review.py --output /tmp/aprime-initial-go-review-new
 python3 -I -B conformance/initialpg/verify.py --output /tmp/aprime-initial-go-checks-new
-python3 -I -B handoff/GO-INITIAL-WRITER-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit GO-INITIAL-WRITER
 ```
 
 Другие варианты runner: `without_sync_profile`, `ignore_commit_error`.

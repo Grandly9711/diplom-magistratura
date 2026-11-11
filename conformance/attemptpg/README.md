@@ -107,7 +107,7 @@ SKIP; packages без тестов не считаются проверенны�
 python3 -I -B conformance/attemptpg/run.py --output /tmp/aprime-attempt-read-new
 python3 -I -B conformance/attemptpg/run.py --variant volatile_wrapper --output /tmp/aprime-attempt-read-negative-new
 python3 -I -B conformance/attemptpg/verify.py --output /tmp/aprime-attempt-read-checks-new
-python3 -I -B handoff/GO-ATTEMPT-READER-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit GO-ATTEMPT-READER
 ```
 
 Другие variants: read_write, repeatable_read, ignore_commit_error, wrong_parent,

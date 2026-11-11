@@ -1,12 +1,14 @@
 # UML и даталогическая модель pipeline-tool A′
 
+Названия файлов, отсутствующих в доступной истории Git, приведены без ссылки.
+
 Версия: 2026-09-12  
 Назначение: демонстрация преподавателю, согласование архитектуры и канонический контекст для агентов.
 
-Быстрый вход: [единый атлас всех диаграмм](ALL-DIAGRAMS.md),
-[сценарий демонстрации](PRESENTATION-NOTES.md), [контекст для агентов](AGENT-CONTEXT.md),
-[реализационные ссылки](REFERENCES.md) и
-[сводная ревизия PostgreSQL/crypto/схемы №03](ARCHITECTURE-REVISION-2026-09-12.md).
+Быстрый вход: единый атлас всех диаграмм (`ALL-DIAGRAMS.md`),
+сценарий демонстрации (`PRESENTATION-NOTES.md`), [контекст для агентов](AGENT-CONTEXT.md),
+реализационные ссылки (`REFERENCES.md`) и
+сводная ревизия PostgreSQL/crypto/схемы №03 (`ARCHITECTURE-REVISION-2026-09-12.md`).
 
 Научный вектор:
 
@@ -76,11 +78,11 @@ reconciliation.
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 01 | [System Context](diagrams/01-system-context.mmd) | Акторы, внешние системы и три trust boundary |
-| 02 | [Hexagonal Components](diagrams/02-hexagonal-components.mmd) | Driving adapters, use cases, чистое ядро, PEP, ports и adapters |
-| 11 | [Deployment](diagrams/11-deployment.mmd) | Runtime nodes, RBAC/capabilities, изолированный PostgreSQL и optional advisor/Tor |
-| 20 | [Presentation architecture](diagrams/20-architecture-presentation-view.mmd) | Компактная схема для основного слайда |
-| 21 | [Threat and fault model](diagrams/21-threat-fault-model.mmd) | Допущения, отказы в scope, competing actor и явный out-of-scope |
+| 01 | System Context (`01-system-context.mmd`) | Акторы, внешние системы и три trust boundary |
+| 02 | Hexagonal Components (`02-hexagonal-components.mmd`) | Driving adapters, use cases, чистое ядро, PEP, ports и adapters |
+| 11 | Deployment (`11-deployment.mmd`) | Runtime nodes, RBAC/capabilities, изолированный PostgreSQL и optional advisor/Tor |
+| 20 | Presentation architecture (`20-architecture-presentation-view.mmd`) | Компактная схема для основного слайда |
+| 21 | Threat and fault model (`21-threat-fault-model.mmd`) | Допущения, отказы в scope, competing actor и явный out-of-scope |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/01-system-context.mmd`
 
@@ -94,9 +96,9 @@ reconciliation.
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 03 | [Target domain classes](diagrams/03-target-domain-class.mmd) | Intent, session, identity, target resolution и ownership proof |
-| 04 | [Operation domain classes](diagrams/04-operation-domain-class.mmd) | Recovery episode, policy, operation/effect/attempt, command, receipt и evidence |
-| 19 | [GoF State](diagrams/19-gof-state-pattern.mmd) | Context, State interface, concrete states и TransitionResult |
+| 03 | Target domain classes (`03-target-domain-class.mmd`) | Intent, session, identity, target resolution и ownership proof |
+| 04 | Operation domain classes (`04-operation-domain-class.mmd`) | Recovery episode, policy, operation/effect/attempt, command, receipt и evidence |
+| 19 | GoF State (`19-gof-state-pattern.mmd`) | Context, State interface, concrete states и TransitionResult |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/03-target-domain-class.mmd`
 
@@ -108,15 +110,15 @@ reconciliation.
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 05 | [Main deploy sequence](diagrams/05-main-deploy-sequence.mmd) | Полный успешный/отклонённый deploy от intent до evidence |
-| 06 | [Ownership create/update](diagrams/06-ownership-create-update-sequence.mmd) | Pre-effect ownership, create race и безопасный update |
-| 07 | [Unknown outcome reconciliation](diagrams/07-unknown-reconciliation-sequence.mmd) | Startup, store UUID, epoch, indeterminate и reconciliation |
-| 08 | [Recovery MAPE-K](diagrams/08-recovery-mape-k-sequence.mmd) | Monitor–Analyze–Plan–Execute–Knowledge и двойная проверка Guard |
+| 05 | Main deploy sequence (`05-main-deploy-sequence.mmd`) | Полный успешный/отклонённый deploy от intent до evidence |
+| 06 | Ownership create/update (`06-ownership-create-update-sequence.mmd`) | Pre-effect ownership, create race и безопасный update |
+| 07 | Unknown outcome reconciliation (`07-unknown-reconciliation-sequence.mmd`) | Startup, store UUID, epoch, indeterminate и reconciliation |
+| 08 | Recovery MAPE-K (`08-recovery-mape-k-sequence.mmd`) | Monitor–Analyze–Plan–Execute–Knowledge и двойная проверка Guard |
 | 09 | [EffectAttempt state machine](diagrams/09-effect-attempt-state.mmd) | Полный FSM и запрет blind retry |
-| 10 | [Deploy activity](diagrams/10-deploy-activity.mmd) | Алгоритм принятия решений в одной схеме |
-| 14 | [Write-ahead transaction](diagrams/14-write-ahead-transaction-sequence.mmd) | Транзакционная граница до внешнего effect |
-| 18 | [Guarded artifact acquisition](diagrams/18-guarded-artifact-acquisition-sequence.mmd) | Fetch/trust lookup как отдельный effect с budget до network contact |
-| 24 | [Witness evidence protocol](diagrams/24-witness-evidence-protocol.mmd) | Challenge-bound получение evidence: nonce и срок от сервера, подпись Witness, проверка при приёме |
+| 10 | Deploy activity (`10-deploy-activity.mmd`) | Алгоритм принятия решений в одной схеме |
+| 14 | Write-ahead transaction (`14-write-ahead-transaction-sequence.mmd`) | Транзакционная граница до внешнего effect |
+| 18 | Guarded artifact acquisition (`18-guarded-artifact-acquisition-sequence.mmd`) | Fetch/trust lookup как отдельный effect с budget до network contact |
+| 24 | Witness evidence protocol (`24-witness-evidence-protocol.mmd`) | Challenge-bound получение evidence: nonce и срок от сервера, подпись Witness, проверка при приёме |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/05-main-deploy-sequence.mmd`
 
@@ -126,11 +128,11 @@ reconciliation.
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 12 | [Identity and planning ER](diagrams/12-core-data-er.mmd) | Store identity, runtime, cluster/session, intent и immutable plan |
-| 16 | [Execution and audit ER](diagrams/16-execution-audit-er.mmd) | Operation/effect/attempt, Guard, receipts и append-only audit |
-| 17 | [Recovery and evidence ER](diagrams/17-recovery-evidence-er.mmd) | Episodes, budgets, observations, evidence и current binding |
-| 13 | [Research ER extension](diagrams/13-research-data-er.mmd) | Manifest, full candidate set, choice, Guard binding и observed outcome |
-| 15 | [Research traceability](diagrams/15-research-traceability.mmd) | Связь гипотез, архитектурных механизмов и evidence/tests |
+| 12 | Identity and planning ER (`12-core-data-er.mmd`) | Store identity, runtime, cluster/session, intent и immutable plan |
+| 16 | Execution and audit ER (`16-execution-audit-er.mmd`) | Operation/effect/attempt, Guard, receipts и append-only audit |
+| 17 | Recovery and evidence ER (`17-recovery-evidence-er.mmd`) | Episodes, budgets, observations, evidence и current binding |
+| 13 | Research ER extension (`13-research-data-er.mmd`) | Manifest, full candidate set, choice, Guard binding и observed outcome |
+| 15 | Research traceability (`15-research-traceability.mmd`) | Связь гипотез, архитектурных механизмов и evidence/tests |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/12-core-data-er.mmd`
 
@@ -179,7 +181,7 @@ ER-диаграммы 12, 16 и 17 являются тремя представ�
 
 | Паттерн | Место | Ограничение |
 |---|---|---|
-| State | `EffectAttemptContext → AttemptState → ConcreteState` ([19](diagrams/19-gof-state-pattern.mmd)) | Guard сам stateless; persisted state code остаётся каноническим |
+| State | `EffectAttemptContext → AttemptState → ConcreteState` (19 (`19-gof-state-pattern.mmd`)) | Guard сам stateless; persisted state code остаётся каноническим |
 | Strategy | RecoveryPolicy и Transport | Strategy только предлагает; Guard разрешает |
 | Command | AuthorizedCommand | ActionPlan — immutable value object; Executor принимает только авторизованную Command-capability |
 | Adapter | Kubernetes, PostgreSQL, transport, verifier, clock | Порты объявляет потребитель |
@@ -194,10 +196,10 @@ Chain of Responsibility здесь не используется: стадии w
 
 - [Data dictionary](schema/DATA-DICTIONARY.md) — значения сущностей, состояний и транзакций;
 - [PostgreSQL reference DDL](schema/operation-store-target.postgresql.sql) — обязательный TARGET A′;
-- [PostgreSQL role bootstrap](schema/postgres-role-bootstrap.sql),
-  [TLS/HBA](schema/pg_hba.conf.example) и
-  [NetworkPolicy](schema/postgres-network-policy.example.yaml) — минимальная изоляция;
-- [Research logging extension](schema/research-logging-extension.postgresql.sql) — только если ML/off-policy
+- [PostgreSQL role bootstrap](witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql) (версия исторического стенда),
+  TLS/HBA (`pg_hba.conf.example`) и
+  NetworkPolicy (`postgres-network-policy.example.yaml`) — минимальная изоляция;
+- [Research logging extension](witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql) (версия исторического стенда) — только если ML/off-policy
   остаётся в эксперименте.
 - [PostgreSQL security profile](POSTGRES-SECURITY.md) — границы доверия, роли, backup/PITR и проверки;
 - [Key-compromise protocol](CRYPTOGRAPHY-KEY-COMPROMISE.md) — отзыв signer, trust epoch,

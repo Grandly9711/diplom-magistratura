@@ -36,4 +36,4 @@ key is introduced. A successful verify remains absence exit 3/CISuccess=false;
 adopt/recover exit 0 are administrative persistence results. Multi-host HA,
 authority backup/restore fencing, key/root rotation, networking distribution and
 global unseen revocation are future protocols. General/independent audit remains
-deferred; implementation and self-review are by one Codex.
+deferred. One developer implements the change and performs self-review.

@@ -1,17 +1,19 @@
 # Даталогическая модель operation store — TARGET A′
 
+Названия файлов, отсутствующих в доступной истории Git, приведены без ссылки.
+
 Версия модели: 2026-09-12. Статус: проектная PostgreSQL-схема для M2–M3, а не описание уже реализованной БД.
 
 Связанные файлы:
 
 - [operation-store-target.postgresql.sql](operation-store-target.postgresql.sql) — PostgreSQL DDL обязательного объёма;
-- [postgres-role-bootstrap.sql](postgres-role-bootstrap.sql) — шаблон privilege group roles;
+- [postgres-role-bootstrap.sql](../witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql) (версия исторического стенда) — шаблон privilege group roles;
 - [../POSTGRES-SECURITY.md](../POSTGRES-SECURITY.md) — размещение, mTLS, шифрование, роли и backup;
 - [../CRYPTOGRAPHY-KEY-COMPROMISE.md](../CRYPTOGRAPHY-KEY-COMPROMISE.md) — trust epoch и compromise recovery;
-- [../diagrams/12-core-data-er.mmd](../diagrams/12-core-data-er.mmd) — identity/runtime/planning;
-- [../diagrams/16-execution-audit-er.mmd](../diagrams/16-execution-audit-er.mmd) — operation/effect/attempt/audit;
-- [../diagrams/17-recovery-evidence-er.mmd](../diagrams/17-recovery-evidence-er.mmd) — recovery/budgets/evidence;
-- [../diagrams/13-research-data-er.mmd](../diagrams/13-research-data-er.mmd) — опциональное исследовательское расширение.
+- ../diagrams/12-core-data-er.mmd — identity/runtime/planning;
+- ../diagrams/16-execution-audit-er.mmd — operation/effect/attempt/audit;
+- ../diagrams/17-recovery-evidence-er.mmd — recovery/budgets/evidence;
+- ../diagrams/13-research-data-er.mmd — опциональное исследовательское расширение.
 
 Легенда типов: PostgreSQL DDL использует `UUID`, `BIGINT` и `TIMESTAMPTZ`. ER-представления
 показывают эти же физические типы; каноническим источником составных `UNIQUE`, partial indexes,

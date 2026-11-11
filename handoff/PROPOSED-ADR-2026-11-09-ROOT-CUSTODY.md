@@ -30,7 +30,7 @@ contain host-root compromise. Production topology, mount inventory and effective
 credential rights require their own deployment qualification. No broader RCE
 isolation result is inferred from DB-credential-only negative tests.
 
-The focused [source/recorded-mount inventory](ROOT-CUSTODY-INVENTORY-2026-11-09.md)
+The focused [source/recorded-mount inventory](ARCHIVE.md#root-custody-inventory-2026-11-09.md)
 and hash-bound JSON identify the exact coverage. Earlier feed/consumer evidence
 was read-only; current023 outcome regression supplied the newer signing path.
 

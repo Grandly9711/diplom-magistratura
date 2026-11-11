@@ -6,7 +6,7 @@ production-схема. Полная матрица RSM/FZ не запускал�
 
 ```sh
 python3 -I -B conformance/finalizationstore/postgresql/snapshot.py --output /tmp/aprime-read-snapshot-new
-python3 -I -B handoff/READ-SNAPSHOT-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit READ-SNAPSHOT
 ```
 
 Нужны Python 3, Docker и уже загруженный pinned image из

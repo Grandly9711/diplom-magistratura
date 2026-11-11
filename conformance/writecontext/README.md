@@ -14,7 +14,7 @@ write grants, актуальный claim/lease, Active Operation, active registr
 ```sh
 python3 -I -B conformance/writecontext/run.py --output /tmp/aprime-write-context-new
 python3 -I -B conformance/writecontext/review.py --output /tmp/aprime-write-oracle-new
-python3 -I -B handoff/WRITE-CONTEXT-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit WRITE-CONTEXT
 ```
 
 Нужны Python 3, Docker и уже установленный pinned PostgreSQL image прежнего

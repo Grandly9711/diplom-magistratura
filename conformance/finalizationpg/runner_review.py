@@ -10,6 +10,7 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import runpy
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("finalization_runner", Path(__file__).with_name("run.py"))
@@ -23,9 +24,10 @@ def main():
     args = p.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    evidence = ROOT / "handoff/GO-PG-READER-codex-2026-10-17-evidence"
-    positive = [json.loads(s) for s in (evidence / "run4/tests.jsonl").read_text().splitlines()]
-    negative = [json.loads(s) for s in (evidence / "mutant-readonly-final/tests.jsonl").read_text().splitlines()]
+    archive = runpy.run_path(str(ROOT / "scripts/archived-evidence.py"))
+    packet = "GO-PG-READER-implementation-2026-10-17-evidence"
+    positive = [json.loads(line) for line in archive["read_file"](packet, "run4/tests.jsonl").splitlines()]
+    negative = [json.loads(line) for line in archive["read_file"](packet, "mutant-readonly-final/tests.jsonl").splitlines()]
     missing = [e for e in negative if e.get("Test") != "TestPostgreSQLFinalizationReadContract/ReopenOutcomes/recorded=false/absence=false/reconciling=false"]
     wrong = copy.deepcopy(negative)
     for e in wrong:

@@ -11,14 +11,17 @@ import contextlib
 import importlib.util
 import io
 import json
-import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
+import tarfile
+import tempfile
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKET = 'handoff/TRUST-STATE-DELIVERY-codex-2026-11-08-evidence'
+PACKET = 'TRUST-STATE-DELIVERY-implementation-2026-11-08-evidence'
+archive = runpy.run_path(str(ROOT / 'scripts/archived-evidence.py'))
 EVIDENCE_COMMIT = 'd073571e165421f0a25d2ad96ea67b713320627c'
 IMPLEMENTATION = '28dc85de8ecead3556d0bd9430b298e94d370e00'
 spec = importlib.util.spec_from_file_location('delivery_evidence_policy', Path(__file__).with_name('evidence_policy.py'))
@@ -26,9 +29,7 @@ policy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(policy)
 
 def git_bytes(revision, path):
-    environment = {k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
-    return subprocess.check_output(['git', '-C', str(ROOT), 'show', revision + ':' + path],
-                                   env=environment, stderr=subprocess.PIPE)
+    return archive['git_bytes']('show', revision + ':' + path)
 
 def safe_file(base, relative):
     policy.require(isinstance(relative, str) and relative and not Path(relative).is_absolute()
@@ -54,7 +55,7 @@ def check(packet):
         safe_file(packet, item['snapshot'])
         policy.require(isinstance(item['path'], str) and '..' not in Path(item['path']).parts
                        and not Path(item['path']).is_absolute(), 'unsafe source path')
-    trusted = git_bytes(EVIDENCE_COMMIT, PACKET + '/verify-packet.py')
+    trusted = archive['read_file'](PACKET, 'verify-packet.py', revision=EVIDENCE_COMMIT)
     policy.require(safe_file(packet, 'verify-packet.py').read_bytes() == trusted,
                    'historical verifier differs from pinned evidence commit')
     namespace = {'__name__':'preserved_delivery_checker', '__file__':str(packet/'verify-packet.py')}
@@ -85,11 +86,18 @@ def check(packet):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--packet', type=Path, default=ROOT/PACKET)
+    parser.add_argument('--packet', type=Path)
     args = parser.parse_args()
     try:
-        results = check(args.packet)
-    except (policy.EvidenceError, AssertionError, OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError) as error:
+        if args.packet is not None:
+            results = check(args.packet)
+        else:
+            with tempfile.TemporaryDirectory(prefix='aprime-delivery-evidence-') as directory:
+                packet = Path(directory) / PACKET
+                archive['export'](PACKET, packet)
+                results = check(packet)
+    except (policy.EvidenceError, AssertionError, OSError, ValueError, KeyError, StopIteration,
+            RuntimeError, tarfile.TarError, subprocess.SubprocessError) as error:
         print('FAIL: saved delivery evidence rejected: '+str(error), file=sys.stderr)
         return 1
     print('PASS: preserved delivery Git/hash pins, '+str(len(results))+' complete green Go streams and separate named RED controls')

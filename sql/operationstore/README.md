@@ -168,21 +168,24 @@ python3 -I -B conformance/operationstore/postgresql/check.py --output <новы�
 
 ```sh
 python3 -I -B conformance/operationstore/postgresql/journal.py --output <новый каталог>
-python3 -I -B handoff/ATTEMPT-JOURNAL-codex-2026-10-16-evidence/audit.py
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py ATTEMPT-JOURNAL-implementation-2026-10-16-evidence --file audit.py --output tmp/ATTEMPT-JOURNAL-implementation-2026-10-16-evidence-runner
 ```
 
 Для `001` + `002` + `003`, в новом каталоге:
 
 ```sh
 python3 -I -B conformance/operationstore/postgresql/finalize.py --output <новый каталог>
-python3 -I -B handoff/WITNESS-FINALIZE-codex-2026-10-16-evidence/audit.py
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py WITNESS-FINALIZE-implementation-2026-10-16-evidence --file audit.py --output tmp/WITNESS-FINALIZE-implementation-2026-10-16-evidence-runner
 ```
 
 Расширенный recovery-профиль, в новом каталоге:
 
 ```sh
 python3 -I -B conformance/operationstore/postgresql/finalize_recovery.py --output <новый каталог>
-python3 -I -B handoff/WITNESS-FINALIZE-RECOVERY-codex-2026-10-16-evidence/audit.py
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py WITNESS-FINALIZE-RECOVERY-implementation-2026-10-16-evidence --file audit.py --output tmp/WITNESS-FINALIZE-RECOVERY-implementation-2026-10-16-evidence-runner
 ```
 
 `finalize.py` использует тот же изолированный стенд, ставит три миграции
@@ -271,7 +274,8 @@ TI-01 остаётся открытым: первоначальную цель �
 
 ```sh
 python3 -I -B conformance/operationstore/postgresql/selected_binding.py --output <новый каталог>
-python3 -I -B handoff/SELECTED-WITNESS-BINDING-codex-2026-10-22-evidence/probe.py . <другой новый каталог>
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py SELECTED-WITNESS-BINDING-implementation-2026-10-22-evidence --file probe.py --output tmp/SELECTED-WITNESS-BINDING-implementation-2026-10-22-evidence-runner
 ```
 
 Первый runner требует отказа для выбранного непривязанного proof, когда у той

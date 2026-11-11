@@ -35,5 +35,4 @@ automatic detection of an arbitrary physical rollback, unsafe dual-primary/HA,
 backup freshness discovery, root/key rotation or continuing network distribution.
 Restoring DB AND the independent recovery anchors/transport keys/config can still
 recreate the old world; this protocol cannot infer lost revocations from it.
-Historical SQL 001 and previous packets remain unchanged. One Codex implements
-and self-reviews; general/independent audit stays deferred by owner.
+Historical SQL 001 and previous packets remain unchanged. One developer implements the change and performs self-review. The owner deferred the general audit.

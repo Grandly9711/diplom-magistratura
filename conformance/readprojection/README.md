@@ -6,7 +6,7 @@ groups, 1 ожидаемый RED, 14/14 mutants**, 232 SQL calls, 57 вызов�
 
 ```sh
 python3 -I -B conformance/finalizationstore/postgresql/projection.py --output /tmp/aprime-projection-new
-python3 -I -B handoff/SQL-PROJECTION-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit SQL-PROJECTION
 ```
 
 Нужны Python 3, Go, Docker и уже установленный pinned image прежнего стенда.

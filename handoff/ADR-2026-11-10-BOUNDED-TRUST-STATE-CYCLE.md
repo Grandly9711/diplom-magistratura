@@ -1,7 +1,7 @@
 # Bounded v2 trust-state convergence
 
 Implementation contract for the next slice after
-`HANDOFF-codex-pod-trust-state-2026-11-10.md`. Existing one-shot defaults,
+[`HANDOFF-implementation-pod-trust-state-2026-11-10.md`](ARCHIVE.md#handoff-implementation-pod-trust-state-2026-11-10.md). Existing one-shot defaults,
 I01–I31, SQL001–029 and all signed profiles remain unchanged. This decision
 bounds one explicitly requested administrative run, not a perpetual latest-state
 service or architecture acceptance. Author/self-review is solo; general audit

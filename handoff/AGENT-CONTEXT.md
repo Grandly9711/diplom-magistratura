@@ -2,7 +2,7 @@
 
 Update 2026-09-29: The owner confirmed that `diplom.zip` is the last surviving code archive;
 the working 13 Sep PostgreSQL v1 and prior Git history were irretrievably lost. Any older
-instruction to merge migrations into that v1 is superseded by the current `AGENT-KICKOFF.md`
+instruction to merge migrations into that v1 is superseded by the current [`AGENT-KICKOFF.md`](ARCHIVE.md#agent-kickoff.md)
 (`03-AGENT-KICKOFF.md` in the combined package):
 fix the reported failing test, finish M0.2, establish a new green Git baseline, and later
 reconstruct a new SQL base from the surviving 12 Sep snapshot and accepted contracts.

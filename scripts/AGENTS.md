@@ -18,8 +18,8 @@ erase it. This is boundary sampling, not an immutable checkout or proof against
 changes made and restored entirely inside one command.
 
 Use `python3 -I -B scripts/check-delivery-evidence.py` for current acceptance of
-the preserved 8 November delivery packet. It adds raw Go failure/lifecycle
-checks to the Git-pinned historical verifier. The verifier and manifest inside
+the preserved 8 November delivery packet. It exports the packet from Git and
+checks raw Go failures and lifecycles alongside the historical verifier. The verifier and manifest inside
 the old packet remain historical; do not edit or rehash them to add this policy.
 `test-evidence-gates.py` and `test-delivery-evidence.py` test these policies on
 disposable fixtures/copies; they do not constitute fresh Go/Docker/KMS runs.

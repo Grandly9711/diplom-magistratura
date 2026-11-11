@@ -1,13 +1,12 @@
 -- Effect identity is immutable after INSERT, so the 004 binding predicate
 -- (and the 005 selected-proof guard built on it) reads a target that no
 -- runtime role can move. Closes RT-01 of
--- handoff/REVIEW-claude-selected-witness-binding-2026-10-22.md: pipeline_writer
+-- REVIEW-reviewer-selected-witness-binding-2026-10-22.md in handoff/ARCHIVE.md. The pipeline_writer
 -- has UPDATE on pipeline_core.effects (role bootstrap 12.09) and could
 -- retarget resource_id so that Witness evidence about another Deployment
 -- became "bound". Apply after 004 (and 005 where installed) on the historical
 -- conformance profile. A retarget committed before installation is not
 -- detected; existing rows are not rewritten. Not a production store.
--- Claude, 22.10.2026.
 BEGIN;
 -- Serialize with Effect updates so none commits under the old rule while the
 -- trigger is installed.

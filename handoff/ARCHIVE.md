@@ -1,17 +1,24 @@
 # Каталог отчётов и журналов A′
 
-Оригиналы, включая их манифесты, доступны в ревизии `a09d5e1035783722737badddf0015030fe099c98`.
-Нейтральные названия ниже используются для навигации. Экспорт
-возвращает исходные байты объекта Git в новый каталог.
+Оригиналы с их манифестами закреплены в ревизии `a09d5e1035783722737badddf0015030fe099c98`.
+Каталог связывает нейтральные имена с исходными объектами Git. Экспорт
+возвращает их байты в новый каталог.
 
 ```sh
 python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evidence-export
 ```
 
+Чтобы получить отдельный файл пакета, добавьте `--file путь/внутри/пакета`.
+Для повторения сохранённой команды с её исходниками используйте указанную
+в отчёте ревизию в отдельном рабочем дереве. Общий gate читает сохранённые
+пакеты из Git автоматически.
+
 | Пакет или отчёт | Объект Git |
 |---|---|
 | <a id="admission-authority-implementation-2026-10-23-evidence"></a>`ADMISSION-AUTHORITY-implementation-2026-10-23-evidence` | `58ba0a5b938522c8b1c5721c77c5123a877f4f3c` |
 | <a id="admission-continuity-reviewer-2026-10-15.md"></a>`ADMISSION-CONTINUITY-reviewer-2026-10-15.md` | `93b1eb818e670f03c3fd82e7f49690fcea2bebef` |
+| <a id="agent-kickoff.md"></a>`AGENT-KICKOFF.md` | `a02299399c04971a511aeb7a8da714cdd6a00fc4` |
+| <a id="agent-skills-roles-2026-09-29.md"></a>`AGENT-SKILLS-ROLES-2026-09-29.md` | `5f14bcd8e731d1db7ac593be573d7f0054006c14` |
 | <a id="ap-fix-implementation-2026-10-09-evidence"></a>`AP-FIX-implementation-2026-10-09-evidence` | `1f5d4c64bf2616a44a6590874fcfceade3690499` |
 | <a id="ap02-event-replay-implementation-2026-10-14-evidence"></a>`AP02-event-replay-implementation-2026-10-14-evidence` | `1248575c1e79628740c308391b14fad7f8ba10f4` |
 | <a id="app-attempt-implementation-2026-10-08-evidence"></a>`APP-ATTEMPT-implementation-2026-10-08-evidence` | `e47b3f825358c3bb3a655fe5641abc75303dbd92` |
@@ -21,49 +28,62 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="attempt-journal-implementation-2026-10-16-evidence"></a>`ATTEMPT-JOURNAL-implementation-2026-10-16-evidence` | `9086d79cbdf9f94398e20863240b6f860700616c` |
 | <a id="attempt-sessions-implementation-2026-10-26-evidence"></a>`ATTEMPT-SESSIONS-implementation-2026-10-26-evidence` | `e108a194a1cb9249459463b27174677926c75746` |
 | <a id="authority-hygiene-implementation-2026-10-26-evidence"></a>`AUTHORITY-HYGIENE-implementation-2026-10-26-evidence` | `4709cce537aea70b7470a3d0f3cbda96b41330a5` |
-| <a id="b08-admission-2-reviewer-2026-10-09.md"></a>`B08-ADMISSION-2-reviewer-2026-10-09.md` | `fbba3756950caf7d268c3b6bf688e709e47d7db1` |
-| <a id="b08-admission-3-reviewer-2026-10-14.md"></a>`B08-ADMISSION-3-reviewer-2026-10-14.md` | `74f20da0182b813938873459b89db41edbc6b361` |
-| <a id="b08-admission-4-reviewer-2026-10-14.md"></a>`B08-ADMISSION-4-reviewer-2026-10-14.md` | `d063041f5422495c2e9ae25cf89ff024b54785f0` |
-| <a id="b08-admission-5-reviewer-2026-10-14.md"></a>`B08-ADMISSION-5-reviewer-2026-10-14.md` | `8264046a5562e31f5c15c40e48ab4ab374ce8676` |
-| <a id="b08-admission-6-reviewer-2026-10-15.md"></a>`B08-ADMISSION-6-reviewer-2026-10-15.md` | `233702b97e6b26f3bc33c348bb6dccfa9fa812e7` |
-| <a id="b08-admission-7-reviewer-2026-10-15.md"></a>`B08-ADMISSION-7-reviewer-2026-10-15.md` | `587f6b0ba0973a6bf07a6387ffa3419d5d7e5401` |
-| <a id="b08-admission-8-reviewer-2026-10-16.md"></a>`B08-ADMISSION-8-reviewer-2026-10-16.md` | `931cfa6ed17fae561cef8c382ae55edbc99dec8b` |
-| <a id="b08-admission-scope-reviewer-2026-10-02.md"></a>`B08-ADMISSION-SCOPE-reviewer-2026-10-02.md` | `f118a3eaf0a189d9d6b52d8586f2bd79007ab5f1` |
-| <a id="b08-admission-reviewer-2026-10-08.md"></a>`B08-ADMISSION-reviewer-2026-10-08.md` | `9a8b462eeded2bb9222a819459b8a88daed31f7a` |
-| <a id="b08-ambiguity-reviewer-2026-10-09.md"></a>`B08-AMBIGUITY-reviewer-2026-10-09.md` | `de12e11cfb0bb9a7a95f335af2defd67b978966c` |
-| <a id="b08-conformance-implementation-2026-10-01.md"></a>`B08-CONFORMANCE-implementation-2026-10-01.md` | `00f4a2932d5d2a606dea11f3a41611695a4d27ce` |
-| <a id="b08-ext-reviewer-2026-10-01.md"></a>`B08-EXT-reviewer-2026-10-01.md` | `98ee39c96360bdd2ba65a98babc19e5d06d4fccc` |
-| <a id="b08-kind-reviewer-2026-10-01.md"></a>`B08-KIND-reviewer-2026-10-01.md` | `ee2953b8591940ba4987f8d5ebbc0a8ca9702fd6` |
-| <a id="b08-live-reviewer-2026-10-01.md"></a>`B08-LIVE-reviewer-2026-10-01.md` | `ac4a93b8513971e6c54b4876a126fde649c79c4e` |
 | <a id="b08-admission-2-evidence-reviewer-2026-10-09"></a>`B08-admission-2-evidence-reviewer-2026-10-09` | `8fc4c9730d69eefb4536591ff60e391f0b78e781` |
+| <a id="b08-admission-2-reviewer-2026-10-09.md"></a>`B08-ADMISSION-2-reviewer-2026-10-09.md` | `fbba3756950caf7d268c3b6bf688e709e47d7db1` |
 | <a id="b08-admission-3-evidence-reviewer-2026-10-14"></a>`B08-admission-3-evidence-reviewer-2026-10-14` | `4104596372e157b86f375533cf9c08a4da4d6470` |
+| <a id="b08-admission-3-reviewer-2026-10-14.md"></a>`B08-ADMISSION-3-reviewer-2026-10-14.md` | `74f20da0182b813938873459b89db41edbc6b361` |
 | <a id="b08-admission-4-evidence-reviewer-2026-10-14"></a>`B08-admission-4-evidence-reviewer-2026-10-14` | `5b346140823d87cd44bb0b3d8775889d13b60075` |
+| <a id="b08-admission-4-reviewer-2026-10-14.md"></a>`B08-ADMISSION-4-reviewer-2026-10-14.md` | `d063041f5422495c2e9ae25cf89ff024b54785f0` |
 | <a id="b08-admission-5-evidence-reviewer-2026-10-14"></a>`B08-admission-5-evidence-reviewer-2026-10-14` | `75aee941e71a7700a8772f972333fc31ce947485` |
+| <a id="b08-admission-5-reviewer-2026-10-14.md"></a>`B08-ADMISSION-5-reviewer-2026-10-14.md` | `8264046a5562e31f5c15c40e48ab4ab374ce8676` |
 | <a id="b08-admission-6-evidence-reviewer-2026-10-15"></a>`B08-admission-6-evidence-reviewer-2026-10-15` | `c79516330e6334a17a7d38669b6bf07239447c68` |
+| <a id="b08-admission-6-reviewer-2026-10-15.md"></a>`B08-ADMISSION-6-reviewer-2026-10-15.md` | `233702b97e6b26f3bc33c348bb6dccfa9fa812e7` |
 | <a id="b08-admission-7-evidence-reviewer-2026-10-15"></a>`B08-admission-7-evidence-reviewer-2026-10-15` | `37939b365b4ad1fa30b711b09038ae63e93f7197` |
+| <a id="b08-admission-7-reviewer-2026-10-15.md"></a>`B08-ADMISSION-7-reviewer-2026-10-15.md` | `587f6b0ba0973a6bf07a6387ffa3419d5d7e5401` |
 | <a id="b08-admission-8-evidence-reviewer-2026-10-16"></a>`B08-admission-8-evidence-reviewer-2026-10-16` | `24fb5c54537b207187010856cb5948a1bad1457e` |
+| <a id="b08-admission-8-reviewer-2026-10-16.md"></a>`B08-ADMISSION-8-reviewer-2026-10-16.md` | `931cfa6ed17fae561cef8c382ae55edbc99dec8b` |
 | <a id="b08-admission-evidence-reviewer-2026-10-08"></a>`B08-admission-evidence-reviewer-2026-10-08` | `899f68ff4d84f52eaf0c3295c1f6379c03b7b351` |
+| <a id="b08-admission-reviewer-2026-10-08.md"></a>`B08-ADMISSION-reviewer-2026-10-08.md` | `9a8b462eeded2bb9222a819459b8a88daed31f7a` |
+| <a id="b08-admission-scope-reviewer-2026-10-02.md"></a>`B08-ADMISSION-SCOPE-reviewer-2026-10-02.md` | `f118a3eaf0a189d9d6b52d8586f2bd79007ab5f1` |
 | <a id="b08-ambiguity-evidence-reviewer-2026-10-08"></a>`B08-ambiguity-evidence-reviewer-2026-10-08` | `d5fecb517e3c1f66da2ffc517eab4bb3f96bc4ba` |
 | <a id="b08-ambiguity-evidence-reviewer-2026-10-09"></a>`B08-ambiguity-evidence-reviewer-2026-10-09` | `813c80be39c67e182fefe5811871cdcd5b24a370` |
 | <a id="b08-ambiguity-recheck-evidence-implementation-2026-10-09"></a>`B08-ambiguity-recheck-evidence-implementation-2026-10-09` | `55aa5fd060e8cbb8f8bb5306ddaf45183efcd6f0` |
+| <a id="b08-ambiguity-reviewer-2026-10-09.md"></a>`B08-AMBIGUITY-reviewer-2026-10-09.md` | `de12e11cfb0bb9a7a95f335af2defd67b978966c` |
 | <a id="b08-ambiguity-wip-evidence-reviewer-2026-10-02"></a>`B08-ambiguity-wip-evidence-reviewer-2026-10-02` | `26d1165a05ba149ab6181ac399f76e7de85300c4` |
+| <a id="b08-conformance-implementation-2026-10-01.md"></a>`B08-CONFORMANCE-implementation-2026-10-01.md` | `00f4a2932d5d2a606dea11f3a41611695a4d27ce` |
 | <a id="b08-etcd-timeout-review-evidence-implementation-2026-10-08"></a>`B08-etcd-timeout-review-evidence-implementation-2026-10-08` | `c6e7e4247fdc2e70bbdea4c4a99302103296a80d` |
+| <a id="b08-ext-evidence-2026-10-01"></a>`B08-ext-evidence-2026-10-01` | `697c602e0f22f33e4e6a909fb4d6a7947bac6aeb` |
 | <a id="b08-ext-recheck-evidence-implementation-2026-10-01"></a>`B08-ext-recheck-evidence-implementation-2026-10-01` | `0f6ce056c59248d6388f0a4e172cd799750ca6a0` |
 | <a id="b08-ext-review-evidence-implementation-2026-10-01"></a>`B08-ext-review-evidence-implementation-2026-10-01` | `b3d4bb2b5dc931bf680dfccb33c6f0ee8137171f` |
+| <a id="b08-ext-reviewer-2026-10-01.md"></a>`B08-EXT-reviewer-2026-10-01.md` | `98ee39c96360bdd2ba65a98babc19e5d06d4fccc` |
+| <a id="b08-k13-evidence-2026-10-01"></a>`B08-k13-evidence-2026-10-01` | `b2d16c33013428045be585511aa6b80c5820b624` |
+| <a id="b08-kind-evidence-2026-10-01"></a>`B08-kind-evidence-2026-10-01` | `d71afec4e2d03f43600032857469d0c538f03ec6` |
 | <a id="b08-kind-fix-evidence-reviewer-2026-10-02"></a>`B08-kind-fix-evidence-reviewer-2026-10-02` | `637cf24a0fe0967b6711a4547673d4ac17403c02` |
 | <a id="b08-kind-recheck-evidence-implementation-2026-10-02"></a>`B08-kind-recheck-evidence-implementation-2026-10-02` | `2f6dde6d50b366f87d0e3195b6d257364671a38c` |
 | <a id="b08-kind-review-evidence-implementation-2026-10-02"></a>`B08-kind-review-evidence-implementation-2026-10-02` | `f477703ce31a2514b29a3b06cbf9eaea19ac7562` |
+| <a id="b08-kind-reviewer-2026-10-01.md"></a>`B08-KIND-reviewer-2026-10-01.md` | `ee2953b8591940ba4987f8d5ebbc0a8ca9702fd6` |
+| <a id="b08-live-reviewer-2026-10-01.md"></a>`B08-LIVE-reviewer-2026-10-01.md` | `ac4a93b8513971e6c54b4876a126fde649c79c4e` |
+| <a id="b08-peer-evidence-2026-10-01"></a>`B08-peer-evidence-2026-10-01` | `fcaca24884157cb59c01f1325dc7a664a19b500b` |
 | <a id="b08-written-diff-review-evidence-implementation-2026-10-09"></a>`B08-written-diff-review-evidence-implementation-2026-10-09` | `71424a87b404ec73b0c7c38efc77900c1ab8ccb5` |
-| <a id="b3-admission-change-protocol-implementation-2026-10-15.md"></a>`B3-ADMISSION-CHANGE-PROTOCOL-implementation-2026-10-15.md` | `2bb24a882db197321efe16bd83398e607ee348b1` |
-| <a id="b3-gate-plan-implementation-2026-10-02.md"></a>`B3-GATE-PLAN-implementation-2026-10-02.md` | `09b11650128bd78a6b80157399f8eafc4e0293a6` |
 | <a id="b3-admission-change-implementation-2026-10-15-evidence"></a>`B3-admission-change-implementation-2026-10-15-evidence` | `49c11b71822d0fb7e491b97f5d7ed20076b01903` |
+| <a id="b3-admission-change-protocol-implementation-2026-10-15.md"></a>`B3-ADMISSION-CHANGE-PROTOCOL-implementation-2026-10-15.md` | `2bb24a882db197321efe16bd83398e607ee348b1` |
 | <a id="b3-contract57-alignment-implementation-2026-10-15-evidence"></a>`B3-contract57-alignment-implementation-2026-10-15-evidence` | `8adfa886759b95bd367eb2d1fc0df4128800a569` |
 | <a id="b3-gate-owner-decision-implementation-2026-10-15-evidence"></a>`B3-gate-owner-decision-implementation-2026-10-15-evidence` | `13b96220abf7f48ee31614c2f2667be62128a232` |
+| <a id="b3-gate-plan-implementation-2026-10-02.md"></a>`B3-GATE-PLAN-implementation-2026-10-02.md` | `09b11650128bd78a6b80157399f8eafc4e0293a6` |
+| <a id="baseline-preflight-2026-09-29.md"></a>`BASELINE-PREFLIGHT-2026-09-29.md` | `91f17ed01658600f5f98163d1db43b21fc9bc345` |
 | <a id="cancellation-matrix-implementation-2026-10-28-evidence"></a>`CANCELLATION-MATRIX-implementation-2026-10-28-evidence` | `178e3114f62ceb95418bbe62fc9a65f86b0daf92` |
 | <a id="check-reviewer-external-review-2026-10-26-evidence"></a>`CHECK-reviewer-external-review-2026-10-26-evidence` | `12ba6bf223989db1ee14dadb1de0cea606b12575` |
 | <a id="check-reviewer-external-review-2026-10-26.md"></a>`CHECK-reviewer-external-review-2026-10-26.md` | `cf20bed294b56f6dde824b9b7b02c848363d27a5` |
 | <a id="cluster-registration-reviewer-2026-10-16.md"></a>`CLUSTER-REGISTRATION-reviewer-2026-10-16.md` | `839b18cde9560a6d403835fd8e1b00f53c0a34c4` |
 | <a id="consumer-checkpoint-implementation-2026-11-08-evidence"></a>`CONSUMER-CHECKPOINT-implementation-2026-11-08-evidence` | `55fed240bd582ab178be004dc491666f5add0791` |
+| <a id="copilot-b08-traceability-2026-10-01.md"></a>`COPILOT-B08-TRACEABILITY-2026-10-01.md` | `b8ab46139e8e9a2a85ff51b9fb7c5c4bd3c523bc` |
+| <a id="copilot-k8s-command-inventory-2026-10-01.md"></a>`COPILOT-K8S-COMMAND-INVENTORY-2026-10-01.md` | `8a08da835cc5b103c27c74b03ac6fc1a748b1d4e` |
+| <a id="copilot-task-as-is-target-matrix-2026-09-29.md"></a>`COPILOT-TASK-as-is-target-matrix-2026-09-29.md` | `f2bcbef52699df5cdc4f6954af3db4060f254167` |
+| <a id="copilot-task-b08-traceability-2026-10-01.md"></a>`COPILOT-TASK-b08-traceability-2026-10-01.md` | `5bd58bb23cd2cae766123c105cc3ca7835c41b57` |
+| <a id="copilot-task-docs-update-context-2026-09-29.md"></a>`COPILOT-TASK-docs-update-context-2026-09-29.md` | `b61d00e56fce6fa3e51feb06f1a9c1ebc598daaf` |
+| <a id="copilot-task-live-scope-tests-2026-09-29.md"></a>`COPILOT-TASK-live-scope-tests-2026-09-29.md` | `4d200a17ac2cc1d06143adf4eabd8db0f62d7b15` |
+| <a id="copilot-task-start-here-b08-2026-10-01.md"></a>`COPILOT-TASK-start-here-b08-2026-10-01.md` | `e137fd0eb90d5400926ac7c900f252f5f703cafe` |
+| <a id="copilot-task-start-here-b08-kind-2026-10-02.md"></a>`COPILOT-TASK-start-here-b08-kind-2026-10-02.md` | `fb70ffa85fd99174d3fef9d658ca2525037655f1` |
 | <a id="core-attempt-implementation-2026-10-08-evidence"></a>`CORE-ATTEMPT-implementation-2026-10-08-evidence` | `a3b9ac014999cea49d20b0f4b597632355ed0f32` |
 | <a id="core-effect-ea-implementation-2026-10-08-evidence"></a>`CORE-EFFECT-EA-implementation-2026-10-08-evidence` | `3ceda354a806bf05ae7210d300ead65e11900d58` |
 | <a id="core-effect-implementation-2026-10-08-evidence"></a>`CORE-EFFECT-implementation-2026-10-08-evidence` | `d6baf653c3b4031568783b931461a3965efc0133` |
@@ -73,8 +93,8 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="dispatch-gate-recheck-implementation-2026-10-15-evidence"></a>`DISPATCH-GATE-RECHECK-implementation-2026-10-15-evidence` | `4f9e9b52752d79737f34c1002cf2e7f6b5d74a87` |
 | <a id="dispatch-gate-registration-tla-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-REGISTRATION-TLA-implementation-2026-10-16-evidence` | `42a9aebf5bd24a113886e8887b026ca0cf5958a5` |
 | <a id="dispatch-gate-roster-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-ROSTER-implementation-2026-10-16-evidence` | `9a95888f31483bf27922f616bd1cdf8b78be1645` |
-| <a id="dispatch-gate-sql-recheck-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-SQL-RECHECK-implementation-2026-10-16-evidence` | `4a0c212952f3f200cec81efbdc66216073ab39ae` |
 | <a id="dispatch-gate-sql-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-SQL-implementation-2026-10-16-evidence` | `338d68fa52725557d0098e4dd059219992c50bd3` |
+| <a id="dispatch-gate-sql-recheck-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-SQL-RECHECK-implementation-2026-10-16-evidence` | `4a0c212952f3f200cec81efbdc66216073ab39ae` |
 | <a id="dispatch-gate-sr-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-SR-implementation-2026-10-16-evidence` | `2ca5cfd835d432e499982a5856c6ee0e5b64543f` |
 | <a id="dispatch-gate-store-boundary-implementation-2026-10-15.md"></a>`DISPATCH-GATE-STORE-BOUNDARY-implementation-2026-10-15.md` | `7cef01b59c2684c1905b4ec63847e0b758169aa6` |
 | <a id="dispatch-gate-suspender-implementation-2026-10-16-evidence"></a>`DISPATCH-GATE-SUSPENDER-implementation-2026-10-16-evidence` | `f85157c813f328aa5e725802b85194b060ade869` |
@@ -194,8 +214,11 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="handoff-implementation-write-context-2026-10-17.md"></a>`HANDOFF-implementation-write-context-2026-10-17.md` | `8eaed45ab1fc5e754cfdc2215aadf00bd8312cee` |
 | <a id="handoff-reviewer-effect-identity-2026-10-22.md"></a>`HANDOFF-reviewer-effect-identity-2026-10-22.md` | `1f739441942b080946ccfe57f777d3c531921854` |
 | <a id="handoff-reviewer-witness-evidence-binding-2026-10-22.md"></a>`HANDOFF-reviewer-witness-evidence-binding-2026-10-22.md` | `310af81ddcb06af8dd025fa8be4c6cbe3a637633` |
+| <a id="implementation-status-2026-09-29.md"></a>`IMPLEMENTATION-STATUS-2026-09-29.md` | `af316c5df084c52cfc12d3950e5cc8a4be11a1ee` |
+| <a id="implementation-status-2026-10-22.md"></a>`IMPLEMENTATION-STATUS-2026-10-22.md` | `a384eef3dead8c5771f99fb9efd304982e3137c3` |
 | <a id="independent-floor-implementation-2026-11-08-evidence"></a>`INDEPENDENT-FLOOR-implementation-2026-11-08-evidence` | `0574a51949b22284d2f55c05dae1afe8af6d6937` |
 | <a id="initial-attempt-implementation-2026-10-17-evidence"></a>`INITIAL-ATTEMPT-implementation-2026-10-17-evidence` | `8c97fc8640f901fe237f0fa3a16005a88d06a23b` |
+| <a id="m0.2-gate-2026-09-29"></a>`M0.2-gate-2026-09-29` | `ce3c9eef8a90c3b12b697e198b15ef74c75f7c74` |
 | <a id="materialization-implementation-2026-10-17-evidence"></a>`MATERIALIZATION-implementation-2026-10-17-evidence` | `482146d29c3f4c447783e152344f2650d8d689e8` |
 | <a id="message-implementation-to-reviewer-2026-10-16.md"></a>`MESSAGE-implementation-to-reviewer-2026-10-16.md` | `c41f23c752d1339a05dbdb15add69a5fff4bf78a` |
 | <a id="message-implementation-to-reviewer-2026-10-17.md"></a>`MESSAGE-implementation-to-reviewer-2026-10-17.md` | `17babeb3aac85b3e5f0524ea1ae75d9179c59f90` |
@@ -226,8 +249,8 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="outcome-offline-implementation-2026-11-08-evidence"></a>`OUTCOME-OFFLINE-implementation-2026-11-08-evidence` | `6db8b3e8b13272fe0c7c49cd6162b167155988a3` |
 | <a id="outcome-preparation-implementation-2026-11-08-evidence"></a>`OUTCOME-PREPARATION-implementation-2026-11-08-evidence` | `8227f30d5a14bebd2d579f56d7ce29cd656c5cc3` |
 | <a id="paused-implementation-attempt-query-2026-10-08.md"></a>`PAUSED-implementation-attempt-query-2026-10-08.md` | `03887b57514b3271f48bbafdfe2c012d51fdbb46` |
-| <a id="plan-admission-store-boundary-implementation-2026-10-22.md"></a>`PLAN-ADMISSION-STORE-BOUNDARY-implementation-2026-10-22.md` | `1041935f77302e7dcd8f1d858820f85c0c98435a` |
 | <a id="plan-admission-implementation-2026-10-23-evidence"></a>`PLAN-ADMISSION-implementation-2026-10-23-evidence` | `03adb25b8e712fec81812891e56b6cf4738c61b5` |
+| <a id="plan-admission-store-boundary-implementation-2026-10-22.md"></a>`PLAN-ADMISSION-STORE-BOUNDARY-implementation-2026-10-22.md` | `1041935f77302e7dcd8f1d858820f85c0c98435a` |
 | <a id="platform-qualification-implementation-2026-11-09-evidence"></a>`PLATFORM-QUALIFICATION-implementation-2026-11-09-evidence` | `e4445967e068881c2976d1d5a49cd9e967547f6a` |
 | <a id="pod-finalization-implementation-2026-11-10-evidence"></a>`POD-FINALIZATION-implementation-2026-11-10-evidence` | `df1d2f7dc89a7747c5eedd855adfa6caccb2cd21` |
 | <a id="pod-outcome-consumer-implementation-2026-11-10-evidence"></a>`POD-OUTCOME-CONSUMER-implementation-2026-11-10-evidence` | `696d5ad5f30539437c14255937643cf5e77e45bb` |
@@ -272,39 +295,9 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="release-verifier-implementation-2026-11-06-evidence"></a>`RELEASE-VERIFIER-implementation-2026-11-06-evidence` | `97469503089a546f3cdbbdcece3e8094f78f1af2` |
 | <a id="resume-audit-implementation-2026-10-08-evidence"></a>`RESUME-AUDIT-implementation-2026-10-08-evidence` | `c1a6f34ad4ba12a07e5188d9d1b6d9059fb06496` |
 | <a id="resume-audit-implementation-2026-10-08.md"></a>`RESUME-AUDIT-implementation-2026-10-08.md` | `a47c1af5ff7b42bb65583e3da26090372698c791` |
-| <a id="review-note-reviewer-cluster-binding-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-cluster-binding-2026-09-29.md` | `e41f2f8c12250191a9c5e4474f19335d7399c9ea` |
-| <a id="review-note-reviewer-k3s-example-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-k3s-example-2026-09-29.md` | `ddfc00de73f3d49b25564a77cd0dc99faf62df95` |
-| <a id="review-note-reviewer-slices1-2-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-slices1-2-2026-09-29.md` | `0cde2da38e4045b6df0d97f1ffbaec8d251150ec` |
-| <a id="review-response-implementation-adr-draft-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-adr-draft-2026-10-01.md` | `c08498a3bfe5577e2cb6e3bec6921f625b8e5304` |
-| <a id="review-response-implementation-adr-draft-v2-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-adr-draft-v2-2026-10-01.md` | `3ee6a51768428fe42420f6d1bb42ebce438400e3` |
-| <a id="review-response-implementation-ap01-ap02-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-ap01-ap02-2026-10-14.md` | `cf5256e8d65899b30e42e6f93d02dfe630cc9502` |
-| <a id="review-response-implementation-b08-d1-d5-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-d1-d5-2026-10-01.md` | `d8d2a4326ca19c6e9441a8925a473f882f8b7ff1` |
-| <a id="review-response-implementation-b08-d2-d4-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-d2-d4-2026-10-01.md` | `6e093dc076d927f19cdf91015b6b306345429b77` |
-| <a id="review-response-implementation-b08-k13-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-k13-2026-10-01.md` | `df87789bd3e74e49dbad74425e9a992d50e0f1f4` |
-| <a id="review-response-implementation-b3-admission-change-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-b3-admission-change-2026-10-15.md` | `fec8a5c8aceb1e6dd3ddde0a89088180887e36b8` |
-| <a id="review-response-implementation-ca01-ca02-2026-10-08.md"></a>`REVIEW-RESPONSE-implementation-ca01-ca02-2026-10-08.md` | `3e3a12672a651d57a9da20260df6c79d045f1d9f` |
-| <a id="review-response-implementation-core-effect-2026-10-08.md"></a>`REVIEW-RESPONSE-implementation-core-effect-2026-10-08.md` | `d5e496226f68b59e54dd370e896dad76fdbd1d48` |
-| <a id="review-response-implementation-dispatch-gate-store-boundary-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-dispatch-gate-store-boundary-2026-10-15.md` | `26b3855502a1b0040b3d58b3f9215125b6d1c8ed` |
-| <a id="review-response-implementation-gate-model-gr01-gr02-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-gate-model-gr01-gr02-2026-10-15.md` | `38d18042400f456587ac016fb759e8673acafc20` |
-| <a id="review-response-implementation-n05-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-n05-2026-10-14.md` | `1222455595db241efecbc6702e3a4caf4e0abdc5` |
-| <a id="review-response-implementation-rp01-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp01-2026-10-14.md` | `1eaed0d33a3df4ad18b85a58a84ce87e8a94d586` |
-| <a id="review-response-implementation-rp02-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp02-2026-10-14.md` | `a81a075cc6549b2d36e55dc107ec45ace0826bd0` |
-| <a id="review-response-implementation-rp03-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp03-2026-10-14.md` | `eef0b1b11917a5108781a87c1a79a9de0174a578` |
-| <a id="review-response-implementation-sql-sg01-sg02-2026-10-16.md"></a>`REVIEW-RESPONSE-implementation-sql-sg01-sg02-2026-10-16.md` | `97581afea55872de784b1cc313c79186a015e55b` |
-| <a id="review-response-implementation-sql-sr02-sr05-2026-10-16.md"></a>`REVIEW-RESPONSE-implementation-sql-sr02-sr05-2026-10-16.md` | `14bc7b003d442c57cebaa62bbe140bd8f23e9d92` |
-| <a id="review-response-implementation-tr01-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-tr01-2026-10-15.md` | `c93fe6b1f899d22a2fd81ee0ecc42ad5169c3b28` |
-| <a id="review-response-reviewer-admission-and-recheck-2026-10-02.md"></a>`REVIEW-RESPONSE-reviewer-admission-and-recheck-2026-10-02.md` | `db4c1a100cf2f391559df07b2c2ebb1bf186803e` |
-| <a id="review-response-reviewer-b08-admission-2026-10-08.md"></a>`REVIEW-RESPONSE-reviewer-b08-admission-2026-10-08.md` | `4f62609b2707237a999d50235d295e2e9518d6f8` |
-| <a id="review-response-reviewer-b08-admission2-2026-10-09.md"></a>`REVIEW-RESPONSE-reviewer-b08-admission2-2026-10-09.md` | `bb324f27843b54b3bc074c58fca9aed9b46e52bf` |
-| <a id="review-response-reviewer-b08-ambiguity-2026-10-09.md"></a>`REVIEW-RESPONSE-reviewer-b08-ambiguity-2026-10-09.md` | `59b00a8f0e0498a744f55d62dedbfa1807e03880` |
-| <a id="review-response-reviewer-b08-kind-2026-10-02.md"></a>`REVIEW-RESPONSE-reviewer-b08-kind-2026-10-02.md` | `bbe7b176ccdc997b03588975d023ee4ef1f8089e` |
-| <a id="review-response-reviewer-b08-stand-s1-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-b08-stand-s1-2026-10-01.md` | `96cf45d68dd0cdcc580ac14e66a38c0bad9207cc` |
-| <a id="review-response-reviewer-b08ext-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-b08ext-2026-10-01.md` | `cf502247909c88ca3e2095612264a951f8362fa4` |
-| <a id="review-response-reviewer-cluster-binding-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-cluster-binding-2026-09-29.md` | `bfad87abe2dc45cff745a612ec6cce2785a7888c` |
-| <a id="review-response-reviewer-contract-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-contract-2026-10-01.md` | `2956fdedc32f3e2ccfeb76ddb20d0dcf7488aec7` |
-| <a id="review-response-reviewer-contract-v5-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-contract-v5-2026-10-01.md` | `d5d7d7b72446b59e9ec7ed0c18911df4a058544f` |
-| <a id="review-response-reviewer-k3s-example-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-k3s-example-2026-09-29.md` | `ecf4b2277826441bd45f580e14f3cefbdf12bd72` |
-| <a id="review-response-reviewer-slices1-2-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-slices1-2-2026-09-29.md` | `5c24e4a36b90a80b2eac95ead6a683037edf7eb1` |
+| <a id="review-copilot-docs-2026-09-29.md"></a>`REVIEW-COPILOT-docs-2026-09-29.md` | `6b38450f36d550498a5e987581406dc4739653ad` |
+| <a id="review-copilot-g02-traceability-2026-10-01.md"></a>`REVIEW-COPILOT-g02-traceability-2026-10-01.md` | `45d3762a6d9a7d38b0647c2749c884b52d02140a` |
+| <a id="review-copilot-live-scope-tests-2026-09-29.md"></a>`REVIEW-COPILOT-live-scope-tests-2026-09-29.md` | `0def6dc2fafcad12de8c57bb6dd3b4d890364c10` |
 | <a id="review-implementation-admission-continuity-2026-10-15.md"></a>`REVIEW-implementation-admission-continuity-2026-10-15.md` | `b35b0c2f7caa266d7461013ca0c983e8567f6c5a` |
 | <a id="review-implementation-admission-r2-k14-rc01-2026-10-08.md"></a>`REVIEW-implementation-admission-r2-k14-rc01-2026-10-08.md` | `5b1fdb46941991896d86ed9669baa375e082559f` |
 | <a id="review-implementation-aprime-2026-11-11.md"></a>`REVIEW-implementation-aprime-2026-11-11.md` | `fc394bf995f92e624d29393c324acb1fe348f603` |
@@ -352,6 +345,41 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="review-implementation-sql-attempt-invariants-2026-10-16-evidence"></a>`REVIEW-implementation-sql-attempt-invariants-2026-10-16-evidence` | `67056a2ae216187af7d70de94ed2d4089b9abd57` |
 | <a id="review-implementation-sql-attempt-invariants-2026-10-16.md"></a>`REVIEW-implementation-sql-attempt-invariants-2026-10-16.md` | `a990c90ecdd435b265b1642a7ba8d031a0847dba` |
 | <a id="review-implementation-witness-evidence-binding-2026-10-22.md"></a>`REVIEW-implementation-witness-evidence-binding-2026-10-22.md` | `2ac334818b05099525926e103d84a8dcff375f97` |
+| <a id="review-note-astra-scanner-context-2026-09-29.md"></a>`REVIEW-NOTE-astra-scanner-context-2026-09-29.md` | `7817b90e4ae3efc214b1c8d6d669ef4a03913546` |
+| <a id="review-note-reviewer-cluster-binding-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-cluster-binding-2026-09-29.md` | `e41f2f8c12250191a9c5e4474f19335d7399c9ea` |
+| <a id="review-note-reviewer-k3s-example-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-k3s-example-2026-09-29.md` | `ddfc00de73f3d49b25564a77cd0dc99faf62df95` |
+| <a id="review-note-reviewer-slices1-2-2026-09-29.md"></a>`REVIEW-NOTE-reviewer-slices1-2-2026-09-29.md` | `0cde2da38e4045b6df0d97f1ffbaec8d251150ec` |
+| <a id="review-request-m0.2-slice1-2026-09-29.md"></a>`REVIEW-REQUEST-M0.2-slice1-2026-09-29.md` | `5fe1edf412491134e7931782a8f9f253568ea370` |
+| <a id="review-response-implementation-adr-draft-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-adr-draft-2026-10-01.md` | `c08498a3bfe5577e2cb6e3bec6921f625b8e5304` |
+| <a id="review-response-implementation-adr-draft-v2-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-adr-draft-v2-2026-10-01.md` | `3ee6a51768428fe42420f6d1bb42ebce438400e3` |
+| <a id="review-response-implementation-ap01-ap02-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-ap01-ap02-2026-10-14.md` | `cf5256e8d65899b30e42e6f93d02dfe630cc9502` |
+| <a id="review-response-implementation-b08-d1-d5-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-d1-d5-2026-10-01.md` | `d8d2a4326ca19c6e9441a8925a473f882f8b7ff1` |
+| <a id="review-response-implementation-b08-d2-d4-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-d2-d4-2026-10-01.md` | `6e093dc076d927f19cdf91015b6b306345429b77` |
+| <a id="review-response-implementation-b08-k13-2026-10-01.md"></a>`REVIEW-RESPONSE-implementation-b08-k13-2026-10-01.md` | `df87789bd3e74e49dbad74425e9a992d50e0f1f4` |
+| <a id="review-response-implementation-b3-admission-change-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-b3-admission-change-2026-10-15.md` | `fec8a5c8aceb1e6dd3ddde0a89088180887e36b8` |
+| <a id="review-response-implementation-ca01-ca02-2026-10-08.md"></a>`REVIEW-RESPONSE-implementation-ca01-ca02-2026-10-08.md` | `3e3a12672a651d57a9da20260df6c79d045f1d9f` |
+| <a id="review-response-implementation-core-effect-2026-10-08.md"></a>`REVIEW-RESPONSE-implementation-core-effect-2026-10-08.md` | `d5e496226f68b59e54dd370e896dad76fdbd1d48` |
+| <a id="review-response-implementation-dispatch-gate-store-boundary-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-dispatch-gate-store-boundary-2026-10-15.md` | `26b3855502a1b0040b3d58b3f9215125b6d1c8ed` |
+| <a id="review-response-implementation-gate-model-gr01-gr02-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-gate-model-gr01-gr02-2026-10-15.md` | `38d18042400f456587ac016fb759e8673acafc20` |
+| <a id="review-response-implementation-n05-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-n05-2026-10-14.md` | `1222455595db241efecbc6702e3a4caf4e0abdc5` |
+| <a id="review-response-implementation-rp01-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp01-2026-10-14.md` | `1eaed0d33a3df4ad18b85a58a84ce87e8a94d586` |
+| <a id="review-response-implementation-rp02-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp02-2026-10-14.md` | `a81a075cc6549b2d36e55dc107ec45ace0826bd0` |
+| <a id="review-response-implementation-rp03-2026-10-14.md"></a>`REVIEW-RESPONSE-implementation-rp03-2026-10-14.md` | `eef0b1b11917a5108781a87c1a79a9de0174a578` |
+| <a id="review-response-implementation-sql-sg01-sg02-2026-10-16.md"></a>`REVIEW-RESPONSE-implementation-sql-sg01-sg02-2026-10-16.md` | `97581afea55872de784b1cc313c79186a015e55b` |
+| <a id="review-response-implementation-sql-sr02-sr05-2026-10-16.md"></a>`REVIEW-RESPONSE-implementation-sql-sr02-sr05-2026-10-16.md` | `14bc7b003d442c57cebaa62bbe140bd8f23e9d92` |
+| <a id="review-response-implementation-tr01-2026-10-15.md"></a>`REVIEW-RESPONSE-implementation-tr01-2026-10-15.md` | `c93fe6b1f899d22a2fd81ee0ecc42ad5169c3b28` |
+| <a id="review-response-reviewer-admission-and-recheck-2026-10-02.md"></a>`REVIEW-RESPONSE-reviewer-admission-and-recheck-2026-10-02.md` | `db4c1a100cf2f391559df07b2c2ebb1bf186803e` |
+| <a id="review-response-reviewer-b08-admission-2026-10-08.md"></a>`REVIEW-RESPONSE-reviewer-b08-admission-2026-10-08.md` | `4f62609b2707237a999d50235d295e2e9518d6f8` |
+| <a id="review-response-reviewer-b08-admission2-2026-10-09.md"></a>`REVIEW-RESPONSE-reviewer-b08-admission2-2026-10-09.md` | `bb324f27843b54b3bc074c58fca9aed9b46e52bf` |
+| <a id="review-response-reviewer-b08-ambiguity-2026-10-09.md"></a>`REVIEW-RESPONSE-reviewer-b08-ambiguity-2026-10-09.md` | `59b00a8f0e0498a744f55d62dedbfa1807e03880` |
+| <a id="review-response-reviewer-b08-kind-2026-10-02.md"></a>`REVIEW-RESPONSE-reviewer-b08-kind-2026-10-02.md` | `bbe7b176ccdc997b03588975d023ee4ef1f8089e` |
+| <a id="review-response-reviewer-b08-stand-s1-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-b08-stand-s1-2026-10-01.md` | `96cf45d68dd0cdcc580ac14e66a38c0bad9207cc` |
+| <a id="review-response-reviewer-b08ext-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-b08ext-2026-10-01.md` | `cf502247909c88ca3e2095612264a951f8362fa4` |
+| <a id="review-response-reviewer-cluster-binding-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-cluster-binding-2026-09-29.md` | `bfad87abe2dc45cff745a612ec6cce2785a7888c` |
+| <a id="review-response-reviewer-contract-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-contract-2026-10-01.md` | `2956fdedc32f3e2ccfeb76ddb20d0dcf7488aec7` |
+| <a id="review-response-reviewer-contract-v5-2026-10-01.md"></a>`REVIEW-RESPONSE-reviewer-contract-v5-2026-10-01.md` | `d5d7d7b72446b59e9ec7ed0c18911df4a058544f` |
+| <a id="review-response-reviewer-k3s-example-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-k3s-example-2026-09-29.md` | `ecf4b2277826441bd45f580e14f3cefbdf12bd72` |
+| <a id="review-response-reviewer-slices1-2-2026-09-29.md"></a>`REVIEW-RESPONSE-reviewer-slices1-2-2026-09-29.md` | `5c24e4a36b90a80b2eac95ead6a683037edf7eb1` |
 | <a id="review-reviewer-adr-admission-change-gate-2026-10-15.md"></a>`REVIEW-reviewer-adr-admission-change-gate-2026-10-15.md` | `0f7ce92ff4d1a9254eb03f82e5fd69c6c87aaad8` |
 | <a id="review-reviewer-adr-draft-implementation-2026-10-01.md"></a>`REVIEW-reviewer-adr-draft-implementation-2026-10-01.md` | `67e1ee616b0789848558c5f3e4bb964826d2a548` |
 | <a id="review-reviewer-adr-draft-implementation-v2-2026-10-01.md"></a>`REVIEW-reviewer-adr-draft-implementation-v2-2026-10-01.md` | `b885ed08278abc46a4ddc9b6808e55e852258bff` |
@@ -389,12 +417,15 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="review-reviewer-selected-witness-binding-2026-10-22.md"></a>`REVIEW-reviewer-selected-witness-binding-2026-10-22.md` | `8d4c4fc99f0a9cdb90acb4db42a6089ec606c07c` |
 | <a id="review-reviewer-target-integrity-2026-10-22-evidence"></a>`REVIEW-reviewer-target-integrity-2026-10-22-evidence` | `6f0823568fdf61dd1940470c41a6b0fedc1d2e0a` |
 | <a id="review-reviewer-target-integrity-2026-10-22.md"></a>`REVIEW-reviewer-target-integrity-2026-10-22.md` | `9c7c5c8421b801d18db2a88c6c84e33b7dd1dd06` |
+| <a id="root-custody-inventory-2026-11-09.json"></a>`ROOT-CUSTODY-INVENTORY-2026-11-09.json` | `32191c5d00fc1cef8f867857475199c0e195efb1` |
+| <a id="root-custody-inventory-2026-11-09.md"></a>`ROOT-CUSTODY-INVENTORY-2026-11-09.md` | `e82f7de78e3a56174be62324d91035d8367f9bee` |
 | <a id="rp01-journal-gates-implementation-2026-10-14-evidence"></a>`RP01-journal-gates-implementation-2026-10-14-evidence` | `f12ece386620325a36fce6416b38ef4c7d1d620c` |
 | <a id="rp02-journal-value-implementation-2026-10-14-evidence"></a>`RP02-journal-value-implementation-2026-10-14-evidence` | `6393dc81b8bc0e092f475ca7c568ad7a45308f4b` |
 | <a id="rp03-expired-key-implementation-2026-10-14-evidence"></a>`RP03-expired-key-implementation-2026-10-14-evidence` | `bda2afb9fb0203263c704826244bfd5d0f1375b8` |
 | <a id="running-pod-v2-implementation-2026-11-09-evidence"></a>`RUNNING-POD-V2-implementation-2026-11-09-evidence` | `5c66e2513a642481f6265d492ba676ded413cadf` |
 | <a id="scoped-read-authority-implementation-2026-10-17-evidence"></a>`SCOPED-READ-AUTHORITY-implementation-2026-10-17-evidence` | `f1d9404b68a9602aa29aaa119adfcc55c7264abc` |
 | <a id="scoped-store-read-map-implementation-2026-10-17.md"></a>`SCOPED-STORE-READ-MAP-implementation-2026-10-17.md` | `2ad60d4908c2bfd90ab9e6b45124c8d0464e17bc` |
+| <a id="security-design-decisions-2026-11-09.json"></a>`SECURITY-DESIGN-DECISIONS-2026-11-09.json` | `4a754bc3ff87ad5635295ca7039ff9b52955a882` |
 | <a id="security-jenkins-implementation-2026-11-09-evidence"></a>`SECURITY-JENKINS-implementation-2026-11-09-evidence` | `9579de2d9dd1cef4ba1fe680278c818a7de54695` |
 | <a id="security-k3s-implementation-2026-11-09-evidence"></a>`SECURITY-K3S-implementation-2026-11-09-evidence` | `93251692d10adc1b3cc3b85e18bbc9ce6a4e80f8` |
 | <a id="security-sql-scope-implementation-2026-11-09-evidence"></a>`SECURITY-SQL-SCOPE-implementation-2026-11-09-evidence` | `82425adbc00e5cc26118811d48f8c7db5a3cf7ce` |
@@ -463,7 +494,7 @@ python3 -I -B scripts/archived-evidence.py ИМЯ-ПАКЕТА --output tmp/evid
 | <a id="wip-reviewer-sql-attempt-invariants-2026-10-16.md"></a>`WIP-reviewer-sql-attempt-invariants-2026-10-16.md` | `565f45a685305428908571aecc9a384b05acb6a1` |
 | <a id="witness-evidence-binding-reviewer-2026-10-22-evidence"></a>`WITNESS-EVIDENCE-BINDING-reviewer-2026-10-22-evidence` | `b3bd8c0b61e3881ab57f3b5b15a95213055615fa` |
 | <a id="witness-finalization-store-boundary-implementation-2026-10-16.md"></a>`WITNESS-FINALIZATION-STORE-BOUNDARY-implementation-2026-10-16.md` | `d6e0a4ccfc4745823295ce6157e253dde1b9bb1e` |
-| <a id="witness-finalize-recovery-implementation-2026-10-16-evidence"></a>`WITNESS-FINALIZE-RECOVERY-implementation-2026-10-16-evidence` | `96bfa2aa9138aee010fdb81f11a7ccc162f1d47f` |
 | <a id="witness-finalize-implementation-2026-10-16-evidence"></a>`WITNESS-FINALIZE-implementation-2026-10-16-evidence` | `6f6e8a69915219943bd11f24cb338be900cbd7ea` |
+| <a id="witness-finalize-recovery-implementation-2026-10-16-evidence"></a>`WITNESS-FINALIZE-RECOVERY-implementation-2026-10-16-evidence` | `96bfa2aa9138aee010fdb81f11a7ccc162f1d47f` |
 | <a id="witness-runtime-implementation-2026-10-28-evidence"></a>`WITNESS-RUNTIME-implementation-2026-10-28-evidence` | `3e8846b565ddb15e543e9aac47bb6f28342dc467` |
 | <a id="write-context-implementation-2026-10-17-evidence"></a>`WRITE-CONTEXT-implementation-2026-10-17-evidence` | `d063cab5f072d7ae2a8dd0ac41d5d61b9cf80c7e` |

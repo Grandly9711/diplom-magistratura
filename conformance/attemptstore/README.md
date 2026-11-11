@@ -114,11 +114,11 @@ Load допускает два безопасных результата: пол
 возвращается; load и обычный commit снова проходят с прежними tokens.
 Новый кейс проверяет использование результата replay; case RP-01 проверяет
 усечение. Это не исчерпывающее доказательство любого способа rehydration.
-Повторить RP-02 и контроль допустимого нулевого отказа из корня репозитория
-с новым выходным каталогом:
+Получить runner RP-02 и контроль допустимого нулевого отказа можно из каталога архива.
 
 ```sh
-python3 -I -B handoff/RP02-journal-value-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-rp02-review-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py RP02-journal-value-implementation-2026-10-14-evidence --file run-mutants.py --output tmp/RP02-journal-value-implementation-2026-10-14-evidence-runner
 ```
 
 Runner использует Go overlays и не переписывает исходники. Нужны зелёная
@@ -159,7 +159,8 @@ mutex-модель не закрывает эти gates.
 
 ```sh
 GOCACHE=/tmp/diplom-resume-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/attemptstore
-python3 handoff/STORE-CONTRACT-codex-2026-10-08-evidence/run-mutants.py --output /tmp/aprime-attemptstore-mutants-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py STORE-CONTRACT-implementation-2026-10-08-evidence --file run-mutants.py --output tmp/STORE-CONTRACT-implementation-2026-10-08-evidence-runner
 ```
 
 Выходной каталог runner должен отсутствовать до запуска. Мутанты изменяют
@@ -221,7 +222,8 @@ PostgreSQL transaction/WAL durability и реальный transport fault не �
 
 ```sh
 GOCACHE=/tmp/diplom-resume-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/attemptstore -run '^TestReferenceModelSatisfiesCommitRecoveryContract$'
-python3 handoff/STORE-RECOVERY-codex-2026-10-08-evidence/run-mutants.py --output /tmp/aprime-attemptstore-recovery-mutants-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py STORE-RECOVERY-implementation-2026-10-08-evidence --file run-mutants.py --output tmp/STORE-RECOVERY-implementation-2026-10-08-evidence-runner
 ```
 
 Recovery runner использует Go overlays для 12 нарушений service/model;
@@ -280,7 +282,8 @@ Factory в примере пока отсутствует; текущий про
 
 ```sh
 GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/attemptstore -run '^TestReferenceModelSatisfiesQueryRecoveryContract$'
-python3 -I handoff/STORE-QUERY-codex-2026-10-09-evidence/run-mutants.py --output /tmp/aprime-store-query-mutants-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py STORE-QUERY-implementation-2026-10-09-evidence --file run-mutants.py --output tmp/store-query-runner
 ```
 
 Runner проверяет 12 нарушений query/runtime model через overlays: требуется
@@ -299,5 +302,6 @@ RP-02 принят [перепроверкой](../../handoff/ARCHIVE.md#recheck
 
 ```sh
 GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./internal/aprime/effect ./conformance/attemptstore
-python3 -I -B handoff/AP02-event-replay-codex-2026-10-14-evidence/run-mutants.py --output /tmp/aprime-event-replay-mutants-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py AP02-event-replay-implementation-2026-10-14-evidence --file run-mutants.py --output tmp/AP02-event-replay-implementation-2026-10-14-evidence-runner
 ```

@@ -10,14 +10,15 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import shutil
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-PACKET=ROOT/'handoff/TRUST-STATE-DELIVERY-codex-2026-11-08-evidence'
+PACKET='TRUST-STATE-DELIVERY-implementation-2026-11-08-evidence'
+archive=runpy.run_path(str(ROOT/'scripts/archived-evidence.py'))
 spec=importlib.util.spec_from_file_location('go_evidence_policy',ROOT/'scripts/evidence_policy.py');policy=importlib.util.module_from_spec(spec);spec.loader.exec_module(policy)
 LEGACY='--legacy' in sys.argv
 if LEGACY:sys.argv.remove('--legacy')
@@ -61,9 +62,9 @@ class GoLifecycleTests(unittest.TestCase):
 
 class PacketRegressionTests(unittest.TestCase):
  def setUp(self):
-  self.tmp=tempfile.TemporaryDirectory(prefix='aprime-packet-policy-');self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name)/'handoff'/PACKET.name;shutil.copytree(PACKET,self.base)
+  self.tmp=tempfile.TemporaryDirectory(prefix='aprime-packet-policy-');self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name)/'handoff'/PACKET;archive['export'](PACKET,self.base)
  def run_checker(self,optimized=False):
-  environment=dict(os.environ,GIT_DIR=str(ROOT/'.git'),GIT_WORK_TREE=self.tmp.name,GIT_OPTIONAL_LOCKS='0')
+  environment=dict(os.environ,GIT_DIR=archive['git_bytes']('rev-parse','--absolute-git-dir').decode().strip(),GIT_WORK_TREE=self.tmp.name,GIT_OPTIONAL_LOCKS='0')
   command=[sys.executable,'-I','-B']+(['-O'] if optimized else [])
   command+=[str(self.base/'verify-packet.py')] if LEGACY else [str(ROOT/'scripts/check-delivery-evidence.py'),'--packet',str(self.base)]
   return subprocess.run(command,cwd=ROOT,env=environment,capture_output=True,text=True,timeout=30)

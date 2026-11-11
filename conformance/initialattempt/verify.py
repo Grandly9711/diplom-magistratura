@@ -23,7 +23,7 @@ def main():
     checks = [("build", ["go", "build", "-buildvcs=false", "./..."]), ("vet", ["go", "vet", "./..."]),
               ("gofmt", ["gofmt", "-l", "."]), ("race", ["go", "test", "-buildvcs=false", "-race", "-count=1", "-json", "./..."])]
     for name in ["SELF-REVIEW-finalization", "READ-SNAPSHOT", "SCOPED-READ-AUTHORITY", "MATERIALIZATION", "SQL-PROJECTION", "GO-PG-READER", "WRITE-CONTEXT"]:
-        checks.append((name, ["python3", "-I", "-B", "handoff/" + name + "-codex-2026-10-17-evidence/audit.py"]))
+        checks.append((name, ["python3", "-I", "-B", "scripts/check-historical-evidence.py", "--original-audit", name]))
     results = []
     for name, command in checks:
         started = time.monotonic()

@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import types
@@ -23,7 +24,10 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--frozen-before", action="store_true")
     args = p.parse_args(); out = args.output.resolve(); out.mkdir(parents=True, exist_ok=False)
-    source = (ROOT / "handoff/INITIAL-ATTEMPT-codex-2026-10-17-evidence/run5/sources/conformance/initialattempt/run.py.snapshot").read_bytes() if args.frozen_before else SOURCE.read_bytes()
+    archive = runpy.run_path(str(ROOT / "scripts/archived-evidence.py"))
+    packet = "INITIAL-ATTEMPT-implementation-2026-10-17-evidence"
+    source = (archive["read_file"](packet, "run5/sources/conformance/initialattempt/run.py.snapshot")
+              if args.frozen_before else SOURCE.read_bytes())
     m = types.ModuleType("initial_runner_review"); m.__file__ = str(SOURCE)
     exec(compile(source, str(SOURCE), "exec"), m.__dict__)
     results = []
@@ -49,7 +53,7 @@ def main():
         c.client = lambda role: types.SimpleNamespace(call=call, error="injected")
         c.command = lambda *args: "not executed"
         observe(name, lambda: c.accept(), expected)
-    descriptor = json.loads((ROOT / "handoff/INITIAL-ATTEMPT-codex-2026-10-17-evidence/run5/fixtures/descriptors.json").read_text())[0]
+    descriptor = json.loads(archive["read_file"](packet, "run5/fixtures/descriptors.json"))[0]
     cases = [("checker_ok", 0, "verified create\n", "", "accepted"),
              ("checker_wrong_confirmation", 0, "silent success\n", "", "SetupFailure"),
              ("checker_panic", 2, "", "panic: injected failure\n", "SetupFailure"),

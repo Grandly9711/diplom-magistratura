@@ -100,7 +100,7 @@ python3 -I -B conformance/uncertainpg/run.py --output /tmp/aprime-uncertain-go-n
 python3 -I -B conformance/uncertainpg/run.py --variant ignore_commit_error --output /tmp/aprime-uncertain-control-new
 python3 -I -B conformance/uncertainpg/review.py --output /tmp/aprime-uncertain-cleanup-new
 python3 -I -B conformance/uncertainpg/verify.py --output /tmp/aprime-uncertain-checks-new
-python3 -I -B handoff/GO-UNCERTAINTY-WRITER-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit GO-UNCERTAINTY-WRITER
 ```
 
 Output directory всегда новый. Runner сам создаёт/удаляет pinned PG container и

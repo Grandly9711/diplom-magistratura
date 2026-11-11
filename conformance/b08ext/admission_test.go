@@ -33,7 +33,7 @@ import (
 )
 
 // Admission probes of the minimal slice in
-// handoff/B08-ADMISSION-SCOPE-claude-2026-10-02.md §9: A-01, A-02, A-03, A-06
+// B08-ADMISSION-SCOPE-reviewer-2026-10-02.md §9 in handoff/ARCHIVE.md: A-01, A-02, A-03, A-06
 // (sidecar only), A-09 and A-11 on the exact K13 requests (POST Create, the
 // managedFields migration, the conditional SSA Update); slice 2 adds A-04,
 // A-05, A-08 and A-10 of plan §2; slice 3 adds A-12, a webhook server that

@@ -1,14 +1,14 @@
 # Передача основному агенту — 28.09.2026
 
 Обновление 29.09.2026: рабочая v1 от 13.09 и прежняя Git-история утрачены. В новом
-`AGENT-KICKOFF.md` (`03-AGENT-KICKOFF.md` в общем пакете) указан текущий порядок:
+[`AGENT-KICKOFF.md`](ARCHIVE.md#agent-kickoff.md) (`03-AGENT-KICKOFF.md` в общем пакете) указан текущий порядок:
 красный тест → M0.2 без двух `update-context` →
 новый зелёный Git baseline → отдельная реконструкция SQL. При противоречии старого задания
 и текущего порядка применять этот порядок. Архив `diplom.zip` — последний снимок кода.
 
 Начать с `ADR-2026-09-29-GITOPS-SCALE.md`,
 `ADR-2026-09-29-ATTESTATION-INTEROP.md` и `03-AGENT-KICKOFF.md` из общего пакета
-(или `AGENT-KICKOFF.md` рядом с этой папкой), затем `ADR.md`,
+(или [`AGENT-KICKOFF.md`](ARCHIVE.md#agent-kickoff.md) рядом с этой папкой), затем `ADR.md`,
 `AGENT-CONTEXT.md`, `BRIEF-FOR-MAIN-AGENT.md` и `ARCHITECTURE-REPORT.md`.
 Новый ADR переводит Argo CD/CRD и горизонтальное масштабирование из старого `FUTURE/OUT`
 в обязательную **цель продукта после диплома**, а также определяет дипломную GitOps-вертикаль.

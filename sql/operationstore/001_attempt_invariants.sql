@@ -4,7 +4,7 @@
 -- It is not the lost 13 September v1 and not an accepted production base.
 -- The operator of a disposable database applies it once, after those files;
 -- runtime roles get no DDL and no new direct write privilege from it.
--- Claude, 16.10.2026. Rules R1-R4 of handoff/WIP-claude-sql-attempt-invariants-2026-10-16.md.
+-- Rules R1-R4 of WIP-reviewer-sql-attempt-invariants-2026-10-16.md in handoff/ARCHIVE.md.
 BEGIN;
 
 -- ---------------------------------------------------------------------------

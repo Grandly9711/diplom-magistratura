@@ -56,7 +56,7 @@ documents в одной таблице, а не реализует authoritative
 ```sh
 go test -buildvcs=false -race -count=1 ./internal/adapters/postgresql/finalizationcodec
 python3 -I -B conformance/finalizationstore/postgresql/materialization.py --output /tmp/aprime-codec-new
-python3 -I -B handoff/MATERIALIZATION-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit MATERIALIZATION
 ```
 
 Последний runner требует новый output и установленный pinned Docker image,

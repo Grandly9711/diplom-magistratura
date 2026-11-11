@@ -21,7 +21,7 @@ Go DB writer, процессов или Argo CD. Unchanged AttemptStore Run на
 ```sh
 python3 -I -B conformance/initialattempt/run.py --output /tmp/aprime-initial-new
 python3 -I -B conformance/initialattempt/review.py --output /tmp/aprime-initial-review-new
-python3 -I -B handoff/INITIAL-ATTEMPT-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit INITIAL-ATTEMPT
 ```
 
 Runner требует Python 3, Go, Docker и заранее установленный pinned image

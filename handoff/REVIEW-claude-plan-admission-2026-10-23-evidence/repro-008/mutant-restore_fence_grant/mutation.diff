@@ -1,9 +1,0 @@
---- 
-+++ 
-@@ -222,4 +222,6 @@
- 'Separate scoped Authorizer records an external verifier result using the current operator-pinned release_authority bundle, active single signer/policy and bounded validity. Worker cannot mint records. Exact retries read history; conflicts/errors publish no partial evidence or authorization. This SQL metadata is not DSSE cryptography.';
- COMMENT ON FUNCTION pipeline_api.manage_admission_epoch(UUID,BIGINT,TEXT,TEXT,INTEGER) IS
- 'Coordinator-only CAS advance/renew of historical global epoch and server-timed bounded lease. Locks fence then epoch; atomic stable command receipt, no auto-retry. Wrong principal/purpose denied, stale CAS conflicts, replay does not renew. Not a worker-scoped production lease or Kubernetes fencing token.';
-+GRANT INSERT,UPDATE ON pipeline_core.executor_epochs,pipeline_core.executor_fence TO pipeline_writer;
-+GRANT USAGE ON SEQUENCE pipeline_core.executor_epochs_epoch_seq TO pipeline_writer;
- COMMIT;

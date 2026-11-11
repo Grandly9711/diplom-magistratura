@@ -4,11 +4,11 @@
 
 ## Куда смотреть
 
-1. `../AGENTS.md` — текущий код и расположение skills. `.agents/skills/implement-a-prime/` — разработка Codex и Astra; `.agents/skills/review-a-prime/` — независимое ревью; `.agents/skills/prepare-a-prime-routine/` — задания Copilot.
-2. `AGENT-SKILLS-ROLES-2026-09-29.md` заменяет **только** прежний список ролей с Claude на Codex–Astra–Copilot. Старый `AGENT-KICKOFF.md` сохранён как исторический анализ задач и входного архива, но его трёхагентный состав устарел.
+1. [AGENTS.md](../AGENTS.md) описывает текущий код и проектные skills.
+2. [Первый handoff](ARCHIVE.md#agent-kickoff.md) и [историческое распределение ролей](ARCHIVE.md#agent-skills-roles-2026-09-29.md) доступны в архиве.
 3. `ADR.md`, `ADR-2026-09-29-GITOPS-SCALE.md`, `ADR-2026-09-29-ATTESTATION-INTEROP.md`, затем `AGENT-CONTEXT.md`, `BRIEF-FOR-MAIN-AGENT.md`, `ARCHITECTURE-REPORT.md`. Эти документы задают **TARGET**, а не описывают уже реализованный код. `README.md`, `schema/operation-store-target.postgresql.sql`, `diagrams/09-effect-attempt-state.mmd` и два протокола рядом — исторические ссылки на модель 12/22.09 для разрешения ссылок из контекста, не новая принятая миграция.
 4. `witness-signature-check-2026-09-28/` — сохранённый строгий SQL-комплект, включая `run-all-strict.sh`, тесты и логи. Он **не слит** в новую базовую схему. Не запускать скрипт на рабочей БД: он рассчитан на явно выбранную одноразовую PostgreSQL.
-5. `IMPLEMENTATION-STATUS-2026-09-29.md` — точные результаты сделанного M0.2; `POTENTIAL-BUGS-AND-GATES.md` — гипотезы и проверки, а не доказательство ошибок; `M0.2-initial-code-2026-09-29.patch` — исторический diff относительно исходного ZIP.
+5. [`IMPLEMENTATION-STATUS-2026-09-29.md`](ARCHIVE.md#implementation-status-2026-09-29.md) — точные результаты сделанного M0.2; `POTENTIAL-BUGS-AND-GATES.md` — гипотезы и проверки, а не доказательство ошибок; `M0.2-initial-code-2026-09-29.patch` — исторический diff относительно исходного ZIP.
 
 ## Ближайший обязательный gate
 
@@ -82,10 +82,10 @@ bash scripts/b08-kind-stand.sh down --purge
 
 При падении теста сначала сохраните manifest и логи вне state dir, не копируйте
 kubeconfig/ключи, затем выполните `down --purge`. При ошибке очистки сохраните
-state и сообщите ведущему. Подробности: [recheck](REVIEW-codex-b08-kind-recheck-2026-10-02.md)
-и [evidence](B08-kind-recheck-evidence-codex-2026-10-02/). **TARGET:** Guard/PEP
+state и сообщите ведущему. Подробности: [recheck](ARCHIVE.md#review-implementation-b08-kind-recheck-2026-10-02.md)
+и [evidence](ARCHIVE.md#b08-kind-recheck-evidence-implementation-2026-10-02). **TARGET:** Guard/PEP
 остаётся нереализованным; этот kind-срез не закрывает полный B08/B3.
 
 ## Важно при переносе
 
-`.gitignore` сохраняет исходники, `go.mod`, примеры манифестов, миграции и project skills; он скрывает локальные бинарники, отчёты, IDE-состояние, kubeconfig и секреты. Архив не содержит локальную `.claude/settings.local.json` с разрешениями команд или `.idea/`. Перед первым коммитом проверить `git status --ignored` и убедиться, что в новом репозитории нет ключей, kubeconfig и персональных конфигураций.
+`.gitignore` сохраняет исходники, `go.mod`, примеры манифестов, миграции и project skills; он скрывает локальные бинарники, отчёты, IDE-состояние, kubeconfig и секреты. Архив не содержит локальные настройки разрешений команд и IDE. Перед первым коммитом проверить `git status --ignored` и убедиться, что в новом репозитории нет ключей, kubeconfig и персональных конфигураций.

@@ -13,7 +13,8 @@
 
 ```sh
 GOCACHE=/tmp/diplom-go-cache go test -buildvcs=false -race -count=1 -v ./conformance/dispatchgate
-python3 -I -B handoff/DISPATCH-GATE-RECHECK-codex-2026-10-15-evidence/run-mutants.py --output /tmp/aprime-gate-mutants-new
+# Выгрузить оригинал для воспроизведения на закреплённой ревизии.
+python3 -I -B scripts/archived-evidence.py DISPATCH-GATE-RECHECK-implementation-2026-10-15-evidence --file run-mutants.py --output tmp/DISPATCH-GATE-RECHECK-implementation-2026-10-15-evidence-runner
 ```
 
 Выходной каталог mutation runner должен отсутствовать. Он применяет 19 вариантов

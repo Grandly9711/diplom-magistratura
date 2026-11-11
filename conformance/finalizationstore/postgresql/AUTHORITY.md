@@ -6,7 +6,7 @@
 
 ```sh
 python3 -I -B conformance/finalizationstore/postgresql/authority.py --output /tmp/aprime-scoped-read-new
-python3 -I -B handoff/SCOPED-READ-AUTHORITY-codex-2026-10-17-evidence/audit.py
+python3 -I -B scripts/check-historical-evidence.py --original-audit SCOPED-READ-AUTHORITY
 ```
 
 Python 3, Docker и pinned image из check.py должны быть установлены заранее.
