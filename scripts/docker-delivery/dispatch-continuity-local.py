@@ -129,6 +129,8 @@ def provision_registry(suite, subnet):
                 and not local.docker('network', 'ls', '-q', '--filter', f'name=^{registry.network}$').strip()
                 and not registry.storage.exists(), 'unrecorded registry resources require inspection')
         registry.storage.mkdir(mode=0o755)
+        # STATE stays private. PostgreSQL's own UID must traverse the bind root.
+        registry.storage.chmod(0o755)
         registry.setup()
         local.persist_database(registry.name, registry.database, ('ca.pem', 'server.pem', 'server.key'), (registry.principal,))
         local.copy_files(registry.client, STATE/'continuity-client', ops['DB_FILES'])
