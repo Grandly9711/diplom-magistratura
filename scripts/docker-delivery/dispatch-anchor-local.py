@@ -85,11 +85,14 @@ class Installed(ops['Bootstrap']):
         self.old_config = old_config
         self.old_request = old_request
         # Scoped Unix peer sessions are enabled only for this operator phase.
-        psql = self.stand.psql
-        def peer_command(*args, **kwargs):
-            command = psql(*args, **kwargs)
-            return command[:3] + ['-u', 'postgres'] + command[3:]
-        self.stand.psql = peer_command
+        def as_postgres(psql):
+            def peer_command(*args, **kwargs):
+                command = psql(*args, **kwargs)
+                return command[:3] + ['-u', 'postgres'] + command[3:]
+            return peer_command
+
+        self.stand.psql = as_postgres(self.stand.psql)
+        self.floor.psql = as_postgres(self.floor.psql)
 
     def load_custody(self):
         custody = STATE / 'enrollment'
