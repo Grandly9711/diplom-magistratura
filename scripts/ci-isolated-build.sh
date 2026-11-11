@@ -14,6 +14,6 @@ chmod -R u+w "$WORKSPACE/modcache"
 export GOCACHE="$WORKSPACE/go-cache" GOMODCACHE="$WORKSPACE/modcache"
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
 cd "$WORKSPACE"
-go build -buildvcs=false -mod=readonly -o pipeline-tool .
-./pipeline-tool --help
+go build -buildvcs=false -mod=readonly -o aprime-verify ./cmd/aprime-verify
+./aprime-verify --help
 echo 'isolated offline CLI build completed'

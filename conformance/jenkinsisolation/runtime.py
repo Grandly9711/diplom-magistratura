@@ -22,6 +22,7 @@ import urllib.request
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[2]
+BUILD_ARTIFACT = 'aprime-verify'
 
 
 def load(name):
@@ -136,7 +137,7 @@ println n.toComputer().jnlpMac''').strip()
                '<properties/><assignedNode>ci-build-isolated</assignedNode><canRoam>false</canRoam><disabled>false</disabled>'
                '<concurrentBuild>false</concurrentBuild><builders><hudson.tasks.Shell><command>'+escape(command)+
                '</command></hudson.tasks.Shell></builders><publishers><hudson.tasks.ArtifactArchiver>'
-               '<artifacts>pipeline-tool</artifacts><allowEmptyArchive>false</allowEmptyArchive><onlyIfSuccessful>true</onlyIfSuccessful>'
+               f'<artifacts>{BUILD_ARTIFACT}</artifacts><allowEmptyArchive>false</allowEmptyArchive><onlyIfSuccessful>true</onlyIfSuccessful>'
                '<fingerprint>false</fingerprint><defaultExcludes>true</defaultExcludes><caseSensitive>true</caseSensitive>'
                '<followSymlinks>false</followSymlinks></hudson.tasks.ArtifactArchiver></publishers><buildWrappers/></project>')
         self.request('POST', '/createItem?name=isolated-build', xml.encode(), 'application/xml', expected=200)
@@ -153,8 +154,8 @@ println n.toComputer().jnlpMac''').strip()
         require(not any(value in console for value in self.private), 'private value in job console')
         self.report['buildConsole'] = console
         require(build['result'] == 'SUCCESS' and build['builtOn'] == name and
-                any(a['relativePath'] == 'pipeline-tool' for a in build['artifacts']), 'real isolated build/artifact failed')
-        artifact = self.request('GET', '/job/isolated-build/'+str(build['number'])+'/artifact/pipeline-tool', limit=32*1024*1024)
+                any(a['relativePath'] == BUILD_ARTIFACT for a in build['artifacts']), 'real isolated build/artifact failed')
+        artifact = self.request('GET', f"/job/isolated-build/{build['number']}/artifact/{BUILD_ARTIFACT}", limit=32*1024*1024)
         self.report['build'] = dict(build, artifactDigest='sha256:'+hashlib.sha256(artifact).hexdigest())
         actual = json.loads(self.stand.kube('-n', 'jenkins-build', 'get', 'pod', 'ci-agent', '-o', 'json'))
         self.report['actualAgentPod'] = profiles.safe_pod(actual)

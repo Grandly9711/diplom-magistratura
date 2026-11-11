@@ -16,13 +16,13 @@ pipeline {
           chmod -R u+w "$WORKSPACE/modcache"
           export GOCACHE="$WORKSPACE/go-cache" GOMODCACHE="$WORKSPACE/modcache"
           export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
-          go build -buildvcs=false -mod=readonly -o pipeline-tool .
-          ./pipeline-tool --help
+          go build -buildvcs=false -mod=readonly -o aprime-verify ./cmd/aprime-verify
+          ./aprime-verify --help
         '''
       }
     }
   }
   post {
-    success { archiveArtifacts artifacts: 'pipeline-tool', fingerprint: true }
+    success { archiveArtifacts artifacts: 'aprime-verify', fingerprint: true }
   }
 }

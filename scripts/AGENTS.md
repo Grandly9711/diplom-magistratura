@@ -1,6 +1,6 @@
 # Scripts Context
 
-This directory contains Bash helpers used for local validation and minikube/Jenkins workflows.
+This directory contains A′ source gates, disposable stand runners and isolated CI helpers.
 
 It also contains Python 3.12+ A′ gates. `check-aprime.py` checks current Go
 sources and delegates to `check-historical-evidence.py` for revision-pinned
@@ -24,16 +24,15 @@ the old packet remain historical; do not edit or rehash them to add this policy.
 `test-evidence-gates.py` and `test-delivery-evidence.py` test these policies on
 disposable fixtures/copies; they do not constitute fresh Go/Docker/KMS runs.
 
-## Scripts
+## Runtime helpers
 
-- `check-pipeline-on-project.sh`: builds/uses `pipeline-tool`, generates pipelines for a target project, optionally runs smoke checks, and can deploy/check minikube services.
-- `realtime-service-watch.sh`: prints Kubernetes service health snapshots and can fail CI on degraded services.
-- `minikube-service-integration.sh`: runs in-cluster HTTP checks against services using a curl runner pod.
-- `k3s-test-server-setup.sh`: provisions a fresh Ubuntu/Debian VPS for k3s testing — installs k3s/Go/helm/kompose/kubescape, builds `pipeline-tool`, deploys the lightweight example-voting-app, and runs `test-pipeline --run-kubernetes`. Needs root; KVM (not OpenVZ).
-- `check-k3s-admin.py`: read-only root/systemd inspection before that legacy installer uses its admin config. Literal persistent/effective ExecStart, matching MainPID and actual root:root 0600 metadata are required. k3s redacts process argv; do not infer flags from /proc/cmdline. Unsupported profiles refuse with operator remediation; no restart/rotation/automatic repair.
-- `test-k3s-admin.py`: synthetic root/mode/UID/systemd and shell-branch fixtures. Run only in its documented disposable Docker/tmpfs profile, never on a host: it writes the container's synthetic /etc/rancher/k3s/k3s.yaml.
-- `ci-observer-config.py`: private client writer from a short-lived TokenRequest on stdin plus explicit public HTTPS/CA. Never copies admin config or grants authority; real scope is tested in conformance/ciscope. Its output belongs only to a separate trusted observer, never an untrusted build workspace.
-- `k3s-demo-tests.sh`: full feature walkthrough of `pipeline-tool` on k3s against example-voting-app, split into sections 1-8 (unit tests, analyze, generate, static checks, cluster state, live checks, resilience+smoke, security scans). Run after `k3s-test-server-setup.sh`.
+- The B08 stand scripts use owned disposable Kubernetes instances for the
+  optional conformance profiles.
+- `ci-isolated-build.sh` builds the public `aprime-verify` executable in the
+  registered disposable build agent with its prepared source and module cache.
+- `ci-observer-config.py` creates the scoped observer client from a short-lived
+  TokenRequest and explicit public HTTPS/CA. Its output belongs to the separate
+  trusted observer.
 
 ## Change Guidance
 

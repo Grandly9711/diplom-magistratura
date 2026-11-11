@@ -16,8 +16,8 @@ const module = "pipeline-tool/"
 
 // TestPackageBoundaries checks production dependencies and test isolation across
 // the repository, without loading dependencies or ignoring build-tagged files.
-// Integration fixtures may compose A′ adapters. Legacy remains isolated even in
-// tests. This guard intentionally lives outside frozen internal/aprime inventories.
+// Integration fixtures may compose A′ adapters. Unclassified paths fail even
+// in tests. The guard lives outside frozen internal/aprime inventories.
 func TestPackageBoundaries(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -91,17 +91,10 @@ func layerOf(path string) string {
 		return "composition"
 	case within(path, "conformance"):
 		return "fixture"
-	case path == ".", within(path, "internal/legacy"), within(path, "cmd/pipeline-tool"):
-		return "legacy"
 	}
 	for _, name := range []string{"attempt", "effect", "plan", "target", "coordination", "evidence", "intake", "operation"} {
 		if within(path, "internal/aprime/"+name) {
 			return "domain"
-		}
-	}
-	for _, name := range []string{"cli", "analyzer", "generator", "integration", "domain", "dora", "k8sruntime", "projectfs"} {
-		if within(path, "internal/"+name) {
-			return "legacy"
 		}
 	}
 	return ""
@@ -115,13 +108,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		if target == "" {
 			return deny()
 		}
-		if layer == "legacy" {
-			if target != "legacy" {
-				return deny()
-			}
-			return nil
-		}
-		if target == "legacy" || target == "check" {
+		if target == "check" {
 			return deny()
 		}
 		if isTest || layer == "fixture" {
