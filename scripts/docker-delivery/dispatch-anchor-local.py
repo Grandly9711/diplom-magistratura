@@ -399,14 +399,33 @@ COMMIT;
     return pin, enroll_anchor(authority, anchor, pin, retired=False), retired
 
 
+def revoke_previous_policy(suite):
+    """Retire the old policy head using the separately controlled publisher."""
+    enrollment = q(suite.old_config['Executor']['Policy']['Head']['EnrollmentID'])
+    previous = suite.floor.sql(f"""
+SELECT h.revision,e.payload_digest,e.active
+FROM policy_head_core.heads h JOIN policy_head_core.history e USING(enrollment_id,revision)
+WHERE h.enrollment_id={enrollment};
+""").strip().split('|')
+    require(len(previous)==3 and previous[2] in ('t','f'), 'prior policy head cannot be reconciled')
+    revision, digest, active = previous
+    if active=='t':
+        suite.floor.sql(f"SELECT policy_head_api.publish({enrollment},{int(revision)},{q(digest)},{q(digest)},false);")
+
+
 def fresh_work(suite, transition):
     provision_lane(suite, transition)
     with local_roles(suite):
-        epoch = int(source_sql(suite.database, 'SELECT current_epoch FROM pipeline_core.executor_fence'))
-        new = local.sql(source, suite.database, f"""
-SELECT pipeline_api.manage_admission_epoch(gen_random_uuid(),{epoch},'advance','local-anchored-dispatch',600000);
+        epoch, current = source_sql(suite.database, """
+SELECT f.current_epoch,e.state='active' AND e.holder_id='local-anchored-dispatch'
+    AND e.lease_expires_at>clock_timestamp()+interval '3 minutes'
+FROM pipeline_core.executor_fence f JOIN pipeline_core.executor_epochs e ON e.epoch=f.current_epoch;
+""").split('|')
+        if current!='t':
+            new = local.sql(source, suite.database, f"""
+SELECT pipeline_api.manage_admission_epoch(gen_random_uuid(),{int(epoch)},'advance','local-anchored-dispatch',600000);
 """, role='admit_platform')
-        require(int(new) == epoch + 1, 'OperationStore executor epoch did not advance')
+            require(int(new) == int(epoch) + 1, 'OperationStore executor epoch did not advance')
         previous = transition.get('QualificationRevision', suite.qualification_revision)
         suite.qualification_revision = previous
         transition['QualificationRevision'] = previous + 1
@@ -416,10 +435,13 @@ SELECT pipeline_api.manage_admission_epoch(gen_random_uuid(),{epoch},'advance','
 
 
 def build_proxy(suite, revision):
-    suite.run.checked_container([(ROOT, '/src', True), (ROOT/'tmp/security-tools/modcache', '/modules', True),
-                                 (ROOT/'tmp/security-tools/gocache', '/cache', False), (suite.binary, '/bin-out', False)],
-        ['go', 'build', '-buildvcs=false', '-trimpath', '-o', '/bin-out/', './cmd/aprime-dispatch-proxy'],
-        env=['GOTOOLCHAIN=local','GOPROXY=off','GOSUMDB=off','GOMODCACHE=/modules','GOCACHE=/cache','CGO_ENABLED=0'], work='/src')
+    mounts = [(ROOT, '/src', True), (ROOT/'tmp/security-tools/modcache', '/modules', True),
+              (ROOT/'tmp/security-tools/gocache', '/cache', False), (suite.binary, '/bin-out', False)]
+    env = ['GOTOOLCHAIN=local','GOPROXY=off','GOSUMDB=off','GOMODCACHE=/modules','GOCACHE=/cache','CGO_ENABLED=0']
+    for name, package in (('release-fixture','./conformance/releaseadmission/fixture'),
+                          ('aprime-dispatch-proxy','./cmd/aprime-dispatch-proxy')):
+        suite.run.checked_container(mounts,
+            ['go','build','-buildvcs=false','-trimpath','-o','/bin-out/'+name,package], env=env, work='/src')
     return ops['build_image'](suite, revision)
 
 
@@ -448,6 +470,7 @@ def run(args):
         anchor = provision_anchor(suite, transition, args.anchor_subnet)
         suite.attach_cluster(args.kubectl)
         prepare_cluster(suite, prior['Deployment']['UID'], transition)
+        revoke_previous_policy(suite)
         pin, baseline, retired = enroll_journal(suite, anchor, transition, prior)
         cfg, work = fresh_work(suite, transition)
         cfg.update(Version='aprime-dispatch-proxy/v2', Anchor=dict(ID=anchor.aid, Database=anchor.connection))
