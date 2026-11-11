@@ -56,9 +56,10 @@ class Stand(owned.Stand):
     Bootstrap alone has admin access. Runtime certs have no privileged group.
     Every caller must close even after partial setup; no existing cluster is used.
     """
-    def __init__(self, path, kind, kubectl, subnet, manifest, oci, out):
+    def __init__(self, path, kind, kubectl, subnet, manifest, oci, out, *, client_certificate_seconds=600):
         super().__init__(path, kind, kubectl, subnet, manifest, oci)
         self.out, self.clients, self.probes, self.events = out, {}, [], []
+        self.client_certificate_seconds = client_certificate_seconds
 
     def call(self, command, data=None, timeout=90, allow_export_failure=False):
         if command[:3] == [self.kind, 'create', 'cluster']:
@@ -83,7 +84,7 @@ class Stand(owned.Stand):
         self.image = images.load_owned(self, 'aprime-running-pod-candidate:20261109-v2', proposal.IMAGE)
         self.server_name = urllib.parse.urlsplit(self.endpoint).hostname
         for name, user in [('mutate', MUTATE), ('observe', OBSERVE)]:
-            certificates.Stand.issue(self, pki, name, user)
+            certificates.Stand.issue(self, pki, name, user, expiration_seconds=self.client_certificate_seconds)
         self.protected = json.loads((ROOT / 'internal/aprime/adapters/executorcodec/testdata/create-v2.json').read_text())
         self.protected['metadata'].update(name=NAME, namespace=NAMESPACE, annotations={'example.invalid/owner': OWNER})
         self.protected['spec']['selector']['matchLabels'] = {'app': NAME}

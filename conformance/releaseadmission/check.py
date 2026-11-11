@@ -44,6 +44,9 @@ class Suite:
     Complete context/policy is prepared independently by this fixture operator;
     no production service derives expected claims or public keys from its DB read.
     """
+    # Registration lifetime is independent of short-lived release payloads.
+    authority_validity = dt.timedelta(hours=1)
+
     def __init__(self,out,process_image,postgres_image,temporary,subnet):
         self.out,self.temporary=out,temporary
         self.run=common.Run(out,process_image)
@@ -117,7 +120,7 @@ class Suite:
         self.stand.script('release_template',"GRANT USAGE ON SCHEMA pipeline_admission TO admit_intake_a; GRANT EXECUTE ON FUNCTION pipeline_api.admit_intent(jsonb,bigint) TO admit_intake_a; ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO admit_worker_a; ALTER DEFAULT PRIVILEGES GRANT INSERT ON TABLES TO admit_worker_a;")
         self.stand.script('release_template',sql_source if sql_source is not None else MIGRATION.read_text())
         self.now=dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
-        stamp=common.stamp;before=stamp(self.now-dt.timedelta(hours=1));after=stamp(self.now+dt.timedelta(hours=1))
+        stamp=common.stamp;before=stamp(self.now-dt.timedelta(hours=1));after=stamp(self.now+self.authority_validity)
         for suffix,scope,namespace,domain in [('a',m.ad.SCOPE_A,'test-ns','domain-a'),('b',m.ad.SCOPE_B,'other-ns','domain-b')]:
             self.stand.script('release_template',f"INSERT INTO pipeline_admission.release_domains VALUES('{scope}','{STORE}','{domain}','https://example.invalid/release-authorization/v1','example-spec/v1','[\"https://git.example.test/config\"]'); UPDATE pipeline_admission.release_roots SET bundle_digest='{BUNDLE}' WHERE scope_id='{scope}';")
         signer=m.scope.authority.SIGNER

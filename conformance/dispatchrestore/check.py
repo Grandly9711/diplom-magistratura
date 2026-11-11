@@ -26,10 +26,18 @@ common, kube, q = owned.common, owned.kube, owned.q
 LOGIN = 'aprime_dispatch_proxy_a'
 
 
+def pg_storage(directory, capacity, label):
+    """Choose a durable operator-owned bind or a disposable test allocation."""
+    if directory is None:
+        return ['--tmpfs', f'/var/lib/postgresql:rw,size={capacity},mode=0755']
+    return ['--mount', f'type=bind,src={directory},dst=/var/lib/postgresql', '--label', label]
+
+
 class Authority:
     """Own a third PostgreSQL instance with a separate CA, LOGIN and data."""
-    def __init__(self, suite, subnet):
+    def __init__(self, suite, subnet, *, storage=None, owner_label=None):
         self.suite = suite
+        self.storage, self.owner_label = storage, owner_label
         self.subnet = subnet
         self.name = 'aprime-dispatch-' + uuid.uuid4().hex[:10]
         self.network = self.name + '-net'
@@ -53,7 +61,7 @@ class Authority:
         self.run(['docker', 'network', 'create', '--internal', '--subnet', self.subnet, '--label', suite.run.label, self.network])
         self.network_created = True
         self.run(['docker', 'run', '--detach', '--pull=never', '--name', self.name, '--label', suite.run.label,
-                  '--network', self.network, '--tmpfs', '/var/lib/postgresql:rw,size=512m,mode=0755',
+                  '--network', self.network, *pg_storage(self.storage, '512m', self.owner_label),
                   '-e', 'POSTGRES_DB=dispatch_fence', '-e', 'POSTGRES_PASSWORD=disposable-local-only',
                   '-e', 'POSTGRES_HOST_AUTH_METHOD=reject', suite.postgres_image])
         self.running = True
@@ -98,14 +106,16 @@ class Authority:
                                         ServerName='dispatch.fixture.test',
                                         LeafSPKIDigest=common.digest((private / 'dispatch-db.der').read_bytes())))
 
-    def enroll(self, work, first):
+    def enroll(self, work, first, opening=None):
         scope = ','.join(map(q, (self.aid, self.lid, work['ScopeID'])))
         if first:
             self.sql(f'INSERT INTO dispatch_fence_core.scopes(authority_id,lineage_id,scope_id,store_id,domain_id) '
                      f'VALUES ({scope},{q(work["StoreID"])},{q(work["DomainID"])});')
             self.sql(f'INSERT INTO dispatch_fence_core.principals SELECT {scope},rolname,oid,1 FROM pg_roles WHERE rolname={q(LOGIN)};')
-            fence = common.digest(b'owned protected Kubernetes route and private mounts')
-            reconcile = common.digest(b'initial owned empty target')
+            fence, reconcile = opening or (
+                common.digest(b'owned protected Kubernetes route and private mounts'),
+                common.digest(b'initial owned empty target'),
+            )
             self.sql(f'SELECT dispatch_fence_core.open_scope({scope},1,{q(str(uuid.uuid4()))},{q(fence)},{q(reconcile)});')
         wid = str(uuid.uuid4())
         self.sql(f'INSERT INTO dispatch_fence_core.work VALUES ({scope},{q(wid)},1,{q(work["Principal"])},'
@@ -126,20 +136,22 @@ class Authority:
 
 class Suite(owned.Suite):
     """Reuse actual v2 authorization and Kubernetes. Remap only owned lab storage and routes."""
-    def __init__(self, out, tmp, args):
+    def __init__(self, out, tmp, args, *, storage=None, owner_label=None):
         super().__init__(out, owned.qualified.GO, owned.qualified.PG, tmp, args.source_subnet,
                          kind=args.kind, kubectl=args.kubectl, subnet=args.kind_subnet,
                          manifest=args.cilium_manifest, oci=args.oci_directory)
-        self.authority = Authority(self, args.fence_subnet)
+        storage = storage or {}
+        self.authority = Authority(self, args.fence_subnet, storage=storage.get('fence'), owner_label=owner_label)
         self.floor.address = args.policy_subnet.rsplit('.', 1)[0] + '.10'
-        for service, call, size in [(self.stand, 'run', 4), (self.floor, 'command', 1)]:
+        for key, service, call, size in [('operationstore', self.stand, 'run', '4g'),
+                                         ('policy-head', self.floor, 'command', '1g')]:
             original = getattr(service, call)
-            def relocate(argv, *values, owner=service, run=original, capacity=size, **options):
+            def relocate(argv, *values, owner=service, run=original, capacity=size, directory=storage.get(key), **options):
                 if argv[:3] == ['docker', 'network', 'create'] and argv[-1] == self.floor.network:
                     argv = list(argv)
                     argv[argv.index('--subnet') + 1] = args.policy_subnet
                 if argv[:2] == ['docker', 'run'] and owner.name in argv:
-                    argv = argv[:2] + ['--tmpfs', f'/var/lib/postgresql:rw,size={capacity}g,mode=0755'] + argv[2:]
+                    argv = argv[:2] + pg_storage(directory, capacity, owner_label) + argv[2:]
                 if argv[:2] == ['docker', 'cp'] and argv[-1].startswith(owner.name + ':/var/lib/postgresql/'):
                     source, destination = Path(argv[2]), argv[-1].split(':', 1)[1]
                     assert source.is_relative_to(self.private) and destination.endswith('/pg_hba.conf') and not values
@@ -157,7 +169,7 @@ class Suite(owned.Suite):
                                    env=['GOTOOLCHAIN=local', 'GOPROXY=off', 'GOSUMDB=off', 'GOMODCACHE=/modules',
                                         'GOCACHE=/cache', 'CGO_ENABLED=0'], work='/src')
 
-    def protect(self, flow, inputs, first):
+    def protect(self, flow, inputs, first, *, opening=None):
         cfg, _ = self.configuration(flow, inputs, commit=False)
         saved = self.records[flow.aid]
         request = dict(Expected=cfg['Expected'], Template=cfg['Template'], MarkerVersion=0)
@@ -166,7 +178,7 @@ class Suite(owned.Suite):
         path.write_bytes(common.encoded(request))
         work = json.loads(self.run.checked_container([(public, '/inputs', True), (self.binary, '/binary', True)],
                                   ['/binary/aprime-dispatch-proxy', 'describe-work', '/inputs/' + path.name]))
-        pin = self.authority.enroll(work, first)
+        pin = self.authority.enroll(work, first, opening)
         (self.client / 'request.json').write_bytes(common.encoded(request))
         (self.client / 'capsule.json').write_bytes(saved['blob'])
         return dict(Version='aprime-dispatch-proxy/v1', Executor=saved['bootstrap'],

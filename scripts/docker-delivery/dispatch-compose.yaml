@@ -1,0 +1,51 @@
+services:
+  dispatch-proxy:
+    image: "${APRIME_DISPATCH_IMAGE:?set the installed proxy image}"
+    pull_policy: never
+    user: "${APRIME_DISPATCH_USER:?set the local operator uid and gid}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    command: [run, /work/proxy.json, /work/request.json]
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
+    networks: [operationstore, policy-head, fence, kubernetes]
+    volumes:
+      - type: bind
+        source: "${APRIME_DISPATCH_CLIENT:?set the proxy client directory}"
+        target: /client
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_DISPATCH_POLICY:?set the policy-head client directory}"
+        target: /authority
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_DISPATCH_FENCE:?set the dispatch-authority client directory}"
+        target: /fence
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_DISPATCH_WORK:?set the operator-approved work directory}"
+        target: /work
+        read_only: true
+        bind: {create_host_path: false}
+
+networks:
+  operationstore:
+    external: true
+    name: "${APRIME_DISPATCH_SOURCE_NETWORK:?set the installed OperationStore network}"
+  policy-head:
+    external: true
+    name: "${APRIME_DISPATCH_POLICY_NETWORK:?set the installed policy-head network}"
+  fence:
+    external: true
+    name: "${APRIME_DISPATCH_FENCE_NETWORK:?set the installed dispatch-authority network}"
+  kubernetes:
+    external: true
+    name: "${APRIME_DISPATCH_KUBE_NETWORK:?set the registered Kubernetes network}"

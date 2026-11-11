@@ -119,9 +119,9 @@ class Stand(base.Stand):
   self.rbac_oracles()
   self.report['tested']=True
 
- def issue(self,pki,name,user):
+ def issue(self,pki,name,user,*,expiration_seconds=600):
   csr=pki/(name+'.csr');self.call(['openssl','req','-new','-key',str(pki/(name+'.key')),'-out',str(csr),'-subj','/CN='+user])
-  csr_name=self.name+'-'+name;request={'apiVersion':'certificates.k8s.io/v1','kind':'CertificateSigningRequest','metadata':{'name':csr_name},'spec':{'request':base64.b64encode(csr.read_bytes()).decode(),'signerName':'kubernetes.io/kube-apiserver-client','expirationSeconds':600,'usages':['client auth']}}
+  csr_name=self.name+'-'+name;request={'apiVersion':'certificates.k8s.io/v1','kind':'CertificateSigningRequest','metadata':{'name':csr_name},'spec':{'request':base64.b64encode(csr.read_bytes()).decode(),'signerName':'kubernetes.io/kube-apiserver-client','expirationSeconds':expiration_seconds,'usages':['client auth']}}
   self.kube('create','-f','-',data=json.dumps(request));self.kube('certificate','approve',csr_name);deadline=time.monotonic()+30
   while time.monotonic()<deadline:
    issued=json.loads(self.kube('get','csr',csr_name,'-o','json')).get('status',{}).get('certificate')

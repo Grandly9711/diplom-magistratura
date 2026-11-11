@@ -48,6 +48,56 @@ docker compose --env-file tmp/delivery-work/delivery.env \
 `docker start aprime-delivery-work-operationstore aprime-delivery-work-floor aprime-delivery-work-feed`.
 PostgreSQL хранит конфигурацию и серверные TLS-файлы вместе с данными.
 
+## Защищённый Create через proxy
+
+Для рабочего Create в проекте Docker Compose `aprime-delivery-work`
+добавляется отдельный локальный scope. Он включает собственные OperationStore,
+policy head и Dispatch Authority в трёх PostgreSQL и Kubernetes в постоянном
+kind. Текущий OperationStore публикации, независимый floor и checkpoint
+используются для проверки сохранности контура. Состояние Create хранится в
+`tmp/dispatch-work`. Каждая PostgreSQL получает собственные PGDATA и TLS.
+
+~~~sh
+python3 -I -B scripts/docker-delivery/dispatch-local.py init \
+  --kind "$APRIME_KIND" --kubectl "$APRIME_KUBECTL" \
+  --cilium-manifest "$APRIME_CILIUM_MANIFEST" --oci-directory "$APRIME_OCI"
+~~~
+
+`init` использует кешированные образы и реальные admission, Guard и Executor v2.
+Операторский bootstrap регистрирует один локальный выпуск для
+`test-ns/test-app`. Proxy выполняет Create после подтверждения независимого
+COMMIT. При проверке отдельный Observe credential читает UID из Kubernetes,
+а аудит связывает его с единственным Create. Повтор того же задания обязан
+завершиться без второго POST.
+
+Proxy запускается одноразовым заданием в [Compose-профиле](dispatch-compose.yaml).
+Четыре внутренние сети подключают его к зарегистрированным PostgreSQL и
+Kubernetes. Файлы клиента, читателя policy head, клиента Dispatch Authority
+и текущей работы подключаются только для чтения. Административный kubeconfig,
+PGDATA и подписывающие ключи хранятся отдельно у локального оператора.
+Контейнеры хранилищ и kind сохраняют данные между перезапусками. Контейнер
+задания завершается и сохраняет код выхода в Docker.
+
+После независимого одобрения новой работы оператор регистрирует её в
+Dispatch Authority и помещает `proxy.json`, `request.json` и `capsule.json`
+в `tmp/dispatch-work/work/<WorkID>`. В `Executor.Policy.PolicyFile` укажите
+`/work/capsule.json`. Запуск использует сохранённые пины контейнеров, маршрута
+и образа.
+
+~~~sh
+python3 -I -B scripts/docker-delivery/dispatch-local.py run <WorkID>
+~~~
+
+Долговременные сертификаты локального scope выдаются на 30 дней.
+Время Guard, release authorization, квалификации и policy capsule
+проверяется на каждую работу по действующим правилам v2. Планировщик
+ротации доставки обслуживает свой набор TLS. Продление сертификатов
+Create scope остаётся операторской процедурой. Если первый запуск
+прервался после подготовки задания, `attempt.json` помогает сверить
+маркер и внешнее разрешение до решения о дальнейшем действии.
+
+[Развёртывание и восстановление Dispatch Authority](../../sql/dispatchfence/README.md)
+
 ## Проверка доставки
 
 ~~~sh

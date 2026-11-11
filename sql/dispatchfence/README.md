@@ -59,4 +59,5 @@ fencing и сверки. Новая работа получает независ
 Восстановление самой внешней PostgreSQL и проверка физического fencing
 при смене площадки требуют отдельной квалификации.
 
+[Рабочий Docker-контур](../../scripts/docker-delivery/WORK-LOCAL.md#защищённый-create-через-proxy) ·
 [Проверка на одноразовом стенде](../../conformance/dispatchrestore/check.py)
