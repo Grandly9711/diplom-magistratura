@@ -137,7 +137,7 @@ ALTER TABLE pipeline_core.cluster_identities ENABLE TRIGGER admission_provenance
         (self.out / 'public' / ('platform-facts-' + str(self.qualification_revision) + '.json')).write_bytes(common.encoded(public, True))
         return dict(profile=qualified.PROFILE, schemaDigest=qualified.SCHEMA, policyVersion='owned-kind-reference-1', target=target, platform=platform)
 
-    def publish_qualification(self):
+    def publish_qualification(self, database='release_template'):
         self.qualification_revision += 1
         self.spec = self.platform_facts()
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
@@ -147,10 +147,10 @@ ALTER TABLE pipeline_core.cluster_identities ENABLE TRIGGER admission_provenance
         self.binding = dict(qualificationID=self.qualification['qualificationID'], revision=self.qualification_revision, payloadDigest=self.qualification_digest)
         raw = (self.binding['qualificationID'] + '\0' + str(self.binding['revision']) + '\0' + self.binding['payloadDigest']).encode()
         self.qualification_ref = 'aprime-platform-qualification/v1:' + common.digest(raw)
-        self.stand.script('release_template', f"UPDATE aprime_gate.gates SET qualification_ref='{self.qualification_ref}';")
+        self.stand.script(database, f"UPDATE aprime_gate.gates SET qualification_ref='{self.qualification_ref}';")
 
     def flow(self, *args, **kwargs):
-        self.publish_qualification()
+        self.publish_qualification(kwargs.get('database') or 'release_template')
         return super().flow(*args, **kwargs)
 
     def prepared(self, inputs, observation_ttl=600000):

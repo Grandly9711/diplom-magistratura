@@ -245,16 +245,19 @@ class Stand:
 
 
 class Case:
-    """A fresh database cloned from a template, an admin session for privileged
-    fixtures and one session per runtime LOGIN."""
+    """Use an owned fixture database with an admin session and runtime LOGINs."""
 
     counter = 0
 
-    def __init__(self, stand, template, name):
+    def __init__(self, stand, template, name, *, database=None):
         Case.counter += 1
         self.stand, self.name, self.transcript, self.sessions = stand, name, [], []
-        self.database = f"case_{Case.counter}"
-        stand.script("postgres", f'CREATE DATABASE "{self.database}" TEMPLATE "{template}";\n')
+        if database is None:
+            database = f"case_{Case.counter}"
+            stand.script("postgres", f'CREATE DATABASE "{database}" TEMPLATE "{template}";\n')
+        else:
+            require(re.fullmatch(r"[a-z][a-z0-9_]{0,62}", database), "invalid fixture database name")
+        self.database = database
         self.admin = self.connect("postgres")
         self.writer = self.connect("opstore_writer")
         self.controller = self.connect("opstore_controller")

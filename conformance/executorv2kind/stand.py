@@ -14,6 +14,7 @@ import socket
 import subprocess
 import time
 import urllib.parse
+import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -56,10 +57,12 @@ class Stand(owned.Stand):
     Bootstrap alone has admin access. Runtime certs have no privileged group.
     Every caller must close even after partial setup; no existing cluster is used.
     """
-    def __init__(self, path, kind, kubectl, subnet, manifest, oci, out, *, client_certificate_seconds=600):
+    def __init__(self, path, kind, kubectl, subnet, manifest, oci, out, *,
+                 client_certificate_seconds=600, additional_audit_users=()):
         super().__init__(path, kind, kubectl, subnet, manifest, oci)
         self.out, self.clients, self.probes, self.events = out, {}, [], []
         self.client_certificate_seconds = client_certificate_seconds
+        self.audit_users = (MUTATE, OBSERVE, *additional_audit_users)
 
     def call(self, command, data=None, timeout=90, allow_export_failure=False):
         if command[:3] == [self.kind, 'create', 'cluster']:
@@ -69,7 +72,7 @@ class Stand(owned.Stand):
             audit = self.path / 'runtime-audit.json'
             audit.write_text(json.dumps({'apiVersion': 'audit.k8s.io/v1', 'kind': 'Policy',
                 'omitStages': ['RequestReceived'], 'rules': [
-                    {'level': 'RequestResponse', 'users': [MUTATE, OBSERVE]}, {'level': 'None'}]}))
+                    {'level': 'RequestResponse', 'users': self.audit_users}, {'level': 'None'}]}))
             node = value['nodes'][0]
             node['extraMounts'].append({'hostPath': str(audit), 'containerPath': '/etc/kubernetes/v2-audit/policy.json', 'readOnly': True})
             node['kubeadmConfigPatches'] = ['kind: ClusterConfiguration\napiServer:\n  extraArgs:\n'
@@ -150,7 +153,7 @@ class Stand(owned.Stand):
     request = certificates.Stand.request
     absent = certificates.Stand.absent
 
-    def capture_identity(self, pki):
+    def capture_identity(self, pki, *, mutator='mutate'):
         with socket.create_connection((self.server_name, 6443), timeout=10) as connection:
             with self.clients['observe'].wrap_socket(connection, server_hostname=self.server_name) as channel:
                 certificate = channel.getpeercert(binary_form=True)
@@ -161,7 +164,7 @@ class Stand(owned.Stand):
         path.write_text(public)
         spki = subprocess.run(['openssl', 'pkey', '-pubin', '-in', str(path), '-outform', 'DER'], check=True, capture_output=True).stdout
         self.pin = digest(spki)
-        der = subprocess.run(['openssl', 'x509', '-in', str(pki / 'mutate.pem'), '-outform', 'DER'], check=True, capture_output=True).stdout
+        der = subprocess.run(['openssl', 'x509', '-in', str(pki / (mutator + '.pem')), '-outform', 'DER'], check=True, capture_output=True).stdout
         self.credential = digest(der)
         self.registration = dict(endpoint=self.endpoint, endpointDigest=digest(self.endpoint.encode()), caDigest=digest(self.ca.read_bytes()),
             leafSPKIDigest=self.pin, kubeSystemUID=json.loads(self.kube('get', 'namespace', 'kube-system', '-o', 'json'))['metadata']['uid'])
@@ -237,7 +240,7 @@ class Stand(owned.Stand):
                 value = json.loads(line)
             except ValueError:
                 continue
-            if value.get('user', {}).get('username') in (MUTATE, OBSERVE) and value.get('stage') == 'ResponseComplete':
+            if value.get('user', {}).get('username') in self.audit_users and value.get('stage') == 'ResponseComplete':
                 self.events.append(value)
         return self.events
 
@@ -247,3 +250,43 @@ class Stand(owned.Stand):
         finally:
             self.report.update(probes=self.probes, auditEvents=self.events)
             (self.out / 'kind-report.json').write_text(json.dumps(self.report, indent=2) + '\n')
+
+
+class DataBackedStand(Stand):
+    """Keep the owned kind node's large /var on an explicit host data path."""
+
+    def __init__(self, *args, node_storage, owner_label, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.node_storage = node_storage
+        self.owner_label = owner_label
+
+    def seed_node_storage(self, image):
+        storage = self.node_storage
+        storage.mkdir(mode=0o755)
+        seed = self.name + '-seed-' + uuid.uuid4().hex[:8]
+        # Docker populates the empty named volume from the cached node image.
+        # Its device is the directory later mounted directly by kind.
+        self.call(['docker', 'volume', 'create', '--label', self.owner_label, '--driver', 'local',
+                   '--opt', 'type=none', '--opt', 'o=bind', '--opt', 'device=' + str(storage), seed])
+        volume = json.loads(self.call(['docker', 'volume', 'inspect', seed]))[0]
+        label, owner = self.owner_label.split('=', 1)
+        if volume['Options']['device'] != str(storage) or volume['Labels'].get(label) != owner:
+            raise RuntimeError('unexpected kind seed volume')
+        try:
+            container = self.call(['docker', 'create', '--pull=never', '--name', seed, '--label', self.owner_label,
+                                   '--network', 'none', '--mount', f'type=volume,src={seed},dst=/var',
+                                   '--entrypoint', '/bin/true', image]).strip()
+            self.call(['docker', 'rm', container])
+        finally:
+            self.call(['docker', 'volume', 'rm', seed])
+        if not (storage / 'lib' / 'containerd').is_dir():
+            raise RuntimeError('kind image did not initialize its node storage')
+
+    def call(self, command, data=None, timeout=90, allow_export_failure=False):
+        if command[:3] == [self.kind, 'create', 'cluster']:
+            self.seed_node_storage(command[command.index('--image') + 1])
+            path = Path(command[command.index('--config') + 1])
+            config = json.loads(path.read_bytes())
+            config['nodes'][0]['extraMounts'].append(dict(hostPath=str(self.node_storage), containerPath='/var'))
+            path.write_text(json.dumps(config))
+        return super().call(command, data, timeout, allow_export_failure)

@@ -75,40 +75,53 @@ class Authority:
         suite.openssl(['req', '-new', '-x509', '-key', '/sign/dispatch-ca.key', '-out', '/sign/dispatch-ca.pem',
                        '-days', '1', '-subj', '/CN=dispatch-fence-only', '-addext', 'basicConstraints=critical,CA:TRUE',
                        '-addext', 'keyUsage=critical,keyCertSign,cRLSign'])
-        for leaf, name, usage in [('dispatch-db', 'dispatch.fixture.test', 'serverAuth'), ('dispatch-login', LOGIN, 'clientAuth')]:
-            suite.key(leaf)
-            (private / (leaf + '.ext')).write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n'
-                                                   f'extendedKeyUsage={usage}\nsubjectAltName=DNS:{name}\n')
-            suite.openssl(['req', '-new', '-key', '/sign/' + leaf + '.key', '-out', '/sign/' + leaf + '.csr', '-subj', '/CN=' + name])
-            suite.openssl(['x509', '-req', '-in', '/sign/' + leaf + '.csr', '-CA', '/sign/dispatch-ca.pem',
-                           '-CAkey', '/sign/dispatch-ca.key', '-set_serial', str(uuid.uuid4().int), '-days', '1',
-                           '-extfile', '/sign/' + leaf + '.ext', '-out', '/sign/' + leaf + '.pem'])
+        self.issue_certificate('dispatch-db', 'dispatch.fixture.test', 'serverAuth')
+        self.issue_certificate('dispatch-login', LOGIN, 'clientAuth')
         suite.openssl(['pkey', '-in', '/sign/dispatch-db.key', '-pubout', '-outform', 'DER', '-out', '/sign/dispatch-db.der'])
         for name in ('dispatch-ca.pem', 'dispatch-db.pem', 'dispatch-db.key'):
             self.run(['docker', 'cp', str(private / name), self.name + ':/tmp/' + name])
             self.run(['docker', 'exec', self.name, 'chown', 'postgres:postgres', '/tmp/' + name])
             self.run(['docker', 'exec', self.name, 'chmod', '600', '/tmp/' + name])
-        hba = self.sql('SHOW hba_file')
-        self.run(['docker', 'exec', '-i', '-u', 'postgres', self.name, 'dd', 'of=' + hba, 'status=none'],
-                 f'local all postgres trust\nhostssl dispatch_fence {LOGIN} 0.0.0.0/0 cert\nhost all all 0.0.0.0/0 reject\n')
+        self.allow_client(LOGIN)
         self.sql("ALTER SYSTEM SET ssl='on'; ALTER SYSTEM SET ssl_cert_file='/tmp/dispatch-db.pem'; "
                  "ALTER SYSTEM SET ssl_key_file='/tmp/dispatch-db.key'; ALTER SYSTEM SET ssl_ca_file='/tmp/dispatch-ca.pem'; "
                  "ALTER SYSTEM SET ssl_min_protocol_version='TLSv1.3'; SELECT pg_reload_conf();")
-        self.sql((ROOT / 'sql/dispatchfence/001_dispatch_fence.sql').read_text())
+        for migration in sorted((ROOT / 'sql/dispatchfence').glob('*.sql')):
+            self.sql(migration.read_text())
         self.sql(f'CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; '
                  f'GRANT aprime_dispatch_fence_proxy TO {LOGIN};')
-        for source, target in [('dispatch-ca.pem', 'ca.pem'), ('dispatch-login.pem', 'db.pem'), ('dispatch-login.key', 'db.key')]:
-            shutil.copyfile(private / source, self.client / target)
-            (self.client / target).chmod(0o600)
+        self.copy_client('dispatch-login', self.client)
         address = self.run(['docker', 'inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', self.name])
         self.connection = dict(Address=address, Port=5432, Name='dispatch_fence', User=LOGIN,
                                TLS=dict(CAFile='/fence/ca.pem', CertificateFile='/fence/db.pem', KeyFile='/fence/db.key',
                                         ServerName='dispatch.fixture.test',
                                         LeafSPKIDigest=common.digest((private / 'dispatch-db.der').read_bytes())))
 
-    def enroll(self, work, first, opening=None):
+    def issue_certificate(self, leaf, name, usage):
+        suite, private = self.suite, self.suite.private
+        suite.key(leaf)
+        (private / (leaf + '.ext')).write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n'
+                                               f'extendedKeyUsage={usage}\nsubjectAltName=DNS:{name}\n')
+        suite.openssl(['req', '-new', '-key', '/sign/' + leaf + '.key', '-out', '/sign/' + leaf + '.csr', '-subj', '/CN=' + name])
+        suite.openssl(['x509', '-req', '-in', '/sign/' + leaf + '.csr', '-CA', '/sign/dispatch-ca.pem',
+                       '-CAkey', '/sign/dispatch-ca.key', '-set_serial', str(uuid.uuid4().int), '-days', '1',
+                       '-extfile', '/sign/' + leaf + '.ext', '-out', '/sign/' + leaf + '.pem'])
+
+    def allow_client(self, login):
+        hba = self.sql('SHOW hba_file')
+        self.run(['docker', 'exec', '-i', '-u', 'postgres', self.name, 'dd', 'of=' + hba, 'status=none'],
+                 f'local all postgres trust\nhostssl dispatch_fence {login} 0.0.0.0/0 cert\nhost all all 0.0.0.0/0 reject\n')
+
+    def copy_client(self, leaf, directory):
+        private = self.suite.private
+        for source, target in [('dispatch-ca.pem', 'ca.pem'), (leaf + '.pem', 'db.pem'), (leaf + '.key', 'db.key')]:
+            shutil.copyfile(private / source, directory / target)
+            (directory / target).chmod(0o600)
+
+    def enroll(self, work, first, opening=None, *, epoch=1):
         scope = ','.join(map(q, (self.aid, self.lid, work['ScopeID'])))
         if first:
+            assert epoch == 1, 'initial scope enrollment requires epoch one'
             self.sql(f'INSERT INTO dispatch_fence_core.scopes(authority_id,lineage_id,scope_id,store_id,domain_id) '
                      f'VALUES ({scope},{q(work["StoreID"])},{q(work["DomainID"])});')
             self.sql(f'INSERT INTO dispatch_fence_core.principals SELECT {scope},rolname,oid,1 FROM pg_roles WHERE rolname={q(LOGIN)};')
@@ -118,9 +131,9 @@ class Authority:
             )
             self.sql(f'SELECT dispatch_fence_core.open_scope({scope},1,{q(str(uuid.uuid4()))},{q(fence)},{q(reconcile)});')
         wid = str(uuid.uuid4())
-        self.sql(f'INSERT INTO dispatch_fence_core.work VALUES ({scope},{q(wid)},1,{q(work["Principal"])},'
+        self.sql(f'INSERT INTO dispatch_fence_core.work VALUES ({scope},{q(wid)},{epoch},{q(work["Principal"])},'
                  f'{q(work["RequestID"])},{q(work["CommandDigest"])});')
-        return dict(AuthorityID=self.aid, LineageID=self.lid, ScopeID=work['ScopeID'], WorkID=wid, Epoch=1)
+        return dict(AuthorityID=self.aid, LineageID=self.lid, ScopeID=work['ScopeID'], WorkID=wid, Epoch=epoch)
 
     def uses(self):
         return json.loads(self.sql("SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY sequence),'[]') FROM dispatch_fence_core.uses u"))
@@ -169,7 +182,7 @@ class Suite(owned.Suite):
                                    env=['GOTOOLCHAIN=local', 'GOPROXY=off', 'GOSUMDB=off', 'GOMODCACHE=/modules',
                                         'GOCACHE=/cache', 'CGO_ENABLED=0'], work='/src')
 
-    def protect(self, flow, inputs, first, *, opening=None):
+    def protect(self, flow, inputs, first, *, opening=None, epoch=1):
         cfg, _ = self.configuration(flow, inputs, commit=False)
         saved = self.records[flow.aid]
         request = dict(Expected=cfg['Expected'], Template=cfg['Template'], MarkerVersion=0)
@@ -178,7 +191,7 @@ class Suite(owned.Suite):
         path.write_bytes(common.encoded(request))
         work = json.loads(self.run.checked_container([(public, '/inputs', True), (self.binary, '/binary', True)],
                                   ['/binary/aprime-dispatch-proxy', 'describe-work', '/inputs/' + path.name]))
-        pin = self.authority.enroll(work, first, opening)
+        pin = self.authority.enroll(work, first, opening, epoch=epoch)
         (self.client / 'request.json').write_bytes(common.encoded(request))
         (self.client / 'capsule.json').write_bytes(saved['blob'])
         return dict(Version='aprime-dispatch-proxy/v1', Executor=saved['bootstrap'],
@@ -298,8 +311,8 @@ class Suite(owned.Suite):
         return clean is True and base_clean is True
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run(suite_type, description, temporary_prefix):
+    parser = argparse.ArgumentParser(description=description)
     for name in ('output', 'scratch', 'kind', 'kubectl', 'cilium-manifest', 'oci-directory'):
         parser.add_argument('--' + name, type=Path, required=True)
     for name in ('kind-subnet', 'source-subnet', 'policy-subnet', 'fence-subnet'):
@@ -314,8 +327,8 @@ def main():
                   revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip())
     suite = None
     try:
-        with tempfile.TemporaryDirectory(prefix='dispatch-restore-', dir=args.scratch) as tmp:
-            suite = Suite(out, Path(tmp), args)
+        with tempfile.TemporaryDirectory(prefix=temporary_prefix, dir=args.scratch) as tmp:
+            suite = suite_type(out, Path(tmp), args)
             try:
                 suite.setup()
                 suite.cases(report)
@@ -335,4 +348,4 @@ def main():
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(run(Suite, __doc__, 'dispatch-restore-'))

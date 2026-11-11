@@ -154,9 +154,9 @@ INSERT INTO pipeline_admission.dispatch_lanes SELECT '{LANE}','{m.ad.SCOPE_A}','
   f.observer.value(sql('observe_admitted_item',f.pid,0,f.osid,f.oid,'missing','trusted',observation_ttl));inputs['Guard']=dict(AttemptID=f.aid,ObservationID=f.oid,DecisionID=f.gid,Reason='policy:allow',TTLMillis=60000)
   return f
 
- def flow(self,name,limits=(3,3),reserve=True,forged=False,observation_ttl=600000):
+ def flow(self,name,limits=(3,3),reserve=True,forged=False,observation_ttl=600000,*,database=None):
   if self.all_cases:self.all_cases[-1].dispose()
-  self.case=m.base.Case(self.stand,'release_template',name);self.all_cases.append(self.case)
+  self.case=m.base.Case(self.stand,'release_template',name,database=database);self.all_cases.append(self.case)
   inputs=self.input()
   if forged:
    frame=json.loads(base64.b64decode(inputs['Material']['Envelope']));signature=bytearray(base64.b64decode(frame['signatures'][0]['sig']));signature[0]^=1;frame['signatures'][0]['sig']=base64.b64encode(signature).decode();inputs['Material']['Envelope']=base64.b64encode(common.encoded(frame)).decode()
