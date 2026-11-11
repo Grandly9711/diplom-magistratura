@@ -66,6 +66,10 @@ def source_sql(database, sql):
 class Installed(ops['Bootstrap']):
     """Prepare a signed work item with the existing scoped operator custody."""
 
+    target, scope = TARGET_NAME, SCOPE
+    client_directory = 'client'
+    epoch_holder, flow_name = 'local-anchored-dispatch', 'working-anchored-create'
+
     def __init__(self, output, scratch, kubectl, previous, old_config, old_request):
         args = SimpleNamespace(kind=kubectl, kubectl=kubectl, cilium_manifest=output, oci_directory=output,
                                source_subnet='172.30.231.0/24', policy_subnet='172.30.232.0/24',
@@ -104,7 +108,7 @@ class Installed(ops['Bootstrap']):
             local.copy_files(custody / purpose, folder, ops['DB_FILES'])
             self.clients[purpose] = folder
         self.client = self.temporary / 'executor'
-        local.copy_files(STATE / 'client', self.client, ops['CLIENT_FILES'])
+        local.copy_files(STATE / self.client_directory, self.client, ops['CLIENT_FILES'])
         for name in ('issuer', 'artifact', 'policy-root-v2', 'platform-root-v2'):
             shutil.copyfile(custody / 'signers' / (name + '.key'), self.private / (name + '.key'))
             self.openssl(['pkey', '-in', f'/sign/{name}.key', '-pubout', '-outform', 'DER', '-out', f'/sign/{name}.der'])
@@ -138,11 +142,11 @@ class Installed(ops['Bootstrap']):
         stand.ca = STATE / 'client/kube-ca.pem'
         stand.image = self.old_config['Executor']['Policy']['ExpectedPlatform']['target']['image']
         stand.protected = json.loads(base64.b64decode(self.old_request['Template']))
-        require(stand.protected['metadata']['name'] == kube.NAME and stand.protected['metadata']['namespace'] == kube.NAMESPACE,
-                'unexpected retained Kubernetes workload')
-        stand.protected['metadata']['name'] = TARGET_NAME
-        stand.protected['spec']['selector']['matchLabels'] = {'app': TARGET_NAME}
-        stand.protected['spec']['template']['metadata']['labels'] = {'app': TARGET_NAME}
+        require(stand.protected['metadata']['name'] == self.old_config['Executor']['Policy']['ExpectedPlatform']['target']['deployment']
+                and stand.protected['metadata']['namespace'] == kube.NAMESPACE, 'unexpected retained Kubernetes workload')
+        stand.protected['metadata']['name'] = self.target
+        stand.protected['spec']['selector']['matchLabels'] = {'app': self.target}
+        stand.protected['spec']['template']['metadata']['labels'] = {'app': self.target}
         self.kubernetes = stand
 
     def input(self):
@@ -161,7 +165,7 @@ SELECT jsonb_build_object('IntentID',h.intent_id,'Stream',h.stream,'Version',h.v
 FROM pipeline_admission.heads h JOIN pipeline_core.accepted_intents i
   ON (h.intent_id,h.revision)=(i.intent_id,i.revision)
 WHERE i.cluster_identity_id={cluster} AND i.owner_instance_id={q(kube.OWNER)}
-  AND i.namespace={q(kube.NAMESPACE)} AND i.workload_name={q(TARGET_NAME)} AND i.container_name='app';
+  AND i.namespace={q(kube.NAMESPACE)} AND i.workload_name={q(self.target)} AND i.container_name='app';
 """)
         if head:
             current = json.loads(head)
@@ -315,13 +319,13 @@ def local_roles(suite):
 def provision_lane(suite, transition):
     """Append separate target membership and lane. Existing scope rows are retained."""
     old = q(suite.previous['Scope']['ScopeID'])
-    sid, lane = q(SCOPE), q(transition['LaneID'])
+    sid, lane = q(suite.scope), q(transition['LaneID'])
     suite.lane = transition['LaneID']
     source_sql(suite.database, f"""
 BEGIN;
 WITH enrolled AS (
  INSERT INTO aprime_gate.scopes(store_uuid,cluster_id,domain_id,placement_id,coordination_id,namespace,deployment)
- SELECT store_uuid,cluster_id,domain_id,placement_id,{sid},namespace,{q(TARGET_NAME)}
+ SELECT store_uuid,cluster_id,domain_id,placement_id,{sid},namespace,{q(suite.target)}
  FROM aprime_gate.scopes WHERE coordination_id={old}
  ON CONFLICT DO NOTHING RETURNING store_uuid,cluster_id
 )
@@ -339,7 +343,7 @@ COMMIT;
     require(source_sql(suite.database, f"""
 SELECT count(*) FROM aprime_gate.scopes s JOIN pipeline_admission.dispatch_lanes l
 USING(store_uuid,cluster_id,domain_id,placement_id,coordination_id)
-WHERE l.lane_id={lane} AND s.coordination_id={sid} AND s.deployment={q(TARGET_NAME)};
+WHERE l.lane_id={lane} AND s.coordination_id={sid} AND s.deployment={q(suite.target)};
 """) == '1', 'new scope membership or producer lane differs')
 
 
@@ -445,24 +449,24 @@ WHERE h.enrollment_id={enrollment};
         suite.floor.sql(f"SELECT policy_head_api.publish({enrollment},{int(revision)},{q(digest)},{q(digest)},false);")
 
 
-def fresh_work(suite, transition):
+def fresh_work(suite, transition, *, record=TRANSITION):
     provision_lane(suite, transition)
     with local_roles(suite):
-        epoch, current = source_sql(suite.database, """
-SELECT f.current_epoch,e.state='active' AND e.holder_id='local-anchored-dispatch'
+        epoch, current = source_sql(suite.database, f"""
+SELECT f.current_epoch,e.state='active' AND e.holder_id={q(suite.epoch_holder)}
     AND e.lease_expires_at>clock_timestamp()+interval '3 minutes'
 FROM pipeline_core.executor_fence f JOIN pipeline_core.executor_epochs e ON e.epoch=f.current_epoch;
 """).split('|')
         if current!='t':
             new = local.sql(source, suite.database, f"""
-SELECT pipeline_api.manage_admission_epoch(gen_random_uuid(),{int(epoch)},'advance','local-anchored-dispatch',600000);
+SELECT pipeline_api.manage_admission_epoch(gen_random_uuid(),{int(epoch)},'advance',{q(suite.epoch_holder)},600000);
 """, role='admit_platform')
             require(int(new) == int(epoch) + 1, 'OperationStore executor epoch did not advance')
         previous = transition.get('QualificationRevision', suite.qualification_revision)
         suite.qualification_revision = previous
         transition['QualificationRevision'] = previous + 1
-        save(TRANSITION, transition)
-        flow, inputs = suite.flow('working-anchored-create', database=suite.database)
+        save(record, transition)
+        flow, inputs = suite.flow(suite.flow_name, database=suite.database)
         return suite.protect(flow, inputs, False)
 
 
@@ -478,7 +482,7 @@ def build_proxy(suite, revision):
 
 
 def run(args):
-    require(not ops['operator_file']().name.endswith('-v2.json'), 'anchored profile is already active')
+    require(ops['operator_file']().name == 'operator.json', 'anchored profile is already active')
     previous = local.read(STATE/'operator.json')
     old = previous['QualificationWork']
     old_folder = ops['work_directory'](old)

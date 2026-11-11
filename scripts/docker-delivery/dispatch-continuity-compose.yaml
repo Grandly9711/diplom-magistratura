@@ -1,0 +1,14 @@
+services:
+  dispatch-proxy:
+    networks: [continuity]
+    volumes:
+      - type: bind
+        source: "${APRIME_DISPATCH_CONTINUITY:?set the independent continuity client directory}"
+        target: /continuity
+        read_only: true
+        bind: {create_host_path: false}
+
+networks:
+  continuity:
+    external: true
+    name: "${APRIME_DISPATCH_CONTINUITY_NETWORK:?set the independent continuity network}"

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROFILE = Path(__file__).resolve().parent
 COMPOSE = PROFILE / 'dispatch-compose.yaml'
 ANCHOR_COMPOSE = PROFILE / 'dispatch-anchor-compose.yaml'
+CONTINUITY_COMPOSE = PROFILE / 'dispatch-continuity-compose.yaml'
 STATE = ROOT / 'tmp/dispatch-work'
 rotation = runpy.run_path(str(PROFILE / 'rotate-local-tls.py'))
 local = rotation['local']
@@ -31,8 +32,11 @@ NETWORKS = {role: name + '-net' for role, name in CONTAINERS.items()}
 NETWORKS['kubernetes'] = prefix + '-kind-network'
 ANCHOR_CONTAINER = prefix + '-anchor'
 ANCHOR_NETWORK = ANCHOR_CONTAINER + '-net'
-V1, V2 = 'aprime-dispatch-docker/v1', 'aprime-dispatch-docker/v2'
+CONTINUITY_CONTAINER = prefix + '-continuity'
+CONTINUITY_NETWORK = CONTINUITY_CONTAINER + '-net'
+V1, V2, V3 = (f'aprime-dispatch-docker/v{version}' for version in (1, 2, 3))
 TRANSITION = STATE / 'anchor-transition.json'
+CONTINUITY_TRANSITION = STATE / 'continuity-transition.json'
 MOUNTS = {'/client': 'client', '/authority': 'policy-client', '/fence': 'fence-client'}
 DB_FILES = ('ca.pem', 'db.pem', 'db.key')
 CLIENT_FILES = DB_FILES + ('kube-ca.pem', 'kube.pem', 'kube.key')
@@ -105,23 +109,39 @@ def dispatch_lock():
         yield
 
 
-def compose_digest(anchored):
-    if anchored:
-        return common.digest(common.encoded([common.digest(path.read_bytes()) for path in (COMPOSE, ANCHOR_COMPOSE)]))
-    return common.digest(COMPOSE.read_bytes())
+def compose_files(anchored, continuity=False):
+    if continuity:
+        return COMPOSE, ANCHOR_COMPOSE, CONTINUITY_COMPOSE
+    return (COMPOSE, ANCHOR_COMPOSE) if anchored else (COMPOSE,)
 
 
-def operator_file(legacy=False):
+def compose_digest(anchored, continuity=False):
+    files = compose_files(anchored, continuity)
+    if len(files) == 1:
+        return common.digest(files[0].read_bytes())
+    return common.digest(common.encoded([common.digest(path.read_bytes()) for path in files]))
+
+
+def operator_file(legacy=False, *, anchor_v2=False):
+    if legacy:
+        return STATE / 'operator.json'
     anchored = STATE / 'operator-v2.json'
-    return anchored if not legacy and anchored.is_file() else STATE / 'operator.json'
+    if anchor_v2:
+        return anchored
+    recoverable = STATE / 'operator-v3.json'
+    if recoverable.is_file():
+        return recoverable
+    return anchored if anchored.is_file() else STATE / 'operator.json'
 
 
-def topology(anchored=False):
+def topology(anchored=False, continuity=False):
     """Bind each persisted service to its internal Docker network and storage."""
     result = {}
     containers, networks = dict(CONTAINERS), dict(NETWORKS)
-    if anchored:
+    if anchored or continuity:
         containers['anchor'], networks['anchor'] = ANCHOR_CONTAINER, ANCHOR_NETWORK
+    if continuity:
+        containers['continuity'], networks['continuity'] = CONTINUITY_CONTAINER, CONTINUITY_NETWORK
     for role, name in containers.items():
         service = inspect('container', name)
         network = inspect('network', networks[role])
@@ -181,13 +201,16 @@ def work_directory(work_id):
     return directory
 
 
-def mounted_clients(directory, anchored=False):
+def mounted_clients(directory, anchored=False, continuity=False):
     result = {target: STATE / name for target, name in MOUNTS.items()}
     result['/work'] = directory
     expected = {'/client': CLIENT_FILES, '/authority': DB_FILES, '/fence': DB_FILES, '/work': WORK_FILES}
-    if anchored:
+    if anchored or continuity:
         result.update({'/client': STATE / 'client-v2', '/anchor': STATE / 'anchor-client'})
         expected['/anchor'] = DB_FILES
+    if continuity:
+        result['/continuity'] = STATE / 'continuity-client'
+        expected['/continuity'] = DB_FILES
     for target, source in result.items():
         require(source.is_dir() and source.resolve() == source and source.stat().st_mode & 0o077 == 0,
                 'expected a private dispatch mount')
@@ -200,9 +223,11 @@ def mounted_clients(directory, anchored=False):
 
 def installed_image(operator):
     """Require the installed local enrollment, Compose profile and image identity."""
-    anchored = operator['Version'] == V2
-    require(operator['Project'] == local.PROJECT and operator['Version'] in (V1, V2)
-            and operator['Topology'] == topology(anchored) and operator['ComposeDigest'] == compose_digest(anchored),
+    version = operator['Version']
+    anchored, continuity = version in (V2, V3), version == V3
+    require(operator['Project'] == local.PROJECT and version in (V1, V2, V3)
+            and operator['Topology'] == topology(anchored, continuity)
+            and operator['ComposeDigest'] == compose_digest(anchored, continuity),
             'dispatch enrollment, Compose profile or Docker identity changed')
     image = operator['Image']
     require(local.docker('image', 'inspect', '--format', '{{.Id}}', image['Tag']).strip() == image['ID'],
@@ -214,9 +239,9 @@ def approved_config(operator, work_id, work):
     """Check a retained work configuration against the installed route and scope."""
     config = local.read(work / 'proxy.json')
     route = {key: config['Executor'][key] for key in ('Kubernetes', 'Database', 'Authority')}
-    anchored = operator['Version'] == V2
-    require(config['Version'] == ('aprime-dispatch-proxy/v2' if anchored else 'aprime-dispatch-proxy/v1')
-            and (config.get('Anchor') == operator['Anchor'] if anchored else 'Anchor' not in config)
+    profile = {V1: 'aprime-dispatch-proxy/v1', V2: 'aprime-dispatch-proxy/v2', V3: 'aprime-dispatch-proxy/v3'}
+    require(config['Version'] == profile[operator['Version']]
+            and (config.get('Anchor') == operator['Anchor'] if operator['Version'] in (V2, V3) else 'Anchor' not in config)
             and route == operator['Route'] and config['Fence'] == operator['Fence']
             and config['Executor']['Policy']['PolicyFile'] == '/work/capsule.json'
             and config['Work'] == dict(operator['Scope'], WorkID=str(work_id)),
@@ -228,8 +253,8 @@ def run_work(operator, work_id):
     """Submit one Docker job with the enrolled route, image and private work files."""
     image = installed_image(operator)
     work = work_directory(work_id)
-    anchored = operator['Version'] == V2
-    mounts = mounted_clients(work, anchored)
+    anchored, continuity = operator['Version'] in (V2, V3), operator['Version'] == V3
+    mounts = mounted_clients(work, anchored, continuity)
     approved_config(operator, work_id, work)
     networks = {role: service['Network'] for role, service in operator['Topology'].items()}
     user = f'{os.getuid()}:{os.getgid()}'
@@ -240,10 +265,12 @@ def run_work(operator, work_id):
                        APRIME_DISPATCH_SOURCE_NETWORK=NETWORKS['operationstore'],
                        APRIME_DISPATCH_POLICY_NETWORK=NETWORKS['policy-head'],
                        APRIME_DISPATCH_FENCE_NETWORK=NETWORKS['fence'], APRIME_DISPATCH_KUBE_NETWORK=NETWORKS['kubernetes'])
-    files = ['--file', str(COMPOSE)]
+    files = [part for path in compose_files(anchored, continuity) for part in ('--file', str(path))]
     if anchored:
-        files += ['--file', str(ANCHOR_COMPOSE)]
         environment.update(APRIME_DISPATCH_ANCHOR=str(mounts['/anchor']), APRIME_DISPATCH_ANCHOR_NETWORK=networks['anchor'])
+    if continuity:
+        environment.update(APRIME_DISPATCH_CONTINUITY=str(mounts['/continuity']),
+                           APRIME_DISPATCH_CONTINUITY_NETWORK=networks['continuity'])
     name = prefix + '-job-' + uuid.uuid4().hex[:12]
     argv = ['docker', 'compose', '--env-file', '/dev/null', '--project-name', local.PROJECT,
             *files, 'run', '--no-deps', '--no-TTY', '--interactive=false', '--name', name, 'dispatch-proxy']
@@ -331,7 +358,7 @@ def qualify(suite, operator, work_id, work):
 
 def read_installed_record(role, database, statement):
     """Read one structured record from a dedicated primary as the local operator."""
-    name = ANCHOR_CONTAINER if role == 'anchor' else CONTAINERS[role]
+    name = {**CONTAINERS, 'anchor': ANCHOR_CONTAINER, 'continuity': CONTINUITY_CONTAINER}[role]
     raw = local.sql(name, database, f'BEGIN READ ONLY; {statement}; COMMIT;')
     require(bool(raw), 'retained dispatch record missing: ' + role)
     return json.loads(raw)
@@ -395,7 +422,7 @@ WHERE i.singleton AND e.enrollment_id = '{enrollment}'
     return dict(MarkerID=str(marker_id), Operation=operation, Fence=fence, Policy=policy)
 
 
-def retained_anchor(config, recorded):
+def retained_anchor(config, recorded, *, historical=False):
     """Read the independently retained baseline and current head for this scope."""
     work, anchor = config['Work'], config['Anchor']
     aid, lid, enrolled = (uuid.UUID(value) for value in (work['AuthorityID'], work['LineageID'], anchor['ID']))
@@ -412,7 +439,7 @@ WHERE (s.anchor_id, s.authority_id, s.lineage_id, s.scope_id) = ('{enrolled}','{
 """)
     journal = local.sql(CONTAINERS['fence'], config['Fence']['Name'],
         f"BEGIN READ ONLY; SELECT dispatch_fence_core.journal_head('{aid}','{lid}',{sid}); COMMIT;")
-    require(not state['Halted'] and state['Baseline'] == recorded['Baseline'] and state['CreateHead'] == recorded['Head']
+    require((historical or not state['Halted']) and state['Baseline'] == recorded['Baseline'] and state['CreateHead'] == recorded['Head']
             and state['Head'] == journal and state['Revision'] >= recorded['Revision'], 'anchored journal changed or stopped')
     return state
 
@@ -440,11 +467,37 @@ def live_deployment(config, retained, uid, kubectl):
     return dict(Namespace=metadata['namespace'], Name=metadata['name'], UID=uid, AvailableReplicas=replicas)
 
 
-def verify_create(kubectl, *, legacy=False):
-    """Read the recorded Create and verify its live continuity without running a job."""
-    operator = local.read(operator_file(legacy))
-    anchored = operator['Version'] == V2
-    report = local.read(STATE / ('rollout-v2.json' if anchored else 'rollout.json'))
+def retained_continuity(config):
+    """Check the scoped registry LOGIN, active pin and actual anchor instance as the local operator."""
+    work, anchor = config['Work'], config['Anchor']
+    q = restore['q']
+    aid, lid, enrolled = (uuid.UUID(value) for value in (work['AuthorityID'], work['LineageID'], anchor['ID']))
+    sid, login = q(work['ScopeID']), q(anchor['Continuity']['User'])
+    state = read_installed_record('continuity', anchor['Continuity']['Name'], f"""
+SELECT jsonb_build_object('AnchorID',h.anchor_id,'Incarnation',h.incarnation,'Instance',i.instance,
+       'Pending',h.pending,'Login',r.rolname,'LoginOID',r.oid::text)
+FROM dispatch_continuity_core.heads h JOIN dispatch_continuity_core.incarnations i USING(anchor_id,incarnation)
+JOIN dispatch_continuity_core.principals p USING(anchor_id)
+JOIN pg_roles r ON (r.rolname,r.oid)=(p.login,p.login_oid)
+WHERE (h.anchor_id,p.authority_id,p.lineage_id,p.scope_id,p.login)=('{enrolled}','{aid}','{lid}',{sid},{login})
+  AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls)
+  AND pg_has_role(r.oid,'aprime_dispatch_continuity_reader','MEMBER')
+  AND NOT pg_has_role(r.oid,'aprime_dispatch_continuity_owner','MEMBER')
+""")
+    actual = read_installed_record('anchor', anchor['Database']['Name'], f"""
+SELECT jsonb_build_object('Incarnation',h.incarnation,'Instance',i.instance,'ActualInstance',dispatch_anchor_core.instance())
+FROM dispatch_anchor_core.incarnation_heads h JOIN dispatch_anchor_core.incarnations i USING(anchor_id,incarnation)
+WHERE h.anchor_id='{enrolled}'
+""")
+    require(state['Pending'] is None and state['Incarnation'] == actual['Incarnation'] == anchor['Incarnation']
+            and state['Instance'] == actual['Instance'] == actual['ActualInstance'] == anchor['Instance'],
+            'recoverable anchor is frozen or its enrolled instance changed')
+    return state
+
+
+def verify_record(kubectl, operator, report, *, historical=False):
+    """Verify the selected receipt against live state before or after publishing the operator record."""
+    version = operator['Version']
     image = installed_image(operator)
     work_id = operator['QualificationWork']
     require(report['passed'] is True and report['workID'] == work_id and report['image'] == image,
@@ -453,13 +506,23 @@ def verify_create(kubectl, *, legacy=False):
     config = approved_config(operator, work_id, work)
     retained = retained_create(operator, report, config, local.read(work / 'request.json'))
     deployment = live_deployment(config, retained, report['deploymentUID'], kubectl)
-    if anchored:
-        retained['Anchor'] = retained_anchor(config, report['anchorReceipt'])
+    if version in (V2, V3):
+        retained['Anchor'] = retained_anchor(config, report['anchorReceipt'], historical=historical)
+    if version == V3:
+        retained['Continuity'] = retained_continuity(config)
+        require(retained['Continuity'] == report['continuityReceipt'], 'the registered continuity pin changed')
     floor, containers = delivery_snapshot()
     return dict(Verified=True, WorkID=work_id, Deployment=deployment, Retained=retained,
                 Floor=dict(Sequence=floor['sequence'], Digest=floor['checkpointDigest'],
                            CheckpointInode=floor['checkpointInode'], SourceRevision=floor['source']['Revision']),
                 DeliveryContainers=len(containers))
+
+
+def verify_create(kubectl, *, legacy=False, anchor_v2=False):
+    """Read the recorded Create and verify its live continuity without running a job."""
+    operator = local.read(operator_file(legacy, anchor_v2=anchor_v2))
+    name = {V1: 'rollout.json', V2: 'rollout-v2.json', V3: 'rollout-v3.json'}[operator['Version']]
+    return verify_record(kubectl, operator, local.read(STATE / name), historical=anchor_v2)
 
 
 def setup(args):
@@ -527,7 +590,9 @@ def main():
     launch.add_argument('work_id', type=uuid.UUID)
     verify = actions.add_parser('verify')
     verify.add_argument('--kubectl', type=Path, required=True)
-    verify.add_argument('--legacy', action='store_true')
+    previous = verify.add_mutually_exclusive_group()
+    previous.add_argument('--legacy', action='store_true')
+    previous.add_argument('--anchor-v2', action='store_true')
     args = parser.parse_args()
     require(__debug__ and os.getuid() != 0 and not any(os.getenv(k) for k in ('DOCKER_HOST', 'DOCKER_CONTEXT'))
             and local.docker('context', 'show').strip() == 'default', 'expected the local default Docker operator')
@@ -536,11 +601,12 @@ def main():
             setup(args)
         return 0
     if args.action == 'verify':
-        print(json.dumps(verify_create(args.kubectl, legacy=args.legacy), indent=2))
+        print(json.dumps(verify_create(args.kubectl, legacy=args.legacy, anchor_v2=args.anchor_v2), indent=2))
         return 0
     with dispatch_lock():
         operator = local.read(operator_file())
-        require(operator['Version'] == V2 or not TRANSITION.exists(), 'anchored rollout is pending')
+        require(operator['Version'] in (V2, V3) or not TRANSITION.exists(), 'anchored rollout is pending')
+        require(operator['Version'] == V3 or not CONTINUITY_TRANSITION.exists(), 'continuity rollout is pending')
         process, _ = run_work(operator, args.work_id)
     sys.stdout.write(process.stdout)
     sys.stderr.write(process.stderr)

@@ -137,6 +137,39 @@ Proxy v2 получает отдельный read-only mount `/anchor` в доп
 [Профиль защиты журнала](../../sql/dispatchanchor/README.md) ·
 [Развёртывание и восстановление Dispatch Authority](../../sql/dispatchfence/README.md)
 
+### Переход действующего Create на v3
+
+Оператор регистрирует фактическую инкарнацию прежнего якоря в отдельном
+PostgreSQL-реестре непрерывности. Реестр использует собственные PGDATA,
+CA, scoped mTLS LOGIN и внутреннюю сеть Docker без опубликованного порта.
+Proxy подключает только файлы своего LOGIN через read-only mount
+`/continuity` из [Compose-профиля](dispatch-continuity-compose.yaml).
+
+~~~sh
+python3 -I -B scripts/docker-delivery/dispatch-continuity-local.py \
+  --kubectl "$APRIME_KUBECTL" --continuity-subnet 172.30.243.0/24 \
+  --output tmp/dispatch-continuity-rollout
+~~~
+
+Команда удерживает блокировку отправки и сохраняет
+`tmp/dispatch-work/continuity-transition.json`. Она применяет миграции
+якоря и Dispatch Authority, проверяет отзыв старых SQL-вызовов и
+останавливает scope прежнего Create. Для v3 выделены отдельные lane и
+точная цель `test-ns/test-app-continuity`. Прежние Deployment сохраняются.
+Действующий Kubernetes mutator и аудит переиспользуются без перезапуска
+kind. Новый подписанный выпуск проходит Authorizer, Intake и Guard.
+
+После HTTP 201, сверки реестра, аудита и независимого Observe и отказа
+повторного запуска команда закрепляет `operator-v3.json`. С этого момента
+`dispatch-local.py run` и `verify` используют v3. В период перехода штатный
+`run` отказывает. Если ответ на отправку не подтверждён, оператор сверяет
+сохранённый `AttemptedWork`, SQL Use и аудит перед продолжением.
+`verify --anchor-v2` читает прежний anchored Create и его остановленный
+scope, `verify --legacy` читает исходную запись. Обе проверки используют
+живые Deployment и сохранённые факты журнала.
+
+[Восстановление якоря и подтверждение непрерывности](../../sql/dispatchcontinuity/README.md)
+
 ## Проверка доставки
 
 ~~~sh
