@@ -174,7 +174,12 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
-		if errors.Is(err, executor.ErrDispatchFence) {
+		switch {
+		case errors.Is(err, executor.ErrDispatchRollback):
+			return executor.Response{}, executor.ErrDispatchRollback
+		case errors.Is(err, executor.ErrDispatchJournal):
+			return executor.Response{}, executor.ErrDispatchJournal
+		case errors.Is(err, executor.ErrDispatchFence):
 			return executor.Response{}, executor.ErrDispatchFence
 		}
 		return executor.Response{}, ErrSend

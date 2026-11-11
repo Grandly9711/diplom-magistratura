@@ -34,15 +34,23 @@ def pg_storage(directory, capacity, label):
 
 
 class Authority:
-    """Own a third PostgreSQL instance with a separate CA, LOGIN and data."""
+    """Own a disposable PostgreSQL authority with its own CA, LOGIN and data."""
+
+    service = 'dispatch'
+    database = 'dispatch_fence'
+    client_mount = '/fence'
+    principal = LOGIN
+    role = 'aprime_dispatch_fence_proxy'
+    migrations = ('sql/dispatchfence/001_dispatch_fence.sql', 'sql/dispatchfence/002_live_proxy_enrollment.sql')
+
     def __init__(self, suite, subnet, *, storage=None, owner_label=None):
         self.suite = suite
         self.storage, self.owner_label = storage, owner_label
         self.subnet = subnet
-        self.name = 'aprime-dispatch-' + uuid.uuid4().hex[:10]
+        self.name = 'aprime-' + self.service + '-' + uuid.uuid4().hex[:10]
         self.network = self.name + '-net'
         self.running = self.network_created = False
-        self.client = suite.temporary / 'dispatch-client'
+        self.client = suite.temporary / (self.service + '-client')
         self.client.mkdir(mode=0o700)
         self.aid, self.lid = str(uuid.uuid4()), str(uuid.uuid4())
 
@@ -52,9 +60,9 @@ class Authority:
             raise RuntimeError(result.stderr[-1500:])
         return result.stdout.strip()
 
-    def sql(self, statement):
+    def sql(self, statement, *, database=None):
         return self.run(['docker', 'exec', '-i', '-u', 'postgres', self.name, 'psql',
-                         '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-d', 'dispatch_fence'], statement)
+                         '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-d', database or self.database], statement)
 
     def setup(self):
         suite = self.suite
@@ -62,40 +70,42 @@ class Authority:
         self.network_created = True
         self.run(['docker', 'run', '--detach', '--pull=never', '--name', self.name, '--label', suite.run.label,
                   '--network', self.network, *pg_storage(self.storage, '512m', self.owner_label),
-                  '-e', 'POSTGRES_DB=dispatch_fence', '-e', 'POSTGRES_PASSWORD=disposable-local-only',
+                  '-e', 'POSTGRES_DB=' + self.database, '-e', 'POSTGRES_PASSWORD=disposable-local-only',
                   '-e', 'POSTGRES_HOST_AUTH_METHOD=reject', suite.postgres_image])
         self.running = True
         deadline = time.monotonic() + 35
         while 'PostgreSQL init process complete' not in self.run(['docker', 'logs', self.name]):
-            assert time.monotonic() < deadline, 'dispatch authority readiness'
+            assert time.monotonic() < deadline, self.service + ' authority readiness'
             time.sleep(0.1)
         self.sql('SELECT 1')
         private = suite.private
-        suite.key('dispatch-ca')
-        suite.openssl(['req', '-new', '-x509', '-key', '/sign/dispatch-ca.key', '-out', '/sign/dispatch-ca.pem',
-                       '-days', '1', '-subj', '/CN=dispatch-fence-only', '-addext', 'basicConstraints=critical,CA:TRUE',
+        ca, server, client = (self.service + suffix for suffix in ('-ca', '-db', '-login'))
+        dns = self.service + '.fixture.test'
+        suite.key(ca)
+        suite.openssl(['req', '-new', '-x509', '-key', f'/sign/{ca}.key', '-out', f'/sign/{ca}.pem',
+                       '-days', '1', '-subj', '/CN=' + self.service + '-only', '-addext', 'basicConstraints=critical,CA:TRUE',
                        '-addext', 'keyUsage=critical,keyCertSign,cRLSign'])
-        self.issue_certificate('dispatch-db', 'dispatch.fixture.test', 'serverAuth')
-        self.issue_certificate('dispatch-login', LOGIN, 'clientAuth')
-        suite.openssl(['pkey', '-in', '/sign/dispatch-db.key', '-pubout', '-outform', 'DER', '-out', '/sign/dispatch-db.der'])
-        for name in ('dispatch-ca.pem', 'dispatch-db.pem', 'dispatch-db.key'):
+        self.issue_certificate(server, dns, 'serverAuth')
+        self.issue_certificate(client, self.principal, 'clientAuth')
+        suite.openssl(['pkey', '-in', f'/sign/{server}.key', '-pubout', '-outform', 'DER', '-out', f'/sign/{server}.der'])
+        for name in (ca + '.pem', server + '.pem', server + '.key'):
             self.run(['docker', 'cp', str(private / name), self.name + ':/tmp/' + name])
             self.run(['docker', 'exec', self.name, 'chown', 'postgres:postgres', '/tmp/' + name])
             self.run(['docker', 'exec', self.name, 'chmod', '600', '/tmp/' + name])
-        self.allow_client(LOGIN)
-        self.sql("ALTER SYSTEM SET ssl='on'; ALTER SYSTEM SET ssl_cert_file='/tmp/dispatch-db.pem'; "
-                 "ALTER SYSTEM SET ssl_key_file='/tmp/dispatch-db.key'; ALTER SYSTEM SET ssl_ca_file='/tmp/dispatch-ca.pem'; "
+        self.allow_client(self.principal)
+        self.sql(f"ALTER SYSTEM SET ssl='on'; ALTER SYSTEM SET ssl_cert_file='/tmp/{server}.pem'; "
+                 f"ALTER SYSTEM SET ssl_key_file='/tmp/{server}.key'; ALTER SYSTEM SET ssl_ca_file='/tmp/{ca}.pem'; "
                  "ALTER SYSTEM SET ssl_min_protocol_version='TLSv1.3'; SELECT pg_reload_conf();")
-        for migration in sorted((ROOT / 'sql/dispatchfence').glob('*.sql')):
-            self.sql(migration.read_text())
-        self.sql(f'CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; '
-                 f'GRANT aprime_dispatch_fence_proxy TO {LOGIN};')
-        self.copy_client('dispatch-login', self.client)
+        for migration in self.migrations:
+            self.sql((ROOT / migration).read_text())
+        self.sql(f'CREATE ROLE {self.principal} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; '
+                 f'GRANT {self.role} TO {self.principal};')
+        self.copy_client(client, self.client)
         address = self.run(['docker', 'inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', self.name])
-        self.connection = dict(Address=address, Port=5432, Name='dispatch_fence', User=LOGIN,
-                               TLS=dict(CAFile='/fence/ca.pem', CertificateFile='/fence/db.pem', KeyFile='/fence/db.key',
-                                        ServerName='dispatch.fixture.test',
-                                        LeafSPKIDigest=common.digest((private / 'dispatch-db.der').read_bytes())))
+        folder = self.client_mount
+        self.connection = dict(Address=address, Port=5432, Name=self.database, User=self.principal,
+                               TLS=dict(CAFile=folder + '/ca.pem', CertificateFile=folder + '/db.pem', KeyFile=folder + '/db.key',
+                                        ServerName=dns, LeafSPKIDigest=common.digest((private / (server + '.der')).read_bytes())))
 
     def issue_certificate(self, leaf, name, usage):
         suite, private = self.suite, self.suite.private
@@ -103,18 +113,18 @@ class Authority:
         (private / (leaf + '.ext')).write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n'
                                                f'extendedKeyUsage={usage}\nsubjectAltName=DNS:{name}\n')
         suite.openssl(['req', '-new', '-key', '/sign/' + leaf + '.key', '-out', '/sign/' + leaf + '.csr', '-subj', '/CN=' + name])
-        suite.openssl(['x509', '-req', '-in', '/sign/' + leaf + '.csr', '-CA', '/sign/dispatch-ca.pem',
-                       '-CAkey', '/sign/dispatch-ca.key', '-set_serial', str(uuid.uuid4().int), '-days', '1',
+        suite.openssl(['x509', '-req', '-in', '/sign/' + leaf + '.csr', '-CA', f'/sign/{self.service}-ca.pem',
+                       '-CAkey', f'/sign/{self.service}-ca.key', '-set_serial', str(uuid.uuid4().int), '-days', '1',
                        '-extfile', '/sign/' + leaf + '.ext', '-out', '/sign/' + leaf + '.pem'])
 
     def allow_client(self, login):
         hba = self.sql('SHOW hba_file')
         self.run(['docker', 'exec', '-i', '-u', 'postgres', self.name, 'dd', 'of=' + hba, 'status=none'],
-                 f'local all postgres trust\nhostssl dispatch_fence {login} 0.0.0.0/0 cert\nhost all all 0.0.0.0/0 reject\n')
+                 f'local all postgres trust\nhostssl {self.database} {login} 0.0.0.0/0 cert\nhost all all 0.0.0.0/0 reject\n')
 
     def copy_client(self, leaf, directory):
         private = self.suite.private
-        for source, target in [('dispatch-ca.pem', 'ca.pem'), (leaf + '.pem', 'db.pem'), (leaf + '.key', 'db.key')]:
+        for source, target in [(self.service + '-ca.pem', 'ca.pem'), (leaf + '.pem', 'db.pem'), (leaf + '.key', 'db.key')]:
             shutil.copyfile(private / source, directory / target)
             (directory / target).chmod(0o600)
 
@@ -197,9 +207,9 @@ class Suite(owned.Suite):
         return dict(Version='aprime-dispatch-proxy/v1', Executor=saved['bootstrap'],
                     Fence=self.authority.connection, Work=pin), work
 
-    def send(self, config):
+    def send(self, config, *, extra_mounts=()):
         (self.client / 'proxy.json').write_bytes(common.encoded(config))
-        mounts = [(self.client, '/client'), (self.authority_client, '/authority'), (self.authority.client, '/fence'), (self.binary, '/binary')]
+        mounts = [(self.client, '/client'), (self.authority_client, '/authority'), (self.authority.client, '/fence'), (self.binary, '/binary'), *extra_mounts]
         command = ['docker', 'run', '--rm', '--pull=never', '--network', 'host', '--read-only', '--cap-drop=ALL',
                    '--security-opt', 'no-new-privileges', '--user', f'{os.getuid()}:{os.getgid()}', '--label', self.run.label]
         for source, target in mounts:
@@ -311,11 +321,11 @@ class Suite(owned.Suite):
         return clean is True and base_clean is True
 
 
-def run(suite_type, description, temporary_prefix):
+def run(suite_type, description, temporary_prefix, *, extra_subnets=()):
     parser = argparse.ArgumentParser(description=description)
     for name in ('output', 'scratch', 'kind', 'kubectl', 'cilium-manifest', 'oci-directory'):
         parser.add_argument('--' + name, type=Path, required=True)
-    for name in ('kind-subnet', 'source-subnet', 'policy-subnet', 'fence-subnet'):
+    for name in ('kind-subnet', 'source-subnet', 'policy-subnet', 'fence-subnet', *extra_subnets):
         parser.add_argument('--' + name, required=True)
     args = parser.parse_args()
     if not __debug__:

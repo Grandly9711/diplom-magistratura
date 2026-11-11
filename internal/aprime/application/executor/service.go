@@ -6,6 +6,7 @@ package executor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,10 @@ var (
 	ErrConsumed = errors.New("executor: command already used or absent")
 	// ErrDispatchFence grants no I/O when external use is denied or unconfirmed.
 	ErrDispatchFence = errors.New("executor: independent dispatch use refused or unconfirmed")
+	// ErrDispatchJournal refuses an unavailable, halted or unconfirmed journal anchor.
+	ErrDispatchJournal = fmt.Errorf("%w: dispatch journal continuity refused or unconfirmed", ErrDispatchFence)
+	// ErrDispatchRollback reports a confirmed independent stop for divergent history.
+	ErrDispatchRollback = fmt.Errorf("%w: dispatch journal rollback or divergence detected", ErrDispatchFence)
 )
 
 // Session is the independently captured MutateOwned capability, bound to its
@@ -259,7 +264,17 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 			if err := recheck(ctx); err != nil {
 				return err
 			}
-			if s.fence.Burn(ctx, expected) != nil || ctx.Err() != nil {
+			if err := s.fence.Burn(ctx, expected); err != nil {
+				switch {
+				case errors.Is(err, ErrDispatchRollback):
+					return ErrDispatchRollback
+				case errors.Is(err, ErrDispatchJournal):
+					return ErrDispatchJournal
+				default:
+					return ErrDispatchFence
+				}
+			}
+			if ctx.Err() != nil {
 				return ErrDispatchFence
 			}
 			return recheck(ctx)

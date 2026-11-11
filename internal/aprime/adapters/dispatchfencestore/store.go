@@ -77,20 +77,34 @@ func digest(data []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// Options binds the operator-configured primary and exactly one pinned use.
-type Options struct {
+// ConnectionOptions pins one operator-controlled PostgreSQL endpoint and LOGIN.
+type ConnectionOptions struct {
 	Address        string
 	Port           uint16
 	Database, User string
 	TLS            *tls.Config
-	Pin            Pin
+}
+
+// AnchorOptions pins the independently administered journal anchor for v2.
+type AnchorOptions struct {
+	ConnectionOptions
+	ID string
+}
+
+// Options binds the journal primary and exactly one pinned use. An Anchor
+// selects the explicit anchored protocol for every burn from this Store.
+type Options struct {
+	ConnectionOptions
+	Pin    Pin
+	Anchor *AnchorOptions
 }
 
 // Store is a bounded one-use port. It connects freshly at burn time and has
-// no authority to enroll work, query history, reopen a scope or retry COMMIT.
+// no authority to enroll work, reset history, reopen a scope or retry COMMIT.
 type Store struct {
-	config *pgx.ConnConfig
-	pin    Pin
+	config, anchor *pgx.ConnConfig
+	pin            Pin
+	anchorID       string
 }
 
 var _ executor.DispatchFence = (*Store)(nil)
@@ -103,7 +117,29 @@ func New(o Options) (*Store, error) {
 			return nil, executor.ErrDispatchFence
 		}
 	}
-	if !o.Pin.valid() || net.ParseIP(o.Address) == nil || o.Port == 0 || o.Database == "" || o.User == "" ||
+	if !o.Pin.valid() {
+		return nil, executor.ErrDispatchFence
+	}
+	cfg, err := configuration(o.ConnectionOptions, "aprime-dispatch-fence/v1")
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{config: cfg, pin: o.Pin}
+	if o.Anchor != nil {
+		if !uuid.MatchString(o.Anchor.ID) || (o.Port == o.Anchor.Port && net.ParseIP(o.Address).Equal(net.ParseIP(o.Anchor.Address))) {
+			return nil, executor.ErrDispatchJournal
+		}
+		s.anchor, err = configuration(o.Anchor.ConnectionOptions, "aprime-dispatch-anchor/v1")
+		if err != nil {
+			return nil, executor.ErrDispatchJournal
+		}
+		s.anchorID = o.Anchor.ID
+	}
+	return s, nil
+}
+
+func configuration(o ConnectionOptions, application string) (*pgx.ConnConfig, error) {
+	if net.ParseIP(o.Address) == nil || o.Port == 0 || o.Database == "" || o.User == "" ||
 		strings.ContainsAny(o.User+o.Database, "\x00\r\n") || o.TLS == nil || o.TLS.InsecureSkipVerify ||
 		o.TLS.RootCAs == nil || o.TLS.VerifyConnection == nil || o.TLS.ServerName == "" || len(o.TLS.Certificates) != 1 {
 		return nil, executor.ErrDispatchFence
@@ -119,15 +155,21 @@ func New(o Options) (*Store, error) {
 	cfg.ConnectTimeout = 5 * time.Second
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 	cfg.MaxProtocolMessageBodyLen = 65536
-	cfg.RuntimeParams = map[string]string{"application_name": "aprime-dispatch-fence/v1", "search_path": "pg_catalog,pg_temp",
+	cfg.RuntimeParams = map[string]string{"application_name": application, "search_path": "pg_catalog,pg_temp",
 		"statement_timeout": "5000", "lock_timeout": "2500", "synchronous_commit": "on"}
-	return &Store{config: cfg, pin: o.Pin}, nil
+	return cfg, nil
 }
 
-// Burn checks an exact external receipt, including the fresh permit sequence,
-// before COMMIT. Loss of the transaction result is a denial for this process.
+func closeConnection(conn *pgx.Conn) {
+	cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = conn.Close(cleanup)
+}
+
+// Burn verifies the exact receipt and, for v2, confirms the separate journal
+// anchor while holding the source scope lock. Any uncertain COMMIT denies I/O.
 func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
-	if s == nil || ctx.Err() != nil || !uuid.MatchString(expected.Marker.MarkerID) || !reference(expected.InvocationID) {
+	if s == nil || s.config == nil || ctx.Err() != nil || !uuid.MatchString(expected.Marker.MarkerID) || !reference(expected.InvocationID) {
 		return executor.ErrDispatchFence
 	}
 	work, err := Describe(expected.Command)
@@ -138,11 +180,7 @@ func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
 	if err != nil {
 		return executor.ErrDispatchFence
 	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		_ = conn.Close(cleanup)
-	}()
+	defer closeConnection(conn)
 	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return executor.ErrDispatchFence
@@ -152,18 +190,34 @@ func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
 	var marker, invocation, command, permit string
 	var sequence int64
 	p := s.pin
-	const query = `SELECT authority_id::text, lineage_id::text, scope_id::text, work_id::text, epoch,
+	const parameters = `($1::uuid,$2::uuid,$3::text,$4::bigint,$5::uuid,$6::uuid,
+		$7::text,$8::text,$9::text,$10::text,$11::uuid,$12::text`
+	query := `SELECT authority_id::text, lineage_id::text, scope_id::text, work_id::text, epoch,
 		marker_id::text, invocation_id::text, command_digest, permit_id::text, sequence
-		FROM dispatch_fence_api.burn($1::uuid,$2::uuid,$3::text,$4::bigint,$5::uuid,$6::uuid,
-		$7::text,$8::text,$9::text,$10::text,$11::uuid,$12::text)`
-	err = tx.QueryRow(ctx, query, p.AuthorityID, p.LineageID, p.ScopeID, p.Epoch, p.WorkID,
+		FROM dispatch_fence_api.burn` + parameters + ")"
+	fields := []any{&got.AuthorityID, &got.LineageID, &got.ScopeID, &got.WorkID, &got.Epoch,
+		&marker, &invocation, &command, &permit, &sequence}
+	args := []any{p.AuthorityID, p.LineageID, p.ScopeID, p.Epoch, p.WorkID,
 		work.StoreID, work.DomainID, work.Principal, work.RequestID, work.CommandDigest,
-		expected.Marker.MarkerID, expected.InvocationID).
-		Scan(&got.AuthorityID, &got.LineageID, &got.ScopeID, &got.WorkID, &got.Epoch,
-			&marker, &invocation, &command, &permit, &sequence)
+		expected.Marker.MarkerID, expected.InvocationID}
+	var before, after string
+	if s.anchor != nil {
+		query = `SELECT (receipt).authority_id::text, (receipt).lineage_id::text, (receipt).scope_id::text,
+			(receipt).work_id::text, (receipt).epoch, (receipt).marker_id::text, (receipt).invocation_id::text,
+			(receipt).command_digest, (receipt).permit_id::text, (receipt).sequence, before_digest, after_digest
+			FROM dispatch_fence_api.burn_anchored` + parameters + ",$13::uuid)"
+		args = append(args, s.anchorID)
+		fields = append(fields, &before, &after)
+	}
+	err = tx.QueryRow(ctx, query, args...).Scan(fields...)
 	if err != nil || got != p || marker != expected.Marker.MarkerID || invocation != expected.InvocationID ||
 		command != work.CommandDigest || !uuid.MatchString(permit) || sequence < 1 || ctx.Err() != nil {
 		return executor.ErrDispatchFence
+	}
+	if s.anchor != nil {
+		if err := s.advanceAnchor(ctx, before, after); err != nil {
+			return err
+		}
 	}
 	if tx.Commit(ctx) != nil || ctx.Err() != nil {
 		return executor.ErrDispatchFence

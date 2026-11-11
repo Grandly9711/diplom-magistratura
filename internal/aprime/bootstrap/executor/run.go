@@ -131,20 +131,28 @@ func Run(ctx context.Context, configPath, requestPath string) (app.Result, error
 }
 
 func read(path string, value any, limit int) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return ErrConfiguration
-	}
-	defer f.Close()
-	s, err := f.Stat()
-	if err != nil || !s.Mode().IsRegular() || s.Size() > int64(limit) {
-		return ErrConfiguration
-	}
-	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	data, err := readInput(path, limit)
 	if err != nil || strictjson.Decode(data, value, limit) != nil {
 		return ErrConfiguration
 	}
 	return nil
+}
+
+func readInput(path string, limit int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, ErrConfiguration
+	}
+	defer f.Close()
+	s, err := f.Stat()
+	if err != nil || !s.Mode().IsRegular() || s.Size() > int64(limit) {
+		return nil, ErrConfiguration
+	}
+	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	if err != nil || len(data) > limit {
+		return nil, ErrConfiguration
+	}
+	return data, nil
 }
 
 // WriteResult emits transport/commit metadata even on error. False is an
