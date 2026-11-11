@@ -1,0 +1,274 @@
+{
+  "stages": {
+    "green": {
+      "image": "aprime-v2-delivery-relay:schedule-smoke-20261111",
+      "firstGapSeconds": 1.000721,
+      "intervalAccepted": true
+    },
+    "red": {
+      "image": "aprime-v2-delivery-relay:aprime-interval-control-f7d8933949",
+      "firstGapSeconds": 0.001082,
+      "intervalAccepted": false
+    },
+    "restoredGreen": {
+      "image": "aprime-v2-delivery-relay:schedule-smoke-20261111",
+      "firstGapSeconds": 1.001041,
+      "intervalAccepted": true
+    }
+  },
+  "commands": [
+    {
+      "argv": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "aprime-interval-control-f7d8933949-green",
+        "--pull=never",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--init",
+        "--user",
+        "1000:1000",
+        "aprime-v2-delivery-relay:schedule-smoke-20261111",
+        "1s",
+        "/absent.json"
+      ],
+      "exitCode": 0,
+      "stdout": "d68d1a1a62eaf3a18f4a7672d567bde2f098368c44c9c2810f0d2b0754d22ea2\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "stop",
+        "--time",
+        "10",
+        "aprime-interval-control-f7d8933949-green"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-green\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "rm",
+        "aprime-interval-control-f7d8933949-green"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-green\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "create",
+        "--name",
+        "aprime-interval-control-f7d8933949",
+        "aprime-v2-delivery-relay:schedule-smoke-20261111",
+        "1s",
+        "/absent.json"
+      ],
+      "exitCode": 0,
+      "stdout": "4af0508b2a72d13d0f85cf4dffda05f351d0d1a5ac6f49a3322c72eaec5f4870\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "cp",
+        "aprime-interval-control-f7d8933949:/worker",
+        "/home/user/Documents/code/diplom-magistr/tmp/delivery-schedule-20261111/interval-control/interval-control-0w7shzfc/context/aprime-pod-trust-state-delivery-relay"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "rm",
+        "aprime-interval-control-f7d8933949"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "run",
+        "--rm",
+        "--pull=never",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--user",
+        "1000:1000",
+        "--tmpfs",
+        "/tmp:rw,exec,mode=1777",
+        "--mount",
+        "type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/delivery-schedule-20261111/interval-control/interval-control-0w7shzfc/src,dst=/src,readonly",
+        "--mount",
+        "type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/delivery-schedule-20261111/interval-control/interval-control-0w7shzfc/context,dst=/out",
+        "--mount",
+        "type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/security-tools/gocache,dst=/cache",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "CGO_ENABLED=0",
+        "-e",
+        "GOPROXY=off",
+        "-w",
+        "/src",
+        "sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c",
+        "go",
+        "build",
+        "-trimpath",
+        "-buildvcs=false",
+        "-o",
+        "/out/aprime-v2-delivery-schedule",
+        "./cmd/aprime-v2-delivery-schedule"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "build",
+        "--network",
+        "none",
+        "--pull=false",
+        "--target",
+        "relay",
+        "-t",
+        "aprime-v2-delivery-relay:aprime-interval-control-f7d8933949",
+        "-f",
+        "/home/user/Documents/code/diplom-magistr/scripts/docker-delivery/Dockerfile",
+        "/home/user/Documents/code/diplom-magistr/tmp/delivery-schedule-20261111/interval-control/interval-control-0w7shzfc/context"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": "#0 building with \"default\" instance using docker driver\n\n#1 [internal] load build definition from Dockerfile\n#1 transferring dockerfile: 300B done\n#1 DONE 0.0s\n\n#2 [internal] load .dockerignore\n#2 transferring context: 2B done\n#2 DONE 0.0s\n\n#3 [internal] load build context\n#3 transferring context: 19.38MB 0.0s done\n#3 DONE 0.0s\n\n#4 [schedule 1/1] COPY aprime-v2-delivery-schedule /schedule\n#4 DONE 0.0s\n\n#5 [relay 1/1] COPY aprime-pod-trust-state-delivery-relay /worker\n#5 DONE 0.0s\n\n#6 exporting to image\n#6 exporting layers 0.0s done\n#6 writing image sha256:4b4f59583b60d80524f21c6fdeb91b3caa49b1c92742464e3f65e9e708995fcf done\n#6 naming to docker.io/library/aprime-v2-delivery-relay:aprime-interval-control-f7d8933949 done\n#6 DONE 0.0s\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "aprime-interval-control-f7d8933949-red",
+        "--pull=never",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--init",
+        "--user",
+        "1000:1000",
+        "aprime-v2-delivery-relay:aprime-interval-control-f7d8933949",
+        "1s",
+        "/absent.json"
+      ],
+      "exitCode": 0,
+      "stdout": "607cb5f9b3cb192023af33347d0b0cc5bb26f509bd7beb9a4cf50555b97ed42e\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "stop",
+        "--time",
+        "10",
+        "aprime-interval-control-f7d8933949-red"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-red\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "rm",
+        "aprime-interval-control-f7d8933949-red"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-red\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "image",
+        "rm",
+        "aprime-v2-delivery-relay:aprime-interval-control-f7d8933949"
+      ],
+      "exitCode": 0,
+      "stdout": "Untagged: aprime-v2-delivery-relay:aprime-interval-control-f7d8933949\nDeleted: sha256:4b4f59583b60d80524f21c6fdeb91b3caa49b1c92742464e3f65e9e708995fcf\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "aprime-interval-control-f7d8933949-restored-green",
+        "--pull=never",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--init",
+        "--user",
+        "1000:1000",
+        "aprime-v2-delivery-relay:schedule-smoke-20261111",
+        "1s",
+        "/absent.json"
+      ],
+      "exitCode": 0,
+      "stdout": "91fd1fbf4eb790fc48d78b51c4c83a1cae6bd2cf1c7ef995bcdc0111d3f11dde\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "stop",
+        "--time",
+        "10",
+        "aprime-interval-control-f7d8933949-restored-green"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-restored-green\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "docker",
+        "rm",
+        "aprime-interval-control-f7d8933949-restored-green"
+      ],
+      "exitCode": 0,
+      "stdout": "aprime-interval-control-f7d8933949-restored-green\n",
+      "stderr": ""
+    }
+  ],
+  "sourceSHA256": "14821a344b5f59edba108e1210e6c6a86e0dcb743645f6490fb690b77544510d",
+  "mutantSHA256": "d4854c69b47fad2e8e0a77b1d08dbdd71b48c516bab3b343bd2f6350d1be73c2"
+}
