@@ -14,7 +14,7 @@ import (
 )
 
 // The probes in this file cover the remaining wire-level items of gate B08 in
-// Codex's draft ADR (rev. 5: a late refusal or timeout of B itself, and a new
+// the draft ADR (rev. 5: a late refusal or timeout of B itself, and a new
 // incarnation between Creates): an Update B whose answer is a server timeout,
 // followed by a late A frozen on the same UID/RV; a Delete racing a Create of
 // the same name; and more than two senders on one snapshot. They observe the

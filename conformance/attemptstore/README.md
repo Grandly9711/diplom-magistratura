@@ -78,7 +78,7 @@ Operation в seed условны; версии Effect и его Attempt выво
 Для настоящего adapter нужны либо прямые отрицательные cases, либо отдельные
 проверки неизменяемых PK/FK ограничений схемы, обеспечивающих эти связи.
 
-**Event seeds/replay (AP-02): принят независимым ревью Claude.**
+**Event seeds/replay (AP-02) принят по результатам независимого ревью.**
 Cases RP-01 для усечённого журнала приняты
 [независимой перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-rp01-2026-10-14.md).
 RP-02 принят [независимой перепроверкой Reviewer](../../handoff/ARCHIVE.md#recheck-reviewer-rp02-2026-10-14.md).

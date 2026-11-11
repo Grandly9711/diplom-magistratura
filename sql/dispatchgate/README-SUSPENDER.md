@@ -2,8 +2,8 @@
 
 Срез Implementation поверх `001_gate.sql` и SR-02…05. Старые SQL/runner
 сохранены; это additive conformance migration, не production operation-store
-rollout. По поручению владельца проведён отдельный проход саморевью Implementation;
-это не независимое review Claude. Общий коммит разрешён владельцем.
+rollout. По поручению владельца проведено авторское саморевью. Общий коммит
+разрешён владельцем.
 
 Оператор одноразового стенда применяет `roles.sql`, `roles_suspender.sql`
 один раз на сервер, затем в каждой новой БД — `001_gate.sql` и

@@ -4,7 +4,7 @@
 Run6: **26 GREEN / 20 mutants / 1 expected RED**, 1082 SQL calls,
 4 подтверждённых server barriers, 376 function receipts и 42 проверки
 существующими Go codec/query. Cleanup true. Это авторская проверка, без
-независимого ревью Claude.
+независимого ревью.
 
 `write_api.commit_initial_attempt` создаёт **только первую попытку пустого
 Effect**. В одной caller transaction записывает Proposed с AttemptVersion=0,

@@ -12,8 +12,8 @@ import (
 	"pipeline-tool/internal/aprime/attempt"
 )
 
-// This contract oracle, proposed in Claude's independent review, reads the
-// canonical diagram instead of the implementation's transitions. A changed
+// This contract oracle reads the canonical diagram independently of the
+// implementation transition table. A changed
 // verdict or an added dispatch edge must fail even if both are terminal.
 const diagramPath = "../../../handoff/diagrams/09-effect-attempt-state.mmd"
 
