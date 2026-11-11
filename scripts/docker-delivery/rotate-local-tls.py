@@ -171,7 +171,7 @@ def run(argv):
     return result.stdout
 
 
-def prepare(rotation, generation, days, configs, before):
+def prepare(rotation, generation, days, configs, before, *, keep_longer=False):
     old, new = rotation / 'old', rotation / 'new'
     old.mkdir(mode=0o700)
     new.mkdir(mode=0o700)
@@ -186,7 +186,9 @@ def prepare(rotation, generation, days, configs, before):
             and current['SnapshotID'] == meta['scope']['SnapshotID'] and current['Purpose'] == local.PURPOSE,
             'Witness enrollment pins disagree')
     deadline = dt.datetime.now(dt.timezone.utc).replace(microsecond=0) + dt.timedelta(days=days)
-    require(deadline > dt.datetime.fromisoformat(current['RootNotAfter']), 'requested date must extend Witness enrollment')
+    previous = dt.datetime.fromisoformat(current['RootNotAfter'])
+    require(keep_longer or deadline > previous, 'requested date must extend Witness enrollment')
+    deadline = max(deadline, previous)
 
     with tempfile.TemporaryDirectory(prefix='issue-', dir=rotation) as tmp:
         scratch = Path(tmp)
@@ -380,20 +382,26 @@ def recover(plan):
     return {'RolledBack': generation, 'Preserved': before}
 
 
-def rotate(days):
+def contour():
     configs = configured(STATE)
     meta = configs['operator.json']
     require(meta['project'] == local.PROJECT and meta['purpose'] == local.PURPOSE
             and configs['relay.json']['Scope'] == meta['scope'], 'local contour mismatch')
     for container in (*DBS.values(), local.FEED):
         require(local.owned(container)['State']['Running'], 'local authority is not running')
+    return configs
+
+
+def rotate(days, *, keep_longer=False):
+    configs = contour()
+    meta = configs['operator.json']
     for role in ('relay', 'consumer'):
         local.worker_id(role)
     before = snapshot(meta)
     generation = 'tls-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dt%H%M%Sz') + '-' + uuid.uuid4().hex[:8]
     rotation = STATE / 'tls-rotations' / generation
     rotation.mkdir(parents=True, mode=0o700)
-    files = prepare(rotation, generation, days, configs, before)
+    files = prepare(rotation, generation, days, configs, before, keep_longer=keep_longer)
     new_db = {domain: stage_db(container, generation, rotation / ('db-' + domain)) for domain, container in DBS.items()}
     plan = dict(Generation=generation, Files=files, Before=before,
                 OldDB={domain: settings(container) for domain, container in DBS.items()}, NewDB=new_db)
@@ -417,22 +425,138 @@ def rotate(days):
     return report
 
 
+def public_tls_files(configs):
+    """Read the active public certificates without copying keys or PGDATA."""
+    files = {}
+    prefixes = {'source-tls': '/source', 'publisher': '/publisher', 'queue-tls': '/queue', 'floor-tls': '/floor-client'}
+    for _, _, folder, connection in connections(configs):
+        for field, name in (('CAFile', 'ca.pem'), ('CertificateFile', 'db.pem')):
+            require(connection['TLS'][field] == f'{prefixes[folder]}/{name}', 'unexpected local TLS path')
+            files[f'{folder}-{name}'] = (STATE / folder / name).read_bytes()
+    feed_tls = configs['feed/config.json']['TLS']
+    client_tls = configs['follow.json']['Fetch']['Feed']['TLS']
+    require(feed_tls['CAFile'] == client_tls['CAFile'] == '/feed/ca.pem'
+            and feed_tls['CertificateFile'] == '/feed/server.pem'
+            and client_tls['CertificateFile'] == '/feed/reader.pem', 'unexpected feed TLS path')
+    for folder, leaf in (('feed', 'server.pem'), ('feed-client', 'reader.pem')):
+        for name in ('ca.pem', leaf):
+            files[f'{folder}-{name}'] = (STATE / folder / name).read_bytes()
+    for domain, container in DBS.items():
+        pgdata = local.sql(container, 'postgres', 'SHOW data_directory;')
+        require(re.fullmatch(r'/var/lib/postgresql/[a-zA-Z0-9/_-]+', pgdata), 'unexpected PostgreSQL data directory')
+        values = settings(container)
+        for key in ('ssl_ca_file', 'ssl_cert_file'):
+            path = values[key]
+            require(TLS_PATH.fullmatch(path) and path.endswith('/' + SETTINGS[key]), 'unexpected active TLS certificate path')
+            files[f'{domain}-{SETTINGS[key]}'] = local.docker('exec', '-u', 'postgres', container,
+                                                               'cat', pgdata + '/' + path).encode()
+    return files
+
+
+def expiries(configs):
+    """Read the earliest expiry of every active leaf, CA and Witness registration."""
+    state, publisher = anchors(configs)
+    meta = configs['operator.json']
+    require(state == publisher and state['RootNotAfter'] == meta['rootValidUntil']
+            and state['SnapshotID'] == meta['scope']['SnapshotID'] and state['Purpose'] == local.PURPOSE,
+            'Witness registration disagrees between workers')
+    witness = dt.datetime.fromisoformat(state['RootNotAfter'])
+    require(witness.utcoffset() == dt.timedelta(0), 'expected a UTC Witness registration')
+    dates = {'Witness': witness}
+    with tempfile.TemporaryDirectory(prefix='tls-expiry-', dir=STATE) as tmp:
+        directory = Path(tmp)
+        for name, raw in public_tls_files(configs).items():
+            chain = re.findall(rb'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', raw, re.S)
+            require(chain, 'empty certificate chain for ' + name)
+            for i, pem in enumerate(chain, 1):
+                (directory / f'{name}.{i}.pem').write_bytes(pem + b'\n')
+        shell = ('export LC_ALL=C; for cert in /certs/*.pem; do '
+                 'printf "%s\t" "${cert##*/}"; openssl x509 -noout -enddate -in "$cert"; done')
+        output = run(command(meta['processImage'], [(directory, '/certs', False)],
+                             ['sh', '-ec', shell], offline=True))
+        for line in output.splitlines():
+            name, date = line.split('\t', 1)
+            require(date.startswith('notAfter='), 'malformed OpenSSL expiry')
+            dates[name] = dt.datetime.strptime(date.removeprefix('notAfter='), '%b %d %H:%M:%S %Y %Z').replace(
+                tzinfo=dt.timezone.utc)
+        require(len(dates) == 1 + len(list(directory.glob('*.pem'))), 'missing certificate expiry')
+    return dates
+
+
+def active_delivery(meta):
+    """Defer maintenance for a live current publication without a floor receipt."""
+    scope = meta['scope']
+    sid = uuid.UUID(scope['SnapshotID'])
+    source = local.sql(local.SOURCE, meta['sourceDatabase'], f"""
+SELECT jsonb_build_object('Revision',event.revision,'Digest',report.envelope_digest)
+FROM pipeline_admission.pod_trust_state_heads head
+JOIN pipeline_admission.pod_trust_state_outbox event USING(snapshot_id,revision)
+LEFT JOIN pipeline_admission.pod_trust_state_job_reports report USING(snapshot_id,revision)
+WHERE head.snapshot_id='{sid}' AND NOT head.blocked
+AND clock_timestamp() >= event.issued_at AND clock_timestamp() < event.not_after;""")
+    if not source:
+        return False
+    revision = json.loads(source)
+    pin = revision['Digest']
+    if pin is None:
+        return True
+    require(re.fullmatch(r'sha256:[a-f0-9]{64}', pin) and revision['Revision'] > 0, 'invalid current publication')
+    selector = ','.join(f"'{uuid.UUID(scope[k])}'" for k in ('ServiceID', 'IncarnationID', 'CheckpointID', 'EnrollmentID'))
+    delivered = local.sql(local.FLOOR, 'floor', f"""
+SELECT EXISTS (
+ SELECT 1 FROM floor_core.delivery_jobs j JOIN floor_core.delivery_reports r USING(job_id)
+ WHERE (j.service_id,j.incarnation_id,j.checkpoint_id,j.enrollment_id)=({selector})
+ AND j.purpose='{local.PURPOSE}' AND j.revision={int(revision['Revision'])}
+ AND j.envelope_digest='{pin}' AND r.sequence IS NOT NULL
+);""")
+    require(delivered in ('t', 'f'), 'floor receipt check unavailable')
+    return delivered == 'f'
+
+
+def check(days, renew_before):
+    """Resume interrupted maintenance, then rotate only inside the renewal window."""
+    report = {}
+    if PENDING.is_file():
+        report['Recovery'] = recover(local.read(PENDING))
+    configs = contour()
+    deadlines = expiries(configs)
+    earliest = min(deadlines.values())
+    due = earliest - dt.timedelta(days=renew_before)
+    now = dt.datetime.now(dt.timezone.utc)
+    report.update(CheckedAt=stamp(now), EarliestExpiry=stamp(earliest), RenewAt=stamp(due),
+                  Deadlines={name: stamp(value) for name, value in sorted(deadlines.items())})
+    if now < due:
+        report['Action'] = 'current'
+    elif active_delivery(configs['operator.json']):
+        report['Action'] = 'deferred-live-delivery'
+    else:
+        report.update(Action='renewed', Rotation=rotate(days, keep_longer=True))
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest='action', required=True)
     command_parser = actions.add_parser('rotate')
     command_parser.add_argument('--days', type=int, default=30)
+    scheduled = actions.add_parser('check')
+    scheduled.add_argument('--days', type=int, default=30)
+    scheduled.add_argument('--renew-before-days', type=int, default=7)
     actions.add_parser('recover')
     args = parser.parse_args()
     require(__debug__ and os.getuid() != 0 and STATE.resolve() == STATE, 'expected the private local contour')
     require(not any(os.getenv(k) for k in ('DOCKER_HOST', 'DOCKER_CONTEXT'))
             and local.docker('context', 'show').strip() == 'default', 'expected local Docker context')
-    with local.maintenance(allow_pending=args.action == 'recover'):
+    if args.action != 'recover':
+        require(1 <= args.days <= 365, 'TLS lifetime must be between 1 and 365 days')
+    with local.maintenance(allow_pending=args.action in ('check', 'recover')):
         if args.action == 'recover':
             require(PENDING.is_file(), 'no pending TLS rotation')
             result = recover(local.read(PENDING))
+        elif args.action == 'check':
+            require(1 <= args.renew_before_days < args.days, 'renewal reserve must be smaller than certificate lifetime')
+            result = check(args.days, args.renew_before_days)
         else:
-            require(1 <= args.days <= 365, 'TLS lifetime must be between 1 and 365 days')
             result = rotate(args.days)
     print(json.dumps(result, indent=2))
 
