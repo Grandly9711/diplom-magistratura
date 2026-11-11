@@ -1,0 +1,17 @@
+{
+  "live": {
+    "command": "TMPDIR=\"/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111/private\" python3 -I -B conformance/deliverydispatch/check.py --output \"/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111/live-02\" --scratch \"/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111/private\" --kind \"/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind\" --kubectl \"/home/user/Documents/code/diplom-magistr/tmp/aprime-transfer-20261111/kubectl\" --cilium-manifest \"/home/user/Documents/diplom-magistr-main/tmp/security-tools/cilium-owned-api.yaml\" --oci-directory \"/home/user/Documents/diplom-magistr-main/tmp/security-tools/oci\" --kind-subnet 172.30.227.0/24",
+    "exitCode": 0,
+    "cwd": "/home/user/Documents/code/diplom-magistr"
+  },
+  "gate": {
+    "command": "docker run --rm --pull=never --network none --read-only --cap-drop=ALL --security-opt no-new-privileges --user 1000:1000 --tmpfs /tmp:rw,exec,mode=1777 --workdir /src --tmpfs /src/tmp:rw,mode=1777 --mount type=bind,src=/home/user/Documents/code/diplom-magistr,dst=/src,readonly --mount type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111,dst=/checks --mount type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/security-tools/modcache,dst=/tmp/aprime-pg-modcache,readonly --mount type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/aprime-transfer-20261111/gocache,dst=/tmp/diplom-go-cache --env GOTOOLCHAIN=local --env GOPROXY=off --env GOSUMDB=off --env PYTHONDONTWRITEBYTECODE=1 sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c python3 -I -B scripts/check-aprime.py --output /checks/gate-02",
+    "exitCode": 0,
+    "cwd": "/home/user/Documents/code/diplom-magistr"
+  },
+  "savedSignatures": {
+    "command": "docker run --rm --pull=never --network none --read-only --cap-drop=ALL --security-opt no-new-privileges --user 1000:1000 --tmpfs /tmp:rw,noexec,mode=1777 --mount type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111/live-02,dst=/live,readonly --mount type=bind,src=/home/user/Documents/code/diplom-magistr/tmp/delivery-dispatch-20261111/check-saved-signatures.py,dst=/verify.py,readonly sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c python3 -I -B /verify.py",
+    "exitCode": 0,
+    "cwd": "/home/user/Documents/code/diplom-magistr"
+  }
+}
