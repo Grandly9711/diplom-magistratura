@@ -1,0 +1,121 @@
+{
+  "passed": true,
+  "runs": [
+    {
+      "name": "build all A-prime commands",
+      "command": [
+        "go",
+        "build",
+        "-buildvcs=false",
+        "-mod=readonly",
+        "-o",
+        "/tmp/bin/",
+        "./cmd/..."
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "saved v2 KMS outcome",
+      "command": [
+        "/tmp/bin/aprime-pod-outcome-verify",
+        "/public/valid-config.json",
+        "/public/valid-expected.json",
+        "/public/valid-envelope.json"
+      ],
+      "exit": 0,
+      "stdout": "{\"AsOf\":\"2026-11-11T09:15:02.375879Z\",\"EvidenceReceivedAt\":\"2026-11-11T09:14:59.9245Z\",\"ValidUntil\":\"2026-11-11T09:15:32Z\",\"Verdict\":\"succeeded\",\"ObservedState\":\"fields_match\",\"EffectHistory\":\"unknown\",\"Ownership\":\"unbound\",\"CISuccess\":true,\"CurrentTrust\":false,\"Identity\":{\"storeID\":\"00000000-0000-0000-0000-000000000202\",\"operationID\":\"e1b2db6c-b7e4-4457-af49-1023ba272b41\",\"effectID\":\"68d1996d-6029-4ddf-9c79-bee1490e42b6\",\"attemptID\":\"b967327a-9837-45d7-8773-d0e7ae3947d1\",\"planID\":\"e46cca73-674f-4860-91a1-7a13cad29b06\",\"planDigest\":\"sha256:b7d2e32459a0b106471deb484a16d1005f6b17598ab80ddbe2a9db52ff66bdd8\"},\"PayloadDigest\":\"sha256:90c955797452f9f45e0a58275ac7995c6051b561acb62a8dde8621da1e4b9293\",\"EnvelopeDigest\":\"sha256:6db471f20f3c417955c8164c45d4f283c85e50786b1d9ebb1f87463d1a555246\",\"OutcomeEpoch\":9,\"WitnessEpoch\":1,\"OutcomeSnapshotID\":\"00000000-0000-0000-0000-00000000f001\",\"WitnessSnapshotID\":\"00000000-0000-0000-0000-00000000f002\",\"OutcomeSnapshotRevision\":3,\"WitnessSnapshotRevision\":3,\"OutcomeSnapshotDigest\":\"sha256:e97ac62a02567246b55b2a2b437d2f9db920b1a8c183a3ca1af20a591202bb5b\",\"WitnessSnapshotDigest\":\"sha256:df9822c275f0d32a9b38c791d93bea466360045c2a1854894f67449cf8c191bf\",\"Head\":{\"ServiceID\":\"00000000-0000-0000-0000-00000000fb01\",\"IncarnationID\":\"00000000-0000-0000-0000-00000000fb02\",\"EnrollmentID\":\"7b0bdc33-04f3-4a69-8f97-195f23904b46\",\"PolicyID\":\"policy:b967327a-9837-45d7-8773-d0e7ae3947d1\",\"Revision\":2,\"Digest\":\"sha256:4bef6cc6eda3f25e9ee3721899870bf8f7edbe471de974539f384366365bf1ea\"},\"Qualification\":{\"qualificationID\":\"qualified-owned-kind\",\"revision\":1,\"payloadDigest\":\"sha256:86e673110bc860230099054dd8bf3badcfb2bf89b41ce2578c81aa39e95243d4\"},\"DeploymentUID\":\"4febf495-3ea9-4525-af36-e59a97379ac6\",\"ReplicaSetUID\":\"5fc0fdee-35a0-4fe2-b288-b2be3aa1db6f\",\"PodUID\":\"02dba244-2aa0-4bf2-bef2-e38804403d88\",\"ImageID\":\"docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "damaged v2 signature",
+      "command": [
+        "/tmp/bin/aprime-pod-outcome-verify",
+        "/public/valid-config.json",
+        "/public/valid-expected.json",
+        "/tmp/damaged-envelope.json"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "v2 Pod outcome verification rejected or unavailable\n"
+    },
+    {
+      "name": "public Ed25519 DSSE verifier",
+      "command": [
+        "/tmp/bin/aprime-verify",
+        "--envelope",
+        "/tmp/signed-trust-state.json",
+        "--public-key",
+        "/public/outcome-root.pem",
+        "--payload-type",
+        "application/vnd.aprime.offline-trust-state.v1+json",
+        "--payload-sha256",
+        "sha256:1c5c7a77a616da0508855e19f3378cbb0794fbd0af0e8331177bf72affdd5776"
+      ],
+      "exit": 0,
+      "stdout": "{\"signature\":\"valid\",\"payloadType\":\"application/vnd.aprime.offline-trust-state.v1+json\",\"payloadSHA256\":\"sha256:1c5c7a77a616da0508855e19f3378cbb0794fbd0af0e8331177bf72affdd5776\",\"publicKeySHA256\":\"sha256:06631bbf6e3f298d611c606a9ee74e9069188ea2479fd69e4c476a5319fa3a57\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "wrong expected digest",
+      "command": [
+        "/tmp/bin/aprime-verify",
+        "--envelope",
+        "/tmp/signed-trust-state.json",
+        "--public-key",
+        "/public/outcome-root.pem",
+        "--payload-type",
+        "application/vnd.aprime.offline-trust-state.v1+json",
+        "--payload-sha256",
+        "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Проверка подписи или ожидаемых байтов не пройдена.\n"
+    }
+  ],
+  "commands": [
+    "aprime-checkpoint-fenced",
+    "aprime-executor",
+    "aprime-executor-v2",
+    "aprime-floor-recovery",
+    "aprime-observation-check",
+    "aprime-observation-finalize",
+    "aprime-observation-inspect",
+    "aprime-observation-inspect-v2",
+    "aprime-observation-select",
+    "aprime-outcome-freeze",
+    "aprime-outcome-prepare",
+    "aprime-outcome-sign",
+    "aprime-outcome-verify",
+    "aprime-outcome-verify-current",
+    "aprime-platform-verify",
+    "aprime-pod-attestation-read",
+    "aprime-pod-finalization-read",
+    "aprime-pod-finalize",
+    "aprime-pod-inspect",
+    "aprime-pod-outcome-current",
+    "aprime-pod-outcome-freeze",
+    "aprime-pod-outcome-prepare",
+    "aprime-pod-outcome-read",
+    "aprime-pod-outcome-sign",
+    "aprime-pod-outcome-verify",
+    "aprime-pod-select",
+    "aprime-pod-selection-read",
+    "aprime-pod-trust-state-fetch",
+    "aprime-pod-trust-state-follow",
+    "aprime-pod-trust-state-job",
+    "aprime-pod-trust-state-publish",
+    "aprime-pod-trust-state-publish-until",
+    "aprime-pod-witness",
+    "aprime-release-check",
+    "aprime-trust-state-adopt",
+    "aprime-trust-state-fetch",
+    "aprime-trust-state-publish",
+    "aprime-trust-state-serve",
+    "aprime-verify",
+    "aprime-witness",
+    "aprime-witness-capture"
+  ]
+}
