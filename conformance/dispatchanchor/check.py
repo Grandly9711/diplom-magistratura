@@ -6,12 +6,13 @@ import json
 from pathlib import Path
 import runpy
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 recovery = runpy.run_path(str(ROOT / 'conformance/dispatchrecovery/check.py'))
 restore, common, kube, q = (recovery[name] for name in ('restore', 'common', 'kube', 'q'))
 MISMATCH = 'dispatch journal rollback or divergence detected'
-HALTED = 'dispatch journal continuity refused or unconfirmed'
+UNCONFIRMED = 'dispatch journal continuity refused or unconfirmed'
 
 
 def scope(pin):
@@ -112,10 +113,32 @@ SELECT has_table_privilege({q(login)},'dispatch_anchor_core.scopes','UPDATE'),
         return dict(exitCode=run['exitCode'], diagnostic=run['stderr'].strip(), localUseCommitted=True,
                     createCount=len(audit), journalUseCount=len(uses), observeStatus=404)
 
+    def refuse_unavailable_anchor(self, config, initial):
+        """Hold only this stand's anchor offline and require zero committed send."""
+        name = self.anchor.name
+        inspect = lambda: json.loads(self.anchor.run(['docker', 'inspect', '--type', 'container', name]))[0]
+        before = inspect()
+        label, owner = self.run.label.split('=', 1)
+        assert before['Config']['Labels'].get(label) == owner and before['State']['Running']
+        started = time.monotonic()
+        self.anchor.run(['docker', 'pause', before['Id']])
+        try:
+            assert inspect()['State']['Paused'] is True
+            refused = self.require_refusal(config, UNCONFIRMED, [], [])
+        finally:
+            self.anchor.run(['docker', 'unpause', before['Id']])
+        after = inspect()
+        assert after['Id'] == before['Id'] and after['State']['StartedAt'] == before['State']['StartedAt']
+        assert after['State']['Running'] and not after['State']['Paused']
+        assert self.anchor.snapshot() == initial
+        return dict(refused, workID=config['Work']['WorkID'], paused=True, unpaused=True,
+                    anchorRevision=initial['revision'], journalHead=self.journal_head(config),
+                    seconds=round(time.monotonic()-started, 3))
+
     def cases(self, report):
         self.check_authority_acl()
-        first, inputs = self.flow('first-anchored-create')
-        config, work = self.protect(first, inputs, True)
+        unavailable, inputs = self.flow('anchor-unavailable')
+        config, work = self.protect(unavailable, inputs, True)
         pin = config['Work']
         baseline = self.authority.sql(f'SELECT dispatch_fence_core.bind_anchor({scope(pin)},{q(self.anchor.aid)})')
         assert baseline == self.journal_head(config)
@@ -132,6 +155,13 @@ SELECT has_table_privilege({q(login)},'dispatch_anchor_core.scopes','UPDATE'),
         assert not self.authority.uses() and not self.runtime_audit() and self.anchor.snapshot() == initial
         self.mark('anchored profile requires its separate capability and journal denies the legacy burn role')
 
+        outage = self.refuse_unavailable_anchor(config, initial)
+        assert outage['journalHead'] == baseline
+        self.mark('an unavailable anchor rolls back the provisional Use and prevents the approved Create')
+        first, inputs = self.flow('first-anchored-create')
+        config, fresh_work = self.protect(first, inputs, False)
+        assert config['Work']['WorkID'] != outage['workID'] and fresh_work['RequestID'] != work['RequestID']
+        work = fresh_work
         first_uid = self.create(config, kube.MUTATE, 1)
         first_use = self.authority.uses()
         head_one = self.journal_head(config)
@@ -174,7 +204,7 @@ SELECT has_table_privilege({q(login)},'dispatch_anchor_core.scopes','UPDATE'),
         (self.client/'capsule.json').write_bytes(retained_capsule)
         replay = copy.deepcopy(config)
         replay['Executor']['Database']['Name'] = 'restored_origin'
-        refused_replay = self.require_refusal(replay, HALTED, audit, first_use)
+        refused_replay = self.require_refusal(replay, UNCONFIRMED, audit, first_use)
         assert self.anchor.snapshot() == stopped
         self.mark('confirmed local consume after restoring both journals still emits no Create')
 
@@ -182,10 +212,10 @@ SELECT has_table_privilege({q(login)},'dispatch_anchor_core.scopes','UPDATE'),
         assert self.authority.uses() == committed and self.journal_head(config) == head_two
         after, inputs = self.flow('fresh-work-after-replacing-stale-journal')
         latest, _ = self.protect(after, inputs, False)
-        blocked = self.require_refusal(latest, HALTED, audit, committed)
+        blocked = self.require_refusal(latest, UNCONFIRMED, audit, committed)
         assert self.anchor.snapshot() == stopped
         self.mark('restoring the latest journal cannot clear the independently latched stop')
-        report.update(journalBackupDigest=common.digest(old_journal), localBackupDigest=common.digest(old_store),
+        report.update(anchorUnavailable=outage, journalBackupDigest=common.digest(old_journal), localBackupDigest=common.digest(old_store),
                       anchorBeforeRollback=anchored, anchorAfterRollback=stopped, uses=committed, createAudit=audit,
                       staleJournalUseCount=len(first_use), freshWorkAfterRollback=mismatch,
                       replayAfterBothRestores=refused_replay, freshWorkAfterLatestRestore=blocked,
