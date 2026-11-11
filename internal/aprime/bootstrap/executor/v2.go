@@ -47,7 +47,14 @@ type ConfigV2 struct {
 func RunV2(ctx context.Context, configPath, requestPath string) (app.Result, error) {
 	var cfg ConfigV2
 	var request Request
-	if read(configPath, &cfg, 65536) != nil || read(requestPath, &request, 3<<20) != nil || cfg.Version != "aprime-executor/v2" || request.MarkerVersion < 0 || len(cfg.PlatformPublicKey) != 32 {
+	if read(configPath, &cfg, 65536) != nil || read(requestPath, &request, 3<<20) != nil {
+		return app.Result{}, ErrConfiguration
+	}
+	return runV2(ctx, cfg, request, nil)
+}
+
+func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.DispatchFence) (app.Result, error) {
+	if cfg.Version != "aprime-executor/v2" || request.MarkerVersion < 0 || len(cfg.PlatformPublicKey) != 32 {
 		return app.Result{}, ErrConfiguration
 	}
 	cfg.Policy.PlatformAnchor.PublicKey = slices.Clone(cfg.PlatformPublicKey)
@@ -105,7 +112,12 @@ func RunV2(ctx context.Context, configPath, requestPath string) (app.Result, err
 	if err != nil {
 		return app.Result{}, err
 	}
-	service, err := app.New(store, checks, transport)
+	var service *app.Service
+	if fence == nil {
+		service, err = app.New(store, checks, transport)
+	} else {
+		service, err = app.NewFenced(store, checks, transport, fence)
+	}
 	if err != nil {
 		return app.Result{}, err
 	}

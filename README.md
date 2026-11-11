@@ -15,6 +15,7 @@ kube-apiserver фиксируется как неопределённый исх
 |---|---|
 | Release authorization и Guard | `aprime-release-check` проверяет release envelope. Admission и Guard реализованы через отдельные scoped вызовы в [releaseadmission](conformance/releaseadmission/README.md) |
 | Executor v2 | `aprime-executor-v2`, однократный допуск перед изменением Kubernetes |
+| Защита восстановления | `aprime-dispatch-proxy` и независимый журнал разрешений для защищённого Create. [Развёртывание и восстановление](sql/dispatchfence/README.md) |
 | ObservationWitness | `aprime-pod-witness`, независимое чтение и подписанное наблюдение Running Pod |
 | Outcome | `aprime-pod-outcome-freeze` и `aprime-pod-outcome-sign`, фиксация точных байтов и подпись через KMS |
 | Consumer | `aprime-pod-outcome-verify` для офлайн-проверки и `aprime-pod-outcome-current` с независимым floor |

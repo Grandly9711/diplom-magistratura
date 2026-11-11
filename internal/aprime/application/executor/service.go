@@ -37,6 +37,8 @@ var (
 	ErrAuthority = errors.New("executor: current dispatch authority rejected")
 	// ErrConsumed refuses zero/copy/replayed command capabilities.
 	ErrConsumed = errors.New("executor: command already used or absent")
+	// ErrDispatchFence grants no I/O when external use is denied or unconfirmed.
+	ErrDispatchFence = errors.New("executor: independent dispatch use refused or unconfirmed")
 )
 
 // Session is the independently captured MutateOwned capability, bound to its
@@ -164,6 +166,12 @@ type Transport interface {
 	Send(context.Context, AuthorizedCommand) (Response, error)
 }
 
+// DispatchFence burns one independently enrolled work item before physical I/O.
+// Only a new durable COMMIT grants this invocation. Errors never grant replay.
+type DispatchFence interface {
+	Burn(context.Context, Expected) error
+}
+
 // Result preserves consumption even when no response arrives. UseCommitted=true
 // with any error requires normal unknown-outcome classification; it never proves
 // NO_EFFECT or permits resending. False means commit was not confirmed, not that
@@ -179,6 +187,7 @@ type Service struct {
 	ledger    Ledger
 	checks    Checks
 	transport Transport
+	fence     DispatchFence
 }
 
 // New wires mandatory capabilities without I/O. Typed nil ports are composition errors.
@@ -186,7 +195,22 @@ func New(ledger Ledger, checks Checks, transport Transport) (*Service, error) {
 	if ledger == nil || checks == nil || transport == nil {
 		return nil, ErrConfiguration
 	}
-	return &Service{ledger, checks, transport}, nil
+	return &Service{ledger: ledger, checks: checks, transport: transport}, nil
+}
+
+// NewFenced composes a restore-enabled last-hop process. Its mandatory fence
+// lives outside OperationStore. The transport must call the opaque final
+// recheck after TLS and before writing the request.
+func NewFenced(ledger Ledger, checks Checks, transport Transport, fence DispatchFence) (*Service, error) {
+	if fence == nil {
+		return nil, ErrConfiguration
+	}
+	service, err := New(ledger, checks, transport)
+	if err != nil {
+		return nil, err
+	}
+	service.fence = fence
+	return service, nil
 }
 
 // Execute checks, consumes and performs at most one physical Create. Every
@@ -229,8 +253,20 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 	if err = recheck(ctx); err != nil {
 		return Result{UseCommitted: true}, err
 	}
+	beforeWrite := recheck
+	if s.fence != nil {
+		beforeWrite = func(ctx context.Context) error {
+			if err := recheck(ctx); err != nil {
+				return err
+			}
+			if s.fence.Burn(ctx, expected) != nil || ctx.Err() != nil {
+				return ErrDispatchFence
+			}
+			return recheck(ctx)
+		}
+	}
 	c := expected.Command
-	command := AuthorizedCommand{wire: Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, TemplateProfile: c.Context.Expected.CanonicalizationVersion, Body: slices.Clone(c.Context.Intent.Template), Session: c.Session}, once: make(chan struct{}, 1), recheck: recheck}
+	command := AuthorizedCommand{wire: Wire{Namespace: c.Context.Expected.Namespace, Name: c.Context.Expected.DeploymentName, Container: c.Context.Expected.Container, ArtifactDigest: c.Context.Expected.ArtifactDigest, OwnerRef: c.OwnerRef, OwnerAnnotation: c.OwnerAnnotation, TemplateProfile: c.Context.Expected.CanonicalizationVersion, Body: slices.Clone(c.Context.Intent.Template), Session: c.Session}, once: make(chan struct{}, 1), recheck: beforeWrite}
 	command.once <- struct{}{}
 	response, err := s.transport.Send(ctx, command)
 	return Result{UseCommitted: true, Response: response}, err

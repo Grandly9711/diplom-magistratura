@@ -145,7 +145,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
-		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore" || source == "internal/aprime/adapters/policyheadstore") && dependency == "github.com/jackc/pgx/v5" {
+		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore" || source == "internal/aprime/adapters/policyheadstore" || source == "internal/aprime/adapters/dispatchfencestore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
 		return deny()

@@ -244,3 +244,64 @@ func TestContradictoryRetainedIntentNeverAuthorizes(t *testing.T) {
 		t.Fatal("contradictory retained intent authorized")
 	}
 }
+
+type burnFunc func(context.Context, Expected) error
+
+func (f burnFunc) Burn(ctx context.Context, e Expected) error { return f(ctx, e) }
+
+func TestProtectedDispatchConfirmsIndependentBurn(t *testing.T) {
+	for _, phase := range []string{"confirmed", "local commit lost", "late refusal", "independent commit lost", "refusal during burn"} {
+		t.Run(phase, func(t *testing.T) {
+			_, l, checks, tr, expected := fixture()
+			switch phase {
+			case "local commit lost":
+				l.commitErr = errors.New("local COMMIT result lost")
+			case "late refusal":
+				tr.before = func() { checks.err = errors.New("authority changed after TLS") }
+			}
+			calls := 0
+			fence := burnFunc(func(_ context.Context, got Expected) error {
+				calls++
+				if got.Marker != expected.Marker || got.InvocationID != expected.InvocationID ||
+					!SameCommand(got.Command, expected.Command) || l.uses != 1 || tr.writes != 0 {
+					t.Fatal("external burn ran outside the confirmed exact send boundary")
+				}
+				if phase == "independent commit lost" {
+					return errors.New("independent COMMIT result lost")
+				}
+				if phase == "refusal during burn" {
+					checks.err = errors.New("authority changed during external COMMIT")
+				}
+				return nil
+			})
+			service, err := NewFenced(l, checks, tr, fence)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := service.Execute(context.Background(), expected)
+			if phase == "confirmed" {
+				if err != nil || !result.UseCommitted || calls != 1 || tr.writes != 1 {
+					t.Fatalf("confirmed protected dispatch failed: %+v %v", result, err)
+				}
+				return
+			}
+			if err == nil || tr.writes != 0 {
+				t.Fatal("refused or uncertain use reached the wire")
+			}
+			switch phase {
+			case "independent commit lost":
+				if !errors.Is(err, ErrDispatchFence) || !result.UseCommitted || calls != 1 {
+					t.Fatal("independent uncertainty lost its local consume record")
+				}
+			case "refusal during burn":
+				if err != checks.err || !result.UseCommitted || calls != 1 {
+					t.Fatal("the confirmed external burn hid a subsequent authority refusal")
+				}
+			default:
+				if calls != 0 {
+					t.Fatal("unconfirmed local authority reached the independent burn")
+				}
+			}
+		})
+	}
+}

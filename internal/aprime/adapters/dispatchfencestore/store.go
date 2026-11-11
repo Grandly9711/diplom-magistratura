@@ -1,0 +1,172 @@
+// Package dispatchfencestore commits an external one-use fact immediately
+// before a protected request. This primary never shares OperationStore state.
+package dispatchfencestore
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"net"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"pipeline-tool/internal/aprime/application/executor"
+	intake "pipeline-tool/internal/aprime/application/releaseadmission"
+)
+
+var uuid = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+
+const bootstrap = "host=127.0.0.1 port=1 user=unused dbname=unused password=unused servicefile=/dev/null passfile=/dev/null sslmode=disable sslcert='' sslkey='' sslrootcert='' sslpassword='' connect_timeout=5 target_session_attrs=any options='' application_name=aprime-dispatch-fence timezone=UTC min_protocol_version=3.0 max_protocol_version=3.0 channel_binding=disable require_auth=none sslnegotiation=postgres krbsrvname='' krbspn=''"
+
+// Pin is independently provisioned alongside the proxy's private endpoint and
+// mTLS identity. Neither a request file nor OperationStore can select it.
+type Pin struct {
+	AuthorityID, LineageID, ScopeID, WorkID string
+	Epoch                                   int64
+}
+
+func (p Pin) valid() bool {
+	return uuid.MatchString(p.AuthorityID) && uuid.MatchString(p.LineageID) &&
+		reference(p.ScopeID) && uuid.MatchString(p.WorkID) && p.Epoch > 0
+}
+
+// Work is an enrollment input for the trusted authority operator. The stable
+// request key is independent of the mutable Plan/Attempt and its exact command
+// digest binds every field and the original HTTP body. Description grants no use.
+type Work struct {
+	StoreID, DomainID, ScopeID, Principal, RequestID, CommandDigest string
+}
+
+// Describe derives the identity and exact command digest from the independently
+// retained request. The operator still authenticates admission before enrollment.
+func Describe(command executor.Command) (Work, error) {
+	intent := command.Context.Intent
+	scope := command.Key.Scope
+	if !intake.ConsistentContext(command.Context) || command.Kind != "create" ||
+		command.Context.Expected.CanonicalizationVersion != executor.TemplateBytesV2 ||
+		!uuid.MatchString(command.Key.Store.UUID) || !reference(scope.CoordinationID) ||
+		scope.ControlDomainID == "" || len(scope.ControlDomainID) > 256 ||
+		intent.Principal == "" || len(intent.Principal) > 512 ||
+		intent.RequestKey == "" || len(intent.RequestKey) > 512 ||
+		len(intent.Template) == 0 || len(intent.Template) > 1<<20 ||
+		digest(intent.Template) != intent.SpecDigest {
+		return Work{}, executor.ErrDispatchFence
+	}
+	exact, err := json.Marshal(struct {
+		Version, BodyDigest string
+		Command             executor.Command
+	}{"aprime-dispatch-work/v1", intent.SpecDigest, command})
+	if err != nil {
+		return Work{}, executor.ErrDispatchFence
+	}
+	return Work{StoreID: command.Key.Store.UUID, DomainID: scope.ControlDomainID, ScopeID: scope.CoordinationID,
+		Principal: intent.Principal, RequestID: intent.RequestKey, CommandDigest: digest(exact)}, nil
+}
+
+func reference(value string) bool {
+	return value != "" && len(value) <= 256 && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "\x00\r\n\t")
+}
+
+func digest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+// Options binds the operator-configured primary and exactly one pinned use.
+type Options struct {
+	Address        string
+	Port           uint16
+	Database, User string
+	TLS            *tls.Config
+	Pin            Pin
+}
+
+// Store is a bounded one-use port. It connects freshly at burn time and has
+// no authority to enroll work, query history, reopen a scope or retry COMMIT.
+type Store struct {
+	config *pgx.ConnConfig
+	pin    Pin
+}
+
+var _ executor.DispatchFence = (*Store)(nil)
+
+// New validates explicit isolated TLS configuration without opening a socket.
+func New(o Options) (*Store, error) {
+	for _, entry := range os.Environ() {
+		k, value, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(k, "PG") && value != "" {
+			return nil, executor.ErrDispatchFence
+		}
+	}
+	if !o.Pin.valid() || net.ParseIP(o.Address) == nil || o.Port == 0 || o.Database == "" || o.User == "" ||
+		strings.ContainsAny(o.User+o.Database, "\x00\r\n") || o.TLS == nil || o.TLS.InsecureSkipVerify ||
+		o.TLS.RootCAs == nil || o.TLS.VerifyConnection == nil || o.TLS.ServerName == "" || len(o.TLS.Certificates) != 1 {
+		return nil, executor.ErrDispatchFence
+	}
+	cfg, err := pgx.ParseConfig(bootstrap)
+	if err != nil {
+		return nil, executor.ErrDispatchFence
+	}
+	cfg.Host, cfg.Port, cfg.User, cfg.Database, cfg.Password = o.Address, o.Port, o.User, o.Database, ""
+	cfg.TLSConfig, cfg.Fallbacks = o.TLS.Clone(), nil
+	cfg.ValidateConnect, cfg.AfterConnect, cfg.AfterNetConnect = nil, nil, nil
+	cfg.OAuthTokenProvider = nil
+	cfg.ConnectTimeout = 5 * time.Second
+	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
+	cfg.MaxProtocolMessageBodyLen = 65536
+	cfg.RuntimeParams = map[string]string{"application_name": "aprime-dispatch-fence/v1", "search_path": "pg_catalog,pg_temp",
+		"statement_timeout": "5000", "lock_timeout": "2500", "synchronous_commit": "on"}
+	return &Store{config: cfg, pin: o.Pin}, nil
+}
+
+// Burn checks an exact external receipt, including the fresh permit sequence,
+// before COMMIT. Loss of the transaction result is a denial for this process.
+func (s *Store) Burn(ctx context.Context, expected executor.Expected) error {
+	if s == nil || ctx.Err() != nil || !uuid.MatchString(expected.Marker.MarkerID) || !reference(expected.InvocationID) {
+		return executor.ErrDispatchFence
+	}
+	work, err := Describe(expected.Command)
+	if err != nil || work.ScopeID != s.pin.ScopeID {
+		return executor.ErrDispatchFence
+	}
+	conn, err := pgx.ConnectConfig(ctx, s.config.Copy())
+	if err != nil {
+		return executor.ErrDispatchFence
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = conn.Close(cleanup)
+	}()
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadWrite})
+	if err != nil {
+		return executor.ErrDispatchFence
+	}
+	// Closing the one-shot session rolls back any uncommitted transaction.
+	var got Pin
+	var marker, invocation, command, permit string
+	var sequence int64
+	p := s.pin
+	const query = `SELECT authority_id::text, lineage_id::text, scope_id::text, work_id::text, epoch,
+		marker_id::text, invocation_id::text, command_digest, permit_id::text, sequence
+		FROM dispatch_fence_api.burn($1::uuid,$2::uuid,$3::text,$4::bigint,$5::uuid,$6::uuid,
+		$7::text,$8::text,$9::text,$10::text,$11::uuid,$12::text)`
+	err = tx.QueryRow(ctx, query, p.AuthorityID, p.LineageID, p.ScopeID, p.Epoch, p.WorkID,
+		work.StoreID, work.DomainID, work.Principal, work.RequestID, work.CommandDigest,
+		expected.Marker.MarkerID, expected.InvocationID).
+		Scan(&got.AuthorityID, &got.LineageID, &got.ScopeID, &got.WorkID, &got.Epoch,
+			&marker, &invocation, &command, &permit, &sequence)
+	if err != nil || got != p || marker != expected.Marker.MarkerID || invocation != expected.InvocationID ||
+		command != work.CommandDigest || !uuid.MatchString(permit) || sequence < 1 || ctx.Err() != nil {
+		return executor.ErrDispatchFence
+	}
+	if tx.Commit(ctx) != nil || ctx.Err() != nil {
+		return executor.ErrDispatchFence
+	}
+	return nil
+}
