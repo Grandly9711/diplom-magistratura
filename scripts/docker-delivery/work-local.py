@@ -3,7 +3,9 @@
 
 import argparse
 import base64
+from contextlib import contextmanager
 import datetime as dt
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -87,6 +89,20 @@ def await_value(callback, label, seconds=20):
         if time.monotonic() >= until:
             raise RuntimeError(f'timeout waiting for {label}')
         time.sleep(0.2)
+
+
+@contextmanager
+def maintenance(*, allow_pending=False):
+    """Serialize local verification and certificate maintenance on this contour."""
+    fd = os.open(STATE / '.maintenance.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'r+') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError('local contour maintenance is already running') from error
+        if not allow_pending and (STATE / 'tls-rotation-pending.json').exists():
+            raise RuntimeError('finish pending TLS rotation recovery before other maintenance')
+        yield
 
 
 def fixture(args, workspace):
@@ -376,7 +392,8 @@ def main():
     if args.action == 'init':
         setup(args)
     else:
-        verify()
+        with maintenance():
+            verify()
 
 
 if __name__ == '__main__':
