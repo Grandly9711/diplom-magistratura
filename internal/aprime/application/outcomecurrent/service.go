@@ -64,12 +64,23 @@ func New(p Ports, c Config) (*Service, error) {
 // freshness. Equal known deny replay may reconfirm durability after expiry, but
 // cannot change signed times, restore active trust or weaken a revoked status.
 func (s *Service) Adopt(ctx context.Context, purpose string, bundle []byte) (Receipt, error) {
+	return s.adopt(ctx, purpose, bundle, nil)
+}
+
+func (s *Service) adopt(ctx context.Context, purpose string, bundle []byte, pin *DeliveryPin) (Receipt, error) {
 	if s == nil || ctx.Err() != nil || (purpose != Outcome && purpose != Witness) {
 		return Receipt{}, ErrCurrent
 	}
 	envelope, err := s.p.Codec.PublicationEnvelope(slices.Clone(bundle))
 	if err != nil || len(envelope) == 0 || len(envelope) > 16384 {
 		return Receipt{}, ErrCurrent
+	}
+	var pinnedDigest string
+	if pin != nil {
+		pinnedDigest = s.p.Codec.Digest(envelope)
+		if pinnedDigest != pin.EnvelopeDigest {
+			return Receipt{}, ErrCurrent
+		}
 	}
 	var accepted offline.KeyState
 	var replay bool
@@ -96,6 +107,9 @@ func (s *Service) Adopt(ctx context.Context, purpose string, bundle []byte) (Rec
 			previous = h.WitnessEnvelope
 		}
 		replay = accepted.Revision == old.Revision
+		if pin != nil && (replay || !pin.matches(accepted, pinnedDigest)) {
+			return Head{}, ErrCurrent
+		}
 		if replay && !slices.Equal(envelope, previous) {
 			return Head{}, ErrCurrent
 		}

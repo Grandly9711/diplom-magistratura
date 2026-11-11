@@ -18,7 +18,7 @@ kube-apiserver фиксируется как неопределённый исх
 | ObservationWitness | `aprime-pod-witness`, независимое чтение и подписанное наблюдение Running Pod |
 | Outcome | `aprime-pod-outcome-freeze` и `aprime-pod-outcome-sign`, фиксация точных байтов и подпись через KMS |
 | Consumer | `aprime-pod-outcome-verify` для офлайн-проверки и `aprime-pod-outcome-current` с независимым floor |
-| Trust state | `aprime-pod-trust-state-job`, `aprime-trust-state-serve` и `aprime-pod-trust-state-follow`, публикация и принятие подписанных событий отзыва |
+| Trust state | `aprime-pod-trust-state-job`, `aprime-trust-state-serve` и `aprime-pod-trust-state-delivery-job`, отдельные задания [публикации](conformance/truststatejob/README.md) и [доставки](conformance/deliveryjob/README.md) подписанных событий отзыва |
 
 Миграции OperationStore доходят до `030`. Сценарии release admission,
 Executor v2, независимого Witness, KMS и consumer проверялись на одноразовых

@@ -98,7 +98,10 @@ func (f fetchAttempt) Fetch(ctx context.Context, budget time.Duration) ([]byte, 
 	return f.source.Fetch(ctx)
 }
 
-type adoptAttempt struct{ config fenced.Config }
+type adoptAttempt struct {
+	config fenced.Config
+	pin    *current.DeliveryPin
+}
 
 func (a adoptAttempt) Adopt(ctx context.Context, purpose string, blob []byte, budget time.Duration) (current.Receipt, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
@@ -111,6 +114,9 @@ func (a adoptAttempt) Adopt(ctx context.Context, purpose string, blob []byte, bu
 		return current.Receipt{}, cycle.ErrCycle
 	}
 	defer close()
+	if a.pin != nil {
+		return s.AdoptDelivery(ctx, *a.pin, blob)
+	}
 	return s.Adopt(ctx, purpose, blob)
 }
 
@@ -183,26 +189,72 @@ func Follow(ctx context.Context, path, purpose string, output, diagnostics io.Wr
 	if output == nil || diagnostics == nil || (purpose != current.Outcome && purpose != current.Witness) {
 		return cycle.ErrCycle
 	}
-	b, err := read(path)
-	var c FollowConfig
-	if err != nil || strictjson.Decode(b, &c, 262144) != nil || c.Version != "aprime-pod-trust-state-follow/v2" || c.Fetch.Version != "aprime-pod-trust-state-fetch/v2" || c.Fetch.Consumer.Version != "aprime-pod-outcome-current/v2" || c.Fetch.Consumer.Verification.Version != "aprime-pod-outcome-consumer/v2" || !c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() || !c.Policy.Valid() {
-		return cycle.ErrCycle
-	}
-	sid := c.Fetch.Consumer.Verification.Trust.Outcome.State.SnapshotID
-	if purpose == current.Witness {
-		sid = c.Fetch.Consumer.Verification.Trust.Witness.State.SnapshotID
-	}
-	tls, err := securetls.New(c.Fetch.Feed.TLS)
-	if err != nil {
-		return cycle.ErrCycle
-	}
-	source, err := truststatehttp.NewClient(truststatehttp.ClientOptions{Address: c.Fetch.Feed.Address, Port: c.Fetch.Feed.Port, StreamID: sid, TLS: tls})
-	if err != nil {
-		return cycle.ErrCycle
-	}
-	r, err := cycle.Follow(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}, c.Policy, fetchAttempt{source}, adoptAttempt{c.Fetch.Consumer}, purpose)
+	config, err := ReadFollowConfig(path)
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(output).Encode(r)
+	result, err := follow(ctx, config, purpose, nil, diagnostics)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(output).Encode(result)
+}
+
+// ReadFollowConfig loads the closed v2 follower profile shared by the direct
+// CLI and the scoped delivery-job worker.
+func ReadFollowConfig(path string) (FollowConfig, error) {
+	b, err := read(path)
+	var config FollowConfig
+	if err != nil || strictjson.Decode(b, &config, 262144) != nil || !config.valid() {
+		return FollowConfig{}, cycle.ErrCycle
+	}
+	return config, nil
+}
+
+func (c FollowConfig) valid() bool {
+	return c.Version == "aprime-pod-trust-state-follow/v2" &&
+		c.Fetch.Version == "aprime-pod-trust-state-fetch/v2" &&
+		c.Fetch.Consumer.Version == "aprime-pod-outcome-current/v2" &&
+		c.Fetch.Consumer.Verification.Version == "aprime-pod-outcome-consumer/v2" &&
+		c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() && c.Policy.Valid()
+}
+
+// SnapshotID selects the configured enrollment for an explicit purpose.
+// Feed bytes cannot select another route or authority.
+func (c FollowConfig) SnapshotID(purpose string) string {
+	switch purpose {
+	case current.Outcome:
+		return c.Fetch.Consumer.Verification.Trust.Outcome.State.SnapshotID
+	case current.Witness:
+		return c.Fetch.Consumer.Verification.Trust.Witness.State.SnapshotID
+	default:
+		return ""
+	}
+}
+
+// FollowDelivery bounds the same follower by the claimed signed event window.
+// After complete transfer, the v2 adopter checks this pin before its floor CAS.
+func FollowDelivery(ctx context.Context, config FollowConfig, pin current.DeliveryPin, diagnostics io.Writer) (current.Receipt, error) {
+	if diagnostics == nil || !config.valid() || !pin.Valid() || pin.SnapshotID != config.SnapshotID(pin.Purpose) {
+		return current.Receipt{}, cycle.ErrCycle
+	}
+	ctx, cancel := context.WithDeadline(ctx, pin.NotAfter)
+	defer cancel()
+	result, err := follow(ctx, config, pin.Purpose, &pin, diagnostics)
+	return result.Receipt, err
+}
+
+func follow(ctx context.Context, c FollowConfig, purpose string, pin *current.DeliveryPin, diagnostics io.Writer) (cycle.AdoptionResult, error) {
+	tls, err := securetls.New(c.Fetch.Feed.TLS)
+	if err != nil {
+		return cycle.AdoptionResult{}, cycle.ErrCycle
+	}
+	source, err := truststatehttp.NewClient(truststatehttp.ClientOptions{
+		Address: c.Fetch.Feed.Address, Port: c.Fetch.Feed.Port, StreamID: c.SnapshotID(purpose), TLS: tls,
+	})
+	if err != nil {
+		return cycle.AdoptionResult{}, cycle.ErrCycle
+	}
+	return cycle.Follow(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}},
+		c.Policy, fetchAttempt{source}, adoptAttempt{config: c.Fetch.Consumer, pin: pin}, purpose)
 }

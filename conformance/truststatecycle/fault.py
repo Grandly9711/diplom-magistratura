@@ -10,7 +10,7 @@ import threading
 
 class OnceCommitLoss:
  def __init__(self,private,address,port,server_name,statement):
-  self.private,self.address,self.backend_port,self.server_name=private,address,port,server_name;self.statement=statement.encode();self.connections=[];self.workers=[];self.errors=[];self.accepted=0;self.lock=threading.Lock();self.committed=threading.Event();self.stopping=threading.Event();self.listener=socket.socket();self.listener.bind(('127.0.0.1',0));self.listener.listen(8);self.listener.settimeout(.2);self.port=self.listener.getsockname()[1];self.thread=threading.Thread(target=self.serve,daemon=True);self.thread.start()
+  self.private,self.address,self.backend_port,self.server_name=private,address,port,server_name;self.statement=statement.encode();self.connections=[];self.workers=[];self.errors=[];self.accepted=0;self.sql_sessions=0;self.cancel_requests=0;self.lock=threading.Lock();self.committed=threading.Event();self.stopping=threading.Event();self.listener=socket.socket();self.listener.bind(('127.0.0.1',0));self.listener.listen(8);self.listener.settimeout(.2);self.port=self.listener.getsockname()[1];self.thread=threading.Thread(target=self.serve,daemon=True);self.thread.start()
  @staticmethod
  def exact(connection,size):
   data=b''
@@ -31,7 +31,14 @@ class OnceCommitLoss:
   try:
    raw.settimeout(15);assert self.exact(raw,8)==bytes.fromhex('0000000804d2162f');raw.sendall(b'S');p=self.private;server=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);server.minimum_version=ssl.TLSVersion.TLSv1_3;server.load_cert_chain(p/'database.pem',p/'database.key');server.load_verify_locations(p/'ca.pem');server.verify_mode=ssl.CERT_REQUIRED;front=server.wrap_socket(raw,server_side=True);connections.append(front)
    back_raw=socket.create_connection((self.address,self.backend_port),timeout=15);back_raw.sendall(bytes.fromhex('0000000804d2162f'));assert self.exact(back_raw,1)==b'S';client=ssl.create_default_context(cafile=str(p/'ca.pem'));client.load_cert_chain(p/'db-client.pem',p/'db-client.key');back=client.wrap_socket(back_raw,server_hostname=self.server_name);connections.append(back);self.connections.extend(connections)
-   size=self.exact(front,4);back.sendall(size+self.exact(front,int.from_bytes(size,'big')-4));armed,commit=threading.Event(),threading.Event()
+   size=self.exact(front,4);startup=self.exact(front,int.from_bytes(size,'big')-4)
+   # pgx can open a TLS cancellation connection while closing a broken SQL
+   # connection. Count only PostgreSQL startup frames as new SQL sessions.
+   code=int.from_bytes(startup[:4],'big')
+   with self.lock:
+    if code==80877102:self.cancel_requests+=1
+    elif code>>16==3:self.sql_sessions+=1
+   back.sendall(size+startup);armed,commit=threading.Event(),threading.Event()
    def forward():
     try:
      while True:
