@@ -158,7 +158,7 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
-		if source == "internal/aprime/adapters/observationstore" && dependency == "github.com/jackc/pgx/v5" {
+		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore" || source == "internal/aprime/adapters/policyheadstore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
 		return deny()
@@ -170,8 +170,62 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
-	// The observation wire backend reuses the accepted DSSE primitive.
-	if (source == "internal/aprime/adapters/observationcrypto" && destination == "internal/aprime/adapters/dsse") || (source == "internal/aprime/adapters/kubeobserve" && destination == "internal/aprime/adapters/securetls") {
+	if source == "internal/aprime/adapters/policyheadstore" && destination == "internal/aprime/adapters/executorpolicyfile" {
+		return true
+	}
+	// The platform assertion backend shares only the existing exact DSSE and
+	// closed JSON primitives; it has no session, policy-file or DB capability.
+	if source == "internal/aprime/adapters/platformcrypto" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson") {
+		return true
+	}
+	if source == "internal/aprime/adapters/trustcheckpointfile" && destination == "internal/aprime/adapters/strictjson" {
+		return true
+	}
+	if source == "internal/aprime/adapters/truststatecrypto" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
+	if source == "internal/aprime/adapters/truststatefile" && destination == "internal/aprime/adapters/strictjson" {
+		return true
+	}
+	if source == "internal/aprime/adapters/outcomekms" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
+	if source == "internal/aprime/adapters/outcomecrypto" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson") {
+		return true
+	}
+	if source == "internal/aprime/adapters/outcomecodec" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson") {
+		return true
+	}
+	// The unsigned outcome encoder reuses the exact retained Create validator.
+	if source == "internal/aprime/adapters/outcomecodec" && destination == "internal/aprime/adapters/executorcodec" {
+		return true
+	}
+	if source == "internal/aprime/adapters/observationprojection" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/executorcodec" || destination == "internal/aprime/adapters/kubeobserve") {
+		return true
+	}
+	if source == "internal/aprime/adapters/strictjson" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
+	if source == "internal/aprime/adapters/kubesession" && destination == "internal/aprime/adapters/securetls" {
+		return true
+	}
+	if source == "internal/aprime/adapters/kubemutate" && destination == "internal/aprime/adapters/kubesession" {
+		return true
+	}
+	if source == "internal/aprime/adapters/executorpolicyfile" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/strictjson" || destination == "internal/aprime/adapters/kubesession" || destination == "internal/aprime/adapters/executorpolicy" || destination == "internal/aprime/adapters/platformcrypto") {
+		return true
+	}
+	if source == "internal/aprime/adapters/executorpolicy" && (destination == "internal/aprime/adapters/dsse" || destination == "internal/aprime/adapters/executorcodec" || destination == "internal/aprime/adapters/releasecrypto") {
+		return true
+	}
+	if source == "internal/aprime/adapters/executorcodec" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
+	if source == "internal/aprime/adapters/kubemutate" && (destination == "internal/aprime/adapters/securetls" || destination == "internal/aprime/adapters/executorcodec") {
+		return true
+	}
+	// Observation and release wire backends reuse the accepted DSSE primitive.
+	if ((source == "internal/aprime/adapters/observationcrypto" || source == "internal/aprime/adapters/releasecrypto") && destination == "internal/aprime/adapters/dsse") || (source == "internal/aprime/adapters/kubeobserve" && destination == "internal/aprime/adapters/securetls") {
 		return true
 	}
 	for _, base := range []string{"internal/adapters/postgresql/", "internal/aprime/adapters/postgresql/"} {

@@ -1,0 +1,11 @@
+--- internal/aprime/application/releaseauth/service.go
++++ internal/aprime/application/releaseauth/service.go
+@@ -251,7 +251,7 @@
+ 		c.ClientRequestID != e.ClientRequestID || c.SourceRevision != e.SourceRevision ||
+ 		c.AuthorizationLocator != e.AuthorizationLocator || c.TransportProfile != e.TransportProfile ||
+ 		c.ExpectedDeploymentUID != e.ExpectedDeploymentUID || c.Action != "deploy" ||
+-		!revision.MatchString(c.IntentRevision) || !slices.Contains(e.AllowedConfigRepositories, c.ConfigRepository) {
++		c.IntentRevision != e.SourceRevision || !revision.MatchString(c.IntentRevision) || !slices.Contains(e.AllowedConfigRepositories, c.ConfigRepository) {
+ 		return ErrClaims
+ 	}
+ 	return nil

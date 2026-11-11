@@ -8,9 +8,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
-	"errors"
 	"io"
-	"os"
 	"time"
 
 	"pipeline-tool/internal/aprime/adapters/kubeobserve"
@@ -20,32 +18,20 @@ import (
 	obs "pipeline-tool/internal/aprime/application/observation"
 )
 
-// Config is operator-controlled process configuration. Each process receives
-// its own DB certificate; only Witness configuration carries a signing key and
-// Kubernetes credentials. A challenge cannot alter any of these capabilities.
-type Config struct {
-	Purpose                               string
-	Scope                                 obs.Scope
-	TrustFile, TrustDigest, RootPublicKey string
-	Database                              struct {
-		Address    string
-		Port       uint16
-		Name, User string
-		TLS        securetls.Options
-	}
-	Kubernetes struct {
-		Endpoint string
-		TLS      securetls.Options
-	}
-	WitnessPrivateKey string
-}
-
-var errConfig = errors.New("конфигурация ObservationWitness отклонена")
-
 // Run executes exactly one collection or signature check and writes a small
 // public result. It has no retry, outcome matching or finalization path. Failure
 // returns an error; no private key, certificate or connection detail is printed.
 func Run(ctx context.Context, purpose, path, id string, output io.Writer) error {
+	return run(ctx, purpose, path, id, output, false)
+}
+
+// RunCaptured is the explicit body-retaining Witness entry point. It uses the
+// same separate Observe/signing/DB credentials and v1 signature, with no fallback
+// if the new body gateway is unavailable. It cannot inspect/finalize an outcome.
+func RunCaptured(ctx context.Context, path, id string, output io.Writer) error {
+	return run(ctx, "witness", path, id, output, true)
+}
+func run(ctx context.Context, purpose, path, id string, output io.Writer, captured bool) error {
 	cfg, err := readConfig(path)
 	if err != nil {
 		return err
@@ -94,7 +80,11 @@ func Run(ctx context.Context, purpose, path, id string, output io.Writer) error 
 		_ = store.Close(closeCtx)
 	}()
 	if purpose == "witness" {
-		collector, e := obs.NewCollector(store, reader, signer, cfg.Scope, trust)
+		var collectorStore obs.CollectorStore = store
+		if captured {
+			collectorStore = store.Captured()
+		}
+		collector, e := obs.NewCollector(collectorStore, reader, signer, cfg.Scope, trust)
 		if e != nil {
 			return e
 		}
@@ -117,26 +107,4 @@ func Run(ctx context.Context, purpose, path, id string, output io.Writer) error 
 		}
 	}
 	return err
-}
-func readConfig(path string) (Config, error) {
-	var cfg Config
-	f, err := os.Open(path)
-	if err != nil {
-		return cfg, errConfig
-	}
-	defer f.Close()
-	stat, err := f.Stat()
-	if err != nil || !stat.Mode().IsRegular() || stat.Size() > 65536 {
-		return cfg, errConfig
-	}
-	data, err := io.ReadAll(io.LimitReader(f, 65537))
-	if err != nil || len(data) > 65536 {
-		return cfg, errConfig
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&cfg) != nil || decoder.Decode(new(any)) != io.EOF {
-		return Config{}, errConfig
-	}
-	return cfg, nil
 }

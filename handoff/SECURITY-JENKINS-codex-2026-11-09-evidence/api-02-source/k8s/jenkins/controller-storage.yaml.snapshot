@@ -1,0 +1,27 @@
+# Fresh private controller home. Do not mount the old legacy job queue or
+# credentials automatically. The operator drains/migrates an old installation.
+# This local minikube PV is trusted operator storage, never a build Pod hostPath.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jenkins-controller-v1
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: jenkins-controller-v1
+  hostPath:
+    path: /data/jenkins-controller-v1
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-controller-v1
+  namespace: jenkins
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: jenkins-controller-v1

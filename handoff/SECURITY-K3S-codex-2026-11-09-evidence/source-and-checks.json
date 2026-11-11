@@ -1,0 +1,87 @@
+{
+  "baselineCommit": "0461048f8534d4628861a502e649a6291e05a6b0",
+  "sourceCommit": "a584f72c3c267f4d7546b8dc6288bcab74d2b604",
+  "sources": [
+    {
+      "path": "K3S_IOT_SETUP.md",
+      "snapshot": "sources/K3S_IOT_SETUP.md.snapshot",
+      "digest": "sha256:0b460b1f0363a873d2abc433827c95f6c692b89bced9d4ce9fd4e4ad882391a9"
+    },
+    {
+      "path": "conformance/ciscope/README.md",
+      "snapshot": "sources/conformance/ciscope/README.md.snapshot",
+      "digest": "sha256:d5a438e85f37c5f94db922af5aa10e6d684d6626b2944c4ce8f07df4012ecaf4"
+    },
+    {
+      "path": "conformance/ciscope/check.py",
+      "snapshot": "sources/conformance/ciscope/check.py.snapshot",
+      "digest": "sha256:3e48b2162a77e35ed5b7bbe0587f8da62e30d93ece29c554b0f7b36968ed22f6"
+    },
+    {
+      "path": "k8s/ci/observer.yaml",
+      "snapshot": "sources/k8s/ci/observer.yaml.snapshot",
+      "digest": "sha256:d1449b10c4b3cc385fea1dd00531f99466e144eaeb91db3f416081e765c9abd2"
+    },
+    {
+      "path": "scripts/AGENTS.md",
+      "snapshot": "sources/scripts/AGENTS.md.snapshot",
+      "digest": "sha256:3d87b0bc2ce4b26ceac027e5955bcb09bd9dbf07bc8121ffda000e35dc3f0906"
+    },
+    {
+      "path": "scripts/check-k3s-admin.py",
+      "snapshot": "sources/scripts/check-k3s-admin.py.snapshot",
+      "digest": "sha256:f3d970015351f9330c1138a31ef740e224f4511c8ca06807fc7311210c5269aa"
+    },
+    {
+      "path": "scripts/ci-observer-config.py",
+      "snapshot": "sources/scripts/ci-observer-config.py.snapshot",
+      "digest": "sha256:a0e2724b757a357cce738578be71ea06741967469dfe72eaaf030f4848a438d3"
+    },
+    {
+      "path": "scripts/k3s-test-server-setup.sh",
+      "snapshot": "sources/scripts/k3s-test-server-setup.sh.snapshot",
+      "digest": "sha256:3bb8736dd23eddea09148996f83639bf27ebebf4aae00afff0a85c6bf382b7ef"
+    },
+    {
+      "path": "scripts/test-ci-observer-config.py",
+      "snapshot": "sources/scripts/test-ci-observer-config.py.snapshot",
+      "digest": "sha256:fdcd55b423a2c3150576447f61c965e93629505d1451915c42e7bc9e3143abbb"
+    },
+    {
+      "path": "scripts/test-k3s-admin.py",
+      "snapshot": "sources/scripts/test-k3s-admin.py.snapshot",
+      "digest": "sha256:73b0310646dbc46a0880a1ea32d21f05e5bbfb68631236ac051ce3e596660786"
+    }
+  ],
+  "freshK3sInstall": false,
+  "actualUserClusterTouched": false,
+  "liveKind": true,
+  "actualRootFilesystemFixtures": true,
+  "goChanged": false,
+  "independentReview": false,
+  "commands": [
+    {
+      "scope": "Docker root fixtures",
+      "profile": "Go Debian image sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c, --read-only --network none, private executable /stand tmpfs and /etc/rancher/k3s tmpfs",
+      "entry": "python3 -I -B /src/scripts/test-k3s-admin.py -v",
+      "tests": 13,
+      "exitCode": 0
+    },
+    {
+      "scope": "private CI writer Docker unit tests",
+      "entry": "python3 -I -B /src/scripts/test-ci-observer-config.py -v",
+      "tests": 5,
+      "exitCode": 0
+    },
+    {
+      "scope": "real owned kind API",
+      "entry": "python3 -I -B conformance/ciscope/check.py --output <new-directory> --kind /tmp/aprime-tools/kind --kubectl /tmp/aprime-tools/kubectl --kind-subnet 10.239.91.0/24",
+      "exitCode": 0
+    },
+    {
+      "scope": "shell syntax",
+      "entry": "bash -n scripts/k3s-test-server-setup.sh",
+      "exitCode": 0
+    }
+  ]
+}

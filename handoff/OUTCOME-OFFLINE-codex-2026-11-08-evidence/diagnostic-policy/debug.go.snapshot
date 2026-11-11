@@ -1,0 +1,80 @@
+// Temporary public-only diagnostic; no acceptance, private key or network access.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"pipeline-tool/internal/aprime/adapters/dsse"
+	"pipeline-tool/internal/aprime/adapters/observationcrypto"
+	"pipeline-tool/internal/aprime/adapters/outcomecodec"
+	"pipeline-tool/internal/aprime/adapters/outcomecrypto"
+	"pipeline-tool/internal/aprime/adapters/strictjson"
+	prep "pipeline-tool/internal/aprime/application/outcomepreparation"
+	offline "pipeline-tool/internal/aprime/application/outcomeverify"
+	intake "pipeline-tool/internal/aprime/application/releaseadmission"
+	sig "pipeline-tool/internal/aprime/application/signature"
+	bootstrap "pipeline-tool/internal/aprime/bootstrap/outcomeverify"
+	"reflect"
+	"slices"
+)
+
+func data(p string) []byte {
+	b, e := os.ReadFile(p)
+	if e != nil {
+		panic(e)
+	}
+	return b
+}
+func main() {
+	ctx := context.Background()
+	var c bootstrap.Config
+	_ = json.Unmarshal(data("/public/valid-config.json"), &c)
+	var e offline.Expected
+	_ = json.Unmarshal(data("/public/valid-expected.json"), &e)
+	e.Context.Intent.Template = slices.Clone(e.Work.Template)
+	r, _ := observationcrypto.ReadPublicKey(c.Outcome.RootPublicKey)
+	a := c.Outcome.Authority
+	a.RootPublicKey = r
+	v := outcomecrypto.Verifier{}
+	authority, err := v.VerifyAuthority(ctx, data(c.Outcome.AuthorityFile), a)
+	fmt.Println("authority", err, "valid", authority.ValidAt(a, c.Scope, e.Context.Expected.ControlDomainID, c.AsOf), "expected", prep.ValidExpected(e))
+	wr, _ := observationcrypto.ReadPublicKey(c.Witness.RootPublicKey)
+	trust, err := (observationcrypto.Verifier{}).VerifyTrust(ctx, data(c.Witness.TrustFile), c.Witness.TrustDigest, wr)
+	fmt.Println("witness-trust", err, "root-bound", trust.NotBefore.Before(c.Witness.State.RootNotBefore), trust.NotAfter.After(c.Witness.State.RootNotAfter))
+	for i, b := range []struct {
+		path   string
+		anchor offline.StateAnchor
+	}{{c.Outcome.StateFile, c.Outcome.State}, {c.Witness.StateFile, c.Witness.State}} {
+		b.anchor.RootPublicKey = r
+		if i == 1 {
+			b.anchor.RootPublicKey = wr
+		}
+		state, err := v.VerifyState(ctx, data(b.path), b.anchor)
+		fmt.Printf("state %d error %v value %+v at %v\n", i, err, state, c.AsOf)
+		frame, fe := dsse.DecodeFrame(data(b.path))
+		_, ve := (dsse.Backend{}).Verify(ctx, data(b.path), sig.Expected{PublicKey: b.anchor.RootPublicKey, PayloadType: offline.StatePayloadType, Digest: outcomecrypto.Digest(frame.Payload)})
+		var sd offline.KeyState
+		se := strictjson.Decode(frame.Payload, &sd, 8192)
+		cb, _ := json.Marshal(sd)
+		fmt.Println("state-detail", fe, ve, se, "canonical", bytes.Equal(cb, frame.Payload))
+		if !bytes.Equal(cb, frame.Payload) {
+			fmt.Println("canonical-bytes", string(cb))
+			fmt.Println("raw-bytes", string(frame.Payload))
+		}
+	}
+	material, err := v.AuthenticateEnvelope(ctx, authority, data("/public/valid-envelope.json"))
+	fmt.Println("envelope", err)
+	d, err := (outcomecodec.Codec{}).DecodeOutcome(material.Payload)
+	fmt.Println("document", err)
+	d.Predicate.Request.Intent.Template = slices.Clone(d.Predicate.Desired.Template)
+	fmt.Println("context", intake.SameContext(e.Context, d.Predicate.Request), "authority same", reflect.DeepEqual(authority, d.Predicate.OutcomeAuthority), "issued", d.Predicate.IssuedAt, "at", c.AsOf)
+	s, expected, err := bootstrap.Service("/public/valid-config.json", "/public/valid-expected.json")
+	fmt.Println("bootstrap", err)
+	if err == nil {
+		res, err := s.Verify(ctx, expected, data("/public/valid-envelope.json"))
+		fmt.Println("result", res, "error", err)
+	}
+}

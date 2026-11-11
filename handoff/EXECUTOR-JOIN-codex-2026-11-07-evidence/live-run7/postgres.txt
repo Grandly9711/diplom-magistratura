@@ -1,0 +1,143 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-11-07 18:56:01.982 UTC [70] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:56:01.984 UTC [70] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:56:01.990 UTC [76] LOG:  database system was shut down at 2026-11-07 18:56:01 UTC
+2026-11-07 18:56:01.994 UTC [70] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-11-07 18:56:02.096 UTC [70] LOG:  received fast shutdown request
+2026-11-07 18:56:02.098 UTC [70] LOG:  aborting any active transactions
+2026-11-07 18:56:02.100 UTC [70] LOG:  background worker "logical replication launcher" (PID 79) exited with exit code 1
+2026-11-07 18:56:02.100 UTC [74] LOG:  shutting down
+2026-11-07 18:56:02.101 UTC [74] LOG:  checkpoint starting: shutdown immediate
+2026-11-07 18:56:02.108 UTC [74] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.002 s, total=0.009 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1761918, redo lsn=0/1761918
+2026-11-07 18:56:02.118 UTC [70] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-07 18:56:02.222 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 18:56:02.223 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-07 18:56:02.223 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-07 18:56:02.225 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 18:56:02.231 UTC [96] LOG:  database system was shut down at 2026-11-07 18:56:02 UTC
+2026-11-07 18:56:02.235 UTC [1] LOG:  database system is ready to accept connections
+2026-11-07 18:56:10.117 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:56:10.118 UTC [1] LOG:  parameter "ssl" changed to "on"
+2026-11-07 18:56:10.118 UTC [1] LOG:  parameter "ssl_cert_file" changed to "/tmp/release-tls/database.pem"
+2026-11-07 18:56:10.118 UTC [1] LOG:  parameter "ssl_key_file" changed to "/tmp/release-tls/database.key"
+2026-11-07 18:56:10.118 UTC [1] LOG:  parameter "ssl_ca_file" changed to "/tmp/release-tls/ca.pem"
+2026-11-07 18:56:20.985 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 18:56:29.066 UTC [723] ERROR:  operation is not active deploy
+2026-11-07 18:56:29.066 UTC [723] CONTEXT:  PL/pgSQL function pipeline_admission.check_stable_plan(uuid,boolean) line 9 at RAISE
+	PL/pgSQL function pipeline_admission.check_plan(uuid,boolean) line 4 at assignment
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 20 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:56:29.066 UTC [723] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:56:33.927 UTC [807] ERROR:  dispatch budget ledger or availability mismatch
+2026-11-07 18:56:33.927 UTC [807] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatch_budget(uuid,uuid,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_dispatch_budget(prep.episode_id,prep.attempt_id,'consumed')"
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 14 at PERFORM
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:56:33.927 UTC [807] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:56:47.617 UTC [896] ERROR:  dispatch current observation or Guard expired
+2026-11-07 18:56:47.617 UTC [896] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatched_guard(uuid) line 33 at RAISE
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 18 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:56:47.617 UTC [896] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:56:53.081 UTC [984] ERROR:  release context policy pin mismatch
+2026-11-07 18:56:53.081 UTC [984] CONTEXT:  PL/pgSQL function pipeline_admission.require_release_pin(jsonb) line 23 at RAISE
+	SQL statement "SELECT pipeline_admission.require_release_pin(r.policy_pin)"
+	PL/pgSQL function pipeline_admission.require_release_intent(uuid,bigint,boolean) line 15 at PERFORM
+	SQL statement "SELECT pipeline_admission.require_release_intent(p.intent_id,p.revision)"
+	PL/pgSQL function pipeline_admission.check_dispatched_guard(uuid) line 20 at PERFORM
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 18 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:56:53.081 UTC [984] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:56:57.959 UTC [1078] ERROR:  session capability, beneficiary, epoch or lifetime mismatch
+2026-11-07 18:56:57.959 UTC [1078] CONTEXT:  PL/pgSQL function pipeline_admission.check_session(uuid,uuid,bigint,text) line 26 at RAISE
+	PL/pgSQL function pipeline_admission.attempt_session(uuid,bigint,uuid,bigint) line 10 at assignment
+	PL/pgSQL function pipeline_admission.check_dispatched_guard(uuid) line 23 at assignment
+	PL/pgSQL function pipeline_admission.dispatch_binding(uuid,uuid,uuid) line 18 at assignment
+	PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 9 at assignment
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:56:57.959 UTC [1078] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:57:02.769 UTC [1164] ERROR:  admitted dispatch current state or immutable binding mismatch
+2026-11-07 18:57:02.769 UTC [1164] CONTEXT:  PL/pgSQL function pipeline_admission.validate_dispatch_link(uuid,uuid,uuid) line 13 at RAISE
+	SQL statement "SELECT pipeline_admission.validate_dispatch_link(p_store,p_cluster,p_marker)"
+	PL/pgSQL function aprime_gate.executor_snapshot(uuid,integer,integer,uuid,uuid) line 5 at PERFORM
+	PL/pgSQL function aprime_gate_api.read_executor_dispatch(uuid,integer,integer,uuid,uuid) line 2 at RETURN
+2026-11-07 18:57:02.769 UTC [1164] STATEMENT:  SELECT aprime_gate_api.read_executor_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid)
+2026-11-07 18:57:15.550 UTC [1391] ERROR:  dispatch budget ledger or availability mismatch
+2026-11-07 18:57:15.550 UTC [1391] CONTEXT:  PL/pgSQL function pipeline_admission.check_dispatch_budget(uuid,uuid,text) line 17 at RAISE
+	SQL statement "SELECT pipeline_admission.check_dispatch_budget(ep,aid,'new')"
+	PL/pgSQL function pipeline_api.reserve_admitted_dispatch(uuid,uuid,uuid,uuid,bigint) line 21 at PERFORM
+2026-11-07 18:57:15.550 UTC [1391] STATEMENT:  SELECT pipeline_api.reserve_admitted_dispatch('babfa3bc-0dfd-409e-9a77-af36962f89ff','11111111-0000-0000-0000-000000000001','deb1bc6e-696a-4c9e-90d3-aca3ce508a6b','c91c9086-a3f2-4ddf-a7c9-83797bca4930',0);
+2026-11-07 18:57:20.636 UTC [1492] ERROR:  joined fault after marker
+2026-11-07 18:57:20.636 UTC [1492] CONTEXT:  PL/pgSQL function public.join_fault() line 1 at RAISE
+	SQL statement "INSERT INTO pipeline_admission.dispatch_markers VALUES(aid,(receipt->>'marker_id')::UUID,expected_version+1)"
+	PL/pgSQL function pipeline_api.commit_admitted_dispatch(uuid,integer,integer,uuid,uuid,bigint) line 30 at SQL statement
+2026-11-07 18:57:20.636 UTC [1492] STATEMENT:  SELECT pipeline_api.commit_admitted_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::bigint)
+2026-11-07 18:57:26.058 UTC [1572] LOG:  SSL error: unexpected eof while reading
+2026-11-07 18:57:26.058 UTC [1572] LOG:  could not receive data from client: Connection reset by peer
+2026-11-07 18:57:31.921 UTC [1658] LOG:  SSL error: unexpected eof while reading
+2026-11-07 18:57:31.921 UTC [1658] LOG:  could not receive data from client: Connection reset by peer
+2026-11-07 18:57:37.316 UTC [1745] ERROR:  permission denied for function reserve_admitted_dispatch
+2026-11-07 18:57:37.316 UTC [1745] STATEMENT:  SELECT pipeline_api.reserve_admitted_dispatch('4285868c-ea9f-47c7-bf35-a13f36dc39fc','11111111-0000-0000-0000-000000000001','c5ddbe8c-4ad1-4eb0-b9ab-d87b8d6e5aca','24a34d27-5cb0-4bd4-bb56-aecdf3be256d',0);
+2026-11-07 18:57:37.317 UTC [1745] ERROR:  permission denied for function fund_dispatch_budget
+2026-11-07 18:57:37.317 UTC [1745] STATEMENT:  SELECT pipeline_api.fund_dispatch_budget('fa9df3d1-0e45-4aab-b256-9331eae5b07e','13e3d4bb-92a6-4917-9f39-e3de5377f98a',1,'bf71fa79-51c9-41c8-8d4b-ad326d8d6adc',99,99,600000);
+2026-11-07 18:57:37.317 UTC [1715] ERROR:  permission denied for function commit_admitted_dispatch
+2026-11-07 18:57:37.317 UTC [1715] STATEMENT:  SELECT pipeline_api.commit_admitted_dispatch('00000000-0000-0000-0000-000000000202',1,1,'00000000-0000-0000-0000-000000000301','4285868c-ea9f-47c7-bf35-a13f36dc39fc',1);
+2026-11-07 18:57:41.939 UTC [1831] WARNING:  there is no transaction in progress
+2026-11-07 18:57:46.438 UTC [1921] WARNING:  there is no transaction in progress
+2026-11-07 18:57:51.066 UTC [2006] ERROR:  dispatch marker binding or version mismatch
+2026-11-07 18:57:51.066 UTC [2006] CONTEXT:  PL/pgSQL function pipeline_api.commit_admitted_dispatch(uuid,integer,integer,uuid,uuid,bigint) line 12 at RAISE
+2026-11-07 18:57:51.066 UTC [2006] STATEMENT:  SELECT pipeline_api.commit_admitted_dispatch('00000000-0000-0000-0000-000000000202',1,1,'00000000-0000-0000-0000-000000000301','6ad8dc8f-7baf-4d5e-a838-1c7433c7f84a',1);
+2026-11-07 18:57:51.071 UTC [1999] WARNING:  there is no transaction in progress
+2026-11-07 18:57:55.452 UTC [2086] WARNING:  there is no transaction in progress
+2026-11-07 18:58:00.037 UTC [2175] ERROR:  dispatch marker external store or cluster pin mismatch
+2026-11-07 18:58:00.037 UTC [2175] CONTEXT:  PL/pgSQL function pipeline_api.commit_admitted_dispatch(uuid,integer,integer,uuid,uuid,bigint) line 9 at RAISE
+2026-11-07 18:58:00.037 UTC [2175] STATEMENT:  SELECT pipeline_api.commit_admitted_dispatch($1::uuid,$2::integer,$3::integer,$4::uuid,$5::uuid,$6::bigint)

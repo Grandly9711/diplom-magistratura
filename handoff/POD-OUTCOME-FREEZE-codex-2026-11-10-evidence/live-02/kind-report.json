@@ -1,0 +1,1534 @@
+{
+  "tested": false,
+  "node_image": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+  "commands": [
+    {
+      "command": [
+        "tmp/security-tools/kind",
+        "version"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "version",
+        "--client",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "image",
+        "inspect",
+        "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "image",
+        "inspect",
+        "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "image",
+        "inspect",
+        "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "network",
+        "create",
+        "--driver",
+        "bridge",
+        "--internal",
+        "--subnet",
+        "10.239.112.0/24",
+        "--gateway",
+        "10.239.112.1",
+        "aprime-jenkins-3042dca881e8-network"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kind",
+        "create",
+        "cluster",
+        "--name",
+        "aprime-jenkins-3042dca881e8",
+        "--image",
+        "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+        "--config",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/kind.json",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--wait",
+        "0s"
+      ],
+      "exit": 1
+    },
+    {
+      "command": [
+        "tmp/security-tools/kind",
+        "export",
+        "kubeconfig",
+        "--internal",
+        "--name",
+        "aprime-jenkins-3042dca881e8",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "inspect",
+        "aprime-jenkins-3042dca881e8-control-plane"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "config",
+        "view",
+        "--raw",
+        "--minify",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "config",
+        "set-cluster",
+        "kind-aprime-jenkins-3042dca881e8",
+        "--server=https://10.239.112.2:6443"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "--raw",
+        "/readyz"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "--raw",
+        "/version"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "images",
+        "import",
+        "--local",
+        "--platform",
+        "linux/amd64",
+        "--snapshotter",
+        "overlayfs",
+        "--base-name",
+        "quay.io/cilium/cilium",
+        "--digests",
+        "--skip-digest-for-named",
+        "--label",
+        "io.cri-containerd.image=managed",
+        "-"
+      ],
+      "exit": 0,
+      "publicImageStderr": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "crictl",
+        "inspecti",
+        "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "crictl",
+        "inspecti",
+        "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "images",
+        "import",
+        "--local",
+        "--platform",
+        "linux/amd64",
+        "--snapshotter",
+        "overlayfs",
+        "--base-name",
+        "quay.io/cilium/operator-generic",
+        "--digests",
+        "--skip-digest-for-named",
+        "--label",
+        "io.cri-containerd.image=managed",
+        "-"
+      ],
+      "exit": 0,
+      "publicImageStderr": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "crictl",
+        "inspecti",
+        "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "crictl",
+        "inspecti",
+        "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/cilium.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=125s",
+        "-n",
+        "kube-system",
+        "rollout",
+        "status",
+        "daemonset/cilium",
+        "--timeout=120s"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=125s",
+        "-n",
+        "kube-system",
+        "rollout",
+        "status",
+        "deployment/cilium-operator",
+        "--timeout=120s"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "wait",
+        "node",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "--for=condition=Ready",
+        "--timeout=60s"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "image",
+        "inspect",
+        "aprime-running-pod-candidate:20261109-v2"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "image",
+        "save",
+        "aprime-running-pod-candidate:20261109-v2"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "images",
+        "import",
+        "--local",
+        "--platform",
+        "linux/amd64",
+        "--snapshotter",
+        "overlayfs",
+        "--base-name",
+        "docker.io/library/aprime-running-pod-candidate",
+        "--digests",
+        "--skip-digest-for-named",
+        "--label",
+        "io.cri-containerd.image=managed",
+        "-"
+      ],
+      "exit": 0,
+      "publicImageStderr": ""
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "images",
+        "list"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "content",
+        "get",
+        "sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "ctr",
+        "--namespace",
+        "k8s.io",
+        "images",
+        "tag",
+        "docker.io/library/aprime-running-pod-candidate:20261109-v2",
+        "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "crictl",
+        "inspecti",
+        "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "req",
+        "-new",
+        "-key",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/mutate.key",
+        "-out",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/mutate.csr",
+        "-subj",
+        "/CN=aprime-v2-executor"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "create",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "certificate",
+        "approve",
+        "aprime-jenkins-3042dca881e8-mutate"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "csr",
+        "aprime-jenkins-3042dca881e8-mutate",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "req",
+        "-new",
+        "-key",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/observe.key",
+        "-out",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/observe.csr",
+        "-subj",
+        "/CN=aprime-v2-witness"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "create",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "certificate",
+        "approve",
+        "aprime-jenkins-3042dca881e8-observe"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "csr",
+        "aprime-jenkins-3042dca881e8-observe",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "x509",
+        "-inform",
+        "DER",
+        "-in",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/v2-api-leaf.der",
+        "-pubkey",
+        "-noout"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "namespace",
+        "kube-system",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicy",
+        "executor-v2-deployment",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicy",
+        "executor-v2-pod",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "openssl",
+        "req",
+        "-new",
+        "-key",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/pod-observe.key",
+        "-out",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/signer/pod-observe.csr",
+        "-subj",
+        "/CN=aprime-pod-observer"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "create",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "certificate",
+        "approve",
+        "aprime-jenkins-3042dca881e8-pod-observe"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "csr",
+        "aprime-jenkins-3042dca881e8-pod-observe",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "apply",
+        "-f",
+        "-"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "namespace",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "serviceaccount",
+        "app-runtime",
+        "-n",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "nodes",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "daemonset",
+        "cilium",
+        "-n",
+        "kube-system",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicy",
+        "executor-v2-deployment",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicybinding",
+        "executor-v2-deployment",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "configmap",
+        "executor-v2-policy",
+        "-n",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicy",
+        "executor-v2-pod",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "validatingadmissionpolicybinding",
+        "executor-v2-pod",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "configmap",
+        "executor-v2-policy",
+        "-n",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "networkpolicy",
+        "-n",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "resourcequota",
+        "one-workload",
+        "-n",
+        "test-ns",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "roles",
+        "--all-namespaces",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "rolebindings",
+        "--all-namespaces",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "clusterroles",
+        "--all-namespaces",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "clusterrolebindings",
+        "--all-namespaces",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "cat",
+        "/etc/containerd/config.toml"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "aprime-jenkins-3042dca881e8-control-plane",
+        "cat",
+        "/var/lib/kubelet/config.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "rollout",
+        "status",
+        "deployment/test-app",
+        "--timeout=60s"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "test-ns",
+        "wait",
+        "pod",
+        "-l",
+        "app=test-app",
+        "--for=condition=Ready",
+        "--timeout=60s"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "get",
+        "nodes",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "kube-system",
+        "get",
+        "pods",
+        "-l",
+        "component=kube-apiserver",
+        "-o",
+        "json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kubectl",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig",
+        "--request-timeout=15s",
+        "-n",
+        "kube-system",
+        "logs",
+        "kube-apiserver-aprime-jenkins-3042dca881e8-control-plane"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kind",
+        "delete",
+        "cluster",
+        "--name",
+        "aprime-jenkins-3042dca881e8",
+        "--kubeconfig",
+        "/home/user/Documents/diplom-magistr-main/tmp/security-runs/pod-outcome-ijqiywcy/cluster/kind/operator.kubeconfig"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "network",
+        "rm",
+        "aprime-jenkins-3042dca881e8-network"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "tmp/security-tools/kind",
+        "get",
+        "clusters"
+      ],
+      "exit": 0
+    }
+  ],
+  "docker_subnet": "10.239.112.0/24",
+  "tool_sha256": {
+    "tmp/security-tools/kind": "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+    "tmp/security-tools/kubectl": "6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+  },
+  "node_id": "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+  "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+  "kubectl_version": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:48:06Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\"\n}",
+  "external_export_failure": {
+    "exit_code": 1,
+    "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-jenkins-3042dca881e8\" ...\n \u2022 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n \u2713 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f\n \u2022 Preparing nodes \ud83d\udce6   ...\n \u2713 Preparing nodes \ud83d\udce6 \n \u2022 Writing configuration \ud83d\udcdc  ...\n \u2713 Writing configuration \ud83d\udcdc\n \u2022 Starting control-plane \ud83d\udd79\ufe0f  ...\n \u2713 Starting control-plane \ud83d\udd79\ufe0f\n \u2022 Installing StorageClass \ud83d\udcbe  ...\n \u2713 Installing StorageClass \ud83d\udcbe\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-jenkins-3042dca881e8-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+  },
+  "server_version": {
+    "major": "1",
+    "minor": "37",
+    "emulationMajor": "1",
+    "emulationMinor": "37",
+    "minCompatibilityMajor": "1",
+    "minCompatibilityMinor": "36",
+    "gitVersion": "v1.37.0",
+    "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+    "gitTreeState": "clean",
+    "buildDate": "2026-08-26T10:44:25Z",
+    "goVersion": "go1.26.6",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+  },
+  "endpoint_profile": "owned-docker-internal-ip",
+  "cilium_lock": {
+    "helmVersion": "v4.3.1",
+    "helmRelease": "https://github.com/helm/helm/releases/tag/v4.3.1",
+    "helmArchiveDigest": "sha256:0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b",
+    "helmBinaryDigest": "sha256:b66cb19f2b31f9d427632ea6c4b4a1ff89b74ecaeaee323cd166da41a7af53bd",
+    "chartURL": "https://helm.cilium.io/cilium-1.20.4.tgz",
+    "chartDigest": "sha256:505abff8385811df1a949776fc42e9f10697989a332acc86d6e8933efcb855ed",
+    "ciliumManifestDigest": "sha256:4c0f45dfc0941a29d63a95eb7e2664af2e72f98c9277e40335a3753f1a2d75dd",
+    "images": [
+      {
+        "reference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+        "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+      },
+      {
+        "reference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+        "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+      },
+      {
+        "reference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+        "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+      }
+    ],
+    "crane": {
+      "version": "v0.22.1",
+      "release": "https://github.com/google/go-containerregistry/releases/tag/v0.22.1",
+      "archiveDigest": "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0",
+      "binaryDigest": "sha256:8e75c326adb43b053cfd78b9b987663f8f4fe4557f4d3915905643f25c730992"
+    },
+    "oci": [
+      {
+        "name": "cilium",
+        "indexReference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+        "platformReference": "quay.io/cilium/cilium:v1.20.4@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+        "platformDigest": "sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+        "canonicalReference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+        "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577",
+        "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+      },
+      {
+        "name": "cilium-operator",
+        "indexReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+        "platformReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+        "platformDigest": "sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+        "canonicalReference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+        "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1",
+        "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+      },
+      {
+        "name": "jenkins",
+        "indexReference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+        "platformReference": "jenkins/jenkins:2.580.2-jdk21@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+        "platformDigest": "sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+        "canonicalReference": "docker.io/jenkins/jenkins@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+        "archiveDigest": "sha256:75ce387b99cb5e7b6db92938abc11713eaf4ad6afef3ca827d93a9a2345be3a7",
+        "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+      }
+    ],
+    "ociTransport": "containerd-local-import-v1",
+    "ciliumAPIProfile": "explicit-owned-node-ipv4:6443; no implicit Service VIP"
+  },
+  "image_loads": [
+    {
+      "reference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+      "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a",
+      "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577"
+    },
+    {
+      "reference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+      "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067",
+      "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1"
+    },
+    {
+      "source": "aprime-running-pod-candidate:20261109-v2",
+      "imageID": "sha256:e7d8f92bf1981be8e7affdf3818be610c3cd403819bc4fbacefa0961900758a7",
+      "qualifiedReference": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+      "publishedRegistrySignatureClaim": false
+    }
+  ],
+  "cilium_bootstrap_api": {
+    "endpoint": "https://10.239.112.2:6443",
+    "implicitServiceVIP": false,
+    "appliedManifestDigest": "sha256:6d58a29aea2bb1e0ded0ac893e3f07393564e5e42b8afaf42b53d42320879ab4"
+  },
+  "cilium_ready": true,
+  "scopeRemovalRED": {
+    "detected": true,
+    "diagnostic": "v2-server-scope-was-bypassed: HTTP 201",
+    "dryRun": true
+  },
+  "registration": {
+    "endpoint": "https://10.239.112.2:6443",
+    "endpointDigest": "sha256:5d6250b8282559e25c7970c6f9fa8ee08a821ec20622fb2e95ebd4469bf010f4",
+    "caDigest": "sha256:2974531d31a144866dc6df542d385ff23a5e5d75de0735f3ac71711fb6c5838f",
+    "leafSPKIDigest": "sha256:f97ce9065cd8767f140cee661f9c104a85ce4e8d0254d9b7b6021a898ba96f59",
+    "kubeSystemUID": "494dc6ff-2417-4df8-b5ab-cc27fa0d9215",
+    "identityDigest": "sha256:d6e9ff84329790384064dca1af98f5baab112e96c5119de572c6eb0d470a8b7e",
+    "mutateCredentialDigest": "sha256:974b029a76347fd0fff5706b92ddc9672d62fddf7e151b0d6a055c3915ed948f"
+  },
+  "cleaned": true,
+  "probes": [
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:55bdfa1bc730e4f93618d7974d93a23298a831e569afe08478514dc03218ca56",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:e0b533eb2d6e46512bdd2fde8a9a5006a486d63f3065012362410c8b64c7c4d9",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:83d059841258b78ea559e8c7d532a1c9d39e996255cd0aee517d47ecc43c17db",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:8cdee736b89236d8ef82a4e0fa0d91f1411a7a8bbab9ad3fadea79fddd1011d0",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:07871b7e891442c02b36518a0cd17cfa0e779cae5d1822741fc0360334acfc35",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:7fb838ea7145c8ca3f9dcccddc47eb830601256c155135aeb3aa4dddbd7acf3c",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:36f542ecfc593576f77896bbc0e5d5d015742906d8f3c13fc799b3801b7489e5",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:2b4102b3442a5a02a099057487d4ae82a57732cc745eef50fe55bc809ebc614d",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:2085da14ad39831e7b1f8109e3494186366135b2f8380b942ee6289907e70244",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:30fc6a926f901ac21844bca8001a71593a63a726e2350a5da73e51a36484a170",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:c0466e8b88b10468cef8200c4a6cfeb466a83aa1ceb73bdc7f6368dbee6c3e5e",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:e96ee5a19fce1a7c63e6c9e137fb00a730987c253a6e61c0ad2de99d2642912b",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:7a1b05e1526e64fa96b2df2dbaf275c65cec4fb539cd819ce55c5d173ada9b86",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"foreign\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: exact app with one replica only"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 201,
+      "bodyDigest": "sha256:908a4d734c8b32ac377be9e19c0efec6a6e31d2f57f407336a6fae3352d283f3",
+      "reason": null,
+      "message": null
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:e44d86902bfb278a52b3e0a06af6cb1fe432cff575c640dba85bdf16909c5e9f",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:e44d86902bfb278a52b3e0a06af6cb1fe432cff575c640dba85bdf16909c5e9f",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: exact ServiceAccount and token opt-out required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:5c7384363bb0e05face5bed375170b503d7f8db88685d9ed63fcbc1bb0a885df",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: hardened non-root container required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:47e11ac23dbe5a8f336d83a6da12f1e4ba98a2137da708fe891fe6a6421c8012",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: candidate-v2: exact proposed security profile required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:47e11ac23dbe5a8f336d83a6da12f1e4ba98a2137da708fe891fe6a6421c8012",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: candidate-v2: exact proposed security profile required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:47e11ac23dbe5a8f336d83a6da12f1e4ba98a2137da708fe891fe6a6421c8012",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: candidate-v2: exact proposed security profile required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:da15a747271e240a94fa1c781d0999e773d3de1e0fd560a02d6cb5545ce7478c",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: registered single image/container and no indirect credentials"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:9b6abcd9ac716ba458a832a9975f5695a631409b9f05ce9468f46eb17870b179",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: exact bounded CPU/memory/ephemeral storage required"
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:42826878cf0684247c1721653c0bd7a91a57fb67bfd9ac3dbb86911e1b2fc35d",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: ValidatingAdmissionPolicy 'executor-v2-deployment' with binding 'executor-v2-deployment' denied request: ci-profile: exact app with one replica only"
+    },
+    {
+      "who": "observe",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:2c95affc802542152d8ba92ae3ca5ca052ba6f2ab3a1de15198576da4eb3a833",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-v2-witness\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments",
+      "http": 403,
+      "bodyDigest": "sha256:f61e156421185dfafbb37a694418e4ddf83b9e4dd423dbe54dd5e381404d8281",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-v2-witness\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/foreign",
+      "http": 403,
+      "bodyDigest": "sha256:ae5dc6de74bf9e716dd30ea9ea06f277479e8fac1bf8adff2b5330c3501f9dd1",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"foreign\" is forbidden: User \"aprime-v2-witness\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/api/v1/namespaces/test-ns/secrets/forbidden",
+      "http": 403,
+      "bodyDigest": "sha256:5f80f362b516c5b29b7ab88ffed77d280e1225abf340f640a2d4467935943b32",
+      "reason": "Forbidden",
+      "message": "secrets \"forbidden\" is forbidden: User \"aprime-v2-witness\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:bfccdd7cbc2c9bb51abc3f786bfb2e424e72544b134000f8bf972bb3348d5542",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-v2-witness\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "DELETE",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:9ad6e22aa1e2b9b6d0e46436d332b652fd7baa191f11c99e0e0906daef5f900f",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-v2-witness\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:b88929768e17ad3a3adf4f03744dfbd93e9456bb6e2ddb4d140ac25ef5dd9b53",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-v2-executor\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:e8ee468c4786914d6b5e43cce7fb49c118f5bbe5d573366505e1fca14529d304",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-v2-executor\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "DELETE",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 403,
+      "bodyDigest": "sha256:5ec83818a3c8f51b2369359c9f5e5ff63108f5de2e758cb369262f3b25a7bf42",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-v2-executor\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/api/v1/namespaces/test-ns/pods?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:600cbdb42803f8e4e98a6190d2008fd8bf62619c70f43d946c8b64130036a543",
+      "reason": "Forbidden",
+      "message": "pods is forbidden: User \"aprime-v2-executor\" cannot create resource \"pods\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/other-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:ccf1cb2dcb4d0c6ab31086239b4e3bba676b114d03fdf852842e62a035e0311b",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-v2-executor\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"other-ns\""
+    },
+    {
+      "who": "mutate",
+      "method": "GET",
+      "path": "/api/v1/namespaces/test-ns/secrets/forbidden",
+      "http": 403,
+      "bodyDigest": "sha256:9c53aa431081293a1ab8193df8be5593d103d1d0d4f9cbea0c01e532d55c65fc",
+      "reason": "Forbidden",
+      "message": "secrets \"forbidden\" is forbidden: User \"aprime-v2-executor\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    },
+    {
+      "who": "pod-observe",
+      "method": "GET",
+      "path": "/api/v1/namespaces/test-ns/secrets/forbidden",
+      "http": 403,
+      "bodyDigest": "sha256:c6b6bd03f7b54ecc455061e9ab5c88086d09695180e8e80fe42ad04a1a8daa69",
+      "reason": "Forbidden",
+      "message": "secrets \"forbidden\" is forbidden: User \"aprime-pod-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "pod-observe",
+      "method": "GET",
+      "path": "/api/v1/namespaces/other-ns",
+      "http": 403,
+      "bodyDigest": "sha256:349546fcad435be5d436b3fa73f6aca711c2bdd3914c9c0ded13d9525418ec50",
+      "reason": "Forbidden",
+      "message": "namespaces \"other-ns\" is forbidden: User \"aprime-pod-observer\" cannot get resource \"namespaces\" in API group \"\" in the namespace \"other-ns\""
+    },
+    {
+      "who": "pod-observe",
+      "method": "GET",
+      "path": "/api/v1/namespaces",
+      "http": 403,
+      "bodyDigest": "sha256:e59ec7adafb36cdcc1a7b08369f5d89bc1672f79b2a85ff28ae9f91eb788fade",
+      "reason": "Forbidden",
+      "message": "namespaces is forbidden: User \"aprime-pod-observer\" cannot list resource \"namespaces\" in API group \"\" at the cluster scope"
+    },
+    {
+      "who": "pod-observe",
+      "method": "POST",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:20762e0b88e1ef50e7975d588d8f454af348b162814e1252e57363a638595c4b",
+      "reason": "Forbidden",
+      "message": "deployments.apps is forbidden: User \"aprime-pod-observer\" cannot create resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "pod-observe",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:26db5500246896c5a057460be027e2ab79ac4c22a7312498909458fe3ba441fe",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-pod-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "pod-observe",
+      "method": "DELETE",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app?dryRun=All",
+      "http": 403,
+      "bodyDigest": "sha256:c4f12f4546ac1eee96032c870319c2d3530a28b7d8d990e6d85bf25c4e7da060",
+      "reason": "Forbidden",
+      "message": "deployments.apps \"test-app\" is forbidden: User \"aprime-pod-observer\" cannot delete resource \"deployments\" in API group \"apps\" in the namespace \"test-ns\""
+    },
+    {
+      "who": "observe",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/test-ns/deployments/test-app",
+      "http": 404,
+      "bodyDigest": "sha256:d23666d2ebb004f4c36d43ec015ea2f485b2de4d921fa8eb4ec7a95f9d550f39",
+      "reason": "NotFound",
+      "message": "deployments.apps \"test-app\" not found"
+    }
+  ],
+  "auditEvents": []
+}

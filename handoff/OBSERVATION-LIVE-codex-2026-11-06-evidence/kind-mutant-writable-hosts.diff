@@ -1,0 +1,11 @@
+--- kind_stand.py
++++ writable-hosts.py
+@@ -83,7 +83,7 @@
+         self.report['docker_gateway']=str(gateway)
+         policy=self.path/'audit-policy.json';policy.write_text(json.dumps({'apiVersion':'audit.k8s.io/v1','kind':'Policy','omitStages':['RequestReceived'],'rules':[{'level':'Metadata','users':[USER]},{'level':'None'}]}))
+         config={'kind':'Cluster','apiVersion':'kind.x-k8s.io/v1alpha4','networking':{'apiServerAddress':'127.0.0.1'},'nodes':[{'role':'control-plane','extraMounts':[{'hostPath':str(policy),'containerPath':'/etc/kubernetes/observation-audit/policy.json','readOnly':True}],'kubeadmConfigPatches':['kind: ClusterConfiguration\napiServer:\n  extraArgs:\n    audit-policy-file: /etc/kubernetes/observation-audit/policy.json\n    audit-log-path: "-"\n  extraVolumes:\n  - name: observation-audit\n    hostPath: /etc/kubernetes/observation-audit\n    mountPath: /etc/kubernetes/observation-audit\n    readOnly: true\n    pathType: DirectoryOrCreate\n']} ]}
+-        config['nodes'][0]['extraMounts'].append({'hostPath':str(hosts),'containerPath':'/etc/hosts','readOnly':True})
++        config['nodes'][0]['extraMounts'].append({'hostPath':str(hosts),'containerPath':'/etc/hosts','readOnly':False})
+         cfg=self.path/'kind.json';cfg.write_text(json.dumps(config));self.created=True
+         self.call([self.kind,'create','cluster','--name',self.name,'--image',self.report['node_id'],'--config',str(cfg),'--kubeconfig',str(self.kubeconfig),'--wait','90s'],timeout=150,allow_export_failure=self.internal_endpoint)
+         if self.internal_endpoint:

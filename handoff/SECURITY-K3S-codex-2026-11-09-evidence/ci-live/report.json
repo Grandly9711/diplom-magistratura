@@ -1,0 +1,922 @@
+{
+  "passed": true,
+  "cleanup": true,
+  "api": [
+    {
+      "name": "own-positive",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/app",
+      "status": 200,
+      "expected": 200,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "name": "secrets-list",
+      "method": "GET",
+      "path": "/api/v1/namespaces/ci-demo/secrets",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot list resource \"secrets\" in API group \"\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "kind": "secrets"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "secret-get",
+      "method": "GET",
+      "path": "/api/v1/namespaces/ci-demo/secrets/probe-secret",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"probe-secret\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "probe-secret",
+          "kind": "secrets"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "other-target-get",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/other",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"other\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "other",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "deployment-list",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "foreign-namespace-get",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-other/deployments/app",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"app\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"ci-other\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "own-patch",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/app",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"app\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "foreign-patch",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/ci-other/deployments/app",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"app\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"ci-other\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "app",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "rbac-create",
+      "method": "POST",
+      "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/ci-demo/roles",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "roles.rbac.authorization.k8s.io is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot create resource \"roles\" in API group \"rbac.authorization.k8s.io\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "group": "rbac.authorization.k8s.io",
+          "kind": "roles"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "foreign-exec",
+      "method": "POST",
+      "path": "/api/v1/namespaces/ci-other/pods/forbidden/exec?command=true&stdout=true",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "pods \"forbidden\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot create resource \"pods/exec\" in API group \"\" in the namespace \"ci-other\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "forbidden",
+          "kind": "pods"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "mint-token",
+      "method": "POST",
+      "path": "/api/v1/namespaces/ci-demo/serviceaccounts/ci-observer/token",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "serviceaccounts \"ci-observer\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot create resource \"serviceaccounts/token\" in API group \"\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "ci-observer",
+          "kind": "serviceaccounts"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "own-positive-after-denials",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/app",
+      "status": 200,
+      "expected": 200,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "name": "mutant-secret-grant",
+      "method": "GET",
+      "path": "/api/v1/namespaces/ci-demo/secrets/probe-secret",
+      "status": 200,
+      "expected": 403,
+      "response": {
+        "kind": "Secret",
+        "name": "probe-secret"
+      }
+    },
+    {
+      "name": "restored-secret-grant",
+      "method": "GET",
+      "path": "/api/v1/namespaces/ci-demo/secrets/probe-secret",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "secrets \"probe-secret\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot get resource \"secrets\" in API group \"\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "probe-secret",
+          "kind": "secrets"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "restored-positive-secret-grant",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/app",
+      "status": 200,
+      "expected": 200,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    },
+    {
+      "name": "mutant-target-name-removed",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/other",
+      "status": 200,
+      "expected": 403,
+      "response": {
+        "kind": "Deployment",
+        "name": "other"
+      }
+    },
+    {
+      "name": "restored-target-name-removed",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/other",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "apiVersion": "v1",
+        "metadata": {},
+        "status": "Failure",
+        "message": "deployments.apps \"other\" is forbidden: User \"system:serviceaccount:ci-demo:ci-observer\" cannot get resource \"deployments\" in API group \"apps\" in the namespace \"ci-demo\"",
+        "reason": "Forbidden",
+        "details": {
+          "name": "other",
+          "group": "apps",
+          "kind": "deployments"
+        },
+        "code": 403
+      }
+    },
+    {
+      "name": "restored-positive-target-name-removed",
+      "method": "GET",
+      "path": "/apis/apps/v1/namespaces/ci-demo/deployments/app",
+      "status": 200,
+      "expected": 200,
+      "response": {
+        "kind": "Deployment",
+        "name": "app"
+      }
+    }
+  ],
+  "stage": "ci-scope",
+  "sourceDigests": {
+    "conformance/ciscope/check.py": "sha256:3e48b2162a77e35ed5b7bbe0587f8da62e30d93ece29c554b0f7b36968ed22f6",
+    "conformance/observation/kind_stand.py": "sha256:4c3c7f3be02c386f7015fa7fa706e804d48173c10afc0a7ccaf2b286597e3de3",
+    "k8s/ci/observer.yaml": "sha256:d1449b10c4b3cc385fea1dd00531f99466e144eaeb91db3f416081e765c9abd2",
+    "scripts/ci-observer-config.py": "sha256:a0e2724b757a357cce738578be71ea06741967469dfe72eaaf030f4848a438d3"
+  },
+  "config_writer": {
+    "command": [
+      "/usr/bin/python3",
+      "-I",
+      "-B",
+      "/home/user/Documents/diplom-magistr-main/scripts/ci-observer-config.py",
+      "--server",
+      "https://10.239.91.2:6443",
+      "--ca-file",
+      "/tmp/aprime-ci-scope-5gh5s0_s/pki/kube-ca.pem",
+      "--namespace",
+      "ci-demo",
+      "--output",
+      "/tmp/aprime-ci-scope-5gh5s0_s/ci-client"
+    ],
+    "exitCode": 0
+  },
+  "credential_profile": {
+    "privateDirectoryMode": "0700",
+    "privateFileModes": "0600",
+    "tokenFileOnly": true,
+    "writerReceipt": {
+      "stage": "private-ci-config-written",
+      "namespace": "ci-demo",
+      "expiresAt": "2026-11-08T23:25:48Z",
+      "authority": "determined by API/RBAC, not this receipt"
+    }
+  },
+  "effectiveRole": {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "Role",
+    "metadata": {
+      "annotations": {
+        "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"kind\":\"Role\",\"metadata\":{\"annotations\":{},\"name\":\"ci-observer\",\"namespace\":\"ci-demo\"},\"rules\":[{\"apiGroups\":[\"apps\"],\"resourceNames\":[\"app\"],\"resources\":[\"deployments\"],\"verbs\":[\"get\"]}]}\n"
+      },
+      "creationTimestamp": "2026-11-08T23:15:47Z",
+      "name": "ci-observer",
+      "namespace": "ci-demo",
+      "resourceVersion": "535",
+      "uid": "633b489e-6f41-4261-8cff-314e9fbe18a0"
+    },
+    "rules": [
+      {
+        "apiGroups": [
+          "apps"
+        ],
+        "resourceNames": [
+          "app"
+        ],
+        "resources": [
+          "deployments"
+        ],
+        "verbs": [
+          "get"
+        ]
+      }
+    ]
+  },
+  "controls": [
+    {
+      "name": "secret-grant",
+      "detected": true,
+      "diagnostic": "forbidden-object-readable: mutant-secret-grant"
+    },
+    {
+      "name": "target-name-removed",
+      "detected": true,
+      "diagnostic": "forbidden-object-readable: mutant-target-name-removed"
+    }
+  ],
+  "stand": {
+    "tested": false,
+    "node_image": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+    "commands": [
+      {
+        "command": [
+          "/tmp/aprime-tools/kind",
+          "version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "version",
+          "--client",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "create",
+          "--driver",
+          "bridge",
+          "--internal",
+          "--subnet",
+          "10.239.91.0/24",
+          "--gateway",
+          "10.239.91.1",
+          "aprime-observation-059def56fd52-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "inspect",
+          "aprime-observation-059def56fd52-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kind",
+          "create",
+          "cluster",
+          "--name",
+          "aprime-observation-059def56fd52",
+          "--image",
+          "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+          "--config",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/kind.json",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--wait",
+          "90s"
+        ],
+        "exit": 1
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kind",
+          "export",
+          "kubeconfig",
+          "--internal",
+          "--name",
+          "aprime-observation-059def56fd52",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "view",
+          "--raw",
+          "--minify",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "inspect",
+          "aprime-observation-059def56fd52-control-plane"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "set-cluster",
+          "kind-aprime-observation-059def56fd52",
+          "--server=https://10.239.91.2:6443"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/readyz"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "openssl",
+          "req",
+          "-new",
+          "-key",
+          "/tmp/aprime-ci-scope-5gh5s0_s/pki/observe.key",
+          "-out",
+          "/tmp/aprime-ci-scope-5gh5s0_s/pki/observe.csr",
+          "-subj",
+          "/CN=aprime-observation-witness"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "certificate",
+          "approve",
+          "aprime-observation-059def56fd52-witness"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "csr",
+          "aprime-observation-059def56fd52-witness",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "openssl",
+          "x509",
+          "-inform",
+          "DER",
+          "-in",
+          "/tmp/aprime-ci-scope-5gh5s0_s/pki/api-leaf.der",
+          "-pubkey",
+          "-noout"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "namespace",
+          "ci-demo"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "namespace",
+          "ci-other"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "create",
+          "secret",
+          "generic",
+          "probe-secret",
+          "--from-literal=fixture=public-synthetic-value"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/ci/observer.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "create",
+          "token",
+          "ci-observer",
+          "--duration=10m",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/ci-client/client.json",
+          "-n",
+          "ci-demo",
+          "get",
+          "deployment",
+          "app",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "get",
+          "role",
+          "ci-observer",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "patch",
+          "role",
+          "ci-observer",
+          "--type=merge",
+          "-p",
+          "{\"rules\": [{\"apiGroups\": [\"apps\"], \"resourceNames\": [\"app\"], \"resources\": [\"deployments\"], \"verbs\": [\"get\"]}, {\"apiGroups\": [\"\"], \"resources\": [\"secrets\"], \"verbs\": [\"get\"]}]}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "patch",
+          "role",
+          "ci-observer",
+          "--type=merge",
+          "-p",
+          "{\"rules\": [{\"apiGroups\": [\"apps\"], \"resourceNames\": [\"app\"], \"resources\": [\"deployments\"], \"verbs\": [\"get\"]}]}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "patch",
+          "role",
+          "ci-observer",
+          "--type=merge",
+          "-p",
+          "{\"rules\": [{\"apiGroups\": [\"apps\"], \"resources\": [\"deployments\"], \"verbs\": [\"get\"]}]}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kubectl",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-demo",
+          "patch",
+          "role",
+          "ci-observer",
+          "--type=merge",
+          "-p",
+          "{\"rules\": [{\"apiGroups\": [\"apps\"], \"resourceNames\": [\"app\"], \"resources\": [\"deployments\"], \"verbs\": [\"get\"]}]}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kind",
+          "delete",
+          "cluster",
+          "--name",
+          "aprime-observation-059def56fd52",
+          "--kubeconfig",
+          "/tmp/aprime-ci-scope-5gh5s0_s/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "rm",
+          "aprime-observation-059def56fd52-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/tmp/aprime-tools/kind",
+          "get",
+          "clusters"
+        ],
+        "exit": 0
+      }
+    ],
+    "docker_subnet": "10.239.91.0/24",
+    "tool_sha256": {
+      "/tmp/aprime-tools/kind": "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+      "/tmp/aprime-tools/kubectl": "6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+    },
+    "node_id": "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+    "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+    "kubectl_version": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:48:06Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\"\n}",
+    "docker_gateway": "10.239.91.1",
+    "external_export_failure": {
+      "exit_code": 1,
+      "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-observation-059def56fd52\" ...\n \u2022 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n \u2713 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f\n \u2022 Preparing nodes \ud83d\udce6   ...\n \u2713 Preparing nodes \ud83d\udce6 \n \u2022 Writing configuration \ud83d\udcdc  ...\n \u2713 Writing configuration \ud83d\udcdc\n \u2022 Starting control-plane \ud83d\udd79\ufe0f  ...\n \u2713 Starting control-plane \ud83d\udd79\ufe0f\n \u2022 Installing CNI \ud83d\udd0c  ...\n \u2713 Installing CNI \ud83d\udd0c\n \u2022 Installing StorageClass \ud83d\udcbe  ...\n \u2713 Installing StorageClass \ud83d\udcbe\n \u2022 Waiting \u2264 1m30s for control-plane = Ready \u23f3  ...\n \u2713 Waiting \u2264 1m30s for control-plane = Ready \u23f3\n \u2022 Ready after 16s \ud83d\udc9a\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-observation-059def56fd52-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+    },
+    "endpoint_profile": "owned-docker-internal-ip",
+    "server_version": {
+      "major": "1",
+      "minor": "37",
+      "emulationMajor": "1",
+      "emulationMinor": "37",
+      "minCompatibilityMajor": "1",
+      "minCompatibilityMinor": "36",
+      "gitVersion": "v1.37.0",
+      "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+      "gitTreeState": "clean",
+      "buildDate": "2026-08-26T10:44:25Z",
+      "goVersion": "go1.26.6",
+      "compiler": "gc",
+      "platform": "linux/amd64"
+    },
+    "rbac": [
+      {
+        "action": "create",
+        "http": 403
+      },
+      {
+        "action": "update",
+        "http": 403
+      },
+      {
+        "action": "patch",
+        "http": 403
+      },
+      {
+        "action": "delete",
+        "http": 403
+      },
+      {
+        "action": "secret",
+        "http": 403
+      }
+    ],
+    "cleaned": true
+  },
+  "sourcesUnchanged": true
+}

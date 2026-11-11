@@ -1,0 +1,52 @@
+{"effective_capabilities":"0000000000000000","env_present_AWS_ACCESS_KEY_ID":false,"env_present_AWS_SECRET_ACCESS_KEY":false,"env_present_BAO_TOKEN":false,"env_present_DATABASE_URL":false,"env_present_DOCKER_HOST":false,"env_present_KUBECONFIG":false,"env_present_PGPASSWORD":false,"env_present_VAULT_TOKEN":false,"gid":10001,"path_present_/run/containerd/containerd.sock":false,"path_present_/run/jenkins-bootstrap/password":false,"path_present_/var/jenkins_home":false,"path_present_/var/run/docker.sock":false,"path_present_/var/run/secrets/kubernetes.io/serviceaccount/token":false,"uid":10001}
+Jenkins CI/CD pipeline tool
+============================================================
+
+Commands:
+  analyze <path>        - analyze a project
+  generate <path>       - generate Jenkinsfile
+  test-pipeline <path>  - integration-test generated Jenkins pipeline
+  report-dora --input   - aggregate archived dora-report.json files
+  serve-dora --input    - expose DORA metrics on /metrics
+  help                  - show help
+
+Deployment strategies:
+  skaffold, helm, kustomize, kubernetes, docker-compose, docker
+
+Kubernetes and observability flags:
+  --kubernetes-runtime <name> Kubernetes runtime: minikube, k3s, external
+  --kube-context <name>    Exact kubeconfig context for Kubernetes access
+  --kube-cluster <name>    Optional: refuse unless --kube-context is bound to this kubeconfig cluster
+  --image-injection <mode> Kubernetes image injection: none, workloads
+  --namespace <name>       Kubernetes namespace; required for live checks (no implicit default)
+  --workload <name>        Exact apps/v1 Deployment name for live checks
+  --container <name>       Exact container within the target Deployment
+  --selector <selector>    Read-only filter for subordinate diagnostics
+  --smoke-url <url>        Run real HTTP smoke checks against a service URL
+  --watch                  Track Kubernetes state in real time
+  --metrics                Collect kubectl top metrics when available
+  --observability          Enable observability report context
+  --dashboards             Generate/use dashboard assets in later stages
+  --prometheus --grafana   Enable Prometheus/Grafana observability context
+  --jenkins-metrics        Enable Jenkins metrics context
+  --benchmarks --dora      Enable benchmark and DORA report context
+  --failure-tests          Run opt-in Kubernetes resilience checks; requires --metrics and --selector
+  --scale-failure-test     Include scale down/up; requires --failure-tests
+  --kube-bench             Run opt-in kube-bench CIS Benchmark scan stage
+  --kube-bench-benchmark <name> kube-bench CIS benchmark target, e.g. cis-1.9 or k3s-cis-1.7
+  --kube-bench-config <dir> kube-bench custom controls directory for extended policies
+  --kubescape              Run opt-in kubescape framework scan stage
+  --kubescape-framework <list> kubescape frameworks, e.g. nsa,mitre,cis
+  --kubescape-policy <file> kubescape custom framework/controls file (--use-from)
+  --kubescape-threshold <n> Fail build when kubescape compliance score is below n
+  --run-kubernetes         Alias for --run-kubernetes-checks
+  --prometheus-output      Write DORA metrics in Prometheus text format
+  --dora-prometheus        Alias for --prometheus-output
+
+Examples:
+  pipeline-tool analyze ./my-project
+  pipeline-tool generate ./my-project --platform jenkins --deploy
+  pipeline-tool generate ./my-project --deploy --image myapp
+  pipeline-tool test-pipeline ./my-project --deploy --check-tools
+  pipeline-tool report-dora --input ./pipeline-reports --output-report ./dora-summary.json --prometheus-output ./dora.prom
+  pipeline-tool serve-dora --input ./pipeline-reports --listen :9091

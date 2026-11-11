@@ -1,0 +1,24 @@
+package architecture_test
+
+import "testing"
+
+// Runtime driver authority belongs to its actual adapter, never every adapter
+// merely because the module is now present in go.mod.
+func TestRuntimeDriverImports(t *testing.T) {
+	cases := []struct {
+		source, dependency string
+		allowed            bool
+	}{
+		{"internal/aprime/adapters/observationstore", "github.com/jackc/pgx/v5", true},
+		{"internal/aprime/adapters/releasestore", "github.com/jackc/pgx/v5", true},
+		{"internal/aprime/adapters/kubeobserve", "github.com/jackc/pgx/v5", false},
+		{"internal/aprime/adapters/observationcrypto", "github.com/jackc/pgx/v5", false},
+		{"internal/aprime/adapters/observationstore", "github.com/other/driver", false},
+		{"internal/aprime/adapters/releasestore", "github.com/other/driver", false},
+	}
+	for _, c := range cases {
+		if got := checkImport(c.source, "adapter", c.dependency, false); (got == nil) != c.allowed {
+			t.Errorf("driver boundary: %s -> %s: %v", c.source, c.dependency, got)
+		}
+	}
+}

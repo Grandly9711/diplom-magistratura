@@ -16,15 +16,26 @@ spec:
         app: jenkins
     spec:
       serviceAccountName: jenkins
+      automountServiceAccountToken: false
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: jenkins
-          image: jenkins/jenkins:lts-jdk17
+          image: jenkins/jenkins:2.580.2-jdk21@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: JAVA_OPTS
-              value: "-Xms256m -Xmx768m"
+              value: "-Xms256m -Xmx768m -Djenkins.install.runSetupWizard=false"
           ports:
             - containerPort: 8080
               name: http
@@ -40,6 +51,15 @@ spec:
           volumeMounts:
             - name: jenkins-home
               mountPath: /var/jenkins_home
+            - name: tmp
+              mountPath: /tmp
+            - name: bootstrap
+              mountPath: /run/jenkins-bootstrap
+              readOnly: true
+            - name: init
+              mountPath: /usr/share/jenkins/ref/init.groovy.d/00-private-controller.groovy
+              subPath: controller.groovy
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /login
@@ -55,4 +75,14 @@ spec:
       volumes:
         - name: jenkins-home
           persistentVolumeClaim:
-            claimName: jenkins-home
+            claimName: jenkins-controller-v1
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: bootstrap
+          secret:
+            secretName: jenkins-bootstrap
+            defaultMode: 0440
+        - name: init
+          configMap:
+            name: jenkins-controller-init

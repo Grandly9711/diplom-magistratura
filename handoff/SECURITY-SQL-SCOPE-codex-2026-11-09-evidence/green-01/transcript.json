@@ -1,0 +1,626 @@
+[
+  {
+    "role": "postgres",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "postgres"
+    ]
+  },
+  {
+    "role": "opstore_writer",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_writer"
+    ]
+  },
+  {
+    "role": "opstore_controller",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_controller"
+    ]
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "opstore_witness"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT jsonb_build_object(\n      'functions',(SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'owner',pg_get_userbyid(p.proowner),\n        'definer',p.prosecdef,'config',p.proconfig,'acl',coalesce(p.proacl,acldefault('f',p.proowner))::text))\n        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\n        WHERE n.nspname IN ('pipeline_api','pipeline_admission') AND p.proname LIKE '%signature_check%'),\n      'effective',(SELECT jsonb_agg(jsonb_build_object('login',r.rolname,'oid',r.oid,'canLogin',r.rolcanlogin,\n        'inherit',r.rolinherit,'memberController',pg_has_role(r.oid,'pipeline_controller','MEMBER'),\n        'setController',pg_has_role(r.oid,'pipeline_controller','SET'),\n        'execute',has_function_privilege(r.oid,'pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text)','EXECUTE')) ORDER BY r.rolname)\n        FROM pg_roles r WHERE r.rolname !~ '^pg_'),\n      'memberships',(SELECT jsonb_agg(jsonb_build_object('role',pg_get_userbyid(roleid),'member',pg_get_userbyid(member),\n        'inherit',inherit_option,'set',set_option,'admin',admin_option)) FROM pg_auth_members),\n      'defaults',(SELECT coalesce(jsonb_agg(to_jsonb(a)),'[]') FROM pg_default_acl a),\n      'registry',(SELECT jsonb_agg(to_jsonb(p)) FROM pipeline_admission.observation_principals p))::text;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"defaults\": [{\"oid\": \"18977\", \"defaclacl\": [\"aprime_gate_owner=X/aprime_gate_owner\"], \"defaclrole\": \"18972\", \"defaclobjtype\": \"f\", \"defaclnamespace\": \"0\"}, {\"oid\": \"20186\", \"defaclacl\": [\"=X/postgres\", \"postgres=X/postgres\", \"scope_acl_direct=X/postgres\"], \"defaclrole\": \"10\", \"defaclobjtype\": \"f\", \"defaclnamespace\": \"0\"}, {\"oid\": \"20187\", \"defaclacl\": [\"=X/pipeline_owner\", \"pipeline_owner=X/pipeline_owner\", \"scope_acl_direct=X/pipeline_owner\"], \"defaclrole\": \"17585\", \"defaclobjtype\": \"f\", \"defaclnamespace\": \"0\"}], \"registry\": [{\"login\": \"scope_controller_a\", \"purpose\": \"controller\", \"role_oid\": \"20180\", \"scope_id\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"witness_key_id\": null}, {\"login\": \"scope_controller_b\", \"purpose\": \"controller\", \"role_oid\": \"20182\", \"scope_id\": \"bbbbbbbb-0000-0000-0000-000000000001\", \"witness_key_id\": null}], \"effective\": [{\"oid\": \"18551\", \"login\": \"admit_authorizer_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18555\", \"login\": \"admit_authorizer_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18553\", \"login\": \"admit_coordinator_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18557\", \"login\": \"admit_coordinator_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18442\", \"login\": \"admit_guard_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18452\", \"login\": \"admit_guard_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18434\", \"login\": \"admit_intake_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18444\", \"login\": \"admit_intake_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18440\", \"login\": \"admit_observer_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18450\", \"login\": \"admit_observer_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18436\", \"login\": \"admit_planner_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18446\", \"login\": \"admit_planner_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18580\", \"login\": \"admit_platform\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18612\", \"login\": \"admit_status_reader\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18438\", \"login\": \"admit_worker_a\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18448\", \"login\": \"admit_worker_b\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"18973\", \"login\": \"aprime_gate_executor\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18972\", \"login\": \"aprime_gate_owner\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18974\", \"login\": \"aprime_gate_platform\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17983\", \"login\": \"opstore_controller\", \"execute\": true, \"inherit\": true, \"canLogin\": true, \"setController\": true, \"memberController\": true}, {\"oid\": \"17987\", \"login\": \"opstore_security\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"17985\", \"login\": \"opstore_witness\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"17981\", \"login\": \"opstore_writer\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"17589\", \"login\": \"pipeline_auditor\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18455\", \"login\": \"pipeline_authorizer\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17590\", \"login\": \"pipeline_backup\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17893\", \"login\": \"pipeline_controller\", \"execute\": true, \"inherit\": true, \"canLogin\": false, \"setController\": true, \"memberController\": true}, {\"oid\": \"18456\", \"login\": \"pipeline_coordinator\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17894\", \"login\": \"pipeline_executor\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18085\", \"login\": \"pipeline_guard\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17591\", \"login\": \"pipeline_incident_responder\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18082\", \"login\": \"pipeline_intake\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17586\", \"login\": \"pipeline_migrator\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18084\", \"login\": \"pipeline_observer\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"19755\", \"login\": \"pipeline_outcome_security\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"19895\", \"login\": \"pipeline_outcome_signer\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17585\", \"login\": \"pipeline_owner\", \"execute\": true, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"19416\", \"login\": \"pipeline_pep_executor\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"18083\", \"login\": \"pipeline_planner\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17588\", \"login\": \"pipeline_reader\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"20008\", \"login\": \"pipeline_trust_state_publisher\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17895\", \"login\": \"pipeline_witness\", \"execute\": false, \"inherit\": true, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"17587\", \"login\": \"pipeline_writer\", \"execute\": false, \"inherit\": false, \"canLogin\": false, \"setController\": false, \"memberController\": false}, {\"oid\": \"10\", \"login\": \"postgres\", \"execute\": true, \"inherit\": true, \"canLogin\": true, \"setController\": true, \"memberController\": true}, {\"oid\": \"20184\", \"login\": \"scope_acl_direct\", \"execute\": false, \"inherit\": true, \"canLogin\": true, \"setController\": false, \"memberController\": false}, {\"oid\": \"20180\", \"login\": \"scope_controller_a\", \"execute\": true, \"inherit\": true, \"canLogin\": true, \"setController\": true, \"memberController\": true}, {\"oid\": \"20182\", \"login\": \"scope_controller_b\", \"execute\": true, \"inherit\": true, \"canLogin\": true, \"setController\": true, \"memberController\": true}], \"functions\": [{\"acl\": \"{pipeline_owner=X/pipeline_owner}\", \"owner\": \"pipeline_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"signature\": \"pipeline_admission.record_signature_check_before_scope(uuid,text,text,text,text,text,text,text,text)\"}, {\"acl\": \"{pipeline_owner=X/pipeline_owner}\", \"owner\": \"pipeline_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": false, \"signature\": \"pipeline_admission.authorize_signature_check(uuid)\"}, {\"acl\": \"{pipeline_owner=X/pipeline_owner,pipeline_controller=X/pipeline_owner}\", \"owner\": \"pipeline_owner\", \"config\": [\"search_path=pg_catalog, pg_temp\"], \"definer\": true, \"signature\": \"pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text)\"}], \"memberships\": [{\"set\": true, \"role\": \"pg_read_all_settings\", \"admin\": false, \"member\": \"pg_monitor\", \"inherit\": true}, {\"set\": true, \"role\": \"pg_read_all_stats\", \"admin\": false, \"member\": \"pg_monitor\", \"inherit\": true}, {\"set\": true, \"role\": \"pg_stat_scan_tables\", \"admin\": false, \"member\": \"pg_monitor\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_writer\", \"admin\": false, \"member\": \"opstore_writer\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_controller\", \"admin\": false, \"member\": \"opstore_controller\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_witness\", \"admin\": false, \"member\": \"opstore_witness\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_incident_responder\", \"admin\": false, \"member\": \"opstore_security\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_intake\", \"admin\": false, \"member\": \"admit_intake_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_planner\", \"admin\": false, \"member\": \"admit_planner_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_writer\", \"admin\": false, \"member\": \"admit_worker_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_observer\", \"admin\": false, \"member\": \"admit_observer_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_guard\", \"admin\": false, \"member\": \"admit_guard_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_intake\", \"admin\": false, \"member\": \"admit_intake_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_planner\", \"admin\": false, \"member\": \"admit_planner_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_writer\", \"admin\": false, \"member\": \"admit_worker_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_observer\", \"admin\": false, \"member\": \"admit_observer_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_guard\", \"admin\": false, \"member\": \"admit_guard_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_authorizer\", \"admin\": false, \"member\": \"admit_authorizer_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_coordinator\", \"admin\": false, \"member\": \"admit_coordinator_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_authorizer\", \"admin\": false, \"member\": \"admit_authorizer_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_coordinator\", \"admin\": false, \"member\": \"admit_coordinator_b\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_coordinator\", \"admin\": false, \"member\": \"admit_platform\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_reader\", \"admin\": false, \"member\": \"admit_status_reader\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_controller\", \"admin\": false, \"member\": \"scope_controller_a\", \"inherit\": true}, {\"set\": true, \"role\": \"pipeline_controller\", \"admin\": false, \"member\": \"scope_controller_b\", \"inherit\": true}]}"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_a"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_a"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_a"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_a"
+    ]
+  },
+  {
+    "role": "admit_coordinator_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_coordinator_a"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_a"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT pipeline_api.release_admission_policy('authorizer');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-test-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"test-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-11-09 15:37:04.944135+00"
+    ]
+  },
+  {
+    "role": "admit_authorizer_a",
+    "sql": "SELECT pipeline_api.record_contextual_release('{\"intent_id\": \"f4cf54bf-3a59-469d-889a-968a1b7b9a2a\", \"revision\": 1, \"stream\": \"session-f4cf54bf-3a59-469d-889a-968a1b7b9a2a\", \"request_key\": \"session-f4cf54bf-3a59-469d-889a-968a1b7b9a2a\", \"principal\": \"test-subject\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"362eecd5-968f-46bc-9148-778561cb1361\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,'{\"controlDomainID\": \"sql-scope-test-ns\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"predicateType\": \"https://fixture.invalid/release/v1\", \"artifactDigest\": \"sha256:artifact-v1\", \"specDigest\": \"template-ref-v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"namespace\": \"test-ns\", \"resourceName\": \"release\", \"deploymentName\": \"test-app\", \"container\": \"app\", \"clientRequestID\": \"session-f4cf54bf-3a59-469d-889a-968a1b7b9a2a\", \"sourceRevision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"authorizationLocator\": \"fixture:362eecd5-968f-46bc-9148-778561cb1361\", \"transportProfile\": \"direct_mtls\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"], \"trustEpoch\": 1}'::jsonb,decode('7b2266697874757265223a202253514c206d6574616461746120656e76656c6f70652c206e6f207369676e617475726520636c61696d222c2022617574686f72697a6174696f6e223a202233363265656364352d393638662d343662632d393134382d373738353631636231333631227d','hex'),decode('7b2266697874757265223a2253514c206d657461646174612c206e6f2063727970746f20636c61696d222c22696e74656e74223a7b22696e74656e745f6964223a2266346366353462662d336135392d343639642d383839612d393638613162376239613261222c227265766973696f6e223a312c2273747265616d223a2273657373696f6e2d66346366353462662d336135392d343639642d383839612d393638613162376239613261222c22726571756573745f6b6579223a2273657373696f6e2d66346366353462662d336135392d343639642d383839612d393638613162376239613261222c227072696e636970616c223a22746573742d7375626a656374222c227472616e73706f7274223a226469726563745f6d746c73222c226e616d65223a22746573742d617070222c22636f6e7461696e6572223a22617070222c227061796c6f61645f646967657374223a2274656d706c6174652d7265662d7631222c2261727469666163745f646967657374223a227368613235363a61727469666163742d7631222c22617574686f72697a6174696f6e223a2233363265656364352d393638662d343662632d393134382d373738353631636231333631222c22706f6c696379223a2267756172642d706f6c6963792d7631222c2274656d706c6174655f686578223a223762323237333730363536333232336137623232373436353664373036633631373436353232336137623232373337303635363332323361376232323633366636653734363136393665363537323733323233613562376232323665363136643635323233613232363137303730323232633232363936643631363736353232336132323635373836313664373036633635343037333638363133323335333633613631363236333232376435643764376437643764227d7d','hex'),'sha256:69e87ce8c23c8630a06a294060e8843323ee97a49f5425b78c09adf883e03d83','{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-test-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"test-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb,'2026-11-09 15:37:04.944135+00');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "362eecd5-968f-46bc-9148-778561cb1361"
+    ]
+  },
+  {
+    "role": "admit_intake_a",
+    "sql": "SELECT pipeline_api.admit_released_intent('362eecd5-968f-46bc-9148-778561cb1361',0,'{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-test-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"test-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "f4cf54bf-3a59-469d-889a-968a1b7b9a2a"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('f4cf54bf-3a59-469d-889a-968a1b7b9a2a',1,'9637164a-6065-4872-b06e-08989b17d032');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3eecc12c-bf5b-4ec1-8a5f-e65dabab6ed1"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_coordinator_a",
+    "sql": "SELECT pipeline_api.issue_admitted_session('f4cf54bf-3a59-469d-889a-968a1b7b9a2a',1,'admit_worker_a',1,'9ffbef87-9524-4370-9e10-7a927dbf779b','50ab8eb8-6b73-4786-9a9e-9f67c0dcf20c',600000,'fixture-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "9ffbef87-9524-4370-9e10-7a927dbf779b"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_coordinator_a",
+    "sql": "SELECT pipeline_api.issue_admitted_session('f4cf54bf-3a59-469d-889a-968a1b7b9a2a',1,'admit_observer_a',1,'133d915a-cc61-4233-9f1c-74ec65c39667','a1267c5c-5f36-482c-8937-fa9b69cc6492',600000,'fixture-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "133d915a-cc61-4233-9f1c-74ec65c39667"
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.append_admitted_item('9637164a-6065-4872-b06e-08989b17d032',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "admit_planner_a",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('9637164a-6065-4872-b06e-08989b17d032',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:7fa9a69d0330eebdffa33faf5252987be27c06af76cdd6c7a972a35b57e4d1ae"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.create_admitted_effect('9637164a-6065-4872-b06e-08989b17d032',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "05c87427-291b-49f5-aeac-c3f4962df97b"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.propose_admitted_attempt('05c87427-291b-49f5-aeac-c3f4962df97b','0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207','9ffbef87-9524-4370-9e10-7a927dbf779b');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207"
+    ]
+  },
+  {
+    "role": "admit_observer_a",
+    "sql": "SELECT pipeline_api.observe_admitted_item('9637164a-6065-4872-b06e-08989b17d032',0,'133d915a-cc61-4233-9f1c-74ec65c39667','133c81f0-21a1-4781-b43b-e96c49b79cd2','missing','trusted',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "133c81f0-21a1-4781-b43b-e96c49b79cd2"
+    ]
+  },
+  {
+    "role": "admit_guard_a",
+    "sql": "SELECT pipeline_api.record_released_guard('0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207','133c81f0-21a1-4781-b43b-e96c49b79cd2','865e62b0-7c06-414f-b3b1-2a53987ed159','scope-positive',600000,'{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"aaaaaaaa-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-test-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"test-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "865e62b0-7c06-414f-b3b1-2a53987ed159"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207',0,'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207',1,'executing');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "admit_worker_a",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207',2,'verifying');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3"
+    ]
+  },
+  {
+    "role": "scope_controller_a",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "scope_controller_a"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT resource_id FROM pipeline_core.effects WHERE effect_id='05c87427-291b-49f5-aeac-c3f4962df97b';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "00000000-0000-0000-0000-000000000402"
+    ]
+  },
+  {
+    "role": "scope_controller_a",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('bde81cfb-2fc5-4330-a53d-039997db5c56','0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207','00000000-0000-0000-0000-000000000402','full','p-v1',60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "af71661730aa4a2d810a5bab7aa779c4fae01897d61c4ef395a6e24821ff132a"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id,evidence_kind,schema_version,content_digest,storage_ref) VALUES('430348cd-6205-4338-9932-e6dfbcfd0c1a','target_snapshot','v1','content-29c08512bf684fe487b1c204d05eb38c','test://430348cd-6205-4338-9932-e6dfbcfd0c1a');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('c2786686-4597-4745-bba0-22da390f750b','bde81cfb-2fc5-4330-a53d-039997db5c56','00000000-0000-0000-0000-00000000c0c1','af71661730aa4a2d810a5bab7aa779c4fae01897d61c4ef395a6e24821ff132a','3eecc12c-bf5b-4ec1-8a5f-e65dabab6ed1','0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207','00000000-0000-0000-0000-000000000402','362eecd5-968f-46bc-9148-778561cb1361','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','430348cd-6205-4338-9932-e6dfbcfd0c1a','content-29c08512bf684fe487b1c204d05eb38c','sig-c2786686-4597-4745-bba0-22da390f750b','test://sig-c2786686-4597-4745-bba0-22da390f750b',clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-11-09 15:32:05.423603+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT pipeline_audit.witness_evidence_bound('0ef0cc6a-f6f8-491f-9509-ae1a3cdb7207','c2786686-4597-4745-bba0-22da390f750b');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_intake_b"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_planner_b"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_worker_b"
+    ]
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_observer_b"
+    ]
+  },
+  {
+    "role": "admit_guard_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_guard_b"
+    ]
+  },
+  {
+    "role": "admit_coordinator_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_coordinator_b"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "admit_authorizer_b"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT pipeline_api.release_admission_policy('authorizer');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"bbbbbbbb-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-other-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"other-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT clock_timestamp()+interval '5 minutes';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-11-09 15:37:06.116498+00"
+    ]
+  },
+  {
+    "role": "admit_authorizer_b",
+    "sql": "SELECT pipeline_api.record_contextual_release('{\"intent_id\": \"3048c3c5-1abd-4e1c-bf02-9a00e1c15015\", \"revision\": 1, \"stream\": \"session-3048c3c5-1abd-4e1c-bf02-9a00e1c15015\", \"request_key\": \"session-3048c3c5-1abd-4e1c-bf02-9a00e1c15015\", \"principal\": \"test-subject\", \"transport\": \"direct_mtls\", \"name\": \"test-app\", \"container\": \"app\", \"payload_digest\": \"template-ref-v1\", \"artifact_digest\": \"sha256:artifact-v1\", \"authorization\": \"6676d846-f59a-4b42-8a09-5e951f54dc97\", \"policy\": \"guard-policy-v1\", \"template_hex\": \"7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d\"}'::jsonb,'{\"controlDomainID\": \"sql-scope-other-ns\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"predicateType\": \"https://fixture.invalid/release/v1\", \"artifactDigest\": \"sha256:artifact-v1\", \"specDigest\": \"template-ref-v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"namespace\": \"other-ns\", \"resourceName\": \"release\", \"deploymentName\": \"test-app\", \"container\": \"app\", \"clientRequestID\": \"session-3048c3c5-1abd-4e1c-bf02-9a00e1c15015\", \"sourceRevision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"authorizationLocator\": \"fixture:6676d846-f59a-4b42-8a09-5e951f54dc97\", \"transportProfile\": \"direct_mtls\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"], \"trustEpoch\": 1}'::jsonb,decode('7b2266697874757265223a202253514c206d6574616461746120656e76656c6f70652c206e6f207369676e617475726520636c61696d222c2022617574686f72697a6174696f6e223a202236363736643834362d663539612d346234322d386130392d356539353166353464633937227d','hex'),decode('7b2266697874757265223a2253514c206d657461646174612c206e6f2063727970746f20636c61696d222c22696e74656e74223a7b22696e74656e745f6964223a2233303438633363352d316162642d346531632d626630322d396130306531633135303135222c227265766973696f6e223a312c2273747265616d223a2273657373696f6e2d33303438633363352d316162642d346531632d626630322d396130306531633135303135222c22726571756573745f6b6579223a2273657373696f6e2d33303438633363352d316162642d346531632d626630322d396130306531633135303135222c227072696e636970616c223a22746573742d7375626a656374222c227472616e73706f7274223a226469726563745f6d746c73222c226e616d65223a22746573742d617070222c22636f6e7461696e6572223a22617070222c227061796c6f61645f646967657374223a2274656d706c6174652d7265662d7631222c2261727469666163745f646967657374223a227368613235363a61727469666163742d7631222c22617574686f72697a6174696f6e223a2236363736643834362d663539612d346234322d386130392d356539353166353464633937222c22706f6c696379223a2267756172642d706f6c6963792d7631222c2274656d706c6174655f686578223a223762323237333730363536333232336137623232373436353664373036633631373436353232336137623232373337303635363332323361376232323633366636653734363136393665363537323733323233613562376232323665363136643635323233613232363137303730323232633232363936643631363736353232336132323635373836313664373036633635343037333638363133323335333633613631363236333232376435643764376437643764227d7d','hex'),'sha256:063359d54f8bd763347d48855b83e6c9ae5de8fd512cb919d3b04dc9bf6fa151','{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"bbbbbbbb-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-other-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"other-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb,'2026-11-09 15:37:06.116498+00');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "6676d846-f59a-4b42-8a09-5e951f54dc97"
+    ]
+  },
+  {
+    "role": "admit_intake_b",
+    "sql": "SELECT pipeline_api.admit_released_intent('6676d846-f59a-4b42-8a09-5e951f54dc97',0,'{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"bbbbbbbb-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-other-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"other-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3048c3c5-1abd-4e1c-bf02-9a00e1c15015"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.prepare_admitted_plan('3048c3c5-1abd-4e1c-bf02-9a00e1c15015',1,'d672c945-5dbf-4d09-bc4b-ef3933c0529f');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "131c1147-e939-4dfb-a3f4-f00b196a471d"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_coordinator_b",
+    "sql": "SELECT pipeline_api.issue_admitted_session('3048c3c5-1abd-4e1c-bf02-9a00e1c15015',1,'admit_worker_b',1,'f60adc15-9e35-4314-aee2-704b4beaff05','6fba4ebf-4b3b-4fb0-aca2-36805a30fc5c',600000,'fixture-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "f60adc15-9e35-4314-aee2-704b4beaff05"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT current_epoch FROM pipeline_core.executor_fence;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_coordinator_b",
+    "sql": "SELECT pipeline_api.issue_admitted_session('3048c3c5-1abd-4e1c-bf02-9a00e1c15015',1,'admit_observer_b',1,'29f8a273-0d15-42af-bebb-e53504d21363','d2a210a8-4bb5-447c-a288-0eea2b4c6b12',600000,'fixture-config','label');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "29f8a273-0d15-42af-bebb-e53504d21363"
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.append_admitted_item('d672c945-5dbf-4d09-bc4b-ef3933c0529f',0,NULL,'create','app',decode('7b2273706563223a7b2274656d706c617465223a7b2273706563223a7b22636f6e7461696e657273223a5b7b226e616d65223a22617070222c22696d616765223a226578616d706c65407368613235363a616263227d5d7d7d7d7d','hex'),'absent',NULL,NULL,NULL,NULL);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      ""
+    ]
+  },
+  {
+    "role": "admit_planner_b",
+    "sql": "SELECT pipeline_api.seal_admitted_plan('d672c945-5dbf-4d09-bc4b-ef3933c0529f',1);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "sha256:49b8919a946f8314813fd0a26aeface49fd069ca3efc1ad948b74dcd2cbb0199"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.create_admitted_effect('d672c945-5dbf-4d09-bc4b-ef3933c0529f',0);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "c8835ac5-2394-4a87-a587-ba618e032acb"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.propose_admitted_attempt('c8835ac5-2394-4a87-a587-ba618e032acb','1a3a77e1-b4ec-42cb-8246-0cc2505a68a1','f60adc15-9e35-4314-aee2-704b4beaff05');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1a3a77e1-b4ec-42cb-8246-0cc2505a68a1"
+    ]
+  },
+  {
+    "role": "admit_observer_b",
+    "sql": "SELECT pipeline_api.observe_admitted_item('d672c945-5dbf-4d09-bc4b-ef3933c0529f',0,'29f8a273-0d15-42af-bebb-e53504d21363','15516a58-c06a-4a9d-a6c4-1bff7ed4d531','missing','trusted',600000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "15516a58-c06a-4a9d-a6c4-1bff7ed4d531"
+    ]
+  },
+  {
+    "role": "admit_guard_b",
+    "sql": "SELECT pipeline_api.record_released_guard('1a3a77e1-b4ec-42cb-8246-0cc2505a68a1','15516a58-c06a-4a9d-a6c4-1bff7ed4d531','7da28500-6872-466f-a76c-ca3a19b2094a','scope-positive',600000,'{\"store\": {\"uuid\": \"00000000-0000-0000-0000-000000000202\", \"schemaVersion\": 1, \"canonicalizationVersion\": \"canon-v1\"}, \"scopeID\": \"bbbbbbbb-0000-0000-0000-000000000001\", \"authority\": {\"keyID\": \"test-key-1\", \"status\": \"active\", \"purpose\": \"release_authority\", \"notAfter\": \"2026-11-09T16:31:57.527631+00:00\", \"notBefore\": \"2026-11-09T14:31:57.527631+00:00\", \"principal\": \"test-subject\", \"trustEpoch\": 1, \"controlDomainID\": \"sql-scope-other-ns\", \"publicKeyDigest\": \"public-key-v1\"}, \"namespace\": \"other-ns\", \"bundleDigest\": \"bundle-v1\", \"bundleVersion\": 1, \"predicateType\": \"https://fixture.invalid/release/v1\", \"clusterIdentity\": \"cluster-identity-v1\", \"canonicalizationVersion\": \"aprime/deployment-template-bytes/v1\", \"allowedConfigRepositories\": [\"https://fixture.invalid/config\"]}'::jsonb);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "7da28500-6872-466f-a76c-ca3a19b2094a"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('1a3a77e1-b4ec-42cb-8246-0cc2505a68a1',0,'reserved');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "1"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('1a3a77e1-b4ec-42cb-8246-0cc2505a68a1',1,'executing');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2"
+    ]
+  },
+  {
+    "role": "admit_worker_b",
+    "sql": "SELECT pipeline_api.step_admitted_attempt('1a3a77e1-b4ec-42cb-8246-0cc2505a68a1',2,'verifying');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "3"
+    ]
+  },
+  {
+    "role": "scope_controller_b",
+    "sql": "SELECT session_user;",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "scope_controller_b"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT resource_id FROM pipeline_core.effects WHERE effect_id='c8835ac5-2394-4a87-a587-ba618e032acb';",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "b6995d03-825d-49c2-9832-303016500ecc"
+    ]
+  },
+  {
+    "role": "scope_controller_b",
+    "sql": "SELECT nonce FROM pipeline_api.issue_observation_request('2d5d92ba-bc3d-4135-bf89-0a71449ac92f','1a3a77e1-b4ec-42cb-8246-0cc2505a68a1','b6995d03-825d-49c2-9832-303016500ecc','full','p-v1',60000);",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "dd0043a27b06430ca673162a64dfd62b28299a8ecd70467aa6dfc00aec0a4a87"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "INSERT INTO pipeline_audit.evidence_objects(evidence_id,evidence_kind,schema_version,content_digest,storage_ref) VALUES('0ce8fefc-acea-4db9-9102-a6e52aa6a67e','target_snapshot','v1','content-fbe2ff3e3b6341e5b3ccdafc68e9c13c','test://0ce8fefc-acea-4db9-9102-a6e52aa6a67e');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": []
+  },
+  {
+    "role": "opstore_witness",
+    "sql": "SELECT pipeline_api.submit_evidence('825281e8-b8d3-4d21-8368-c127d0dbb502','2d5d92ba-bc3d-4135-bf89-0a71449ac92f','00000000-0000-0000-0000-00000000c0c1','dd0043a27b06430ca673162a64dfd62b28299a8ecd70467aa6dfc00aec0a4a87','131c1147-e939-4dfb-a3f4-f00b196a471d','1a3a77e1-b4ec-42cb-8246-0cc2505a68a1','b6995d03-825d-49c2-9832-303016500ecc','6676d846-f59a-4b42-8a09-5e951f54dc97','matches','verified','observed','present','p-v1','desired-v1','desired-v1','uid-v1','rv-v1','0ce8fefc-acea-4db9-9102-a6e52aa6a67e','content-fbe2ff3e3b6341e5b3ccdafc68e9c13c','sig-825281e8-b8d3-4d21-8368-c127d0dbb502','test://sig-825281e8-b8d3-4d21-8368-c127d0dbb502',clock_timestamp());",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "2026-11-09 15:32:06.42588+00"
+    ]
+  },
+  {
+    "role": "postgres",
+    "sql": "SELECT pipeline_audit.witness_evidence_bound('1a3a77e1-b4ec-42cb-8246-0cc2505a68a1','825281e8-b8d3-4d21-8368-c127d0dbb502');",
+    "sqlstate": "00000",
+    "error": "",
+    "output": [
+      "t"
+    ]
+  },
+  {
+    "role": "scope_controller_a",
+    "sql": "SELECT pipeline_api.record_evidence_signature_check('c2786686-4597-4745-bba0-22da390f750b','ed25519/dsse-v1','canon-v1','content-29c08512bf684fe487b1c204d05eb38c','witness-pub-c1','unverifiable','scope-check fixture','scope-check-build','bundle-v1');",
+    "sqlstate": "42703",
+    "error": "column ve.attempt_id does not exist",
+    "output": [
+      "ERROR:  42703: column ve.attempt_id does not exist",
+      "LINE 3: ...s a ON a.attempt_id=r.attempt_id AND a.attempt_id=ve.attempt...",
+      "                                                             ^",
+      "HINT:  Perhaps you meant to reference the column \"r.attempt_id\" or the column \"a.attempt_id\".",
+      "QUERY:  SELECT 1 FROM pipeline_audit.verification_evidence ve",
+      " JOIN pipeline_audit.observation_requests r ON r.observation_request_id=ve.observation_request_id",
+      " JOIN pipeline_core.effect_attempts a ON a.attempt_id=r.attempt_id AND a.attempt_id=ve.attempt_id",
+      " JOIN pipeline_core.effects e ON e.effect_id=a.effect_id AND e.operation_id=ve.operation_id",
+      "   AND e.resource_id=r.resource_id AND e.resource_id=ve.resource_id",
+      " JOIN pipeline_admission.effects ae ON ae.effect_id=e.effect_id",
+      " JOIN pipeline_admission.plans p ON p.plan_id=ae.plan_id AND p.operation_id=e.operation_id",
+      "   AND p.scope_id=actor.scope_id",
+      " WHERE ve.verification_id=vid FOR SHARE OF ve",
+      "CONTEXT:  PL/pgSQL function pipeline_admission.authorize_signature_check(uuid) line 7 at PERFORM",
+      "SQL statement \"SELECT pipeline_admission.authorize_signature_check(p_verification_id)\"",
+      "PL/pgSQL function pipeline_api.record_evidence_signature_check(uuid,text,text,text,text,text,text,text,text) line 3 at PERFORM",
+      "LOCATION:  errorMissingColumn, parse_relation.c:3875"
+    ]
+  }
+]

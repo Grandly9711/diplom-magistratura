@@ -1,168 +1,111 @@
-# Jenkins + minikube + Kubernetes Secrets
+# Изолированная legacy CI-сборка Jenkins
 
-Инструкция для локальной разработки и демо: Jenkins работает внутри minikube,
-хранит данные на локальном PersistentVolume и читает доступы из Kubernetes
-Secrets.
+Статус реализации и квалификации — в [security handoff](handoff/HANDOFF-codex-security-2026-11-09.md).
+Этот профиль отделён от A′: build artifact, Jenkins SUCCESS и Kubernetes metadata
+не являются release authorization, Witness proof или доверенным outcome.
 
-## 1. Запуск minikube
+## Полномочия и границы
 
-```bash
-minikube start -p "${MINIKUBE_PROFILE:-minikube}" --keep-context --cpus=2 --memory=4096 --disk-size=10g --driver=docker
-```
+- Controller: ноль executors и Kubernetes resource permissions, automount=false.
+- Build: отдельный одноразовый non-root Pod `jenkins-build/ci-build`, без Kubernetes,
+  controller/deploy credentials, Secrets/PVC/hostPath/socket. Есть только ключ
+  подключения своего одноразового Jenkins agent; он не даёт admin/API полномочий.
+- Launcher: внешний доверенный процесс, отдельный `ci-launcher`, создание только
+  ограниченных Pod в build namespace. В controller/job credential не монтируется.
+- Deployer: внешний `ci-deployer`, get/patch только заранее созданного `ci-target/app`;
+  server admission ограничивает SA, image, replicas, resources и Pod template.
+- Kubernetes credentials provider и dynamic Kubernetes cloud в controller выключены.
+  Namespace-wide Secret discovery не выдаётся. Прежний credentials-example.yaml
+  остаётся legacy примером, он не входит в новый порядок установки.
 
-Запуск с `--keep-context` не переключает общий `current-context`; `kubectl`-команды для профиля адресуйте явно через `kubectl --context "${MINIKUBE_PROFILE:-minikube}"`.
+Точная [матрица capabilities](handoff/ADR-2026-11-09-JENKINS-CAPABILITIES.md),
+[RBAC](k8s/jenkins/capabilities.yaml), [admission](k8s/jenkins/admission.json)
+и [network policies](k8s/jenkins/network-policy.yaml) задаются раздельно.
+Одного RBAC create недостаточно для проверки тела. Нужны PSA restricted,
+работающий enforcing CNI и отрицательные прямые API/сетевые probes.
+Принятие NetworkPolicy YAML или Ready kindnet не доказывает enforcement.
 
-Ingress нужен не всегда, включайте только если нужен роутинг:
+## Установка оператором
 
-```bash
-minikube -p "${MINIKUBE_PROFILE:-minikube}" addons enable ingress
-```
+Пользовательский кластер и реальные credentials агент автоматически не меняет.
+Оператор использует свой private kubeconfig локально и точный context:
+`--kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT"`. Admin kubeconfig
+не передаётся в Jenkins. Для k3s см. [отдельный provisioning](K3S_IOT_SETUP.md).
 
-Можно запустить через скрипт с дефолтами:
+Сначала подготовить зарегистрированные immutable images и CNI, проверить tuple,
+затем namespace, capability/admission/network prerequisites. В policy parameters
+`UNENROLLED` намеренно не разрешает рабочий image. Публичные image digests
+регистрирует оператор; launcher/deployer могут только читать параметры.
+До успешных прямых probes операционные credentials этим процессам не выдаются.
 
-```bash
-cd diplom
-./minikube.sh
-```
+Controller получает новый private home `jenkins-controller-v1`, отдельный от
+старого legacy volume. Локальный PV требует каталога `/data/jenkins-controller-v1`
+на minikube node с owner 1000:1000 и mode 0700. Это trusted operator storage;
+build Pods не получают hostPath/PVC и не могут выбрать controller SA/volume.
+Старый `pv-pvc.yaml` не используется новым Deployment и автоматически не удаляется.
 
-Или переопределить ресурсы:
-
-```bash
-cd diplom
-MINIKUBE_PROFILE=minikube MINIKUBE_CPUS=2 MINIKUBE_MEMORY=4096 MINIKUBE_DISK_SIZE=10g ENABLE_INGRESS=false ./minikube.sh
-```
-
-Создайте каталог для тома Jenkins и дайте права пользователю Jenkins:
-
-```bash
-minikube -p "${MINIKUBE_PROFILE:-minikube}" ssh
-sudo mkdir -p /data/jenkins-home
-sudo chown -R 1000:1000 /data/jenkins-home
-exit
-```
-
-## 2. Развёртывание Jenkins
-
-```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/namespace.yaml
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/pv-pvc.yaml
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/rbac.yaml
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/deployment.yaml
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/service.yaml
-```
-
-Дождитесь контроллера:
+Оператор создаёт private файл с отдельным Jenkins operator password (не короче
+24 символов), затем Secret через `--from-file`, без пароля в argv/logs:
 
 ```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" -n jenkins rollout status deployment/jenkins
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/namespace.yaml
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/rbac.yaml
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" -n jenkins create secret generic jenkins-bootstrap --from-file=password=/trusted/private-operator-password
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/controller-storage.yaml
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/controller-init.yaml
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/deployment.yaml
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" apply -f k8s/jenkins/service.yaml
 ```
 
-Откройте Jenkins:
+Service — ClusterIP; операторский доступ через loopback port-forward:
 
 ```bash
-minikube -p "${MINIKUBE_PROFILE:-minikube}" service -n jenkins jenkins --url
+kubectl --kubeconfig "$OPERATOR_KUBECONFIG" --context "$K8S_CONTEXT" -n jenkins port-forward --address 127.0.0.1 svc/jenkins 8080:8080
 ```
 
-Или через port-forward:
+Init hook устанавливает ноль executors до допуска jobs, требует private bootstrap
+и запрещает sign-up. Неизвестный существующий realm/набор пользователей требует
+явной миграции; он не превращается в FullControl автоматически. Старые operator
+passwords не ротируются молча. Кластерные/registry/Git/signing credentials в этот
+reference controller не загружаются.
 
-```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" -n jenkins port-forward svc/jenkins 8080:8080
-```
+## Рабочая CI-сборка и отдельный deploy
 
-## 3. Плагины Jenkins
+Внешний launcher регистрирует один disposable agent с label `ci-build-isolated`,
+одним executor и отдельным workspace. Job не исполняется на controller. Public
+source/dependency cache готовятся заранее: в этом закрытом профиле build не имеет
+произвольного Internet/registry доступа. Для другой зависимости нужен собственный
+проверенный policy/qualification diff, а не выдача Docker socket/admin token.
 
-Поставьте в UI:
+Core Freestyle job может выполнять [изолированный shell step](scripts/ci-isolated-build.sh).
+[Pipeline example](Jenkinsfile.isolated-build.example) требует отдельно подготовленных
+workflow plugins; он не устанавливает плагины и не переносит credentials сам.
+Прежние minikube/k3s Jenkinsfile примеры — операторские legacy demos и не являются
+пресетом для недоверенных jobs. Их широкие live/deploy стадии в build не запускаются.
 
-- `workflow-aggregator`
-- `git`
-- `credentials`
-- `kubernetes`
-- `kubernetes-cli`
-- `kubernetes-credentials-provider`
+Разрешённый deploy выполняется отдельным внешним процессом только по точной цели
+и server policy. Его kubeconfig никогда не становится Jenkins credential и не
+попадает на build node. Observer для `GET ci-demo/app` — ещё один отдельный
+[read-only principal](k8s/ci/observer.yaml), а не основание расширить build роль.
 
-`kubernetes` и `kubernetes-cli` дают интеграцию с кластером и шаги вроде
-`withKubeConfig(...)`. `kubernetes-credentials-provider` подтягивает доступы
-прямо из Kubernetes Secrets.
+## Обновление прежней установки
 
-## 4. Secrets для Jenkins
+Оператор сначала останавливает/дренирует jobs и отключает старые agents. Проверяет
+все direct/group/ClusterRoleBindings, удаляет прежние broad grants, убирает старые
+control/deploy credentials из CI и выполняет отдельный отзыв утёкших credentials.
+Применение пустой Role не отзывает экспортированный admin certificate и не
+вычитает неизвестные внешние grants. Новый controller home не восстанавливается
+из старой очереди/credential store без отдельного согласованного плана миграции.
 
-Вариант A, применить пример после замены плейсхолдеров:
+Root хоста, bootstrap/admission/CNI admin и container runtime остаются доверенными.
+Разные процессы с общим credential store не считаются изоляцией. Этот одноузловой
+legacy CI-профиль не подтверждает production HA, Argo CD или отдельные trust domains
+A′ Witness/KMS.
 
-```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/jenkins/credentials-example.yaml
-```
+## Операторские legacy-инструменты вне изолированного CI
 
-Вариант B, создать из CLI:
-
-```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" -n jenkins create secret generic git-http-creds \
-  --from-literal=username=your-git-username \
-  --from-literal=password=your-git-token
-
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" -n jenkins create secret generic github-webhook-token \
-  --from-literal=text=replace-me-with-a-random-secret
-```
-
-Для приватного реестра:
-
-```bash
-kubectl --context "${MINIKUBE_PROFILE:-minikube}" -n jenkins create secret generic registry-creds \
-  --from-literal=username=your-registry-user \
-  --from-literal=password=your-registry-password
-```
-
-Если стоит плагин `kubernetes-credentials-provider` и ServiceAccount `jenkins`
-может `get/list/watch` Secrets, доступы появятся в Jenkins сами.
-
-## 5. Pipeline job
-
-Возьмите пример:
-
-```bash
-cp Jenkinsfile.minikube.example Jenkinsfile
-```
-
-В Jenkins:
-
-1. Создайте job `Pipeline` или `Multibranch Pipeline`.
-2. Укажите ваш Git-репозиторий.
-3. Script path: `Jenkinsfile`.
-
-Пример пайплайна:
-
-- чекаутит репозиторий с credential `git-http-creds`;
-- собирает `pipeline-tool`;
-- анализирует проект;
-- генерирует Jenkinsfile;
-- архивирует сгенерированные файлы.
-
-## 6. Автозапуск
-
-Для локального minikube проще всего опрос SCM:
-
-1. Откройте настройки job.
-2. Включите `Poll SCM`.
-3. Расписание, например `H/2 * * * *`.
-
-Для реальных вебхуков из GitHub/GitLab в локальный minikube откройте Jenkins
-через `minikube service` или Ingress и пробросьте URL наружу туннелем
-(например ngrok). Для демо опрос обычно стабильнее.
-
-## 7. Деплой в Kubernetes
-
-Два рабочих варианта:
-
-- запускать пайплайн в поде контроллера Jenkins и использовать его ServiceAccount;
-- через плагин `kubernetes` поднимать поды-агенты с `kubectl` и/или `helm`.
-
-Для второго варианта соберите образ агента с нужными инструментами и
-используйте `podTemplate(...)` в Jenkinsfile.
-
-## 8. Следующие шаги
-
-- Замените плейсхолдеры в `k8s/jenkins/credentials-example.yaml`.
-- Поставьте реальный URL репозитория в `Jenkinsfile.minikube.example`.
-- Если нужно деплоить манифесты из `k8s/`, добавьте стадию с `kubectl --context "${MINIKUBE_PROFILE:-minikube}" apply -f k8s/`.
+Следующие команды предназначены для интерактивного оператора со своим явным
+контекстом. Build job не получает Kubernetes credentials для их запуска.
 
 ## 9. Проверки сервисов в реальном времени
 

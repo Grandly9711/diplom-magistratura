@@ -1,0 +1,75 @@
+import base64,hashlib,json,re,subprocess
+from pathlib import Path
+
+ROOT=Path.cwd();P=ROOT/'handoff/OUTCOME-OFFLINE-codex-2026-11-08-evidence'
+def digest(b):return 'sha256:'+hashlib.sha256(b).hexdigest()
+def save(name,v):(P/name).write_text(json.dumps(v,indent=2,ensure_ascii=False)+'\n')
+commit=json.loads((P/'source-manifest.json').read_text())['implementationCommit'] if (P/'source-manifest.json').exists() else subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+r=json.loads((P/'live-qualified/report.json').read_text());assert r['passed'] and r['cleanup'] and len(r['cases'])==34
+paths=set(r['sourceDigests'])|set(subprocess.check_output(['git','diff-tree','--no-commit-id','--name-only','-r',commit],text=True).splitlines())
+paths|={str(p.relative_to(ROOT)) for p in (ROOT/'conformance/observationmatch').rglob('*') if p.is_file() and '__pycache__' not in str(p)}
+paths|={'conformance/observationmatch/mutate.py','conformance/outcomefreeze/statement.schema.json','conformance/outcomesign/check.py','conformance/outcomesign/kms.py'}
+sources={}
+for name in sorted(paths):
+ raw=subprocess.check_output(['git','show',commit+':'+name]);assert raw==(ROOT/name).read_bytes(),name
+ if name in r['sourceDigests']:assert digest(raw)==r['sourceDigests'][name],name
+ path=P/'sources'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw);sources[name]=digest(raw)
+save('source-manifest.json',dict(implementationCommit=commit,finalRun='live-qualified',reportedInputs=len(r['sourceDigests']),reportedInputsMatch=True,sourceDigests=sources))
+pub=P/'live-qualified/consumer';valid=json.loads((pub/'valid-config.json').read_text());expected=json.loads((pub/'valid-expected.json').read_text());envelope=(pub/'valid-envelope.json').read_bytes();frame=json.loads(envelope);payload=base64.b64decode(frame['payload']);doc=json.loads(payload);assert frame['payloadType']=='application/vnd.in-toto+json'
+assert digest(envelope)==r['inputs']['producerResult']['EnvelopeDigest'] and digest(payload)==r['inputs']['producerResult']['PayloadDigest'];assert base64.b64decode(r['inputs']['producerFrozen']['Payload'])==payload
+assert digest((pub/'valid-expected.json').read_bytes())==r['inputs']['expectedBeforeEnvelope']
+def decode_state(file):
+ f=json.loads((pub/file).read_bytes());return json.loads(base64.b64decode(f['payload']))
+state0,state1=decode_state('outcome-state.json'),decode_state('witness-state.json');assert state0['purpose']=='outcome_attestation' and state1['purpose']=='observation_witness' and state0['epoch']==9 and state1['epoch']==1
+assert state0['keyDigest']==doc['predicate']['outcomeAuthority']['Policy']['publicKeyDigest'] and state0['bundleDigest']==doc['predicate']['outcomeAuthority']['BundleDigest']
+assert state1['keyDigest']==doc['predicate']['terminal']['Binding']['KeyDigest'] and state1['bundleDigest']==doc['predicate']['terminal']['Binding']['BundleDigest']
+for row in r['cases']:
+ name=row['name'];assert digest((pub/(name+'-config.json')).read_bytes())==row['configDigest'];assert digest((pub/(name+'-expected.json')).read_bytes())==row['expectedDigest'];assert digest((pub/(name+'-envelope.json')).read_bytes())==row['envelopeDigest']
+for row in r['processes']:
+ p=row['process'];cmd=p['argv'];assert cmd[cmd.index('--network')+1]=='none' and '--read-only' in cmd
+ mounts=[cmd[i+1] for i,x in enumerate(cmd) if x=='--mount'];assert len(mounts)==2 and any('dst=/public,readonly' in m for m in mounts) and any('dst=/binary,readonly' in m for m in mounts)
+ assert p['exitCode']==(3 if row['case']['ok'] else 1)
+ if row['case']['ok']:
+  o=json.loads(p['stdout']);assert o['CISuccess'] is False and o['Verdict']=='reconciled_absent' and o['Identity']['attemptID']==expected['Work']['AttemptID'] and o['PayloadDigest']==digest(payload)
+ else:assert not p['stdout']
+assert r['processes'][0]['process']['stdout']==r['processes'][1]['process']['stdout']
+assert len(r['adversarialOperatorKMSResigns'])==13
+provider=[x for x in r['providerAudit'] if x['type']=='response' and x['path']=='outcome-transit/sign/outcome/sha2-256' and not x['error']];assert len(provider)==14
+audit=json.loads((P/'live-qualified/kind-report.json').read_text())['auditEvents'];creates=[x for x in audit if x.get('userAgent')=='aprime-executor/v1'];gets=[x for x in audit if x.get('userAgent')=='aprime-observation-witness/v1'];assert len(creates)==len(gets)==1 and creates[0]['responseStatus']['code']==201 and gets[0]['responseStatus']['code']==404
+m=json.loads((P/'mutants/report.json').read_text());assert m['passed'] and len(m['cases'])==8
+for x in m['cases']:assert x['detected'] and x['sourceDigest']==sources[x['path']]
+c=json.loads((P/'cli-mutant/report.json').read_text());assert c['passed'] and c['sourceDigest']==sources[c['path']] and c['oracle']=='verified-absence-promoted-to-CI-success' and c['process']['exitCode']==0
+events=[json.loads(x) for x in (P/'root-checks/race.stdout').read_text().splitlines() if x.startswith('{')];assert json.loads((P/'root-checks/report.json').read_text())['passed']
+red=[json.loads(x) for x in (P/'unit-time-red/go.jsonl').read_text().splitlines() if x.startswith('{')];assert {x.get('Test') for x in red if x['Action']=='fail' and 'Test' in x}=={'TestOfflineSnapshotAgeBoundary','TestOfflineResultCapsSnapshotFreshness'};assert json.loads((P/'unit-time-green/report.json').read_text())['exitCode']==0
+save('verification.json',dict(implementationCommit=commit,cases=34,consumerProcesses=len(r['processes']),verifiedNonSuccessExit3=sum(x['process']['exitCode']==3 for x in r['processes']),refusedEmptyOutputExit1=sum(x['process']['exitCode']==1 for x in r['processes']),consumerExit0=0,networkNonePublicOnly=True,identicalReplayAfterProducerShutdown=True,actualProducerRuntimeSignatures=1,adversarialOperatorSignatures=13,providerAuditSignatures=14,kubeCreates=1,kubeWitnessGET404=1,unitSemanticControls=8,CLISemanticControls=1,semanticTimeRedToGreen=True,packagesPASS=sum(x['Action']=='pass' and 'Test' not in x for x in events),testPassEvents=sum(x['Action']=='pass' and 'Test' in x for x in events),offlineUnitPassEvents=sum(x['Action']=='pass' and x.get('Test','').startswith('TestOffline') for x in events),skippedTests=[x['Test'] for x in events if x['Action']=='skip' and 'Test' in x],SQL001_021DependenciesAndHistoricalPacketsUnchanged=not subprocess.check_output(['git','diff',commit+'^',commit,'--','sql/operationstore','go.mod','go.sum','handoff/OUTCOME-KMS-codex-2026-11-08-evidence']),generalAuditRun=False))
+# Physical post-run cleanup, independent of finally's booleans.
+labels=set();networks=set();nodes=set();tempdirs=set()
+for path in P.glob('*/report.json'):
+ text=path.read_text();obj=json.loads(text);labels.update(re.findall(r'aprime\.release-conformance=[0-9a-f]{32}',text));tempdirs.update(re.findall(r'/tmp/aprime-(?:outcome-offline-cli-mutant|outcome-offline|observation-match-mutants)-[a-zA-Z0-9_]+',text))
+ for x in obj.get('commands',[]):
+  argv=x.get('argv',[])
+  if argv[:3]==['docker','network','create']:networks.add(argv[-1])
+for path in P.glob('*/kind-report.json'):
+ obj=json.loads(path.read_text());assert obj['cleaned']
+ for x in obj['commands']:
+  argv=x['command']
+  if argv[:3]==['docker','network','create']:networks.add(argv[-1])
+  if argv[:2]==['docker','exec'] and argv[2].startswith('aprime-observation-'):nodes.add(argv[2])
+commands=[]
+def check(cmd):
+ run=subprocess.run(cmd,capture_output=True,text=True);commands.append(dict(command=cmd,exitCode=run.returncode,stdout=run.stdout,stderr=run.stderr));assert run.returncode==0;return run.stdout
+for label in sorted(labels):assert not check(['docker','ps','-aq','--filter','label='+label]).strip() and not check(['docker','network','ls','-q','--filter','label='+label]).strip()
+assert not networks&set(check(['docker','network','ls','--format','{{.Name}}']).splitlines());assert not nodes&set(check(['docker','ps','-a','--format','{{.Names}}']).splitlines());assert not any(Path(x).exists() for x in tempdirs)
+save('cleanup.json',dict(cleaned=True,labels=sorted(labels),networks=sorted(networks),nodes=sorted(nodes),temporaryDirectories=sorted(tempdirs),commands=commands,sharedImagesToolsBuildCachePreserved=True))
+image=json.loads((P/'root-checks/report.json').read_text())['image'];pems=[]
+for path in sorted(P.rglob('*.pem')):
+ raw=path.read_bytes();assert raw.count(b'-----BEGIN PUBLIC KEY-----')==1 and raw.count(b'-----END PUBLIC KEY-----')==1 and b'PRIVATE KEY' not in raw
+ cmd=['docker','run','--rm','--pull=never','--network','none','--read-only','--cap-drop=ALL','--security-opt','no-new-privileges','--user','1000:1000','--mount',f'type=bind,src={P},dst=/evidence,readonly',image,'openssl','pkey','-pubin','-in','/evidence/'+str(path.relative_to(P)),'-text_pub','-noout'];run=subprocess.run(cmd,capture_output=True,text=True);assert run.returncode==0;pems.append(dict(path=str(path.relative_to(P)),digest=digest(raw),command=cmd,exitCode=run.returncode,publicType=run.stdout.splitlines()[0]))
+save('public-key-check.json',dict(publicOnly=True,files=pems))
+hits=[]
+for path in P.rglob('*'):
+ if not path.is_file():continue
+ raw=path.read_bytes()
+ if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH |)PRIVATE KEY-----',raw) or re.search(rb'\b(?:hvs|hvb|hvr|bao)\.[A-Za-z0-9_-]{20,}',raw):hits.append(str(path.relative_to(P)))
+assert not hits,hits
+print(json.dumps(dict(implementationCommit=commit,sourceSnapshots=len(sources),reportedInputs=len(r['sourceDigests']),publicPEMs=len(pems),cleanupLabels=len(labels),networks=len(networks),nodes=len(nodes),temporaryDirectories=len(tempdirs),secretScanHits=hits),indent=2))

@@ -1,0 +1,14 @@
+package executorcodec
+
+import "pipeline-tool/internal/aprime/application/executor"
+
+// CreateV2SchemaDigest binds the reviewed v2 schema bytes, not a document chosen
+// by a request or database. Qualification and runtime policy must agree on it.
+const CreateV2SchemaDigest = "sha256:b0d8adac5f4948949efaab7e7b0113496b9556eda3e6c878daf8fe03100884e7"
+
+// ValidateCreateV2 checks the explicit running-Pod body without changing bytes.
+// Callers still need independent release/artifact/platform authority. A parsed
+// body is never a send capability and may not be passed to the v1 path.
+func ValidateCreateV2(w executor.Wire) error {
+	return ValidateCreate(w)
+}

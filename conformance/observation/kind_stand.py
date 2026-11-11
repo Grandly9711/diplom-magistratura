@@ -6,6 +6,7 @@ The caller always invokes close, including on a partially failed cluster create.
 """
 import base64
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -22,19 +23,37 @@ USER='aprime-observation-witness'
 class MissingPreparation(RuntimeError):pass
 
 class Stand:
-    def __init__(self,path,kind,kubectl):
+    def __init__(self,path,kind,kubectl,subnet=None,internal_endpoint=False):
         self.path=path;self.kind=str(kind);self.kubectl=str(kubectl);self.name='aprime-observation-'+uuid.uuid4().hex[:12];self.created=False;self.network_created=False;self.commands=[]
+        self.subnet=subnet
+        self.internal_endpoint=internal_endpoint
         self.kubeconfig=path/'operator.kubeconfig';self.env=dict(os.environ,KUBECONFIG=str(self.kubeconfig),KIND_EXPERIMENTAL_PROVIDER='docker',KIND_EXPERIMENTAL_DOCKER_NETWORK=self.name+'-network')
         self.report={'tested':False,'node_image':IMAGE,'commands':self.commands}
-    def call(self,command,data=None,timeout=90):
+    def call(self,command,data=None,timeout=90,allow_export_failure=False):
         p=subprocess.run(command,input=data,capture_output=True,text=True,timeout=timeout,env=self.env)
         # kubeconfig/CSR replies may carry private authentication data. Keep
         # exact commands/status, but never archive arbitrary command stdout.
         self.commands.append({'command':command,'exit':p.returncode})
-        if p.returncode:raise RuntimeError('owned kind command failed: '+str(command[:3])+': '+p.stderr[-1000:])
+        if p.returncode:
+            expected=(allow_export_failure and self.internal_endpoint and command[:3]==[self.kind,'create','cluster'] and p.returncode==1
+                      and 'failed to get api server port:' in p.stderr and '6443/tcp' in p.stderr and 'template parsing error:' in p.stderr)
+            if not expected:raise RuntimeError('owned kind command failed: '+str(command[:3])+': '+p.stderr[-1000:])
+            # Docker internal bridges may omit published ports. This explicit
+            # profile preserves the CLI failure and independently verifies the
+            # owned node identity, API TLS, readiness, RBAC and real audit below.
+            self.report['external_export_failure']={'exit_code':p.returncode,'reason':p.stderr[-1400:]}
         return p.stdout
     def kube(self,*args,data=None):return self.call([self.kubectl,'--kubeconfig',str(self.kubeconfig),'--request-timeout=15s',*args],data)
     def preflight(self):
+        # Only this run's internal bridge may receive an operator-selected /24;
+        # daemon defaults and pre-existing networks are never modified.
+        try:
+            network=ipaddress.ip_network(self.subnet,strict=True)
+            private=[ipaddress.ip_network(cidr) for cidr in ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16']]
+            if network.version!=4 or network.prefixlen!=24 or not any(network.subnet_of(parent) for parent in private):raise ValueError('private /24 required')
+        except ValueError as error:raise MissingPreparation('kind subnet must be a private IPv4 /24; supply --kind-subnet') from error
+        self.subnet=str(network)
+        self.report['docker_subnet']=self.subnet
         for tool in [self.kind,self.kubectl]:
             p=Path(tool)
             if not p.is_file() or not os.access(p,os.X_OK):raise MissingPreparation('tool must be installed by owner: '+tool)
@@ -47,13 +66,43 @@ class Stand:
         self.report['kubectl_version']=self.kube('version','--client','-o','json').strip()
     def up(self,pki):
         self.preflight();self.path.mkdir(parents=True,mode=0o700,exist_ok=False)
-        self.call(['docker','network','create','--driver','bridge','--internal',self.name+'-network']);self.network_created=True
+        gateway=str(ipaddress.IPv4Network(self.subnet).network_address+1)
+        network=['docker','network','create','--driver','bridge','--internal','--subnet',self.subnet,'--gateway',gateway]
+        self.call(network+[self.name+'-network']);self.network_created=True
+        # An internal bridge has no default route. The pinned kind entrypoint
+        # otherwise substitutes an empty docker_host_ip into its DNS iptables
+        # rules and exits before init. Supply only this bridge's gateway through
+        # a read-only hosts file mounted in this run's node; host DNS is untouched.
+        bridge=json.loads(self.call(['docker','network','inspect',self.name+'-network']))[0]
+        ipv4=[item for item in bridge['IPAM']['Config'] if ':' not in item['Subnet']]
+        if len(ipv4)!=1:raise RuntimeError('one owned IPv4 bridge required')
+        if ipv4[0].get('Gateway')!=gateway:raise RuntimeError('owned bridge gateway differs from requested address')
+        gateway=ipaddress.IPv4Address(gateway)
+        if gateway not in ipaddress.IPv4Network(ipv4[0]['Subnet']):raise RuntimeError('owned gateway outside subnet')
+        hosts=self.path/'node-hosts';hosts.write_text('127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n'+str(gateway)+' host.docker.internal\n')
+        self.report['docker_gateway']=str(gateway)
         policy=self.path/'audit-policy.json';policy.write_text(json.dumps({'apiVersion':'audit.k8s.io/v1','kind':'Policy','omitStages':['RequestReceived'],'rules':[{'level':'Metadata','users':[USER]},{'level':'None'}]}))
         config={'kind':'Cluster','apiVersion':'kind.x-k8s.io/v1alpha4','networking':{'apiServerAddress':'127.0.0.1'},'nodes':[{'role':'control-plane','extraMounts':[{'hostPath':str(policy),'containerPath':'/etc/kubernetes/observation-audit/policy.json','readOnly':True}],'kubeadmConfigPatches':['kind: ClusterConfiguration\napiServer:\n  extraArgs:\n    audit-policy-file: /etc/kubernetes/observation-audit/policy.json\n    audit-log-path: "-"\n  extraVolumes:\n  - name: observation-audit\n    hostPath: /etc/kubernetes/observation-audit\n    mountPath: /etc/kubernetes/observation-audit\n    readOnly: true\n    pathType: DirectoryOrCreate\n']} ]}
+        config['nodes'][0]['extraMounts'].append({'hostPath':str(hosts),'containerPath':'/etc/hosts','readOnly':True})
         cfg=self.path/'kind.json';cfg.write_text(json.dumps(config));self.created=True
-        self.call([self.kind,'create','cluster','--name',self.name,'--image',self.report['node_id'],'--config',str(cfg),'--kubeconfig',str(self.kubeconfig),'--wait','90s'],timeout=150)
+        self.call([self.kind,'create','cluster','--name',self.name,'--image',self.report['node_id'],'--config',str(cfg),'--kubeconfig',str(self.kubeconfig),'--wait','90s'],timeout=150,allow_export_failure=self.internal_endpoint)
+        if self.internal_endpoint:
+            self.call([self.kind,'export','kubeconfig','--internal','--name',self.name,'--kubeconfig',str(self.kubeconfig)])
         raw=json.loads(self.kube('config','view','--raw','--minify','-o','json'))
         cluster=raw['clusters'][0]['cluster'];self.endpoint=cluster['server'];self.server_name='127.0.0.1'
+        if self.internal_endpoint:
+            node=json.loads(self.call(['docker','inspect',self.name+'-control-plane']))[0]
+            network_name=self.name+'-network'
+            if node['Image']!=self.report['node_id'] or node['Config']['Labels'].get('io.x-k8s.kind.cluster')!=self.name or not node['State']['Running'] or node['State']['Restarting'] or set(node['NetworkSettings']['Networks'])!={network_name}:
+                raise RuntimeError('internal API requires this run\'s exact live node')
+            address=ipaddress.IPv4Address(node['NetworkSettings']['Networks'][network_name]['IPAddress'])
+            if address not in ipaddress.IPv4Network(self.subnet):raise RuntimeError('node address outside owned subnet')
+            self.endpoint='https://'+str(address)+':6443';self.server_name=str(address)
+            self.kube('config','set-cluster',raw['clusters'][0]['name'],'--server='+self.endpoint)
+            self.report['endpoint_profile']='owned-docker-internal-ip'
+        else:self.report['endpoint_profile']='loopback-published-port'
+        if self.kube('get','--raw','/readyz').strip()!='ok':raise RuntimeError('owned API is not ready')
+        self.report['server_version']=json.loads(self.kube('get','--raw','/version'))
         ca=pki.path/'kube-ca.pem';ca.write_bytes(base64.b64decode(cluster['certificate-authority-data']))
         # No CA private key leaves the control plane. The owned operator approves
         # one short-lived CSR, with a dedicated CN and no privileged groups.

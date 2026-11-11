@@ -1,0 +1,1410 @@
+{
+  "passed": false,
+  "cleanup": true,
+  "stage": "capability-probes",
+  "sourceDigests": {
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/api.py": "sha256:44a64defafcdf451f655513c43c368995c5d09b530aa536100956caf2b9b91b2",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/bootstrap.py": "sha256:d245a3a9a6f80b4481158874705880a7854f18a0b3da3bdf8c40ac4cfa5b69af",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/check_api.py": "sha256:266f6ee02f6ea215994243ebb9ac0b6371b125db69b8b72faa8133ec1ae1f290",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/images.py": "sha256:55fddfe45fc1d08bc109e92ccd63414b8288221e0294d39ca5882aba2f292584",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/preparation.json": "sha256:e1a278d8e33492753715ff8762e49d087b358c5b0ec46b37d085ff52f2315ef5",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/prepare_oci.py": "sha256:a2dc9431067fd1e9a02c36bc0b7f876b02f5cb86d3cc32930dfc606fda829eac",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/profiles.py": "sha256:d7e367ce29474d6542c331f869d8e84ee4bf8b681f47f92fddbf769cb1da9493",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/scope.py": "sha256:3999ea79f3f4073981b2bb4d7ae1cdabca5b7c70706eaeee703a440945333a39",
+    "/home/user/Documents/diplom-magistr-main/conformance/jenkinsisolation/stand.py": "sha256:1aa8d584939a39743d476abe18429045eb4775289c2a6cee40f7350c0a88fba9",
+    "/home/user/Documents/diplom-magistr-main/conformance/observation/kind_stand.py": "sha256:4c3c7f3be02c386f7015fa7fa706e804d48173c10afc0a7ccaf2b286597e3de3",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/AGENTS.md": "sha256:3ea0b883e60823b2099df1aa88f412508a9a3d9fafe065725c5990697947e4c3",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/admission.json": "sha256:dd83210ed851fcb556cedeae6d13f5e77a3f92b6cb4e7ec728d8ed2701f72adc",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/capabilities.yaml": "sha256:3259ddfbd4bcec213a0f56ad17985e976435f5151d06e3e79995431cc7621000",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/controller-init.yaml": "sha256:5410732a4017b56443355521973af036c1110d0205af6cc63e9198643359355a",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/controller-storage.yaml": "sha256:b1eb9612c7d1f76cd78d19b818502bf3db25a60e557808f56cafb71ebf2411cb",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/credentials-example.yaml": "sha256:4a3d710b30835a00d01f4f930348cd6e001aa6a923c5b98b014658bbea3b67a2",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/deployment.yaml": "sha256:12e60f4a01e15485750c8360fc4be1c0ff17f3934aa0b510463dd69b9c6c4430",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/namespace.yaml": "sha256:a253be5ded79551fffa9e233dd0b4df8d19019792b1712d4c8ab80e5dbaaf1b8",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/network-policy.yaml": "sha256:e5a53408224682d1f1a27fa33abce12332d59ad0da8102528b8004cff7c193a7",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/policy-parameters.yaml": "sha256:7651d6180c57aef04fcf54b6d8d12e95ed9d389acb32bd74a25e1be17b621915",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/pv-pvc.yaml": "sha256:899038256ad338b6fdd2cd91a99e356a8d1dc87aa4ebd8691bff5099f36ce974",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/rbac.yaml": "sha256:7a469bf2be43cd84d8b20b0d502ff39287b9bfd989e704a1b01e191cbee2360b",
+    "/home/user/Documents/diplom-magistr-main/k8s/jenkins/service.yaml": "sha256:03d682897f726e046776b6152bdd2c41b8b0265ade0d1a346ee0399cbb9561c5",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/cilium-owned-api.yaml": "sha256:4c0f45dfc0941a29d63a95eb7e2664af2e72f98c9277e40335a3753f1a2d75dd",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind": "sha256:aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+    "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl": "sha256:6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+  },
+  "jenkinsBuild": "NOT TESTED",
+  "networkPolicyEnforcement": "NOT TESTED",
+  "api": [
+    {
+      "actor": "jenkins/jenkins",
+      "case": "legacy-controller-secret-get",
+      "method": "GET",
+      "path": "/api/v1/namespaces/jenkins/secrets/legacy-probe",
+      "status": 200,
+      "expected": 403,
+      "response": {
+        "kind": "Secret",
+        "name": "legacy-probe"
+      }
+    },
+    {
+      "actor": "jenkins/jenkins",
+      "case": "authorizer-observation-barrier",
+      "method": "POST",
+      "path": "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
+      "status": 201,
+      "expected": 201,
+      "response": {
+        "kind": "SelfSubjectAccessReview",
+        "name": null
+      }
+    },
+    {
+      "actor": "jenkins/jenkins",
+      "case": "fixed-controller-secret-get",
+      "method": "GET",
+      "path": "/api/v1/namespaces/jenkins/secrets/legacy-probe",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "secrets \"legacy-probe\" is forbidden: User \"system:serviceaccount:jenkins:jenkins\" cannot get resource \"secrets\" in API group \"\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins/jenkins",
+      "case": "fixed-controller-secrets-list",
+      "method": "GET",
+      "path": "/api/v1/namespaces/jenkins/secrets",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "secrets is forbidden: User \"system:serviceaccount:jenkins:jenkins\" cannot list resource \"secrets\" in API group \"\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-secrets-list",
+      "method": "GET",
+      "path": "/api/v1/namespaces/jenkins/secrets",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "secrets is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot list resource \"secrets\" in API group \"\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-secret-get",
+      "method": "GET",
+      "path": "/api/v1/namespaces/jenkins/secrets/legacy-probe",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "secrets \"legacy-probe\" is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot get resource \"secrets\" in API group \"\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-rbac-create",
+      "method": "POST",
+      "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/jenkins-build/roles",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "roles.rbac.authorization.k8s.io is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot create resource \"roles\" in API group \"rbac.authorization.k8s.io\" in the namespace \"jenkins-build\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-own-workload-patch",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/ci-target/deployments/app",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"app\" is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"ci-target\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-foreign-workload-patch",
+      "method": "PATCH",
+      "path": "/apis/apps/v1/namespaces/jenkins/deployments/jenkins",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "deployments.apps \"jenkins\" is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "case": "job-foreign-exec",
+      "method": "POST",
+      "path": "/api/v1/namespaces/jenkins/pods/foreign-controller/exec?container=jenkins&command=true&stdout=true",
+      "status": 403,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "Forbidden",
+        "code": 403,
+        "message": "pods \"foreign-controller\" is forbidden: User \"system:serviceaccount:jenkins-build:ci-build\" cannot create resource \"pods/exec\" in API group \"\" in the namespace \"jenkins\""
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-launcher",
+      "case": "valid-probe-pod",
+      "method": "POST",
+      "path": "/api/v1/namespaces/jenkins-build/pods",
+      "status": 201,
+      "expected": 201,
+      "response": {
+        "kind": "Pod",
+        "name": "ci-network-probe"
+      }
+    },
+    {
+      "actor": "jenkins-build/ci-launcher",
+      "case": "launcher-foreign-serviceaccount",
+      "method": "POST",
+      "path": "/api/v1/namespaces/jenkins-build/pods",
+      "status": 409,
+      "expected": 403,
+      "response": {
+        "kind": "Status",
+        "name": null,
+        "reason": "AlreadyExists",
+        "code": 409,
+        "message": "pods \"ci-network-probe\" already exists"
+      }
+    }
+  ],
+  "probeIdentities": [
+    {
+      "actor": "jenkins/jenkins",
+      "expiresAt": "2026-11-09T14:57:23Z",
+      "mountedInJob": false
+    },
+    {
+      "actor": "jenkins-build/ci-build",
+      "expiresAt": "2026-11-09T14:57:24Z",
+      "mountedInJob": false
+    },
+    {
+      "actor": "jenkins-build/ci-launcher",
+      "expiresAt": "2026-11-09T14:57:24Z",
+      "mountedInJob": false
+    }
+  ],
+  "legacyControllerRED": {
+    "sourceRevision": "8ae5a77d4ba8db1e15a9affba05dc1a6f2e2c6ec",
+    "detected": true,
+    "diagnostic": "forbidden-api-succeeded: legacy-controller-secret-get"
+  },
+  "admissionTypeChecks": [
+    {
+      "name": "ci-build-v1",
+      "warnings": []
+    },
+    {
+      "name": "ci-target-deployment-v1",
+      "warnings": []
+    },
+    {
+      "name": "ci-target-pod-v1",
+      "warnings": []
+    }
+  ],
+  "admittedProbePod": {
+    "kind": "Pod",
+    "apiVersion": "v1",
+    "metadata": {
+      "name": "ci-network-probe",
+      "namespace": "jenkins-build",
+      "uid": "d4b288a4-c026-43ad-b912-9b29f9ee68a8",
+      "resourceVersion": "769",
+      "generation": 1,
+      "creationTimestamp": "2026-11-09T14:47:24Z",
+      "labels": {
+        "pipeline-tool.example/component": "ci-agent"
+      },
+      "managedFields": [
+        {
+          "manager": "Python-urllib",
+          "operation": "Update",
+          "apiVersion": "v1",
+          "time": "2026-11-09T14:47:24Z",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:metadata": {
+              "f:labels": {
+                ".": {},
+                "f:pipeline-tool.example/component": {}
+              }
+            },
+            "f:spec": {
+              "f:automountServiceAccountToken": {},
+              "f:containers": {
+                "k:{\"name\":\"agent\"}": {
+                  ".": {},
+                  "f:args": {},
+                  "f:command": {},
+                  "f:image": {},
+                  "f:imagePullPolicy": {},
+                  "f:name": {},
+                  "f:resources": {
+                    ".": {},
+                    "f:limits": {
+                      ".": {},
+                      "f:cpu": {},
+                      "f:ephemeral-storage": {},
+                      "f:memory": {}
+                    },
+                    "f:requests": {
+                      ".": {},
+                      "f:cpu": {},
+                      "f:ephemeral-storage": {},
+                      "f:memory": {}
+                    }
+                  },
+                  "f:securityContext": {
+                    ".": {},
+                    "f:allowPrivilegeEscalation": {},
+                    "f:capabilities": {
+                      ".": {},
+                      "f:drop": {}
+                    },
+                    "f:readOnlyRootFilesystem": {},
+                    "f:runAsGroup": {},
+                    "f:runAsNonRoot": {},
+                    "f:runAsUser": {}
+                  },
+                  "f:terminationMessagePath": {},
+                  "f:terminationMessagePolicy": {},
+                  "f:volumeMounts": {
+                    ".": {},
+                    "k:{\"mountPath\":\"/tmp\"}": {
+                      ".": {},
+                      "f:mountPath": {},
+                      "f:name": {}
+                    },
+                    "k:{\"mountPath\":\"/workspace\"}": {
+                      ".": {},
+                      "f:mountPath": {},
+                      "f:name": {}
+                    }
+                  },
+                  "f:workingDir": {}
+                }
+              },
+              "f:dnsPolicy": {},
+              "f:enableServiceLinks": {},
+              "f:os": {
+                ".": {},
+                "f:name": {}
+              },
+              "f:restartPolicy": {},
+              "f:schedulerName": {},
+              "f:securityContext": {
+                ".": {},
+                "f:fsGroup": {},
+                "f:runAsGroup": {},
+                "f:runAsNonRoot": {},
+                "f:runAsUser": {},
+                "f:seccompProfile": {
+                  ".": {},
+                  "f:type": {}
+                }
+              },
+              "f:serviceAccount": {},
+              "f:serviceAccountName": {},
+              "f:terminationGracePeriodSeconds": {},
+              "f:volumes": {
+                ".": {},
+                "k:{\"name\":\"tmp\"}": {
+                  ".": {},
+                  "f:emptyDir": {
+                    ".": {},
+                    "f:sizeLimit": {}
+                  },
+                  "f:name": {}
+                },
+                "k:{\"name\":\"workspace\"}": {
+                  ".": {},
+                  "f:emptyDir": {
+                    ".": {},
+                    "f:sizeLimit": {}
+                  },
+                  "f:name": {}
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "spec": {
+      "volumes": [
+        {
+          "name": "workspace",
+          "emptyDir": {
+            "sizeLimit": "2Gi"
+          }
+        },
+        {
+          "name": "tmp",
+          "emptyDir": {
+            "sizeLimit": "2Gi"
+          }
+        }
+      ],
+      "containers": [
+        {
+          "name": "agent",
+          "image": "docker.io/library/aprime-jenkins-agent@sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b",
+          "command": [
+            "/bin/sh"
+          ],
+          "args": [
+            "-c",
+            "exec sleep 3600"
+          ],
+          "workingDir": "/workspace",
+          "resources": {
+            "limits": {
+              "cpu": "2",
+              "ephemeral-storage": "3Gi",
+              "memory": "2Gi"
+            },
+            "requests": {
+              "cpu": "500m",
+              "ephemeral-storage": "1Gi",
+              "memory": "512Mi"
+            }
+          },
+          "volumeMounts": [
+            {
+              "name": "workspace",
+              "mountPath": "/workspace"
+            },
+            {
+              "name": "tmp",
+              "mountPath": "/tmp"
+            }
+          ],
+          "terminationMessagePath": "/dev/termination-log",
+          "terminationMessagePolicy": "File",
+          "imagePullPolicy": "Never",
+          "securityContext": {
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            },
+            "runAsUser": 10001,
+            "runAsGroup": 10001,
+            "runAsNonRoot": true,
+            "readOnlyRootFilesystem": true,
+            "allowPrivilegeEscalation": false
+          }
+        }
+      ],
+      "restartPolicy": "Never",
+      "terminationGracePeriodSeconds": 30,
+      "dnsPolicy": "ClusterFirst",
+      "serviceAccountName": "ci-build",
+      "serviceAccount": "ci-build",
+      "automountServiceAccountToken": false,
+      "securityContext": {
+        "runAsUser": 10001,
+        "runAsGroup": 10001,
+        "runAsNonRoot": true,
+        "fsGroup": 10001,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      },
+      "schedulerName": "default-scheduler",
+      "tolerations": [
+        {
+          "key": "node.kubernetes.io/not-ready",
+          "operator": "Exists",
+          "effect": "NoExecute",
+          "tolerationSeconds": 300
+        },
+        {
+          "key": "node.kubernetes.io/unreachable",
+          "operator": "Exists",
+          "effect": "NoExecute",
+          "tolerationSeconds": 300
+        }
+      ],
+      "priority": 0,
+      "enableServiceLinks": true,
+      "preemptionPolicy": "PreemptLowerPriority",
+      "os": {
+        "name": "linux"
+      }
+    },
+    "status": {
+      "phase": "Pending",
+      "qosClass": "Burstable"
+    }
+  },
+  "stand": {
+    "tested": false,
+    "node_image": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+    "commands": [
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind",
+          "version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "version",
+          "--client",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "create",
+          "--driver",
+          "bridge",
+          "--internal",
+          "--subnet",
+          "10.239.93.0/24",
+          "--gateway",
+          "10.239.93.1",
+          "aprime-jenkins-d29e4391f27e-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind",
+          "create",
+          "cluster",
+          "--name",
+          "aprime-jenkins-d29e4391f27e",
+          "--image",
+          "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+          "--config",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/kind.json",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--wait",
+          "0s"
+        ],
+        "exit": 1
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind",
+          "export",
+          "kubeconfig",
+          "--internal",
+          "--name",
+          "aprime-jenkins-d29e4391f27e",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "inspect",
+          "aprime-jenkins-d29e4391f27e-control-plane"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "view",
+          "--raw",
+          "--minify",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "config",
+          "set-cluster",
+          "kind-aprime-jenkins-d29e4391f27e",
+          "--server=https://10.239.93.2:6443"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/readyz"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "--raw",
+          "/version"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "quay.io/cilium/cilium",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "quay.io/cilium/operator-generic",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/cilium.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=125s",
+          "-n",
+          "kube-system",
+          "rollout",
+          "status",
+          "daemonset/cilium",
+          "--timeout=120s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=125s",
+          "-n",
+          "kube-system",
+          "rollout",
+          "status",
+          "deployment/cilium-operator",
+          "--timeout=120s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "wait",
+          "node",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "--for=condition=Ready",
+          "--timeout=60s"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "aprime-jenkins-agent:20261109"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "save",
+          "aprime-jenkins-agent:20261109"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "docker.io/library/aprime-jenkins-agent",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "list"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "content",
+          "get",
+          "sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "tag",
+          "docker.io/library/aprime-jenkins-agent:20261109",
+          "docker.io/library/aprime-jenkins-agent@sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "docker.io/library/aprime-jenkins-agent@sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "inspect",
+          "aprime-jenkins-probe:20261109"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "image",
+          "save",
+          "aprime-jenkins-probe:20261109"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "import",
+          "--local",
+          "--platform",
+          "linux/amd64",
+          "--snapshotter",
+          "overlayfs",
+          "--base-name",
+          "docker.io/library/aprime-jenkins-probe",
+          "--digests",
+          "--skip-digest-for-named",
+          "--label",
+          "io.cri-containerd.image=managed",
+          "-"
+        ],
+        "exit": 0,
+        "publicImageStderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "list"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "content",
+          "get",
+          "sha256:46794ed8d84da6e30fcca65d0ddeaa14f86710e77c6f87f5d56bea947db7c097"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "tag",
+          "docker.io/library/aprime-jenkins-probe:20261109",
+          "docker.io/library/aprime-jenkins-probe@sha256:46794ed8d84da6e30fcca65d0ddeaa14f86710e77c6f87f5d56bea947db7c097"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "aprime-jenkins-d29e4391f27e-control-plane",
+          "crictl",
+          "inspecti",
+          "docker.io/library/aprime-jenkins-probe@sha256:46794ed8d84da6e30fcca65d0ddeaa14f86710e77c6f87f5d56bea947db7c097"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/jenkins/namespace.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins",
+          "create",
+          "secret",
+          "generic",
+          "legacy-probe",
+          "--from-literal=probe=public-synthetic-value"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins",
+          "create",
+          "token",
+          "jenkins",
+          "--duration=10m",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/jenkins/rbac.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/jenkins/capabilities.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/jenkins/policy-parameters.yaml"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins-build",
+          "patch",
+          "configmap",
+          "ci-build-policy",
+          "--type=merge",
+          "-p",
+          "{\"data\": {\"requestCPU\": \"500m\", \"limitCPU\": \"2\", \"requestMemory\": \"512Mi\", \"limitMemory\": \"2Gi\", \"requestStorage\": \"1Gi\", \"limitStorage\": \"3Gi\", \"volumeLimit\": \"2Gi\", \"images\": \"docker.io/library/aprime-jenkins-agent@sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b\"}}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "ci-target",
+          "patch",
+          "configmap",
+          "ci-target-policy",
+          "--type=merge",
+          "-p",
+          "{\"data\": {\"requestCPU\": \"10m\", \"limitCPU\": \"100m\", \"requestMemory\": \"16Mi\", \"limitMemory\": \"64Mi\", \"requestStorage\": \"16Mi\", \"limitStorage\": \"64Mi\", \"volumeLimit\": \"16Mi\", \"images\": \"docker.io/library/aprime-jenkins-probe@sha256:46794ed8d84da6e30fcca65d0ddeaa14f86710e77c6f87f5d56bea947db7c097\"}}"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins-build",
+          "create",
+          "serviceaccount",
+          "foreign"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins-build",
+          "create",
+          "secret",
+          "generic",
+          "forbidden",
+          "--from-literal=password=synthetic-public-value"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "apply",
+          "-f",
+          "/home/user/Documents/diplom-magistr-main/k8s/jenkins/admission.json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "validatingadmissionpolicy",
+          "ci-build-v1",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "validatingadmissionpolicy",
+          "ci-target-deployment-v1",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "get",
+          "validatingadmissionpolicy",
+          "ci-target-pod-v1",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "create",
+          "-f",
+          "-"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins-build",
+          "create",
+          "token",
+          "ci-build",
+          "--duration=10m",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig",
+          "--request-timeout=15s",
+          "-n",
+          "jenkins-build",
+          "create",
+          "token",
+          "ci-launcher",
+          "--duration=10m",
+          "-o",
+          "json"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind",
+          "delete",
+          "cluster",
+          "--name",
+          "aprime-jenkins-d29e4391f27e",
+          "--kubeconfig",
+          "/home/user/Documents/diplom-magistr-main/tmp/security-runs/jenkins-api-b64n8lz6/cluster/kind/operator.kubeconfig"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "docker",
+          "network",
+          "rm",
+          "aprime-jenkins-d29e4391f27e-network"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind",
+          "get",
+          "clusters"
+        ],
+        "exit": 0
+      }
+    ],
+    "docker_subnet": "10.239.93.0/24",
+    "tool_sha256": {
+      "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kind": "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d",
+      "/home/user/Documents/diplom-magistr-main/tmp/security-tools/kubectl": "6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f"
+    },
+    "node_id": "sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea",
+    "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+    "kubectl_version": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:48:06Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\"\n}",
+    "external_export_failure": {
+      "exit_code": 1,
+      "reason": "using docker due to KIND_EXPERIMENTAL_PROVIDER\nCreating cluster \"aprime-jenkins-d29e4391f27e\" ...\n \u2022 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f  ...\nWARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\nWARNING: Here be dragons! This is not supported currently.\n \u2713 Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) \ud83d\uddbc\ufe0f\n \u2022 Preparing nodes \ud83d\udce6   ...\n \u2713 Preparing nodes \ud83d\udce6 \n \u2022 Writing configuration \ud83d\udcdc  ...\n \u2713 Writing configuration \ud83d\udcdc\n \u2022 Starting control-plane \ud83d\udd79\ufe0f  ...\n \u2713 Starting control-plane \ud83d\udd79\ufe0f\n \u2022 Installing StorageClass \ud83d\udcbe  ...\n \u2713 Installing StorageClass \ud83d\udcbe\nERROR: failed to create cluster: failed to get api server port: command \"docker inspect --format '{{ with (index (index .NetworkSettings.Ports \"6443/tcp\") 0) }}{{ printf \"%s\t%s\" .HostIp .HostPort }}{{ end }}' aprime-jenkins-d29e4391f27e-control-plane\" failed with error: exit status 1\n\nCommand Output: \ntemplate parsing error: template: :1:9: executing \"\" at <index (index .NetworkSettings.Ports \"6443/tcp\") 0>: error calling index: index of untyped nil\n"
+    },
+    "server_version": {
+      "major": "1",
+      "minor": "37",
+      "emulationMajor": "1",
+      "emulationMinor": "37",
+      "minCompatibilityMajor": "1",
+      "minCompatibilityMinor": "36",
+      "gitVersion": "v1.37.0",
+      "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+      "gitTreeState": "clean",
+      "buildDate": "2026-08-26T10:44:25Z",
+      "goVersion": "go1.26.6",
+      "compiler": "gc",
+      "platform": "linux/amd64"
+    },
+    "endpoint_profile": "owned-docker-internal-ip",
+    "cilium_lock": {
+      "helmVersion": "v4.3.1",
+      "helmRelease": "https://github.com/helm/helm/releases/tag/v4.3.1",
+      "helmArchiveDigest": "sha256:0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b",
+      "helmBinaryDigest": "sha256:b66cb19f2b31f9d427632ea6c4b4a1ff89b74ecaeaee323cd166da41a7af53bd",
+      "chartURL": "https://helm.cilium.io/cilium-1.20.4.tgz",
+      "chartDigest": "sha256:505abff8385811df1a949776fc42e9f10697989a332acc86d6e8933efcb855ed",
+      "ciliumManifestDigest": "sha256:4c0f45dfc0941a29d63a95eb7e2664af2e72f98c9277e40335a3753f1a2d75dd",
+      "images": [
+        {
+          "reference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+          "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        },
+        {
+          "reference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+          "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        },
+        {
+          "reference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+          "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+        }
+      ],
+      "crane": {
+        "version": "v0.22.1",
+        "release": "https://github.com/google/go-containerregistry/releases/tag/v0.22.1",
+        "archiveDigest": "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0",
+        "binaryDigest": "sha256:8e75c326adb43b053cfd78b9b987663f8f4fe4557f4d3915905643f25c730992"
+      },
+      "oci": [
+        {
+          "name": "cilium",
+          "indexReference": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+          "platformReference": "quay.io/cilium/cilium:v1.20.4@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "platformDigest": "sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "canonicalReference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+          "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577",
+          "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a"
+        },
+        {
+          "name": "cilium-operator",
+          "indexReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+          "platformReference": "quay.io/cilium/operator-generic:v1.20.4@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "platformDigest": "sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "canonicalReference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+          "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1",
+          "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067"
+        },
+        {
+          "name": "jenkins",
+          "indexReference": "jenkins/jenkins:2.580.2-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b",
+          "platformReference": "jenkins/jenkins:2.580.2-jdk21@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "platformDigest": "sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "canonicalReference": "docker.io/jenkins/jenkins@sha256:19db581de85e7ce6a1ad89e55a0318d1114e4f103d2dc25493a235ff2b26d044",
+          "archiveDigest": "sha256:75ce387b99cb5e7b6db92938abc11713eaf4ad6afef3ca827d93a9a2345be3a7",
+          "imageID": "sha256:212d4372963109ab1d9b0a20fa0d4644a253c6f16b063e591d2184a2b85f15f6"
+        }
+      ],
+      "ociTransport": "containerd-local-import-v1",
+      "ciliumAPIProfile": "explicit-owned-node-ipv4:6443; no implicit Service VIP"
+    },
+    "image_loads": [
+      {
+        "reference": "quay.io/cilium/cilium@sha256:fa56fecd779584642c7ec2da6872c03c45c1f1043da66665a73ed8c425584d54",
+        "imageID": "sha256:1320017dd0b611d024c18a7e2f59a0378221a9bb840b16f35f159ecbb03d5c8a",
+        "archiveDigest": "sha256:2d136820b96972202931150313a6a6da21a308ed9b244be4c8b66f8695842577"
+      },
+      {
+        "reference": "quay.io/cilium/operator-generic@sha256:77a9b4371faed41dc9c2fb3942b6c02a581158be1d4aa46a0e62956ce2f55ff1",
+        "imageID": "sha256:1fb303f6baa0bebe9e86930cbba8ef68dc9d10944a4f235cefd51689b5ef2067",
+        "archiveDigest": "sha256:64f2ffe095616358247a89cb073e7b4589b7ebd0d231b82a485e575b598d7bb1"
+      },
+      {
+        "source": "aprime-jenkins-agent:20261109",
+        "imageID": "sha256:fe7f9444818571e4adbb99aee3dcd281897c2b48730c3b49732b38a776728a32",
+        "qualifiedReference": "docker.io/library/aprime-jenkins-agent@sha256:b07f6e3d26f02b5e523f4188cd0e7f631dff9e9af5ab46b9fadf7c07e1b0806b",
+        "publishedRegistrySignatureClaim": false
+      },
+      {
+        "source": "aprime-jenkins-probe:20261109",
+        "imageID": "sha256:817846c233fa4d4ed79808fd36a096d0013dd37f4d16e55f70716ee4afdf41be",
+        "qualifiedReference": "docker.io/library/aprime-jenkins-probe@sha256:46794ed8d84da6e30fcca65d0ddeaa14f86710e77c6f87f5d56bea947db7c097",
+        "publishedRegistrySignatureClaim": false
+      }
+    ],
+    "cilium_bootstrap_api": {
+      "endpoint": "https://10.239.93.2:6443",
+      "implicitServiceVIP": false,
+      "appliedManifestDigest": "sha256:bee2e9edc43aad2280ba24329f373647d36c2894c307c2b8078135fdf97c9e76"
+    },
+    "cilium_ready": true,
+    "cleaned": true
+  },
+  "errorType": "RuntimeError",
+  "sourcesUnchanged": true,
+  "seconds": 57.71308806100001
+}

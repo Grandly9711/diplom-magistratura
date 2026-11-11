@@ -30,7 +30,30 @@ func New(o Options) (*tls.Config, error) {
 		return nil, ErrTrust
 	}
 	ca, err := boundedFile(o.CAFile)
-	if err != nil || len(ca) > 65536 {
+	if err != nil {
+		return nil, ErrTrust
+	}
+	cert, err := boundedFile(o.CertificateFile)
+	if err != nil {
+		return nil, ErrTrust
+	}
+	key, err := boundedFile(o.KeyFile)
+	if err != nil {
+		return nil, ErrTrust
+	}
+	return FromPEM(o.ServerName, o.LeafSPKIDigest, ca, cert, key)
+}
+
+// FromPEM builds the same explicit identity from already captured bounded bytes.
+// Capability adapters use it to bind metadata and transport to one file read,
+// instead of hashing one credential then reopening a potentially rotated path.
+// Caller owns the buffers and must not mutate them during this call.
+func FromPEM(serverName, leafSPKIDigest string, ca, cert, key []byte) (*tls.Config, error) {
+	o := Options{ServerName: serverName, LeafSPKIDigest: leafSPKIDigest}
+	if o.ServerName == "" || strings.TrimSpace(o.ServerName) != o.ServerName || !hash.MatchString(o.LeafSPKIDigest) {
+		return nil, ErrTrust
+	}
+	if len(ca) > 65536 || len(cert) > 65536 || len(key) > 65536 {
 		return nil, ErrTrust
 	}
 	roots := x509.NewCertPool()
@@ -49,14 +72,6 @@ func New(o Options) (*tls.Config, error) {
 		ca = rest
 	}
 	if count == 0 {
-		return nil, ErrTrust
-	}
-	cert, err := boundedFile(o.CertificateFile)
-	if err != nil {
-		return nil, ErrTrust
-	}
-	key, err := boundedFile(o.KeyFile)
-	if err != nil {
 		return nil, ErrTrust
 	}
 	certificate, err := tls.X509KeyPair(cert, key)

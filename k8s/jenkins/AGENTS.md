@@ -5,11 +5,14 @@ These manifests run Jenkins inside the `jenkins` namespace on minikube.
 ## Files
 
 - `namespace.yaml`: creates the `jenkins` namespace.
-- `rbac.yaml`: service account and permissions Jenkins needs for Kubernetes integration.
-- `pv-pvc.yaml`: local persistent storage for `/var/jenkins_home`.
-- `deployment.yaml`: Jenkins controller deployment using `jenkins/jenkins:lts-jdk17`.
-- `service.yaml`: exposes Jenkins HTTP and agent ports.
-- `credentials-example.yaml`: example Kubernetes Secrets for Jenkins credentials.
+- `rbac.yaml`: controller SA with token opt-out and an empty former broad Role.
+- `controller-storage.yaml`: new private controller home; `pv-pvc.yaml` is retained legacy storage, not automatically migrated.
+- `deployment.yaml` / `controller-init.yaml`: pinned Jenkins 2.580.2 Debian/JDK21, zero controller executors, private operator bootstrap and signup disabled.
+- `service.yaml`: ClusterIP; operator uses a loopback port-forward.
+- `capabilities.yaml`: separate external launcher/deployer and credential-free job SAs.
+- `admission.json` / `policy-parameters.yaml`: fail-closed legacy CI field policy; immutable images must be enrolled by the operator.
+- `network-policy.yaml`: requires an enforcing CNI and live qualification; see the capability ADR and security handoff.
+- `credentials-example.yaml`: legacy placeholder example, excluded from the isolated reference setup.
 
 ## Change Guidance
 

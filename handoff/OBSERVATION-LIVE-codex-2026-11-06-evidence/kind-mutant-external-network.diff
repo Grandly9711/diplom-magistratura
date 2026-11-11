@@ -1,0 +1,11 @@
+--- kind_stand.py
++++ external-network.py
+@@ -67,7 +67,7 @@
+     def up(self,pki):
+         self.preflight();self.path.mkdir(parents=True,mode=0o700,exist_ok=False)
+         gateway=str(ipaddress.IPv4Network(self.subnet).network_address+1)
+-        network=['docker','network','create','--driver','bridge','--internal','--subnet',self.subnet,'--gateway',gateway]
++        network=['docker','network','create','--driver','bridge','--subnet',self.subnet,'--gateway',gateway]
+         self.call(network+[self.name+'-network']);self.network_created=True
+         # An internal bridge has no default route. The pinned kind entrypoint
+         # otherwise substitutes an empty docker_host_ip into its DNS iptables

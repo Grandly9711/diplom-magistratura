@@ -1,0 +1,78 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-11-07 13:31:06.100 UTC [71] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 13:31:06.101 UTC [71] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 13:31:06.106 UTC [77] LOG:  database system was shut down at 2026-11-07 13:31:05 UTC
+2026-11-07 13:31:06.110 UTC [71] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+2026-11-07 13:31:06.212 UTC [71] LOG:  received fast shutdown request
+waiting for server to shut down....2026-11-07 13:31:06.214 UTC [71] LOG:  aborting any active transactions
+2026-11-07 13:31:06.215 UTC [71] LOG:  background worker "logical replication launcher" (PID 80) exited with exit code 1
+2026-11-07 13:31:06.215 UTC [75] LOG:  shutting down
+2026-11-07 13:31:06.217 UTC [75] LOG:  checkpoint starting: shutdown immediate
+2026-11-07 13:31:06.223 UTC [75] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.001 s, total=0.008 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1761918, redo lsn=0/1761918
+2026-11-07 13:31:06.231 UTC [71] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-07 13:31:06.333 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-07 13:31:06.333 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-07 13:31:06.333 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-07 13:31:06.335 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-07 13:31:06.339 UTC [97] LOG:  database system was shut down at 2026-11-07 13:31:06 UTC
+2026-11-07 13:31:06.342 UTC [1] LOG:  database system is ready to accept connections
+2026-11-07 13:31:12.111 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-07 13:31:12.112 UTC [1] LOG:  parameter "ssl" changed to "on"
+2026-11-07 13:31:12.112 UTC [1] LOG:  parameter "ssl_cert_file" changed to "/tmp/release-tls/database.pem"
+2026-11-07 13:31:12.112 UTC [1] LOG:  parameter "ssl_key_file" changed to "/tmp/release-tls/database.key"
+2026-11-07 13:31:12.112 UTC [1] LOG:  parameter "ssl_ca_file" changed to "/tmp/release-tls/ca.pem"
+2026-11-07 13:31:16.593 UTC [570] ERROR:  contextual release Guard API required for Allow
+2026-11-07 13:31:16.593 UTC [570] CONTEXT:  PL/pgSQL function pipeline_api.record_admitted_guard(uuid,uuid,uuid,text,text,integer) line 4 at RAISE
+2026-11-07 13:31:16.593 UTC [570] STATEMENT:  SELECT pipeline_api.record_admitted_guard('afd39303-1496-4bb1-aaed-b4cd0fbe8e93','9da40ca8-546d-4341-b3ac-57f9453d051d','c5157c08-d885-485d-a546-012bc7a1248f','allow','policy:allow',60000);
+2026-11-07 13:31:16.672 UTC [577] ERROR:  release context missing
+2026-11-07 13:31:16.672 UTC [577] CONTEXT:  PL/pgSQL function pipeline_admission.release_record(uuid,uuid) line 5 at RAISE
+	PL/pgSQL function pipeline_api.read_release_for_intake(uuid) line 5 at RETURN
+2026-11-07 13:31:16.672 UTC [577] STATEMENT:  SELECT pipeline_api.read_release_for_intake('d9cecc45-383c-4496-86cd-62e5218fa732');
+2026-11-07 13:31:16.762 UTC [584] ERROR:  permission denied for function read_release_for_intake
+2026-11-07 13:31:16.762 UTC [584] STATEMENT:  SELECT pipeline_api.read_release_for_intake('d9cecc45-383c-4496-86cd-62e5218fa732');
+2026-11-07 13:31:17.864 UTC [600] ERROR:  duplicate key value violates unique constraint "accepted_intents_owner_instance_id_cluster_identity_id_name_key"
+2026-11-07 13:31:17.864 UTC [600] DETAIL:  Key (owner_instance_id, cluster_identity_id, namespace, workload_api_group, workload_resource, workload_name, container_name, revision)=(00000000-0000-0000-0000-00000000d201, 00000000-0000-0000-0000-000000000301, test-ns, apps, deployments, test-app, app, 1) already exists.
+2026-11-07 13:31:17.864 UTC [600] CONTEXT:  SQL statement "INSERT INTO pipeline_core.accepted_intents(intent_id,revision,intent_stream_key,owner_instance_id,
+	        cluster_identity_id,namespace,workload_api_group,workload_resource,workload_name,container_name,
+	        payload_digest,artifact_digest,artifact_authorization_id,canonicalization_version,guard_policy_digest,accepted_at)
+	    VALUES(id,rev,doc->>'stream',s.owner_id,s.cluster_id,s.namespace,'apps','deployments',doc->>'name',doc->>'container',
+	        doc->>'payload_digest',doc->>'artifact_digest',(doc->>'authorization')::UUID,'admission-v1',doc->>'policy',clock_timestamp())"
+	PL/pgSQL function pipeline_admission.admit_intent_before_context(jsonb,bigint) line 36 at SQL statement
+	PL/pgSQL function pipeline_api.admit_released_intent(uuid,bigint,jsonb) line 12 at assignment
+2026-11-07 13:31:17.864 UTC [600] STATEMENT:  SELECT pipeline_api.admit_released_intent('dfc21af9-6521-43d6-9a11-3761d5fc155e',0,'{"store": {"uuid": "00000000-0000-0000-0000-000000000202", "schemaVersion": 1, "canonicalizationVersion": "canon-v1"}, "scopeID": "aaaaaaaa-0000-0000-0000-000000000001", "clusterIdentity": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "namespace": "test-ns", "predicateType": "https://example.invalid/release-authorization/v1", "canonicalizationVersion": "example-spec/v1", "allowedConfigRepositories": ["https://git.example.test/config"], "bundleVersion": 1, "bundleDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "authority": {"controlDomainID": "domain-a", "keyID": "release-key", "principal": "release-bot", "purpose": "release_authority", "status": "active", "trustEpoch": 1, "notBefore": "2026-11-07T12:31:11Z", "notAfter": "2026-11-07T14:31:11Z", "publicKeyDigest": "sha256:984bebda18c56accbfecc1284cbe54d6d33e74cf4ccf9cf9b8ea48f37f5cd31d"}}'::jsonb);

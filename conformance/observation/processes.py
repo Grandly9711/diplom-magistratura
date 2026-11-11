@@ -44,7 +44,12 @@ class PKI:
     def public_der(self,name):return execute(['openssl','pkey','-in',str(self.path/(name+'.key')),'-pubout','-outform','DER'])
 
 
-def run(c,stand,m,out,root,kind=None):
+def run(c,stand,m,out,root,image,kind=None):
+    """Run isolated Witness/checker binaries in a preflight-frozen local image.
+
+    The caller supplies the image ID, owned DB and optional owned kind stand.
+    Failed process checks raise; cleanup removes this run's private key mounts.
+    """
     secret=out/'private-runtime';secret.mkdir(mode=0o700)
     pki=PKI(secret/'pki');server=None;thread=None;runtime_case=None;record={'api':'owned fake HTTPS API; NOT kind','checks':[]}
     try:
@@ -101,7 +106,6 @@ def run(c,stand,m,out,root,kind=None):
         for name in ['aprime-witness','aprime-observation-check']:
             result=subprocess.run(['/usr/local/go/bin/go','build','-trimpath','-o',str(binary/name),'./cmd/'+name],cwd=root,env=env,capture_output=True,text=True,timeout=120)
             if result.returncode:raise RuntimeError('offline runtime build failed: '+result.stderr)
-        image=json.loads(stand.run(['docker','image','inspect','golang:1.26']))[0]['Id']
         def tls_options(cert,key,pin,name,ca='ca.pem'):return dict(CAFile='/run/client/'+ca,CertificateFile='/run/client/'+cert,KeyFile='/run/client/'+key,ServerName=name,LeafSPKIDigest=pin)
         configs={}
         for purpose,db in [('witness','witness-db'),('controller','controller-db')]:
@@ -118,6 +122,8 @@ def run(c,stand,m,out,root,kind=None):
             result=subprocess.run(cmd,capture_output=True,text=True,timeout=45);record.setdefault('processes',[]).append({'purpose':purpose,'command':command,'exit':result.returncode,'stdout':result.stdout,'stderr':result.stderr})
             if success and result.returncode:raise RuntimeError('runtime process refused: '+result.stderr)
             return result
+        record['runtime_image_id']=image
+        record['runtime_go_version']=container('controller',['go','version']).stdout.strip()
         denied=container('controller',['sh','-c','cat /run/client/signing.key'],False);assert denied.returncode!=0,'Controller read Witness signing key';record['checks'].append('Controller cannot read Witness key in separate mount')
         f=m.Flow(c);f.dispatch();f.step('verifying',2);resource=c.admin.value(f"SELECT resource_id FROM pipeline_core.effects WHERE effect_id='{f.eid}';")
         for presence in ['present','absent']:

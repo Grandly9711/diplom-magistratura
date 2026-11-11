@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/aprime/offline-trust-state/v1/schema",
+  "title": "A′ offline one-key trust state v1 (structure only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "snapshotID", "controlDomainID", "scopeID", "scope", "purpose", "epoch", "revision", "keyID", "keyDigest", "bundleDigest", "status", "issuedAt", "notBefore", "notAfter"],
+  "properties": {
+    "version": {"const": "aprime-offline-trust-state/v1"},
+    "snapshotID": {"$ref": "#/$defs/uuid"},
+    "controlDomainID": {"type": "string", "minLength": 1},
+    "scopeID": {"$ref": "#/$defs/uuid"},
+    "scope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["StoreID", "ClusterID", "Namespace", "Deployment", "Container", "EndpointDigest", "LeafSPKIDigest"],
+      "properties": {
+        "StoreID": {"$ref": "#/$defs/uuid"}, "ClusterID": {"$ref": "#/$defs/uuid"},
+        "Namespace": {"type": "string", "minLength": 1, "maxLength": 63},
+        "Deployment": {"type": "string", "minLength": 1, "maxLength": 253},
+        "Container": {"type": "string", "minLength": 1, "maxLength": 63},
+        "EndpointDigest": {"$ref": "#/$defs/digest"}, "LeafSPKIDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "purpose": {"enum": ["outcome_attestation", "observation_witness"]},
+    "epoch": {"type": "integer", "minimum": 1}, "revision": {"type": "integer", "minimum": 1},
+    "keyID": {"$ref": "#/$defs/uuid"}, "keyDigest": {"$ref": "#/$defs/digest"}, "bundleDigest": {"$ref": "#/$defs/digest"},
+    "status": {"enum": ["active", "revoked", "suspected"]},
+    "issuedAt": {"type": "string", "format": "date-time"},
+    "notBefore": {"type": "string", "format": "date-time"},
+    "notAfter": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+  }
+}

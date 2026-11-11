@@ -1,5 +1,12 @@
 # PostgreSQL: инварианты попытки, свидетельства и журнал поверх снимка 12.09
 
+Дополнение 07.11.2026: новый Create-only
+[`015_executor_dispatch.sql`](015_executor_dispatch.sql) соединяет admitted
+`001–014` с gate `001 + 003`, actual preparation/budget reservation/marker и
+настоящим Go Executor PEP. Это explicit disposable profile, не production upgrade;
+прежние SQL не менялись. [Контракт и команды](../../conformance/executorjoin/README.md),
+[саморевью и evidence](../../handoff/HANDOFF-codex-executor-join-2026-11-07.md).
+
 Срез Claude, 16.10.2026, по поручению владельца закрыть ограничения SQL, названные в статье. Задача — [WIP](../../handoff/WIP-claude-sql-attempt-invariants-2026-10-16.md).
 
 Дополнение Codex 16.10: после [независимого review](../../handoff/REVIEW-codex-sql-attempt-invariants-2026-10-16.md)
@@ -584,3 +591,84 @@ legacy-shaped proof без byte row. Это функциональный про�
 Код, проверенные границы и NOT RUN kind/govulncheck — в
 [handoff runtime](../../handoff/HANDOFF-codex-witness-runtime-2026-10-28.md);
 запуск — в [conformance/observation](../../conformance/observation/README.md).
+
+## Captured response и last-issued inspection (016)
+
+`016_observation_matching.sql` устанавливается после `013–015` на явно owned,
+quiescent store без прежних v1 collection challenges. Добавляет immutable exact
+response bytes с атомарной записью signed answer и scoped per-Attempt ordinal.
+Latest-issued read не выбирает старый favorable proof, если новый unanswered,
+invalid или без body. Выдача использует NO KEY UPDATE, совместимый с FK KEY SHARE;
+инспекция — SHARE. SQL не подменяет проверку подписи и сравнение desired fields.
+Запрет `013` на terminal finalization collection profile сохранён.
+[Профиль и воспроизведение](../../conformance/observationmatch/README.md).
+
+## Typed nonterminal selection (017)
+
+`017_observation_selection.sql` после 016 добавляет immutable metadata selection
+и per-Attempt head/version. Scoped Controller API повторяет latest-round,
+Attempt/Operation/epoch/selection CAS и freshness под parent/Attempt/evidence/
+trust locks; приложение заново проверяет actual signature/body в той же
+транзакции. Stable ID поддерживает read-only recovery потерянного COMMIT reply.
+Это не terminal proof: Attempt/Operation, budgets/holds и ResourceBinding не
+меняются, запрет 013 сохранён. SQL metadata не подменяет криптографию.
+[Контракт и воспроизведение](../../conformance/observationselection/README.md).
+
+## Qualified observed-absence terminal consumer (018)
+
+`018_observed_absence_finalization.sql` после 017 разрешает только новый qualified
+verifying → reconciled_absent путь: exact current selection, actual application
+signature/body recheck и SQL currentness/CAS под одним terminal transaction.
+State/journal/Operation projection, signature check и оба proof records атомарны.
+Old raw collection API всё ещё отказывает без нового qualified record. Attempt
+сохраняет NO KEY UPDATE, совместимый с FK KEY SHARE queued issuer.
+No historical NO_EFFECT, same-Effect retry, UID binding, hold/budget refund или
+external attestation. Существующие SQL 001–017 sources и evidence не меняются.
+[Контракт и воспроизведение](../../conformance/absencefinalization/README.md).
+
+## Unsigned outcome preparation reader (019)
+
+`019_absence_outcome_read.sql` после 018 добавляет только scoped Controller RC
+read API для qualified reconciled_absent proof. Проверяет terminal journal,
+selected proof/head/latest round, current trust/check/freshness и возвращает
+exact bytes + frozen admitted context. Actual signature и independently retained
+CI context заново проверяются Go consumer. SQL 001–018 sources не меняются.
+Нет записи состояния/аттестации, signer, KMS, retry, release hold или refund.
+[Контракт и воспроизведение](../../conformance/outcomepreparation/README.md).
+
+## Outcome authority and exact payload freeze (020)
+
+`020_outcome_authority_freeze.sql` добавляет отдельные outcome SecurityOperator
+LOGIN/OID/scope, epoch/revision/policy mirror и immutable payload + audit event
+на Attempt. Actual external root/Witness/CI verification выполняется Go под RC
+locks. SQL сверяет context/raw bytes, payload SHA-256 и exact DSSE PAE SHA-256;
+equal replay сохраняет первый issuedAt и canonical command, conflict отказывает.
+Authority rotation/revoke сериализуется через head SHARE до payload COMMIT и не
+меняет Witness/artifact epoch. Historical lookup после lost COMMIT не выдаёт
+signing permission. KMS/signed envelope/publication ещё отсутствуют.
+SQL 001–019 sources и historical evidence не меняются.
+[Контракт и воспроизведение](../../conformance/outcomefreeze/README.md).
+
+## Marker-backed outcome KMS signing (021)
+
+`021_outcome_kms_signing.sql` добавляет отдельную signer capability, разово
+финансируемый outcome SecurityOperator лимит раундов, immutable write-ahead
+marker с двумя возможными KMS contacts и один accepted envelope + audit event
+на Attempt. Подтверждённый marker COMMIT предшествует I/O; потеря ответа не
+возвращает лимит и не разрешает повторный I/O по тому же marker. Explicit retry
+может подписывать только те же frozen bytes. Go повторяет actual root/Witness/
+CI/frozen-byte проверки, KMS SPKI correspondence и ECDSA/DSSE verification под
+RC locks до acceptance COMMIT. SQL labels не являются криптографией. Historical
+envelope lookup не выдаёт signing grant или текущую CI assurance. SQL 001–020
+sources не меняются; offline CI consumer/publication остаются отдельным gate.
+[Контракт и воспроизведение](../../conformance/outcomesign/README.md).
+# 022 trust-state publication
+
+`022_trust_state_publication.sql` adds owner-enrolled immutable streams,
+actual LOGIN/OID/stream publisher enrollment, scoped Witness revokers, and an
+atomic SecurityOperator event outbox. Only revoked/suspected snapshots can be
+published by the separate one-shot Go service. Original root crypto, current
+source rechecks and durable monotonic local delivery are mandatory at use;
+SQL labels alone authenticate no signature. See
+`conformance/truststatepublish/README.md` and
+`handoff/ADR-2026-11-08-TRUST-STATE-PUBLICATION.md` for provisioning and limits.

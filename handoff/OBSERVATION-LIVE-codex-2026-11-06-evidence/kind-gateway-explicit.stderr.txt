@@ -1,0 +1,39 @@
+Traceback (most recent call last):
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/check.py", line 200, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/check.py", line 198, in main
+    if a.postgres or a.kind:report['postgres']=postgres(out,images,kind)
+                                               ~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/check.py", line 162, in postgres
+    report['processes']=processes.run(c2,stand,m,out,ROOT,images['process']['Id'],kind)
+                        ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/processes.py", line 86, in run
+    endpoint,api_pin,api_name=kind.up(pki);record['api']='owned kind API';server.shutdown();server.server_close();server=None
+                              ~~~~~~~^^^^^
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/kind_stand.py", line 82, in up
+    self.call([self.kind,'create','cluster','--name',self.name,'--image',self.report['node_id'],'--config',str(cfg),'--kubeconfig',str(self.kubeconfig),'--wait','90s'],timeout=150)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Documents/diplom-magistr-main/conformance/observation/kind_stand.py", line 36, in call
+    if p.returncode:raise RuntimeError('owned kind command failed: '+str(command[:3])+': '+p.stderr[-1000:])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: owned kind command failed: ['/tmp/aprime-tools/bin/kind', 'create', 'cluster']:  dragons! This is not supported currently.
+ ✓ Ensuring node image (sha256:24f646398ba8fe575fbdcf6f48831e3a88d0853da8ecc9d2774168070e5a3bea) 🖼️
+ • Preparing nodes 📦   ...
+ ✓ Preparing nodes 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Waiting ≤ 1m30s for control-plane = Ready ⏳  ...
+ ✓ Waiting ≤ 1m30s for control-plane = Ready ⏳
+ • Ready after 16s 💚
+ERROR: failed to create cluster: failed to get api server port: command "docker inspect --format '{{ with (index (index .NetworkSettings.Ports "6443/tcp") 0) }}{{ printf "%s	%s" .HostIp .HostPort }}{{ end }}' aprime-observation-fbb1d417760c-control-plane" failed with error: exit status 1
+
+Command Output: 
+template parsing error: template: :1:9: executing "" at <index (index .NetworkSettings.Ports "6443/tcp") 0>: error calling index: index of untyped nil
+

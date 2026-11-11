@@ -82,6 +82,9 @@ type Snapshot struct {
 	Managers        []string  `json:"managers"`
 	ResponseDigest  string    `json:"responseDigest"`
 	ObservedAt      time.Time `json:"observedAt"`
+	// ResponseBody is retained separately; the unchanged signed ResponseDigest
+	// binds these exact bytes. The ordinary v1 store may omit body retention.
+	ResponseBody []byte `json:"-"`
 }
 
 // Message is the complete v1 signed statement. KeyID is authenticated here;
@@ -98,6 +101,7 @@ type Signed struct {
 	Message                        Message
 	Payload, Envelope              []byte
 	PayloadDigest, SignatureDigest string
+	ResponseBody                   []byte
 }
 
 // Receipt is an authenticated store acknowledgement, not a deployment verdict.
@@ -200,7 +204,7 @@ func (c *Collector) Collect(ctx context.Context, requestID string) (Receipt, err
 	if err != nil {
 		return Receipt{}, err
 	}
-	if sealed.Message.Challenge != message.Challenge || sealed.Message.KeyID != message.KeyID || !sameSnapshot(sealed.Message.Snapshot, message.Snapshot) || len(sealed.Payload) == 0 || len(sealed.Payload) > MaxPayloadBytes || len(sealed.Envelope) == 0 || len(sealed.Envelope) > MaxEnvelopeBytes {
+	if sealed.Message.Challenge != message.Challenge || sealed.Message.KeyID != message.KeyID || !sameSnapshot(sealed.Message.Snapshot, message.Snapshot) || !slices.Equal(sealed.ResponseBody, snapshot.ResponseBody) || len(sealed.Payload) == 0 || len(sealed.Payload) > MaxPayloadBytes || len(sealed.Envelope) == 0 || len(sealed.Envelope) > MaxEnvelopeBytes {
 		return Receipt{}, ErrInvalid
 	}
 	if err := ctx.Err(); err != nil {
@@ -281,7 +285,26 @@ func cloneSigned(s Signed) Signed {
 	s.Payload = slices.Clone(s.Payload)
 	s.Envelope = slices.Clone(s.Envelope)
 	s.Message.Snapshot.Managers = slices.Clone(s.Message.Snapshot.Managers)
+	s.ResponseBody = slices.Clone(s.ResponseBody)
+	s.Message.Snapshot.ResponseBody = slices.Clone(s.Message.Snapshot.ResponseBody)
 	return s
+}
+
+// Authenticate re-verifies exact saved bytes, current externally pinned trust,
+// complete challenge/summary and DB freshness without recording a check. Pure
+// inspectors use it at use time; a stored valid label is never consulted.
+func Authenticate(ctx context.Context, stored Stored, scope Scope, trust Trust, verifier Verifier) (Message, error) {
+	if verifier == nil || ctx.Err() != nil || !uuid.MatchString(stored.Receipt.VerificationID) || !scope.valid() || !trust.valid() || !stored.Context.valid(scope, trust) || stored.Context.RequestState != "answered" {
+		return Message{}, ErrUnavailable
+	}
+	m, err := verifier.Verify(ctx, cloneSigned(stored.Signed), trust)
+	if err != nil || ctx.Err() != nil || m.Challenge != stored.Context.Challenge || m.KeyID != trust.KeyID || !m.Snapshot.valid() || !stored.matches(m) {
+		return Message{}, ErrInvalid
+	}
+	if !stored.Context.DatabaseNow.Before(m.Challenge.ExpiresAt) || stored.Receipt.ReceivedAt.Before(m.Challenge.IssuedAt) || !stored.Receipt.ReceivedAt.Before(m.Challenge.ExpiresAt) || stored.Context.DatabaseNow.Before(stored.Receipt.ReceivedAt) || stored.Context.DatabaseNow.Sub(stored.Receipt.ReceivedAt) > time.Duration(stored.Context.MaxAgeMilliseconds)*time.Millisecond {
+		return Message{}, ErrUnavailable
+	}
+	return m, nil
 }
 func (s Scope) valid() bool {
 	return uuid.MatchString(s.StoreID) && uuid.MatchString(s.ClusterID) && name.MatchString(s.Namespace) && !strings.Contains(s.Namespace, ".") && len(s.Namespace) <= 63 && name.MatchString(s.Deployment) && len(s.Deployment) <= 253 && name.MatchString(s.Container) && !strings.Contains(s.Container, ".") && len(s.Container) <= 63 && digest.MatchString(s.EndpointDigest) && digest.MatchString(s.LeafSPKIDigest)
