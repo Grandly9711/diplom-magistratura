@@ -65,13 +65,22 @@ func (e events) Record(_ context.Context, v cycle.Event) error {
 	return json.NewEncoder(e.writer).Encode(v)
 }
 
-type publishAttempt struct{ config publisher.PodConfig }
+type publishAttempt struct {
+	config publisher.PodConfig
+	event  *pub.Event
+}
 
 func (p publishAttempt) Publish(ctx context.Context, budget time.Duration) (pub.Publication, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	var output bytes.Buffer
-	if publisher.RunPodConfig(ctx, p.config, &output) != nil {
+	var err error
+	if p.event == nil {
+		err = publisher.RunPodConfig(ctx, p.config, &output)
+	} else {
+		err = publisher.RunPodEvent(ctx, p.config, *p.event, &output)
+	}
+	if err != nil {
 		return pub.Publication{}, cycle.ErrCycle
 	}
 	var result pub.Publication
@@ -130,16 +139,40 @@ func Publish(ctx context.Context, path string, output, diagnostics io.Writer) er
 	if output == nil || diagnostics == nil {
 		return cycle.ErrCycle
 	}
-	b, err := read(path)
-	var c PublishConfig
-	if err != nil || strictjson.Decode(b, &c, 262144) != nil || c.Version != "aprime-pod-trust-state-publish-until/v2" || c.Publisher.Version != "aprime-pod-trust-state-publish/v2" || !c.Policy.Valid() {
-		return cycle.ErrCycle
+	c, err := ReadPublishConfig(path)
+	if err != nil {
+		return err
 	}
-	r, err := cycle.PublishUntil(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}, c.Policy, publishAttempt{c.Publisher})
+	r, err := cycle.PublishUntil(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}, c.Policy, publishAttempt{config: c.Publisher})
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(output).Encode(r)
+}
+
+// ReadPublishConfig loads one explicit bounded publisher enrollment. The job
+// entrypoint uses the same config and validates it before claiming a revision.
+func ReadPublishConfig(path string) (PublishConfig, error) {
+	b, err := read(path)
+	var c PublishConfig
+	if err != nil || strictjson.Decode(b, &c, 262144) != nil || c.Version != "aprime-pod-trust-state-publish-until/v2" ||
+		c.Publisher.Version != "aprime-pod-trust-state-publish/v2" || !c.Policy.Valid() {
+		return PublishConfig{}, cycle.ErrCycle
+	}
+	return c, nil
+}
+
+// PublishEvent runs the bounded publisher for the exact claimed event. The
+// event deadline caps the whole invocation, including its retry waits.
+func PublishEvent(ctx context.Context, c PublishConfig, event pub.Event, diagnostics io.Writer) (pub.Publication, error) {
+	if diagnostics == nil || !event.Valid() || event.SnapshotID != c.Publisher.Publisher.Anchor.SnapshotID {
+		return pub.Publication{}, cycle.ErrCycle
+	}
+	ctx, cancel := context.WithDeadline(ctx, event.NotAfter)
+	defer cancel()
+	r, err := cycle.PublishUntil(ctx, cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}},
+		c.Policy, publishAttempt{config: c.Publisher, event: &event})
+	return r.Publication, err
 }
 
 // Follow performs bounded transfer retries then at most one actual adoption.

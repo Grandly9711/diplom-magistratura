@@ -64,7 +64,17 @@ func RunPodConfig(ctx context.Context, c PodConfig, output io.Writer) error {
 	if c.Version != "aprime-pod-trust-state-publish/v2" {
 		return pub.ErrPublication
 	}
-	return run(ctx, c.Publisher, output, true)
+	return run(ctx, c.Publisher, output, true, nil)
+}
+
+// RunPodEvent executes one attempt for a claimed v2 outbox event. It checks the
+// job pin under the existing source locks at every publication phase.
+func RunPodEvent(ctx context.Context, c PodConfig, event pub.Event, output io.Writer) error {
+	if c.Version != "aprime-pod-trust-state-publish/v2" || !event.Valid() ||
+		event.SnapshotID != c.Publisher.Anchor.SnapshotID || ctx.Err() != nil {
+		return pub.ErrPublication
+	}
+	return run(ctx, c.Publisher, output, true, &event)
 }
 
 // Run publishes one current deny event and emits public delivery metadata only
@@ -76,10 +86,10 @@ func Run(ctx context.Context, path string, output io.Writer) error {
 	if err != nil || strictjson.Decode(data, &cfg, 65536) != nil {
 		return pub.ErrPublication
 	}
-	return run(ctx, cfg, output, false)
+	return run(ctx, cfg, output, false, nil)
 }
 
-func run(ctx context.Context, cfg Config, output io.Writer, pod bool) error {
+func run(ctx context.Context, cfg Config, output io.Writer, pod bool, event *pub.Event) error {
 	if output == nil {
 		return pub.ErrPublication
 	}
@@ -132,7 +142,12 @@ func run(ctx context.Context, cfg Config, output io.Writer, pod bool) error {
 	if err != nil {
 		return err
 	}
-	result, err := s.Publish(ctx)
+	var result pub.Publication
+	if event == nil {
+		result, err = s.Publish(ctx)
+	} else {
+		result, err = s.PublishEvent(ctx, *event)
+	}
 	if err != nil {
 		return err
 	}

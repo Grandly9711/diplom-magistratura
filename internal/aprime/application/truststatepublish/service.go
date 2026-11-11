@@ -108,9 +108,10 @@ type Config struct {
 // Service owns one independently enrolled stream. Construction clones public
 // buffers and performs no I/O; invalid/missing authority returns no service.
 type Service struct {
-	p   Ports
-	c   Config
-	pod bool
+	p     Ports
+	c     Config
+	pod   bool
+	event *Event
 }
 
 // New requires one explicit purpose/root/stream and all concrete capabilities.
@@ -214,6 +215,12 @@ func (s *Service) baseline(ctx context.Context) (offline.KeyState, error) {
 }
 
 func (s *Service) current(ctx context.Context, v Snapshot) (offline.KeyState, []byte, error) {
+	if s.event != nil && !s.event.Equal(Event{
+		SnapshotID: v.Baseline.SnapshotID, Revision: v.Revision, Epoch: v.Epoch,
+		Status: v.Status, Source: v.Source, IssuedAt: v.IssuedAt, NotAfter: v.NotAfter,
+	}) {
+		return offline.KeyState{}, nil, ErrPublication
+	}
 	b, err := s.baseline(ctx)
 	a := s.c.Anchor
 	if err != nil || !sameState(b, v.Baseline) || v.RootKeyDigest != a.RootKeyDigest || v.AuthorityID != s.c.AuthorityID || v.Revision <= b.Revision || v.Epoch < b.Epoch ||
