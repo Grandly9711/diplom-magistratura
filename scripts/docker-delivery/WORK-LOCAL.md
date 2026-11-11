@@ -56,6 +56,8 @@ policy head и Dispatch Authority в трёх PostgreSQL и Kubernetes в пос
 kind. Текущий OperationStore публикации, независимый floor и checkpoint
 используются для проверки сохранности контура. Состояние Create хранится в
 `tmp/dispatch-work`. Каждая PostgreSQL получает собственные PGDATA и TLS.
+Данные kind в `/var` подключены из `tmp/dispatch-work/kind-data`
+на разделе проекта.
 
 ~~~sh
 python3 -I -B scripts/docker-delivery/dispatch-local.py init \

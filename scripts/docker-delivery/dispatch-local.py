@@ -55,6 +55,42 @@ def delivery_snapshot():
     return rotation['snapshot'](meta), containers
 
 
+class PersistentKind(kube.Stand):
+    """Keep kind's initialized /var on the project filesystem for this scope."""
+
+    def seed_var(self, image):
+        storage = STATE / 'kind-data'
+        storage.mkdir(mode=0o755)
+        seed = prefix + '-kind-seed-' + uuid.uuid4().hex[:8]
+        # A named volume with a bind device copies the cached image's /var
+        # on create. The final node mounts that initialized directory directly.
+        local.docker('volume', 'create', '--label', local.LABEL, '--driver', 'local',
+                     '--opt', 'type=none', '--opt', 'o=bind', '--opt', 'device=' + str(storage), seed)
+        try:
+            volume = inspect('volume', seed)
+            require(volume['Options']['device'] == str(storage)
+                    and volume['Labels'].get('aprime.delivery.work') == local.PROJECT,
+                    'unexpected kind seed volume')
+            container = local.docker('create', '--pull=never', '--name', seed, '--label', local.LABEL,
+                                     '--network', 'none', '--mount', f'type=volume,src={seed},dst=/var',
+                                     '--entrypoint', '/bin/true', image, timeout=90).strip()
+            local.docker('rm', container)
+        finally:
+            local.docker('volume', 'rm', seed)
+        require((storage / 'lib' / 'containerd').is_dir(), 'kind image did not initialize the storage bind')
+        return storage
+
+    def call(self, command, data=None, timeout=90, allow_export_failure=False):
+        if command[:3] == [self.kind, 'create', 'cluster']:
+            image = command[command.index('--image') + 1]
+            storage = self.seed_var(image)
+            path = Path(command[command.index('--config') + 1])
+            config = json.loads(path.read_bytes())
+            config['nodes'][0]['extraMounts'].append(dict(hostPath=str(storage), containerPath='/var'))
+            path.write_text(json.dumps(config))
+        return super().call(command, data, timeout, allow_export_failure)
+
+
 class Bootstrap(restore['Suite']):
     """Enroll the explicit local scope using the actual v2 release and Guard paths."""
 
@@ -82,7 +118,7 @@ class Bootstrap(restore['Suite']):
         return super().openssl(argv)
 
     def cluster(self, _path, *args):
-        stand = kube.Stand(STATE / 'kind', *args, client_certificate_seconds=DAYS * 86400)
+        stand = PersistentKind(STATE / 'cluster/kind', *args, client_certificate_seconds=DAYS * 86400)
         stand.name = prefix + '-kind'
         stand.env['KIND_EXPERIMENTAL_DOCKER_NETWORK'] = NETWORKS['kubernetes']
         return stand
@@ -102,8 +138,10 @@ def topology():
         require(endpoint['NetworkID'] == network['Id'] and bool(ipaddress.IPv4Address(endpoint['IPAddress'])),
                 'unexpected dispatch network attachment: ' + role)
         if role == 'kubernetes':
-            require(service['Config']['Labels'].get('io.x-k8s.kind.cluster') == prefix + '-kind',
-                    'unexpected Kubernetes identity')
+            data = [item for item in service['Mounts'] if item['Destination'] == '/var']
+            require(service['Config']['Labels'].get('io.x-k8s.kind.cluster') == prefix + '-kind'
+                    and len(data) == 1 and data[0]['Type'] == 'bind' and data[0]['RW']
+                    and Path(data[0]['Source']) == STATE / 'kind-data', 'unexpected Kubernetes identity or storage')
         else:
             data = [item for item in service['Mounts'] if item['Destination'] == '/var/lib/postgresql']
             require(service['Config']['Labels'].get('aprime.delivery.work') == local.PROJECT
