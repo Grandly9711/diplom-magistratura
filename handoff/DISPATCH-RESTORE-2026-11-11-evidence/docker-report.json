@@ -1,0 +1,673 @@
+{
+  "passed": true,
+  "cleanup": true,
+  "sourceInputs": 705,
+  "revision": "ec4d6a6b28a8bba2d7f80dbeb3ea4b9a5199f99f",
+  "restore": {
+    "backupBytes": 1266347,
+    "backupDigest": "sha256:627c27ed8c1c39e37072b9dc6269c13e324df63f553e98c71c323bea4cf28ad1",
+    "firstUID": "7ed4f32c-4213-4f2c-bda3-7e755ebe9546",
+    "markerID": "fb926106-3b33-4a4b-9398-3d2e1392bccd",
+    "restoredLocalUseCommitted": true,
+    "proxyExit": 1,
+    "proxyDiagnostic": "executor: independent dispatch use refused or unconfirmed",
+    "createsBeforeRestore": 1,
+    "createsAfterRestore": 1,
+    "externalUses": 1
+  },
+  "createAudit": [
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "8e3f61cb-5d97-47f4-9f7a-b2148af17459",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+      "verb": "create",
+      "user": {
+        "username": "aprime-v2-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=72b764071ad0bfd6ba4577bcb655874d24cbfa53830e062221fafa85dc468489"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.233.1"
+      ],
+      "userAgent": "aprime-executor/v2",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 1,
+          "selector": {
+            "matchLabels": {
+              "app": "test-app"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "test-app"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+                  "resources": {
+                    "limits": {
+                      "cpu": "100m",
+                      "ephemeral-storage": "64Mi",
+                      "memory": "64Mi"
+                    },
+                    "requests": {
+                      "cpu": "10m",
+                      "ephemeral-storage": "16Mi",
+                      "memory": "16Mi"
+                    }
+                  },
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent",
+                  "securityContext": {
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "runAsNonRoot": true,
+                    "readOnlyRootFilesystem": true,
+                    "allowPrivilegeEscalation": false
+                  }
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "serviceAccountName": "app-runtime",
+              "serviceAccount": "app-runtime",
+              "automountServiceAccountToken": false,
+              "securityContext": {
+                "runAsUser": 10001,
+                "runAsGroup": 10001,
+                "runAsNonRoot": true,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "Recreate"
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "7ed4f32c-4213-4f2c-bda3-7e755ebe9546",
+          "resourceVersion": "689",
+          "generation": 1,
+          "creationTimestamp": "2026-11-11T15:04:02Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-11T15:04:02Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:automountServiceAccountToken": {},
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {
+                            ".": {},
+                            "f:limits": {
+                              ".": {},
+                              "f:cpu": {},
+                              "f:ephemeral-storage": {},
+                              "f:memory": {}
+                            },
+                            "f:requests": {
+                              ".": {},
+                              "f:cpu": {},
+                              "f:ephemeral-storage": {},
+                              "f:memory": {}
+                            }
+                          },
+                          "f:securityContext": {
+                            ".": {},
+                            "f:allowPrivilegeEscalation": {},
+                            "f:capabilities": {
+                              ".": {},
+                              "f:drop": {}
+                            },
+                            "f:readOnlyRootFilesystem": {},
+                            "f:runAsGroup": {},
+                            "f:runAsNonRoot": {},
+                            "f:runAsUser": {}
+                          },
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {
+                        ".": {},
+                        "f:runAsGroup": {},
+                        "f:runAsNonRoot": {},
+                        "f:runAsUser": {},
+                        "f:seccompProfile": {
+                          ".": {},
+                          "f:type": {}
+                        }
+                      },
+                      "f:serviceAccount": {},
+                      "f:serviceAccountName": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 1,
+          "selector": {
+            "matchLabels": {
+              "app": "test-app"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "test-app"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+                  "resources": {
+                    "limits": {
+                      "cpu": "100m",
+                      "ephemeral-storage": "64Mi",
+                      "memory": "64Mi"
+                    },
+                    "requests": {
+                      "cpu": "10m",
+                      "ephemeral-storage": "16Mi",
+                      "memory": "16Mi"
+                    }
+                  },
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent",
+                  "securityContext": {
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "runAsNonRoot": true,
+                    "readOnlyRootFilesystem": true,
+                    "allowPrivilegeEscalation": false
+                  }
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "serviceAccountName": "app-runtime",
+              "serviceAccount": "app-runtime",
+              "automountServiceAccountToken": false,
+              "securityContext": {
+                "runAsUser": 10001,
+                "runAsGroup": 10001,
+                "runAsNonRoot": true,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "Recreate"
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-11T15:04:02.748648Z",
+      "stageTimestamp": "2026-11-11T15:04:02.752459Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-v2-executor\""
+      }
+    },
+    {
+      "kind": "Event",
+      "apiVersion": "audit.k8s.io/v1",
+      "level": "RequestResponse",
+      "auditID": "0449c056-53b5-41d6-bf5b-f47e53d3b758",
+      "stage": "ResponseComplete",
+      "requestURI": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+      "verb": "create",
+      "user": {
+        "username": "aprime-v2-executor",
+        "groups": [
+          "system:authenticated"
+        ],
+        "extra": {
+          "authentication.kubernetes.io/credential-id": [
+            "X509SHA256=72b764071ad0bfd6ba4577bcb655874d24cbfa53830e062221fafa85dc468489"
+          ]
+        }
+      },
+      "sourceIPs": [
+        "172.30.233.1"
+      ],
+      "userAgent": "aprime-executor/v2",
+      "objectRef": {
+        "resource": "deployments",
+        "namespace": "test-ns",
+        "name": "test-app",
+        "apiGroup": "apps",
+        "apiVersion": "v1"
+      },
+      "responseStatus": {
+        "metadata": {},
+        "code": 201
+      },
+      "requestObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          }
+        },
+        "spec": {
+          "replicas": 1,
+          "selector": {
+            "matchLabels": {
+              "app": "test-app"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "test-app"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+                  "resources": {
+                    "limits": {
+                      "cpu": "100m",
+                      "ephemeral-storage": "64Mi",
+                      "memory": "64Mi"
+                    },
+                    "requests": {
+                      "cpu": "10m",
+                      "ephemeral-storage": "16Mi",
+                      "memory": "16Mi"
+                    }
+                  },
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent",
+                  "securityContext": {
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "runAsNonRoot": true,
+                    "readOnlyRootFilesystem": true,
+                    "allowPrivilegeEscalation": false
+                  }
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "serviceAccountName": "app-runtime",
+              "serviceAccount": "app-runtime",
+              "automountServiceAccountToken": false,
+              "securityContext": {
+                "runAsUser": 10001,
+                "runAsGroup": 10001,
+                "runAsNonRoot": true,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "Recreate"
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "responseObject": {
+        "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "metadata": {
+          "name": "test-app",
+          "namespace": "test-ns",
+          "uid": "83c0e565-604d-46c8-8a5c-7ade13a01fa3",
+          "resourceVersion": "735",
+          "generation": 1,
+          "creationTimestamp": "2026-11-11T15:04:10Z",
+          "annotations": {
+            "example.invalid/owner": "00000000-0000-0000-0000-00000000d201"
+          },
+          "managedFields": [
+            {
+              "manager": "a-prime-executor",
+              "operation": "Update",
+              "apiVersion": "apps/v1",
+              "time": "2026-11-11T15:04:10Z",
+              "fieldsType": "FieldsV1",
+              "fieldsV1": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:example.invalid/owner": {}
+                  }
+                },
+                "f:spec": {
+                  "f:progressDeadlineSeconds": {},
+                  "f:replicas": {},
+                  "f:revisionHistoryLimit": {},
+                  "f:selector": {},
+                  "f:strategy": {
+                    "f:type": {}
+                  },
+                  "f:template": {
+                    "f:metadata": {
+                      "f:labels": {
+                        ".": {},
+                        "f:app": {}
+                      }
+                    },
+                    "f:spec": {
+                      "f:automountServiceAccountToken": {},
+                      "f:containers": {
+                        "k:{\"name\":\"app\"}": {
+                          ".": {},
+                          "f:image": {},
+                          "f:imagePullPolicy": {},
+                          "f:name": {},
+                          "f:resources": {
+                            ".": {},
+                            "f:limits": {
+                              ".": {},
+                              "f:cpu": {},
+                              "f:ephemeral-storage": {},
+                              "f:memory": {}
+                            },
+                            "f:requests": {
+                              ".": {},
+                              "f:cpu": {},
+                              "f:ephemeral-storage": {},
+                              "f:memory": {}
+                            }
+                          },
+                          "f:securityContext": {
+                            ".": {},
+                            "f:allowPrivilegeEscalation": {},
+                            "f:capabilities": {
+                              ".": {},
+                              "f:drop": {}
+                            },
+                            "f:readOnlyRootFilesystem": {},
+                            "f:runAsGroup": {},
+                            "f:runAsNonRoot": {},
+                            "f:runAsUser": {}
+                          },
+                          "f:terminationMessagePath": {},
+                          "f:terminationMessagePolicy": {}
+                        }
+                      },
+                      "f:dnsPolicy": {},
+                      "f:restartPolicy": {},
+                      "f:schedulerName": {},
+                      "f:securityContext": {
+                        ".": {},
+                        "f:runAsGroup": {},
+                        "f:runAsNonRoot": {},
+                        "f:runAsUser": {},
+                        "f:seccompProfile": {
+                          ".": {},
+                          "f:type": {}
+                        }
+                      },
+                      "f:serviceAccount": {},
+                      "f:serviceAccountName": {},
+                      "f:terminationGracePeriodSeconds": {}
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "spec": {
+          "replicas": 1,
+          "selector": {
+            "matchLabels": {
+              "app": "test-app"
+            }
+          },
+          "template": {
+            "metadata": {
+              "labels": {
+                "app": "test-app"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323",
+                  "resources": {
+                    "limits": {
+                      "cpu": "100m",
+                      "ephemeral-storage": "64Mi",
+                      "memory": "64Mi"
+                    },
+                    "requests": {
+                      "cpu": "10m",
+                      "ephemeral-storage": "16Mi",
+                      "memory": "16Mi"
+                    }
+                  },
+                  "terminationMessagePath": "/dev/termination-log",
+                  "terminationMessagePolicy": "File",
+                  "imagePullPolicy": "IfNotPresent",
+                  "securityContext": {
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "runAsNonRoot": true,
+                    "readOnlyRootFilesystem": true,
+                    "allowPrivilegeEscalation": false
+                  }
+                }
+              ],
+              "restartPolicy": "Always",
+              "terminationGracePeriodSeconds": 30,
+              "dnsPolicy": "ClusterFirst",
+              "serviceAccountName": "app-runtime",
+              "serviceAccount": "app-runtime",
+              "automountServiceAccountToken": false,
+              "securityContext": {
+                "runAsUser": 10001,
+                "runAsGroup": 10001,
+                "runAsNonRoot": true,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "schedulerName": "default-scheduler"
+            }
+          },
+          "strategy": {
+            "type": "Recreate"
+          },
+          "revisionHistoryLimit": 10,
+          "progressDeadlineSeconds": 600
+        },
+        "status": {}
+      },
+      "requestReceivedTimestamp": "2026-11-11T15:04:10.549240Z",
+      "stageTimestamp": "2026-11-11T15:04:10.552826Z",
+      "annotations": {
+        "authorization.k8s.io/decision": "allow",
+        "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"mutate/test-ns\" of Role \"mutate\" to User \"aprime-v2-executor\""
+      }
+    }
+  ],
+  "dispatchUses": [
+    {
+      "epoch": 1,
+      "used_at": "2026-11-11T15:04:02.737169+00:00",
+      "used_by": "aprime_dispatch_proxy_a",
+      "work_id": "7e750c60-37db-4d91-8703-31cb877b98fc",
+      "scope_id": "coordination",
+      "sequence": 1,
+      "used_oid": "16532",
+      "marker_id": "fb926106-3b33-4a4b-9398-3d2e1392bccd",
+      "permit_id": "d3a2546a-b6d2-418f-abb9-1c9aa9e89481",
+      "lineage_id": "572114c3-3943-43c7-b707-430eba8b9f23",
+      "authority_id": "57947b6e-e57a-4bb3-8062-6aa303b17353",
+      "invocation_id": "fresh-invocation",
+      "command_digest": "sha256:0d0f2abf33d746158e3ad0beadcc20f5e79a284d971e4b67de6d8197f113391c"
+    },
+    {
+      "epoch": 1,
+      "used_at": "2026-11-11T15:04:10.538315+00:00",
+      "used_by": "aprime_dispatch_proxy_a",
+      "work_id": "56443922-52c9-479e-9025-22d017c8a5d7",
+      "scope_id": "coordination",
+      "sequence": 3,
+      "used_oid": "16532",
+      "marker_id": "711c93d5-32cf-4e36-87e1-65eb8219c92e",
+      "permit_id": "8d025056-4543-4b2a-a358-b32d70a02603",
+      "lineage_id": "572114c3-3943-43c7-b707-430eba8b9f23",
+      "authority_id": "57947b6e-e57a-4bb3-8062-6aa303b17353",
+      "invocation_id": "fresh-invocation",
+      "command_digest": "sha256:aafeebb7a30fb9b81959bd27b93df1dfc94731b1dcb7c7627dab1c089cd037c7"
+    }
+  ],
+  "recoveryFence": {
+    "epoch": 2,
+    "requiresNewEnrollment": true,
+    "retiredKubernetesIdentityStatus": 403
+  },
+  "checks": [
+    "owned-kind-Cilium-distinct-mTLS-RBAC-and-named-server-admission-control",
+    "one independently burned protected Create reached Kubernetes",
+    "ordinary proxy process restart refuses local replay",
+    "restored local use committed with zero repeat POST on an absent target",
+    "one authenticated request cannot obtain a second WorkID",
+    "independently approved distinct work still reaches Kubernetes",
+    "closed epoch preserves uses and retired Kubernetes route refuses"
+  ],
+  "versions": {
+    "go": "go version go1.27.3 linux/amd64",
+    "openssl": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+    "os": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.7\nID=debian\nHOME_URL=\"https://www.debian.org/\"\nSUPPORT_URL=\"https://www.debian.org/support\"\nBUG_REPORT_URL=\"https://bugs.debian.org/\"\n",
+    "processImage": "sha256:db8b033ac9840d095f91ef0f41e72bd03ed86f80fb32a90214a1c5997a9e423c",
+    "postgresImage": "sha256:8bca9649e52d948114ccc8164b55b7ab26b64e729893e420114bb5c87bf7c7cc",
+    "postgres": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit"
+  },
+  "sourcesUnchanged": true
+}

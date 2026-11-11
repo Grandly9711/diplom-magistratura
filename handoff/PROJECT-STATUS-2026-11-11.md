@@ -23,3 +23,11 @@ race PASS. Сроки и границы запусков указаны в от�
 [Саморевью архитектуры](ARCHIVE.md#review-implementation-aprime-2026-11-11.md) ·
 [Сценарии продления](ARCHIVE.md#v2-delivery-renewal-fix-implementation-2026-11-11-evidence) ·
 [План защиты OperationStore](PROPOSED-ADR-2026-11-09-OPERATIONSTORE-RESTORE.md)
+
+## Защита восстановления OperationStore
+
+В защищённом профиле proxy подтверждает Create во внешнем журнале.
+На одноразовом Docker-стенде после pg_restore тот же маркер прошёл
+локальный consume, а число запросов Create осталось равным одному.
+Рабочий floor и checkpoint сохранили последовательность 3.
+[Отчёт и журналы](HANDOFF-DISPATCH-RESTORE-2026-11-11.md)
