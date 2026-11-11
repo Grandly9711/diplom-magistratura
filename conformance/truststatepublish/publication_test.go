@@ -411,6 +411,78 @@ func TestFileMonotonicRevisionAndFork(t *testing.T) {
 		t.Fatal("refused file mutation changed head")
 	}
 }
+
+func TestFileWitnessRegistrationRenewal(t *testing.T) {
+	original := newFixture(t)
+	previous, err := original.service(t).Publish(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory, legacy := provision(t, previous)
+	renewed := newFixture(t)
+	renewed.c.Anchor.RootNotAfter = previous.Anchor.RootNotAfter.Add(24 * time.Hour)
+	renewed.l.v.Revision++
+	next, err := renewed.service(t).Publish(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = legacy.Install(ctx, next); !errors.Is(err, pub.ErrPublication) {
+		t.Fatal("unconfigured publisher accepted registration change", err)
+	}
+	file, err := truststatefile.OpenWitnessPublisher(directory, renewed.c.Anchor.RootNotAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retained, _ := json.Marshal(previous)
+	for name, change := range map[string]func(*pub.Publication){
+		"unpinned deadline": func(p *pub.Publication) { p.Anchor.RootNotAfter = p.Anchor.RootNotAfter.Add(time.Hour) },
+		"same revision": func(p *pub.Publication) {
+			*p = previous
+			p.Anchor.RootNotAfter = renewed.c.Anchor.RootNotAfter
+		},
+		"different root": func(p *pub.Publication) { p.Anchor.RootKeyDigest = "foreign" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := next
+			change(&candidate)
+			if err := file.Install(ctx, candidate); !errors.Is(err, pub.ErrPublication) {
+				t.Fatal("publication was not rejected", err)
+			}
+			body, err := file.Read(ctx)
+			if err != nil || !bytes.Equal(body, retained) {
+				t.Fatal("refused extension changed the retained head", err)
+			}
+		})
+	}
+	renewed.p.Sink = file
+	publisher, err := pub.NewPod(renewed.p, renewed.c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		installed, err := publisher.Publish(ctx)
+		if err != nil || !bytes.Equal(installed.Envelope, next.Envelope) || !installed.State.NotAfter.Equal(next.State.NotAfter) {
+			t.Fatal("configured extension or exact replay failed", err)
+		}
+	}
+	stale, err := truststatefile.OpenWitnessPublisher(directory, previous.Anchor.RootNotAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate := next
+	candidate.State.Revision++
+	candidate.Anchor.MinimumRevision++
+	candidate.Anchor.RootNotAfter = previous.Anchor.RootNotAfter
+	if err := stale.Install(ctx, candidate); !errors.Is(err, pub.ErrPublication) {
+		t.Fatal("stale registration accepted a newer revision", err)
+	}
+	body, err := file.Read(ctx)
+	want, _ := json.Marshal(next)
+	if err != nil || !bytes.Equal(body, want) {
+		t.Fatal("accepted registration changed after refusal", err)
+	}
+}
+
 func TestFileProvisioningRefusals(t *testing.T) {
 	for _, fault := range []string{"missing", "permissions", "symlink", "hardlink"} {
 		t.Run(fault, func(t *testing.T) {

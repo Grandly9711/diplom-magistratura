@@ -4,6 +4,8 @@ package truststatefile
 
 import (
 	"context"
+	"time"
+
 	pub "pipeline-tool/internal/aprime/application/truststatepublish"
 )
 
@@ -12,6 +14,11 @@ type File struct{}
 
 // Open refuses unsupported platforms instead of weakening file durability.
 func Open(string) (*File, error) { return nil, pub.ErrPublication }
+
+// OpenWitnessPublisher refuses unsupported platforms before accepting a pin.
+func OpenWitnessPublisher(string, time.Time) (*File, error) {
+	return nil, pub.ErrPublication
+}
 
 // Install never confirms a publication on unsupported platforms.
 func (*File) Install(context.Context, pub.Publication) error { return pub.ErrPublication }

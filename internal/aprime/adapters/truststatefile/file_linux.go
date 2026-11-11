@@ -22,7 +22,10 @@ import (
 // File owns one explicit 0700 directory and its 0600 lock/head.json. It neither
 // initializes a missing stream nor discovers/fetches trust. Open requires the
 // current effective UID, regular files, no leaf symlinks or hard links.
-type File struct{ directory string }
+type File struct {
+	directory    string
+	witnessUntil time.Time
+}
 
 // Open checks operator provisioning; malformed/missing state never resets a
 // revision floor. Caller retains responsibility for trusted path ancestors.
@@ -30,13 +33,28 @@ func Open(directory string) (*File, error) {
 	if !filepath.IsAbs(directory) || filepath.Clean(directory) != directory || securePath(directory, true) != nil || securePath(filepath.Join(directory, "lock"), false) != nil || securePath(filepath.Join(directory, "head.json"), false) != nil {
 		return nil, pub.ErrPublication
 	}
-	return &File{directory}, nil
+	return &File{directory: directory}, nil
+}
+
+// OpenWitnessPublisher binds the v2 publisher sink to the operator's Witness
+// registration deadline. Only a newer revision of the same enrolled stream
+// may extend that deadline. The publisher still authenticates each envelope.
+func OpenWitnessPublisher(directory string, rootNotAfter time.Time) (*File, error) {
+	if rootNotAfter.IsZero() {
+		return nil, pub.ErrPublication
+	}
+	file, err := Open(directory)
+	if err != nil {
+		return nil, err
+	}
+	file.witnessUntil = rootNotAfter
+	return file, nil
 }
 
 // Install serializes processes with flock, compares the same stream/key/root
-// and monotonic epoch/revision, then fsyncs bytes, atomically renames and fsyncs
-// the directory. Same revision requires identical whole bundle bytes and
-// reconfirms durability. Fork/rollback/uncertain persistence returns failure.
+// and monotonic epoch/revision, then durably replaces the file. Same revision
+// requires identical whole bundle bytes and reconfirms durability. A fork,
+// registration rollback or uncertain persistence returns failure.
 // The application must actually authenticate the bundle before calling here.
 func (f *File) Install(ctx context.Context, next pub.Publication) error {
 	if f == nil || next.State.Revision < 1 || next.State.Epoch < 1 || (next.State.Status != "revoked" && next.State.Status != "suspected") || next.Anchor.MinimumRevision != next.State.Revision || next.Anchor.MinimumEpoch != next.State.Epoch || len(next.Envelope) == 0 || len(next.Envelope) > 16384 || securePath(f.directory, true) != nil {
@@ -70,7 +88,7 @@ func (f *File) Install(ctx context.Context, next pub.Publication) error {
 	}
 	data, err := readRegular(filepath.Join(f.directory, "head.json"), 65536)
 	var old pub.Publication
-	if err != nil || strictjson.Decode(data, &old, 65536) != nil || !sameStream(old, next) || old.State.Revision < 1 || old.State.Epoch < 1 || next.State.Revision < old.State.Revision || next.State.Epoch < old.State.Epoch {
+	if err != nil || strictjson.Decode(data, &old, 65536) != nil || !sameStream(old, next) || !f.acceptsRegistration(old, next) || old.State.Revision < 1 || old.State.Epoch < 1 || next.State.Revision < old.State.Revision || next.State.Epoch < old.State.Epoch {
 		return pub.ErrPublication
 	}
 	want, err := json.Marshal(next)
@@ -117,7 +135,18 @@ func sameStream(a, b pub.Publication) bool {
 	x, y := a.State, b.State
 	p, q := a.Anchor, b.Anchor
 	return x.Version == y.Version && x.SnapshotID == y.SnapshotID && x.ScopeID == y.ScopeID && x.ControlDomainID == y.ControlDomainID && x.Scope == y.Scope && x.Purpose == y.Purpose && x.KeyID == y.KeyID && x.KeyDigest == y.KeyDigest && x.BundleDigest == y.BundleDigest &&
-		p.SnapshotID == q.SnapshotID && p.ScopeID == q.ScopeID && p.ControlDomainID == q.ControlDomainID && p.Purpose == q.Purpose && p.RootKeyDigest == q.RootKeyDigest && p.RootNotBefore.Equal(q.RootNotBefore) && p.RootNotAfter.Equal(q.RootNotAfter)
+		p.SnapshotID == q.SnapshotID && p.ScopeID == q.ScopeID && p.ControlDomainID == q.ControlDomainID && p.Purpose == q.Purpose && p.RootKeyDigest == q.RootKeyDigest && p.RootNotBefore.Equal(q.RootNotBefore)
+}
+
+func (f *File) acceptsRegistration(old, next pub.Publication) bool {
+	before, after := old.Anchor.RootNotAfter, next.Anchor.RootNotAfter
+	if f.witnessUntil.IsZero() {
+		return before.Equal(after)
+	}
+	if next.State.Purpose != "observation_witness" || next.Anchor.Purpose != next.State.Purpose || !after.Equal(f.witnessUntil) {
+		return false
+	}
+	return before.Equal(after) || after.After(before) && next.State.Revision > old.State.Revision
 }
 
 func syncDirectory(ctx context.Context, path string) error {

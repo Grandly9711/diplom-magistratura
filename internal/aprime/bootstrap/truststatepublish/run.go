@@ -114,7 +114,12 @@ func run(ctx context.Context, cfg Config, output io.Writer, pod bool, event *pub
 	if err != nil {
 		return err
 	}
-	sink, err := truststatefile.Open(cfg.OutputDirectory)
+	var sink *truststatefile.File
+	if pod && cfg.Anchor.Purpose == "observation_witness" {
+		sink, err = truststatefile.OpenWitnessPublisher(cfg.OutputDirectory, cfg.Anchor.RootNotAfter)
+	} else {
+		sink, err = truststatefile.Open(cfg.OutputDirectory)
+	}
 	if err != nil {
 		return err
 	}
