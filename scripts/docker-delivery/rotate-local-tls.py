@@ -135,9 +135,14 @@ def settings(container):
     return json.loads(local.sql(container, 'postgres', f'SELECT jsonb_build_object({fields});'))
 
 
+def validate_settings(values):
+    require(values.keys() == SETTINGS.keys() and all(
+        TLS_PATH.fullmatch(values[key]) and values[key].endswith('/' + name)
+        for key, name in SETTINGS.items()), 'unexpected PostgreSQL TLS path')
+
+
 def set_settings(container, values):
-    require(values.keys() == SETTINGS.keys() and all(TLS_PATH.fullmatch(v) for v in values.values()),
-            'unexpected PostgreSQL TLS path')
+    validate_settings(values)
     for key, path in values.items():
         local.sql(container, 'postgres', f"ALTER SYSTEM SET {key}='{path}';")
     require(local.sql(container, 'postgres', 'SELECT pg_reload_conf();') == 't', 'PostgreSQL reload refused')
@@ -153,6 +158,8 @@ def stage_db(container, generation, staged):
     for filename in SETTINGS.values():
         local.docker('exec', '-i', '-u', 'postgres', container, 'sh', '-c', 'umask 077; cat > "$1"', 'copy',
                      dest + '/' + filename, data=(staged / filename).read_text())
+    local.docker('exec', '-u', 'postgres', container, 'sync',
+                 *(dest + '/' + name for name in SETTINGS.values()), dest, pgdata + '/delivery-tls')
     return {key: relative + '/' + filename for key, filename in SETTINGS.items()}
 
 
@@ -171,7 +178,7 @@ def run(argv):
     return result.stdout
 
 
-def prepare(rotation, generation, days, configs, before, *, keep_longer=False):
+def prepare(rotation, generation, days, configs, before, *, keep_longer=False, previous_files=None):
     old, new = rotation / 'old', rotation / 'new'
     old.mkdir(mode=0o700)
     new.mkdir(mode=0o700)
@@ -216,9 +223,11 @@ def prepare(rotation, generation, days, configs, before, *, keep_longer=False):
         atomic(new / filename, encode(config))
     files = [str(p.relative_to(new)) for p in sorted(new.rglob('*')) if p.is_file()]
     require(set(files) == TLS_FILES, 'unexpected staged TLS file inventory')
+    previous_files = STATE if previous_files is None else previous_files
     for filename in files:
-        require((STATE / filename).is_file() and not (STATE / filename).is_symlink(), 'unexpected active input type')
-        atomic(old / filename, (STATE / filename).read_bytes())
+        source = previous_files / filename
+        require(source.is_file() and not source.is_symlink(), 'unexpected previous TLS input type')
+        atomic(old / filename, source.read_bytes())
     require(all(digest((new / folder / 'ca.pem').read_bytes()) != digest((old / folder / 'ca.pem').read_bytes())
                 for folder in ('source-tls', 'queue-tls', 'feed-client')), 'fresh issuers required')
     return files
@@ -351,6 +360,9 @@ def probes(configs, worker_ids, old=None):
 
 def apply(rotation, files, db_settings):
     require(len(files) == len(TLS_FILES) and set(files) == TLS_FILES, 'invalid rotation file inventory')
+    require(db_settings.keys() == DBS.keys(), 'invalid rotation database inventory')
+    for values in db_settings.values():
+        validate_settings(values)
     for name in files:
         path = STATE / name
         require(path.parent.resolve() == path.parent, 'unexpected TLS destination directory')
@@ -365,31 +377,97 @@ def accept(rotation, name):
     sync_directory(rotation)
 
 
-def recover(plan):
+def recover(plan, *, days=30):
+    """Resume the pending journal using a current coherent TLS generation.
+
+    Keep a valid previous generation for rollback. An expired one requires the
+    prepared generation or a fresh issue. Failure retains a pending plan.
+    """
     generation = plan['Generation']
     require(re.fullmatch(r'tls-[0-9]{8}t[0-9]{6}z-[a-f0-9]{8}', generation), 'invalid rotation journal')
     rotation = STATE / 'tls-rotations' / generation
-    # Recovery only restores TLS and registration files. It never replaces a
-    # PostgreSQL volume, enrollment, queue, published snapshot or checkpoint.
+    directory = rotation / 'old'
+    configs = configured(directory)
+    meta = contour_meta(configs)
+    require(meta['scope'] == plan['Before']['scope'], 'rotation journal scope mismatch')
+    for container in DBS.values():
+        require(local.owned(container)['State']['Running'], 'local database is not running')
     stop()
-    old = configured(rotation / 'old')
-    before = snapshot(old['operator.json'])
-    apply(rotation / 'old', plan['Files'], plan['OldDB'])
-    workers = start()
-    probes(old, workers)
-    require(snapshot(old['operator.json']) == before, 'contour state changed during recovery')
-    accept(rotation, 'rolled-back.json')
-    return {'RolledBack': generation, 'Preserved': before}
+    before = snapshot(meta)
+
+    db_settings = plan['OldDB']
+    outcome, receipt_name = 'RolledBack', 'rolled-back.json'
+    if min(expiries(configs, directory=directory, db_settings=db_settings).values()) <= dt.datetime.now(dt.timezone.utc):
+        previous_anchor, _ = anchors(configs)
+        directory = rotation / 'new'
+        configs = configured(directory)
+        new_meta = contour_meta(configs)
+        new_anchor, _ = anchors(configs)
+        require(dict(new_meta, rootValidUntil=meta['rootValidUntil']) == meta
+                and dict(new_anchor, RootNotAfter=previous_anchor['RootNotAfter']) == previous_anchor
+                and dt.datetime.fromisoformat(new_meta['rootValidUntil']) >= dt.datetime.fromisoformat(meta['rootValidUntil']),
+                'prepared rotation enrollment mismatch')
+        db_settings = plan['NewDB']
+        if min(expiries(configs, directory=directory, db_settings=db_settings).values()) <= dt.datetime.now(dt.timezone.utc):
+            # Reissue from the coherent prepared configuration. The live files
+            # can contain a mix of both generations after an interrupted apply.
+            prior = plan
+            rotation, plan = stage_rotation(configs, before, days, keep_longer=True,
+                                            previous_files=directory, previous_db=db_settings)
+            plan['Replaces'] = prior['Generation']
+            atomic(rotation / 'previous-plan.json', encode(prior))
+            atomic(PENDING, encode(plan))
+            directory, db_settings = rotation / 'new', plan['NewDB']
+        outcome, receipt_name = 'Completed', 'recovered.json'
+
+    try:
+        verified = activate(directory, plan['Files'], db_settings, configs, before)
+    except BaseException:
+        stop()
+        raise
+    report = {outcome: plan['Generation'], **verified}
+    if 'Replaces' in plan:
+        report['Replaces'] = plan['Replaces']
+    atomic(rotation / 'recovery-result.json', encode(report))
+    accept(rotation, receipt_name)
+    return report
+
+
+def contour_meta(configs):
+    meta = configs['operator.json']
+    require(meta['project'] == local.PROJECT and meta['purpose'] == local.PURPOSE
+            and configs['relay.json']['Scope'] == meta['scope'], 'local contour mismatch')
+    return meta
 
 
 def contour():
     configs = configured(STATE)
-    meta = configs['operator.json']
-    require(meta['project'] == local.PROJECT and meta['purpose'] == local.PURPOSE
-            and configs['relay.json']['Scope'] == meta['scope'], 'local contour mismatch')
+    contour_meta(configs)
     for container in (*DBS.values(), local.FEED):
         require(local.owned(container)['State']['Running'], 'local authority is not running')
     return configs
+
+
+def stage_rotation(configs, before, days, *, keep_longer=False, previous_files=None, previous_db=None):
+    """Prepare one complete cutover before its caller replaces the journal."""
+    generation = 'tls-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dt%H%M%Sz') + '-' + uuid.uuid4().hex[:8]
+    rotation = STATE / 'tls-rotations' / generation
+    rotation.mkdir(parents=True, mode=0o700)
+    files = prepare(rotation, generation, days, configs, before, keep_longer=keep_longer,
+                    previous_files=previous_files)
+    old_db = {domain: settings(container) for domain, container in DBS.items()} if previous_db is None else previous_db
+    new_db = {domain: stage_db(container, generation, rotation / ('db-' + domain)) for domain, container in DBS.items()}
+    for directory in (rotation / 'old', rotation / 'new', rotation, rotation.parent):
+        sync_directory(directory)
+    return rotation, dict(Generation=generation, Files=files, Before=before, OldDB=old_db, NewDB=new_db)
+
+
+def activate(directory, files, db_settings, configs, before, *, previous=None):
+    apply(directory, files, db_settings)
+    workers = start()
+    results = probes(configs, workers, previous)
+    require(snapshot(configs['operator.json']) == before, 'TLS switch changed the floor, checkpoint or enrollment')
+    return dict(WorkerContainers=workers, TLS=results, Preserved=before)
 
 
 def rotate(days, *, keep_longer=False):
@@ -398,41 +476,32 @@ def rotate(days, *, keep_longer=False):
     for role in ('relay', 'consumer'):
         local.worker_id(role)
     before = snapshot(meta)
-    generation = 'tls-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dt%H%M%Sz') + '-' + uuid.uuid4().hex[:8]
-    rotation = STATE / 'tls-rotations' / generation
-    rotation.mkdir(parents=True, mode=0o700)
-    files = prepare(rotation, generation, days, configs, before, keep_longer=keep_longer)
-    new_db = {domain: stage_db(container, generation, rotation / ('db-' + domain)) for domain, container in DBS.items()}
-    plan = dict(Generation=generation, Files=files, Before=before,
-                OldDB={domain: settings(container) for domain, container in DBS.items()}, NewDB=new_db)
+    rotation, plan = stage_rotation(configs, before, days, keep_longer=keep_longer)
     atomic(PENDING, encode(plan))
     start_at = time.monotonic()
     try:
         stop()
         require(snapshot(meta) == before, 'contour advanced while preparing rotation')
-        apply(rotation / 'new', files, new_db)
-        workers = start()
-        results = probes(configs, workers, rotation / 'old')
-        require(snapshot(meta) == before, 'rotation changed the floor, checkpoint or enrollment')
-        report = dict(Generation=generation, PreviousRootValidUntil=local.read(rotation / 'old/operator.json')['rootValidUntil'],
-                      RootValidUntil=meta['rootValidUntil'], WorkerContainers=workers, TLS=results,
-                      Preserved=before, CutoverSeconds=round(time.monotonic() - start_at, 3))
+        verified = activate(rotation / 'new', plan['Files'], plan['NewDB'], configs, before, previous=rotation / 'old')
+        report = dict(Generation=plan['Generation'], PreviousRootValidUntil=local.read(rotation / 'old/operator.json')['rootValidUntil'],
+                      RootValidUntil=meta['rootValidUntil'], CutoverSeconds=round(time.monotonic() - start_at, 3), **verified)
         atomic(rotation / 'result.json', encode(report))
     except BaseException:
-        recover(plan)
+        recover(plan, days=days)
         raise
     accept(rotation, 'accepted.json')
     return report
 
 
-def public_tls_files(configs):
-    """Read the active public certificates without copying keys or PGDATA."""
+def public_tls_files(configs, directory, db_settings):
+    """Read public leaves and CAs from active paths or a journal generation."""
+    require(db_settings is None or db_settings.keys() == DBS.keys(), 'invalid rotation database inventory')
     files = {}
     prefixes = {'source-tls': '/source', 'publisher': '/publisher', 'queue-tls': '/queue', 'floor-tls': '/floor-client'}
     for _, _, folder, connection in connections(configs):
         for field, name in (('CAFile', 'ca.pem'), ('CertificateFile', 'db.pem')):
             require(connection['TLS'][field] == f'{prefixes[folder]}/{name}', 'unexpected local TLS path')
-            files[f'{folder}-{name}'] = (STATE / folder / name).read_bytes()
+            files[f'{folder}-{name}'] = (directory / folder / name).read_bytes()
     feed_tls = configs['feed/config.json']['TLS']
     client_tls = configs['follow.json']['Fetch']['Feed']['TLS']
     require(feed_tls['CAFile'] == client_tls['CAFile'] == '/feed/ca.pem'
@@ -440,21 +509,22 @@ def public_tls_files(configs):
             and client_tls['CertificateFile'] == '/feed/reader.pem', 'unexpected feed TLS path')
     for folder, leaf in (('feed', 'server.pem'), ('feed-client', 'reader.pem')):
         for name in ('ca.pem', leaf):
-            files[f'{folder}-{name}'] = (STATE / folder / name).read_bytes()
+            files[f'{folder}-{name}'] = (directory / folder / name).read_bytes()
     for domain, container in DBS.items():
         pgdata = local.sql(container, 'postgres', 'SHOW data_directory;')
         require(re.fullmatch(r'/var/lib/postgresql/[a-zA-Z0-9/_-]+', pgdata), 'unexpected PostgreSQL data directory')
-        values = settings(container)
+        values = settings(container) if db_settings is None else db_settings[domain]
+        validate_settings(values)
         for key in ('ssl_ca_file', 'ssl_cert_file'):
             path = values[key]
-            require(TLS_PATH.fullmatch(path) and path.endswith('/' + SETTINGS[key]), 'unexpected active TLS certificate path')
             files[f'{domain}-{SETTINGS[key]}'] = local.docker('exec', '-u', 'postgres', container,
                                                                'cat', pgdata + '/' + path).encode()
     return files
 
 
-def expiries(configs):
-    """Read the earliest expiry of every active leaf, CA and Witness registration."""
+def expiries(configs, *, directory=None, db_settings=None):
+    """Read deadlines for every leaf, CA and Witness registration in one generation."""
+    directory = STATE if directory is None else directory
     state, publisher = anchors(configs)
     meta = configs['operator.json']
     require(state == publisher and state['RootNotAfter'] == meta['rootValidUntil']
@@ -464,22 +534,22 @@ def expiries(configs):
     require(witness.utcoffset() == dt.timedelta(0), 'expected a UTC Witness registration')
     dates = {'Witness': witness}
     with tempfile.TemporaryDirectory(prefix='tls-expiry-', dir=STATE) as tmp:
-        directory = Path(tmp)
-        for name, raw in public_tls_files(configs).items():
+        scratch = Path(tmp)
+        for name, raw in public_tls_files(configs, directory, db_settings).items():
             chain = re.findall(rb'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', raw, re.S)
             require(chain, 'empty certificate chain for ' + name)
             for i, pem in enumerate(chain, 1):
-                (directory / f'{name}.{i}.pem').write_bytes(pem + b'\n')
+                (scratch / f'{name}.{i}.pem').write_bytes(pem + b'\n')
         shell = ('export LC_ALL=C; for cert in /certs/*.pem; do '
                  'printf "%s\t" "${cert##*/}"; openssl x509 -noout -enddate -in "$cert"; done')
-        output = run(command(meta['processImage'], [(directory, '/certs', False)],
+        output = run(command(meta['processImage'], [(scratch, '/certs', False)],
                              ['sh', '-ec', shell], offline=True))
         for line in output.splitlines():
             name, date = line.split('\t', 1)
             require(date.startswith('notAfter='), 'malformed OpenSSL expiry')
             dates[name] = dt.datetime.strptime(date.removeprefix('notAfter='), '%b %d %H:%M:%S %Y %Z').replace(
                 tzinfo=dt.timezone.utc)
-        require(len(dates) == 1 + len(list(directory.glob('*.pem'))), 'missing certificate expiry')
+        require(len(dates) == 1 + len(list(scratch.glob('*.pem'))), 'missing certificate expiry')
     return dates
 
 
@@ -517,7 +587,7 @@ def check(days, renew_before):
     """Resume interrupted maintenance, then rotate only inside the renewal window."""
     report = {}
     if PENDING.is_file():
-        report['Recovery'] = recover(local.read(PENDING))
+        report['Recovery'] = recover(local.read(PENDING), days=days)
     configs = contour()
     deadlines = expiries(configs)
     earliest = min(deadlines.values())
