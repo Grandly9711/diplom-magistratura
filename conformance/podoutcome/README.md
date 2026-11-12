@@ -62,3 +62,10 @@ re-encoding checks serialization only, never current qualification or acceptance
 Proof windows remain bounded: an expired selected deadline refuses new freeze
 or future signing verification. No automatic refresh of a terminal observation,
 payload replacement, authority rotation rewrite or late KMS retry is enabled.
+
+The closed v2 schema includes `i2p_destination_tls`. The encoder and
+independent decoder require the same recognized profile in the request and
+terminal contexts. In `conformance/podobservation`, the offline I2P fixture
+freezes the qualified route and passes the signer's exact envelope to the
+public-key-only consumer. The refusal cases cover mismatched profile,
+qualified target and signed Witness route.

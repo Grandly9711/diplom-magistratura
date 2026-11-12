@@ -23,7 +23,8 @@ func (Codec) DecodePodOutcome(payload []byte) (verify.Document, error) {
 		return verify.Document{}, verify.ErrVerification
 	}
 	p := d.Predicate
-	if d.Type != "https://in-toto.io/Statement/v1" || d.PredicateType != outcome.PredicateType || p.Desired.Profile != executor.TemplateBytesV2 || hash(p.Desired.Template) != p.Desired.TemplateDigest || executorcodec.ValidateCreateV2(executor.Wire{Namespace: p.Target.Namespace, Name: p.Target.Deployment, Container: p.Target.Container, ArtifactDigest: p.Request.Expected.ArtifactDigest, OwnerAnnotation: p.Desired.OwnerAnnotation, OwnerRef: p.Desired.OwnerRef, Body: p.Desired.Template, TemplateProfile: executor.TemplateBytesV2}) != nil {
+	if !validPodOutcomeTransport(p.Request, p.Terminal.Context) ||
+		d.Type != "https://in-toto.io/Statement/v1" || d.PredicateType != outcome.PredicateType || p.Desired.Profile != executor.TemplateBytesV2 || hash(p.Desired.Template) != p.Desired.TemplateDigest || executorcodec.ValidateCreateV2(executor.Wire{Namespace: p.Target.Namespace, Name: p.Target.Deployment, Container: p.Target.Container, ArtifactDigest: p.Request.Expected.ArtifactDigest, OwnerAnnotation: p.Desired.OwnerAnnotation, OwnerRef: p.Desired.OwnerRef, Body: p.Desired.Template, TemplateProfile: executor.TemplateBytesV2}) != nil {
 		return verify.Document{}, verify.ErrVerification
 	}
 	return d, nil

@@ -23,6 +23,17 @@ const (
 	I2PDestinationTLS TransportProfile = "i2p_destination_tls"
 )
 
+// Valid reports whether the route is a recognized A′ transport profile.
+// Dispatch eligibility is checked separately by the enrolled capability.
+func (p TransportProfile) Valid() bool {
+	switch p {
+	case DirectMTLS, TorExitTLS, TorOnionMTLS, I2PDestinationTLS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Metadata fixes the Effect/Plan relationship and accepted request context.
 // IntentRef, ArtifactAuthorizationRef and DesiredStateRef must reference immutable
 // records: exact intent bytes, artifact authorization and the intended template
@@ -208,12 +219,7 @@ func (m Metadata) valid() bool {
 		!reference(m.ArtifactAuthorizationRef) || !reference(m.DesiredStateRef) {
 		return false
 	}
-	switch m.Transport {
-	case DirectMTLS, TorExitTLS, TorOnionMTLS, I2PDestinationTLS:
-		return true
-	default:
-		return false
-	}
+	return m.Transport.Valid()
 }
 
 func reference(value string) bool {

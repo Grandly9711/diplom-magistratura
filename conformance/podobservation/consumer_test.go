@@ -25,6 +25,7 @@ import (
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
 	verify "pipeline-tool/internal/aprime/application/podoutcomeverify"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // consumerFixture uses actual local signatures and explicit memory producer
@@ -76,26 +77,24 @@ func mustPayload(t *testing.T, raw []byte) []byte {
 	}
 	return p
 }
-func consumerSetup(t *testing.T) *consumerFixture {
+func consumerSetup(t *testing.T, profiles ...plan.TransportProfile) *consumerFixture {
 	t.Helper()
-	f, _, _, signer, e := podSignFixture(t)
+	f, ledger, _, signer, e := podSignFixture(t, profiles...)
 	result, err := signer.Sign(context.Background(), e)
 	if err != nil {
 		t.Fatal(err)
 	}
 	root := ed25519.NewKeyFromSeed(slices.Repeat([]byte{72}, 32))
-	wr := ed25519.NewKeyFromSeed(slices.Repeat([]byte{73}, 32))
-	trustDoc := observationcrypto.TrustDocument{Version: "aprime-witness-trust/v1", KeyID: f.trust.KeyID, Purpose: f.trust.Purpose, PublicKey: base64.StdEncoding.EncodeToString(f.trust.PublicKey), Epoch: f.trust.Epoch, NotBefore: f.trust.NotBefore, NotAfter: f.trust.NotAfter}
-	payload, _ := json.Marshal(trustDoc)
-	trust, err := dsse.Sign(context.Background(), observationcrypto.TrustPayloadType, payload, "hint", wr)
-	if err != nil {
-		t.Fatal(err)
+	wr := witnessFixtureRoot()
+	trust := f.trustBundle
+	payload := mustPayload(t, result.Envelope)
+	if !bytes.Equal(payload, ledger.frozen.Payload) {
+		t.Fatal("consumer input differs from the exact frozen payload")
 	}
-	d, err := (outcomecodec.Codec{}).DecodePodOutcome(mustPayload(t, result.Envelope))
+	d, err := (outcomecodec.Codec{}).DecodePodOutcome(payload)
 	if err != nil {
 		t.Fatal("v2 exact decode", err)
 	}
-	d.Predicate.Terminal.Binding.BundleDigest = outcomecrypto.Digest(trust)
 	anchor := shared.StateAnchor{ScopeID: d.Predicate.OutcomeAuthority.Policy.ScopeID, ControlDomainID: "domain-a", MinimumRevision: 3, RootNotBefore: f.clock.now.Add(-time.Hour), RootNotAfter: f.clock.now.Add(2 * time.Hour)}
 	c := verify.Config{Trust: shared.Config{Scope: f.scope, AsOf: f.clock.now, MaxSnapshotAgeMilliseconds: 30000, MaxEvidenceAgeMilliseconds: 60000, AuthorityEnvelope: d.Predicate.AuthorityEnvelope, WitnessBundle: trust, WitnessBundleDigest: outcomecrypto.Digest(trust)}, QualificationAnchor: f.authority.anchor, QualificationExpected: f.authority.expected}
 	policy := d.Predicate.OutcomeAuthority.Policy
@@ -143,7 +142,7 @@ func consumerSetup(t *testing.T) *consumerFixture {
 	}
 	p := verify.Ports{Authority: outcomecrypto.PodVerifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.PodVerifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.PodVerifier{}, Digester: observationcrypto.PodVerifier{}, Projection: observationprojection.PodCodec{}, Qualification: platformcrypto.Verifier{}}
 	v := &consumerFixture{f: f, p: p, c: c, e: e.Outcome, document: d, outcomeRoot: root, witnessRoot: wr}
-	v.envelope = v.resign(t, d)
+	v.envelope = result.Envelope
 	return v
 }
 func (v *consumerFixture) resignBytes(t *testing.T, payload []byte) []byte {

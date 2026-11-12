@@ -13,6 +13,7 @@ import (
 	selection "pipeline-tool/internal/aprime/application/podselection"
 	intake "pipeline-tool/internal/aprime/application/releaseadmission"
 	"pipeline-tool/internal/aprime/application/releaseauth"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // terminalLedger is a memory oracle only. SQL lock, scope, journal/receipt and
@@ -51,9 +52,9 @@ func (l *terminalLedger) CommitPodFinalization(ctx context.Context, e final.Expe
 	return final.Receipt{CommandID: e.CommandID, SelectionID: e.SelectionID, VerificationID: b.VerificationID, State: final.State, Version: e.Conditions.AttemptVersion + 1, OperationState: final.State, OperationVersion: e.Conditions.OperationVersion + 1, FinalizedAt: l.f.clock.now}, nil
 }
 
-func terminalFixture(t *testing.T) (*fixture, *terminalLedger, *final.Service, final.Expected) {
+func terminalFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *terminalLedger, *final.Service, final.Expected) {
 	t.Helper()
-	f, selected, selector, se := selectionFixture(t)
+	f, selected, selector, se := selectionFixture(t, profiles...)
 	p, err := selector.Prepare(context.Background(), se)
 	if err != nil {
 		t.Fatal(err)
@@ -64,8 +65,8 @@ func terminalFixture(t *testing.T) (*fixture, *terminalLedger, *final.Service, f
 	}
 	target := f.authority.expected.Spec.Target
 	ci := intake.Context{
-		Expected: releaseauth.Expected{ControlDomainID: "domain-a", CanonicalizationVersion: executor.TemplateBytesV2, PredicateType: "https://example.invalid/release-authorization/v1", ArtifactDigest: target.ArtifactDigest, SpecDigest: f.expected.Work.TemplateDigest, ClusterIdentity: target.ClusterIdentity, Namespace: f.scope.Namespace, ResourceName: "release", DeploymentName: f.scope.Deployment, Container: f.scope.Container, ClientRequestID: "ci-pod-17", SourceRevision: strings.Repeat("a", 40), AuthorizationLocator: "release-pod-17", TransportProfile: "direct_mtls", AllowedConfigRepositories: []string{"https://git.example.test/config"}, TrustEpoch: 1},
-		Intent:   intake.Intent{ID: "bbbbbbbb-1111-1111-1111-111111111111", Revision: 1, Stream: "main", RequestKey: "ci-pod-17", Principal: "release-bot", Transport: "direct_mtls", Name: f.scope.Deployment, Container: f.scope.Container, SpecDigest: f.expected.Work.TemplateDigest, ArtifactDigest: target.ArtifactDigest, AuthorizationID: "cccccccc-1111-1111-1111-111111111111", GuardPolicyDigest: observationcrypto.Digest([]byte("guard")), Template: slices.Clone(f.expected.Work.Template)},
+		Expected: releaseauth.Expected{ControlDomainID: "domain-a", CanonicalizationVersion: executor.TemplateBytesV2, PredicateType: "https://example.invalid/release-authorization/v1", ArtifactDigest: target.ArtifactDigest, SpecDigest: f.expected.Work.TemplateDigest, ClusterIdentity: target.ClusterIdentity, Namespace: f.scope.Namespace, ResourceName: "release", DeploymentName: f.scope.Deployment, Container: f.scope.Container, ClientRequestID: "ci-pod-17", SourceRevision: strings.Repeat("a", 40), AuthorizationLocator: "release-pod-17", TransportProfile: string(f.profile), AllowedConfigRepositories: []string{"https://git.example.test/config"}, TrustEpoch: 1},
+		Intent:   intake.Intent{ID: "bbbbbbbb-1111-1111-1111-111111111111", Revision: 1, Stream: "main", RequestKey: "ci-pod-17", Principal: "release-bot", Transport: string(f.profile), Name: f.scope.Deployment, Container: f.scope.Container, SpecDigest: f.expected.Work.TemplateDigest, ArtifactDigest: target.ArtifactDigest, AuthorizationID: "cccccccc-1111-1111-1111-111111111111", GuardPolicyDigest: observationcrypto.Digest([]byte("guard")), Template: slices.Clone(f.expected.Work.Template)},
 	}
 	e := final.Expected{CommandID: "dddddddd-1111-1111-1111-111111111111", SelectionID: se.SelectionID, PlanID: "eeeeeeee-1111-1111-1111-111111111111", PlanDigest: observationcrypto.Digest([]byte("plan")), Pod: se.Pod, Context: ci, Conditions: selected.conditions}
 	live, err := selected.LoadPodSelection(context.Background(), se.Pod.Work.AttemptID)

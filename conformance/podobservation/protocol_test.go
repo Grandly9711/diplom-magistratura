@@ -25,6 +25,7 @@ import (
 	match "pipeline-tool/internal/aprime/application/observationmatch"
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 type clock struct{ now time.Time }
@@ -140,18 +141,25 @@ func (r *reader) Read(ctx context.Context, _ pod.Challenge, charge func(context.
 }
 
 type fixture struct {
-	service   *pod.Service
-	store     *store
-	authority *authority
-	reader    *reader
-	expected  pod.Expected
-	scope     obs.Scope
-	trust     obs.Trust
-	key       ed25519.PrivateKey
-	clock     *clock
+	service     *pod.Service
+	store       *store
+	authority   *authority
+	reader      *reader
+	expected    pod.Expected
+	scope       obs.Scope
+	trust       obs.Trust
+	key         ed25519.PrivateKey
+	clock       *clock
+	profile     plan.TransportProfile
+	trustBundle []byte
 }
 
-func setup(t *testing.T) *fixture {
+// witnessFixtureRoot is a synthetic test-only signing key for the public trust bundle.
+func witnessFixtureRoot() ed25519.PrivateKey {
+	return ed25519.NewKeyFromSeed(slices.Repeat([]byte{73}, 32))
+}
+
+func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 	t.Helper()
 	var data struct {
 		Work      match.Expected
@@ -165,6 +173,15 @@ func setup(t *testing.T) *fixture {
 	if err != nil || json.Unmarshal(b, &data) != nil {
 		t.Fatal("public fixture", err)
 	}
+	profile := plan.DirectMTLS
+	if len(profiles) != 0 {
+		profile = profiles[0]
+	}
+	if profile == plan.I2PDestinationTLS {
+		digest := i2pFixtureRoute(data.Scope.LeafSPKIDigest, 1)
+		data.Scope.EndpointDigest = digest
+		data.Platform.Target.EndpointDigest = digest
+	}
 	ctx := context.Background()
 	c := &clock{time.Date(2026, 11, 9, 21, 0, 0, 0, time.UTC)}
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
@@ -177,7 +194,18 @@ func setup(t *testing.T) *fixture {
 	}
 	h := observationcrypto.Digest
 	kid := "33333333-1111-1111-1111-111111111111"
-	trust := obs.Trust{KeyID: kid, Purpose: "observation_witness", BundleDigest: h([]byte("unit bundle")), KeyDigest: h(pub), PublicKey: pub, Epoch: 1, NotBefore: c.now.Add(-time.Hour), NotAfter: c.now.Add(time.Hour)}
+	trust := obs.Trust{KeyID: kid, Purpose: "observation_witness", KeyDigest: h(pub), PublicKey: pub, Epoch: 1, NotBefore: c.now.Add(-time.Hour), NotAfter: c.now.Add(time.Hour)}
+	trustDoc := observationcrypto.TrustDocument{Version: "aprime-witness-trust/v1", KeyID: trust.KeyID, Purpose: trust.Purpose,
+		PublicKey: base64.StdEncoding.EncodeToString(trust.PublicKey), Epoch: trust.Epoch, NotBefore: trust.NotBefore, NotAfter: trust.NotAfter}
+	trustPayload, err := json.Marshal(trustDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := dsse.Sign(ctx, observationcrypto.TrustPayloadType, trustPayload, "hint", witnessFixtureRoot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust.BundleDigest = h(bundle)
 	doc := q.Document{Version: q.Version, QualificationID: "unit-pod-platform", ControlDomainID: "domain-a", AuthorityKeyID: "platform-key", Principal: "platform-issuer", TrustEpoch: 1, Revision: 1, IssuedAt: c.now.Add(-time.Second), ExpiresAt: c.now.Add(90 * time.Second), Active: true, Spec: data.Platform}
 	payload, _ := json.Marshal(doc)
 	envelope, err := dsse.Sign(ctx, q.PayloadType, payload, "hint", platformKey)
@@ -197,11 +225,20 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := pod.New(s, a, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, r, signer, data.Scope, trust)
+	var service *pod.Service
+	if profile == plan.I2PDestinationTLS {
+		pin := pod.ObserveSession{ID: "55555555-1111-1111-1111-111111111111",
+			Digest: h([]byte("I2P Observe grant")), CredentialDigest: h([]byte("I2P Observe certificate"))}
+		s.info.ObserveSession = pin
+		service, err = pod.NewPinnedCollector(s, a, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, r, signer, data.Scope, trust, pin)
+	} else {
+		service, err = pod.New(s, a, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, r, signer, data.Scope, trust)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{service, s, a, r, e, data.Scope, trust, key, c}
+	return &fixture{service: service, store: s, authority: a, reader: r, expected: e, scope: data.Scope,
+		trust: trust, key: key, clock: c, profile: profile, trustBundle: bundle}
 }
 func (f *fixture) collect(t *testing.T) {
 	t.Helper()

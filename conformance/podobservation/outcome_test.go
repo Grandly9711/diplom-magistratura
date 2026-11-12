@@ -16,6 +16,7 @@ import (
 	final "pipeline-tool/internal/aprime/application/podfinalization"
 	outcome "pipeline-tool/internal/aprime/application/podoutcome"
 	intake "pipeline-tool/internal/aprime/application/releaseadmission"
+	"pipeline-tool/internal/aprime/plan"
 	"slices"
 	"strings"
 	"testing"
@@ -71,9 +72,9 @@ func (l *podOutcomeLedger) CommitPodOutcome(ctx context.Context, e outcome.Expec
 	return l.receipt, nil
 }
 
-func podOutcomeFixture(t *testing.T) (*fixture, *podOutcomeLedger, *outcome.Service, outcome.ExpectedFreeze, freeze.Anchor, []byte, freeze.Policy) {
+func podOutcomeFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *podOutcomeLedger, *outcome.Service, outcome.ExpectedFreeze, freeze.Anchor, []byte, freeze.Policy) {
 	t.Helper()
-	f, terminal, service, e := terminalFixture(t)
+	f, terminal, service, e := terminalFixture(t, profiles...)
 	a, err := service.Authorize(context.Background(), e)
 	if err != nil {
 		t.Fatal(err)

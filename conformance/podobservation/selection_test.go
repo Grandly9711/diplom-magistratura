@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"pipeline-tool/internal/aprime/adapters/observationcrypto"
+	"pipeline-tool/internal/aprime/adapters/observationprojection"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
 	selection "pipeline-tool/internal/aprime/application/podselection"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 type selectionLedger struct {
@@ -38,10 +40,18 @@ func (l *selectionLedger) CommitPodSelection(ctx context.Context, e selection.Ex
 	}
 	return selection.Receipt{SelectionID: e.SelectionID, Kind: selection.Kind, VerificationID: b.VerificationID, Version: l.conditions.SelectionVersion, RecordedAt: l.f.clock.now}, nil
 }
-func selectionFixture(t *testing.T) (*fixture, *selectionLedger, *selection.Service, selection.Expected) {
+func selectionFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *selectionLedger, *selection.Service, selection.Expected) {
 	t.Helper()
-	f := setup(t)
+	f := setup(t, profiles...)
 	f.collect(t)
+	if f.profile == plan.I2PDestinationTLS {
+		// Finalization and outcome use the public-only inspector composition.
+		inspector, err := pod.New(f.store, f.authority, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, nil, nil, f.scope, f.trust)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.service = inspector
+	}
 	l := &selectionLedger{f: f, conditions: selection.Conditions{AttemptState: "verifying", AttemptVersion: 3, OperationVersion: 8, FenceEpoch: 2}, lease: f.clock.now.Add(50 * time.Second)}
 	s, err := selection.New(l, f.service, observationcrypto.PodVerifier{})
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	pod "pipeline-tool/internal/aprime/application/podobservation"
 	outcome "pipeline-tool/internal/aprime/application/podoutcome"
 	intake "pipeline-tool/internal/aprime/application/releaseadmission"
+	"pipeline-tool/internal/aprime/plan"
 	"slices"
 	"strings"
 	"time"
@@ -48,7 +49,8 @@ func (Codec) EncodePodOutcome(d outcome.Document) (freeze.Candidate, error) {
 	e, p := d.Expected, d.Proof
 	w, c := e.Pod.Work, e.Context.Expected
 	q := p.Current.Context.Challenge.Identity
-	if hash(w.Template) != w.TemplateDigest || executorcodec.ValidateCreateV2(executor.Wire{Namespace: q.Namespace, Name: q.Name, Container: q.Container, ArtifactDigest: c.ArtifactDigest, OwnerRef: w.OwnerRef, OwnerAnnotation: w.OwnerAnnotation, Body: w.Template, TemplateProfile: executor.TemplateBytesV2}) != nil || d.Authority.BundleDigest != hash(d.AuthorityEnvelope) || len(d.QualificationEnvelope) == 0 || len(d.QualificationEnvelope) > 131072 {
+	if !validPodOutcomeTransport(e.Context, p.Completion.Context) ||
+		hash(w.Template) != w.TemplateDigest || executorcodec.ValidateCreateV2(executor.Wire{Namespace: q.Namespace, Name: q.Name, Container: q.Container, ArtifactDigest: c.ArtifactDigest, OwnerRef: w.OwnerRef, OwnerAnnotation: w.OwnerAnnotation, Body: w.Template, TemplateProfile: executor.TemplateBytesV2}) != nil || d.Authority.BundleDigest != hash(d.AuthorityEnvelope) || len(d.QualificationEnvelope) == 0 || len(d.QualificationEnvelope) > 131072 {
 		return freeze.Candidate{}, outcome.ErrOutcome
 	}
 	f := p.Completion
@@ -75,4 +77,13 @@ func (Codec) EncodePodOutcome(d outcome.Document) (freeze.Candidate, error) {
 		return freeze.Candidate{}, outcome.ErrOutcome
 	}
 	return freeze.Candidate{Payload: bytes, AuthorityEnvelope: slices.Clone(d.AuthorityEnvelope), PayloadDigest: hash(bytes), SigningInputDigest: hash(pae), Authority: d.Authority, IssuedAt: d.IssuedAt.UTC()}, nil
+}
+
+// The v2 Statement carries the same selected profile in both request views.
+// Endpoint identity is bound by the qualified target and signed observation.
+func validPodOutcomeTransport(request, terminal intake.Context) bool {
+	profile := request.Expected.TransportProfile
+	return plan.TransportProfile(profile).Valid() &&
+		request.Expected.CanonicalizationVersion == executor.TemplateBytesV2 && terminal.Expected.CanonicalizationVersion == executor.TemplateBytesV2 &&
+		request.Intent.Transport == profile && terminal.Expected.TransportProfile == profile && terminal.Intent.Transport == profile
 }

@@ -147,7 +147,18 @@ func TestPodOutcomeSchemaGoldenAndRefusals(t *testing.T) {
 	if err := shape(schema, schema, golden); err != nil {
 		t.Fatal("v2 golden schema", err)
 	}
-	for _, fault := range []string{"extra", "ownership", "causality", "verdict", "v1-profile", "missing-qualification", "missing-Witness", "wrong-kind"} {
+	t.Run("I2P profile", func(t *testing.T) {
+		v := readJSON(t, "testdata/frozen-outcome-v2.json").(map[string]any)
+		p := v["predicate"].(map[string]any)
+		for _, c := range []map[string]any{p["request"].(map[string]any), p["terminal"].(map[string]any)["Context"].(map[string]any)} {
+			c["Expected"].(map[string]any)["transportProfile"] = "i2p_destination_tls"
+			c["Intent"].(map[string]any)["transport"] = "i2p_destination_tls"
+		}
+		if err := shape(schema, schema, v); err != nil {
+			t.Fatal("I2P v2 statement shape refused", err)
+		}
+	})
+	for _, fault := range []string{"extra", "ownership", "causality", "verdict", "v1-profile", "missing-qualification", "missing-Witness", "wrong-kind", "unknown-transport"} {
 		t.Run(fault, func(t *testing.T) {
 			v := readJSON(t, "testdata/frozen-outcome-v2.json").(map[string]any)
 			p := v["predicate"].(map[string]any)
@@ -166,6 +177,8 @@ func TestPodOutcomeSchemaGoldenAndRefusals(t *testing.T) {
 				delete(p, "qualificationEnvelope")
 			case "missing-Witness":
 				delete(p["witness"].(map[string]any), "envelope")
+			case "unknown-transport":
+				p["request"].(map[string]any)["Expected"].(map[string]any)["transportProfile"] = "unregistered_overlay"
 			case "wrong-kind":
 				p["terminal"].(map[string]any)["Binding"].(map[string]any)["Kind"] = "observed_absence/v1"
 			}
