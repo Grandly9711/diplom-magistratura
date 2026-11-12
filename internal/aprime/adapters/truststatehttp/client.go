@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"pipeline-tool/internal/aprime/adapters/i2proute"
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
 )
 
@@ -56,7 +57,8 @@ func NewClient(o ClientOptions) (*Client, error) {
 	tlsConfig := t.Clone()
 	tlsConfig.NextProtos = []string{"http/1.1"}
 	tlsConfig.ClientSessionCache = nil
-	tr := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, DisableCompression: true, DisableKeepAlives: true, ForceAttemptHTTP2: false, MaxResponseHeaderBytes: 8192, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}}
+	tr := newTransport()
+	tr.TLSClientConfig = tlsConfig
 	tr.DialContext = func(ctx context.Context, network, requested string) (net.Conn, error) {
 		if network != "tcp" || requested != host {
 			return nil, delivery.ErrDelivery
@@ -64,9 +66,37 @@ func NewClient(o ClientOptions) (*Client, error) {
 		d := net.Dialer{Timeout: 5 * time.Second, KeepAlive: -1}
 		return d.DialContext(ctx, "tcp", target)
 	}
-	c := &Client{url: (&url.URL{Scheme: "https", Host: host, Path: route(o.StreamID)}).String(), transport: tr}
+	return newClient(host, o.StreamID, tr), nil
+}
+
+// NewI2PClient binds the configured public stream to a captured SAM/TLS route.
+// The caller supplies a separate feed reader identity via the capture. Failed
+// SAM or TLS setup returns no response and cannot reach a direct dial.
+func NewI2PClient(target *i2proute.Route, streamID string) (*Client, error) {
+	name := target.Describe().ServerName
+	if !dns.MatchString(name) || !uuid.MatchString(streamID) {
+		return nil, delivery.ErrDelivery
+	}
+	tr := newTransport()
+	tr.DialTLSContext = target.DialTLSContext
+	tr.DialContext = func(context.Context, string, string) (net.Conn, error) {
+		return nil, delivery.ErrDelivery
+	}
+	return newClient(net.JoinHostPort(name, "443"), streamID, tr), nil
+}
+
+func newTransport() *http.Transport {
+	return &http.Transport{
+		DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 8192,
+		TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second,
+		TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
+	}
+}
+
+func newClient(host, streamID string, tr *http.Transport) *Client {
+	c := &Client{url: (&url.URL{Scheme: "https", Host: host, Path: route(streamID)}).String(), transport: tr}
 	c.client = &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return c, nil
+	return c
 }
 
 // Fetch makes exactly one GET of the registered route. Status/metadata do not

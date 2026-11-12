@@ -84,3 +84,46 @@ aprime-pod-trust-state-delivery-job run-next FOLLOW_CONFIG outcome_attestation
   между ними. Если feed уже отдаёт другую ревизию, consumer отвергнет её для
   заявленного pin. Постановка и отчёт доставки служат административными
   записями. Актуальное решение для CI выдаёт отдельный outcome verifier.
+
+## Доставка снимка доверия v2 через I2P
+
+Для I2P outcome зарегистрируйте обычный v2 поток `outcome_attestation`.
+В baseline и v2 authority используйте `Scope.EndpointDigest` из
+квалифицированной цели Executor и Witness. Publisher подписывает отзыв
+в том же scope. `relay` использует этот `SnapshotID` и ставит в очередь
+точную ревизию, дайджест подписанного снимка и исходное окно. Для relay
+действуют существующие два независимых mTLS подключения к БД.
+
+Для получения feed через SAM укажите в конфигурации `run-next` следующие
+поля в `Fetch.Feed`. Тот же набор принимает одноразовый v2 fetch.
+
+| Поле | Значение |
+| --- | --- |
+| `Profile` | `i2p_destination_tls` |
+| `I2P.SAMAddress` | Закреплённый числовой IP и порт SAM |
+| `I2P.Destination` | Полный публичный Destination feed в каноническом I2P Base64 |
+| `I2P.RouteDigest` | [Дайджест SAM/TLS маршрута](TRANSPORT-LAB-2026-11-12/A-PRIME.md#транспорт-i2p_destination_tls) для Destination **feed** |
+| `I2P.CADigest`, `I2P.CredentialDigest` | SHA-256 точных байтов CA-файла и DER клиентского сертификата feed |
+| `I2P.TLS` | `CAFile`, `CertificateFile`, `KeyFile`, `ServerName` (вычисленное имя feed `.b32.i2p`), `LeafSPKIDigest` |
+
+Опустите прямые поля `Address`, `Port` и `TLS` внутри `Fetch.Feed`.
+Сертификат клиента feed выдаётся отдельно от Executor и Witness.
+Используйте `AuthorityPort = 443` в конфигурации HTTPS-feed. `Address` и
+`Port` задают фактический listener туннеля, например `127.0.0.1:8443`.
+`ServerName` совпадает с именем TLS feed. `StreamID` и закреплённый mTLS
+читатель соответствуют исходной регистрации consumer.
+
+После claim `run-next` открывает SAM STREAM к полному Destination feed,
+проверяет TLS 1.3 и читает точный путь снимка. Ошибка SAM/TLS или
+чужой путь приводят к отказу без перехода на прямое подключение.
+Дайджест маршрута feed защищает получение. V2 outcome фиксирует профиль
+и дайджест маршрута **workload**. Подписанный scope доверия закрепляет
+тот же дайджест workload. Consumer подтверждает подпись, исходный stream
+и scope до записи независимого floor и локального checkpoint.
+Успешный отчёт доставки относится к снимку доверия. Для решения CI
+передавайте outcome envelope отдельно в current verifier.
+
+Офлайн проверены SAM/TLS на loopback и цепочка publisher → relay →
+`run-next` с синтетическими ключами, моделью БД и файловым checkpoint.
+Подписанная подмена маршрута отклоняется до продвижения floor. Живой
+прогон с PostgreSQL, KMS и `i2pd` имеет статус `NOT RUN`.

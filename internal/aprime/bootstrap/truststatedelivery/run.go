@@ -34,7 +34,7 @@ type FetchConfig struct {
 // Readiness means bound listener, not freshness, valid crypto or completed delivery.
 type ServeConfig struct {
 	Address                         string
-	Port                            uint16
+	Port, AuthorityPort             uint16
 	ServerName, StreamID, Directory string
 	TLS                             securetls.ServerOptions
 }
@@ -96,7 +96,7 @@ func Serve(ctx context.Context, path string, out io.Writer) error {
 	if err != nil {
 		return delivery.ErrDelivery
 	}
-	server, err := truststatehttp.OpenServer(truststatehttp.ServerOptions{Address: c.Address, Port: c.Port, ServerName: c.ServerName, StreamID: c.StreamID, TLS: tls}, reader)
+	server, err := truststatehttp.OpenServer(truststatehttp.ServerOptions{Address: c.Address, Port: c.Port, AuthorityPort: c.AuthorityPort, ServerName: c.ServerName, StreamID: c.StreamID, TLS: tls}, reader)
 	if err != nil {
 		return delivery.ErrDelivery
 	}

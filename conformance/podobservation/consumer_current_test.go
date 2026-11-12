@@ -11,6 +11,7 @@ import (
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 	offline "pipeline-tool/internal/aprime/application/outcomeverify"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // consumerMemoryStore/consumerTime/consumerHead are explicit failure models;
@@ -68,9 +69,9 @@ func (h *consumerHead) CurrentPodHead(context.Context) (pod.Head, error) {
 	}
 	return h.value, nil
 }
-func currentConsumer(t *testing.T) (*consumerFixture, *consumerMemoryStore, *consumerTime, *consumerHead, current.PodPorts, current.PodConfig) {
+func currentConsumer(t *testing.T, profiles ...plan.TransportProfile) (*consumerFixture, *consumerMemoryStore, *consumerTime, *consumerHead, current.PodPorts, current.PodConfig) {
 	t.Helper()
-	v := consumerSetup(t)
+	v := consumerSetup(t, profiles...)
 	c := consumerTime{now: v.c.Trust.AsOf}
 	h := current.Head{Version: current.Version, CheckpointID: "cd000000-1111-1111-1111-111111111111", EnrollmentID: "ce000000-1111-1111-1111-111111111111", Sequence: 1, CheckedAt: c.now, OutcomeEnvelope: v.c.Trust.OutcomeStateEnvelope, WitnessEnvelope: v.c.Trust.WitnessStateEnvelope}
 	codec := trustcheckpointfile.Codec{}

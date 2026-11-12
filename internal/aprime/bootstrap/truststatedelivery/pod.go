@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"io"
 
+	"pipeline-tool/internal/aprime/adapters/i2proute"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
 	fenced "pipeline-tool/internal/aprime/bootstrap/podoutcomecurrent"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // PodFetchConfig pins an explicit v2 consumer and one transport-only feed. The
@@ -19,11 +21,51 @@ import (
 type PodFetchConfig struct {
 	Version  string
 	Consumer fenced.Config
-	Feed     struct {
-		Address string
-		Port    uint16
-		TLS     securetls.Options
+	Feed     PodFeedConfig
+}
+
+// PodFeedConfig is trusted reader provisioning for one v2 HTTPS feed.
+// Empty Profile selects the existing direct configuration. I2P uses only its
+// nested pin and a dedicated TLS reader identity, separate from workload pins.
+type PodFeedConfig struct {
+	Profile plan.TransportProfile
+	Address string
+	Port    uint16
+	TLS     securetls.Options
+	I2P     i2proute.Config `json:",omitzero"`
+}
+
+// Valid checks that exactly one supported transport is selected. It does not
+// read credentials or open a connection before the delivery claim.
+func (c PodFeedConfig) Valid() bool {
+	switch c.Profile {
+	case "", plan.DirectMTLS:
+		return c.I2P == (i2proute.Config{})
+	case plan.I2PDestinationTLS:
+		return c.I2P != (i2proute.Config{}) && c.Address == "" && c.Port == 0 && c.TLS == (securetls.Options{})
+	default:
+		return false
 	}
+}
+
+// Open captures the selected feed route before a fetch. Mixed or substituted
+// configuration fails closed. StreamID comes from the independent enrollment.
+func (c PodFeedConfig) Open(streamID string) (*truststatehttp.Client, error) {
+	if !c.Valid() {
+		return nil, delivery.ErrDelivery
+	}
+	if c.Profile == plan.I2PDestinationTLS {
+		route, err := i2proute.Capture(c.I2P)
+		if err != nil {
+			return nil, delivery.ErrDelivery
+		}
+		return truststatehttp.NewI2PClient(route, streamID)
+	}
+	tls, err := securetls.New(c.TLS)
+	if err != nil {
+		return nil, delivery.ErrDelivery
+	}
+	return truststatehttp.NewClient(truststatehttp.ClientOptions{Address: c.Address, Port: c.Port, StreamID: streamID, TLS: tls})
 }
 
 // FetchPod performs one pinned mTLS transfer and actual v2 fenced adoption.
@@ -42,11 +84,7 @@ func FetchPod(ctx context.Context, path, purpose string, out io.Writer) error {
 	if purpose == current.Witness {
 		sid = c.Consumer.Verification.Trust.Witness.State.SnapshotID
 	}
-	tls, err := securetls.New(c.Feed.TLS)
-	if err != nil {
-		return delivery.ErrDelivery
-	}
-	source, err := truststatehttp.NewClient(truststatehttp.ClientOptions{Address: c.Feed.Address, Port: c.Feed.Port, StreamID: sid, TLS: tls})
+	source, err := c.Feed.Open(sid)
 	if err != nil {
 		return delivery.ErrDelivery
 	}

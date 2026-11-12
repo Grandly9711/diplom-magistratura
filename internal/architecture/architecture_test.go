@@ -205,6 +205,10 @@ func adapterBridge(source, destination string) bool {
 	if (source == "internal/aprime/adapters/kubesession" || source == "internal/aprime/adapters/kubeobserve") && destination == "internal/aprime/adapters/i2proute" {
 		return true
 	}
+	// The public feed client reuses the captured SAM/TLS stream and owns no workload or database capability.
+	if source == "internal/aprime/adapters/truststatehttp" && destination == "internal/aprime/adapters/i2proute" {
+		return true
+	}
 	if source == "internal/aprime/adapters/kubemutate" && destination == "internal/aprime/adapters/kubesession" {
 		return true
 	}

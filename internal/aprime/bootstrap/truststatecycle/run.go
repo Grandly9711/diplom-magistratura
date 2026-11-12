@@ -11,7 +11,6 @@ import (
 	"os"
 	"time"
 
-	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
@@ -225,7 +224,7 @@ func (c FollowConfig) valid() bool {
 		c.Fetch.Version == "aprime-pod-trust-state-fetch/v2" &&
 		c.Fetch.Consumer.Version == "aprime-pod-outcome-current/v2" &&
 		c.Fetch.Consumer.Verification.Version == "aprime-pod-outcome-consumer/v2" &&
-		c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() && c.Policy.Valid()
+		c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() && c.Fetch.Feed.Valid() && c.Policy.Valid()
 }
 
 // SnapshotID selects the configured enrollment for an explicit purpose.
@@ -254,13 +253,7 @@ func FollowDelivery(ctx context.Context, config FollowConfig, pin current.Delive
 }
 
 func follow(ctx context.Context, c FollowConfig, purpose string, pin *current.DeliveryPin, diagnostics io.Writer) (cycle.AdoptionResult, error) {
-	tls, err := securetls.New(c.Fetch.Feed.TLS)
-	if err != nil {
-		return cycle.AdoptionResult{}, cycle.ErrCycle
-	}
-	source, err := truststatehttp.NewClient(truststatehttp.ClientOptions{
-		Address: c.Fetch.Feed.Address, Port: c.Fetch.Feed.Port, StreamID: c.SnapshotID(purpose), TLS: tls,
-	})
+	source, err := c.Fetch.Feed.Open(c.SnapshotID(purpose))
 	if err != nil {
 		return cycle.AdoptionResult{}, cycle.ErrCycle
 	}

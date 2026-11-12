@@ -23,8 +23,11 @@ type Reader interface {
 // A static TLS config supplies the same trusted Time function for handshake and
 // per-request chain expiry checks; nil Time selects the adapter's system clock.
 type ServerOptions struct {
-	Address              string
-	Port                 uint16
+	Address string
+	Port    uint16
+	// AuthorityPort selects the exact HTTPS Host port behind a stream tunnel.
+	// Zero uses the existing listener Port.
+	AuthorityPort        uint16
 	ServerName, StreamID string
 	TLS                  *tls.Config
 }
@@ -52,7 +55,11 @@ func OpenServer(o ServerOptions, reader Reader) (*Server, error) {
 	config.Time = clock
 	config.NextProtos = []string{"http/1.1"}
 	config.SessionTicketsDisabled = true
-	expected := net.JoinHostPort(o.ServerName, strconv.Itoa(int(o.Port)))
+	authorityPort := o.AuthorityPort
+	if authorityPort == 0 {
+		authorityPort = o.Port
+	}
+	expected := net.JoinHostPort(o.ServerName, strconv.Itoa(int(authorityPort)))
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

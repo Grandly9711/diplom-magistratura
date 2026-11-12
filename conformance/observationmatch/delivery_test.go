@@ -65,8 +65,12 @@ type deliveryPKI struct {
 	clientPin string
 }
 
-func newDeliveryPKI(t *testing.T) *deliveryPKI {
+func newDeliveryPKI(t *testing.T, names ...string) *deliveryPKI {
 	t.Helper()
+	serverName := "feed.fixture.test"
+	if len(names) != 0 {
+		serverName = names[0]
+	}
 	dir := t.TempDir()
 	p := &deliveryPKI{dir: dir}
 	now := time.Now().UTC()
@@ -95,7 +99,7 @@ func newDeliveryPKI(t *testing.T) *deliveryPKI {
 		if i == 0 {
 			usage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
 		}
-		c := &x509.Certificate{SerialNumber: big.NewInt(int64(i + 2)), Subject: pkix.Name{CommonName: name}, DNSNames: []string{"feed.fixture.test"}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: usage}
+		c := &x509.Certificate{SerialNumber: big.NewInt(int64(i + 2)), Subject: pkix.Name{CommonName: name}, DNSNames: []string{serverName}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: usage}
 		raw, err = x509.CreateCertificate(rand.Reader, c, ca, key.Public(), caKey)
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +117,7 @@ func newDeliveryPKI(t *testing.T) *deliveryPKI {
 		pin := (trustcheckpointfile.Codec{}).Digest(pub)
 		if i == 0 {
 			p.server = securetls.ServerOptions{CAFile: caPath, CertificateFile: certPath, KeyFile: keyPath}
-			p.client.ServerName = "feed.fixture.test"
+			p.client.ServerName = serverName
 			p.client.LeafSPKIDigest = pin
 		}
 		if i == 1 {
@@ -166,8 +170,12 @@ func deliveryHTTPClient(t *testing.T, p *deliveryPKI, port uint16, sid string, c
 }
 func startDeliveryServer(t *testing.T, p *deliveryPKI, sid string, r truststatehttp.Reader) uint16 {
 	t.Helper()
+	return startDeliveryServerAt(t, p, sid, r, 0)
+}
+func startDeliveryServerAt(t *testing.T, p *deliveryPKI, sid string, r truststatehttp.Reader, authorityPort uint16) uint16 {
+	t.Helper()
 	port := deliveryPort(t)
-	s, err := truststatehttp.OpenServer(truststatehttp.ServerOptions{Address: "127.0.0.1", Port: port, ServerName: "feed.fixture.test", StreamID: sid, TLS: p.serverTLS(t)}, r)
+	s, err := truststatehttp.OpenServer(truststatehttp.ServerOptions{Address: "127.0.0.1", Port: port, AuthorityPort: authorityPort, ServerName: p.client.ServerName, StreamID: sid, TLS: p.serverTLS(t)}, r)
 	if err != nil {
 		t.Fatal(err)
 	}
