@@ -87,12 +87,14 @@ class Candidate(anchored['Anchor']):
 class Suite(anchored['Suite']):
     """Use the real proxy and API audit to prove the external recovery fence."""
 
+    candidate_type = Candidate
+
     def __init__(self, out, temporary, args):
         super().__init__(out, temporary, args)
         self.authority.migrations += ('sql/dispatchfence/004_recoverable_proxy.sql',)
         self.anchor.migrations += ('sql/dispatchanchor/002_recoverable_incarnation.sql',)
         self.registry = Registry(self, args.continuity_subnet)
-        self.candidate = Candidate(self, args.candidate_subnet)
+        self.candidate = self.candidate_type(self, args.candidate_subnet)
         self.previous, self.next, self.recovery_id = (str(uuid.uuid4()) for _ in range(3))
 
     def setup(self):
