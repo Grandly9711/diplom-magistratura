@@ -55,8 +55,9 @@
 6. На подконтрольном узле подготовить [Tor-профиль публикации](../../scripts/docker-delivery/profiles/tor/PUBLICATION.md).
    Publisher монтирует общий каталог для записи, feed читает его
    через read-only bind. Сверить `StreamID`, точный HTTPS-авторитет
-   и SPKI выделенного читателя. Поднять feed до выдачи коротких
-   разрешений. `PUBLICATION_ENV` указывает на env целевого узла.
+   и SPKI выделенного читателя. Проверить [TCP-проброс 443 → 8444 и TLS-пины](../../scripts/docker-delivery/profiles/tor/PUBLICATION.md#tcp-проброс-и-сверка-пинов).
+   Поднять feed и ingress до выдачи коротких разрешений.
+   `PUBLICATION_ENV` указывает на env целевого узла.
 7. Подготовить и запустить в Lab [Tor-расписание](../../scripts/docker-delivery/README.md#пара-для-tor-lab).
    `DELIVERY_ENV` указывает на заполненный env-файл, образы подготовлены
    по инструкции расписания. Сверить service/incarnation/checkpoint/enrollment
@@ -323,6 +324,7 @@ SOCKS, штатным mTLS feed, моделями очереди и floor, фа�
 route pin сохраняется checkpoint, прямых подключений и DNS нет.
 Профиль публикации проверяет RO mount feed, атомарную смену головы
 и отказ на исходной границе 30 секунд. Compose рендерится при
-отсутствующем сокете Engine. Живой доступ
+отсутствующем сокете Engine. [Офлайн-проверка TCP-проброса](../../scripts/docker-delivery/profiles/tor/PUBLICATION.md#офлайн-проверка)
+использует временные loopback-порты. Живой доступ
 через Tor exit, реальный PostgreSQL/Kubernetes/KMS и тайминги
 расписания под нагрузкой остаются `NOT RUN`.

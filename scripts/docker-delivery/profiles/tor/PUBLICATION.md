@@ -57,15 +57,49 @@ root и исходные floor/checkpoint. Пример структуры на�
 равным этому каталогу. Из JSON-шаблонов подготовьте
 `publish-until.json` и `feed.json`. Замените синтетические
 регистрации и пины реальными. `StreamID`, publisher anchor,
-relay и consumer используют один SnapshotID. `Address` и
-`Port` feed задают реальный listener на целевом хосте. Пример
-`192.0.2.44:8444` обозначает адрес для документации. Для публичного
-443 на выбранном HTTPS origin предусмотрите TCP-передачу до
-listener с завершением mTLS в feed. В `AuthorityPort` сохраните
-443, в `ServerName` — точное имя origin. В
-`TLS.ClientSPKIDigest` закрепите SPKI отдельного reader leaf.
-В `follow.json` используйте [пины Tor feed](../../../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor),
-включая server SPKI и отдельный дайджест Tor-маршрута.
+relay и consumer используют один SnapshotID. Feed слушает
+`127.0.0.1:8444` на целевом хосте. `AuthorityPort=443` и
+`ServerName` задают публичный HTTPS-авторитет. Закрепите SPKI
+отдельного reader leaf в `TLS.ClientSPKIDigest` и заполните
+[пины Tor feed](../../../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor)
+в `follow.json`.
+
+## TCP-проброс и сверка пинов
+
+[Socket](aprime-tor-feed.socket) принимает TCP на выделенном IPv4
+и порту 443. [Service](aprime-tor-feed.service) передаёт байты в
+`127.0.0.1:8444`. TLS 1.3 и проверка клиентского сертификата
+происходят в feed. Прокси получает сокет и loopback-адрес, работает
+с динамическим UID и не получает TLS-ключей. Feed видит loopback
+адрес прокси. Адрес Tor exit фиксируется на границе 443.
+
+Используйте отдельное DNS-имя feed и выделенный IPv4 listener
+на 443. Оставьте доступным только этот вход к feed. Если внешний
+IPv4 находится за NAT, привяжите socket к соответствующему адресу
+целевого хоста. Фактический адрес подставьте в копию socket вместо
+`192.0.2.44`. Сверьте отсутствие конфликта с Kubernetes origin,
+действующих IPv6-публикаций для feed и внешнего доступа к 8444.
+
+До запуска сверьте публичные TLS-файлы. `FEED_PUBLIC_TLS` содержит
+сертификат сервера и CA читателя. `READER_PUBLIC_TLS` содержит
+сертификат читателя и CA сервера. Имена файлов берутся из
+соответствующих JSON. `WORKLOAD_ORIGIN` задаётся по независимо
+удержанной квалификации Kubernetes. Проверка открывает только
+публичные файлы и использует штатные загрузчики feed/run-next.
+
+~~~sh
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
+  go run -mod=readonly -buildvcs=false ./conformance/toracceptance \
+  --feed "$FEED_CONFIG" --follow "$FOLLOW_CONFIG" \
+  --workload-origin "$WORKLOAD_ORIGIN" \
+  --feed-tls-dir "$FEED_PUBLIC_TLS" --reader-tls-dir "$READER_PUBLIC_TLS"
+~~~
+
+Проверка сверяет отдельное имя, порт 443, loopback backend и
+SnapshotID. Она проверяет цепочки с явными CA, сроки, EKU,
+точный DNS SAN, два SPKI-пина, дайджест DER читателя, байты CA
+и RouteDigest. Ключевые пары проверяются загрузчиками при запуске.
+Фактические DNS и внешняя доступность проверяются на новом стенде.
 
 ## Запуск после переустановки
 
@@ -81,6 +115,20 @@ profile=scripts/docker-delivery/profiles/tor/publication-compose.yaml
 docker compose --env-file "$PUBLICATION_ENV" -f "$profile" config
 docker compose --env-file "$PUBLICATION_ENV" -f "$profile" up -d --no-build --pull never feed
 docker compose --env-file "$PUBLICATION_ENV" -f "$profile" logs --no-color feed
+~~~
+
+На целевом Debian после сверки адреса подготовьте оба unit-файла
+в `UNIT_DIR` с исходными именами. Проверьте и подключите socket
+после готовности feed. Остановка проброса выполняется через
+`systemctl disable --now aprime-tor-feed.socket` и
+`systemctl stop aprime-tor-feed.service`.
+
+~~~sh
+systemd-analyze --recursive-errors=no verify \
+  "$UNIT_DIR/aprime-tor-feed.socket" "$UNIT_DIR/aprime-tor-feed.service"
+sudo install -m 0644 -- "$UNIT_DIR/aprime-tor-feed.socket" "$UNIT_DIR/aprime-tor-feed.service" /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now aprime-tor-feed.socket
 ~~~
 
 После тестового отзыва используйте исходный `Event.Revision` как
@@ -104,15 +152,22 @@ Feed может отдавать исторические байты после 
 
 ## Офлайн-проверка
 
-Запустите из корня с установленными Go, Python и Compose и готовым кешем
-модулей. Compose проверяет монтирования без сокета Engine.
+Запустите из корня с установленными Go, Python, Compose и systemd
+на Debian и с готовым кешем модулей. Compose проверяет монтирования
+без сокета Engine. Тест передаёт существующему `systemd-socket-proxyd`
+временный loopback-сокет через механизм socket activation.
 
 ~~~sh
 python3 -I -B conformance/deliveryschedule/check-config.py &&
+systemd-analyze --recursive-errors=no verify \
+  scripts/docker-delivery/profiles/tor/aprime-tor-feed.socket \
+  scripts/docker-delivery/profiles/tor/aprime-tor-feed.service &&
+APRIME_TOR_TEST_SOCKET_PROXY=/usr/lib/systemd/systemd-socket-proxyd \
 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
   go test -mod=readonly -buildvcs=false -race -count=1 \
-  -run '^(TestTorPublicationProfile|TestPodPublicationSharedHeadAndWindow|TestTorOutcomePublicationRelayAndRunNext)$' \
-  ./internal/aprime/bootstrap/deliverydispatch ./conformance/truststatepublish ./conformance/podobservation
+  -run '^(TestTorFeedPublicPins|TestTorPublicationProfile|TestPodPublicationSharedHeadAndWindow|TestTorOutcomePublicationRelayAndRunNext)$' \
+  ./internal/aprime/bootstrap/deliverydispatch ./conformance/truststatepublish \
+  ./conformance/toracceptance ./conformance/podobservation
 ~~~
 
 Проверки используют штатные Go-загрузчики, настоящую подпись и
@@ -120,6 +175,7 @@ GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
 rename, проверяет точный повтор и отказ на границе срока.
 Tor-тест публикует на 29-й секунде по модельным часам, читает
 через локальный SOCKS/mTLS и доводит время до `NotAfter` перед
-adoption. Ожидаются отказ доставки, один завершённый GET и
-неизменные floor/checkpoint. Запуск Docker и живой Tor имеют
+adoption. С пробросом проверяются правильная пара mTLS и отказы
+при чужих SPKI сервера и читателя. Ожидаются отказ доставки, один завершённый GET и
+неизменные floor/checkpoint. Публичный listener 443, запуск Docker и живой Tor имеют
 статус `NOT RUN`.

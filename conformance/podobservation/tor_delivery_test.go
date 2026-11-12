@@ -8,10 +8,12 @@ import (
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http/httptrace"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -33,13 +35,14 @@ const (
 	torFeed         = "Tor feed"
 	torSOCKSRefused = "SOCKS refused"
 	torWrongSPKI    = "wrong feed SPKI"
+	torWrongReader  = "wrong reader SPKI"
 	torWrongRoute   = "wrong Tor route"
 	torExpiredFetch = "Tor fetch crossed publication expiry"
 )
 
 func TestTorOutcomePublicationRelayAndRunNext(t *testing.T) {
 	testOutcomePublicationRelayAndRunNext(t, plan.TorExitTLS,
-		[]string{torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute, torExpiredFetch}, "")
+		[]string{torFeed, torSOCKSRefused, torWrongSPKI, torWrongReader, torWrongRoute, torExpiredFetch}, "")
 }
 
 // torDeliveryTransport loads the run-next config and connects its real feed
@@ -110,6 +113,9 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 		t.Fatalf("run-next did not load the pinned Tor feed and stream: %v", err)
 	}
 
+	if mode == torWrongReader {
+		pki.Server.ClientSPKIDigest = outcomecrypto.Digest([]byte("foreign reader SPKI"))
+	}
 	serverTLS, err := securetls.Server(pki.Server)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +123,10 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 	feed := &generatedFeed{read: read}
 	backendPort := startLoopbackFeed(t, truststatehttp.ServerOptions{Address: "127.0.0.1",
 		AuthorityPort: authorityPort, ServerName: name, StreamID: scope.SnapshotID, TLS: serverTLS},
-		feed, mode == torFeed || mode == torWrongSPKI || mode == torExpiredFetch)
+		feed, mode == torFeed || mode == torWrongSPKI || mode == torWrongReader || mode == torExpiredFetch)
+	if executable := os.Getenv("APRIME_TOR_TEST_SOCKET_PROXY"); executable != "" && mode != torSOCKSRefused && mode != torWrongRoute {
+		backendPort = startTorFeedTCPProxy(t, executable, backendPort)
+	}
 	done := make(chan error, 1)
 	if mode != torWrongRoute {
 		if err := proxy.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
@@ -172,6 +181,36 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 			t.Fatalf("local mTLS feed read count = %d, want %d", feed.calls.Load(), wantReads)
 		}
 	}
+}
+
+// startTorFeedTCPProxy hands a loopback test socket to the real systemd
+// forwarder with socket activation's descriptor contract. The child has
+// only the proxy address and descriptor, with no TLS provisioning.
+func startTorFeedTCPProxy(t *testing.T, executable string, backendPort uint16) uint16 {
+	t.Helper()
+	front, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer front.Close()
+	fd, err := front.File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fd.Close()
+	cmd := exec.Command("/bin/sh", "-c", `LISTEN_PID=$$; export LISTEN_PID; exec "$@"`,
+		"socket-proxy", executable, "--connections-max=64", fmt.Sprintf("127.0.0.1:%d", backendPort))
+	cmd.Env = []string{"LISTEN_FDS=1"}
+	cmd.ExtraFiles = []*os.File{fd}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	return uint16(front.Addr().(*net.TCPAddr).Port)
 }
 
 // serveTorFeedSOCKS accepts one exact domain CONNECT on the test's numeric

@@ -228,7 +228,7 @@ func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportP
 				mode == generatedExpiredFeedCA || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity ||
 				mode == generatedFeedBeforeValidity || mode == generatedFeedCABeforeValidity || mode == generatedReaderCABeforeValidity ||
 				mode == generatedWrongReaderEKU || mode == generatedWrongFeedEKU ||
-				mode == torSOCKSRefused || mode == torWrongSPKI || mode == torWrongRoute
+				mode == torSOCKSRefused || mode == torWrongSPKI || mode == torWrongReader || mode == torWrongRoute
 			v, initial, clock, _, ports, config := currentConsumer(t, profile)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -339,7 +339,7 @@ func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportP
 				generatedExpiredReaderCA, generatedReaderBeforeValidity, generatedFeedBeforeValidity, generatedFeedCABeforeValidity,
 				generatedReaderCABeforeValidity, generatedWrongReaderEKU, generatedWrongFeedEKU:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
-			case torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute, torExpiredFetch:
+			case torFeed, torSOCKSRefused, torWrongSPKI, torWrongReader, torWrongRoute, torExpiredFetch:
 				ctx, follower.read, checkWire = torDeliveryTransport(t, ctx, scope, policy, follower.read, mode)
 			}
 			if mode == torExpiredFetch {

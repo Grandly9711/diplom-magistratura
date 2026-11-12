@@ -1,0 +1,14 @@
+[Unit]
+Description=A-prime Tor feed TLS passthrough
+Requires=aprime-tor-feed.socket
+After=aprime-tor-feed.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=64 127.0.0.1:8444
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET

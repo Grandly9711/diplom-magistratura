@@ -131,7 +131,7 @@ func TestTorPublicationProfile(t *testing.T) {
 	route, err := torroute.Parse(tor.Endpoint, tor.SOCKSAddress, tor.TLS.ServerName, tor.RouteDigest)
 	if follow.Fetch.Feed.Profile != plan.TorExitTLS || err != nil ||
 		route.Authority() != net.JoinHostPort(feed.ServerName, strconv.Itoa(int(feed.AuthorityPort))) ||
-		feed.Address != "192.0.2.44" || feed.Port != 8444 {
+		feed.Address != "127.0.0.1" || feed.Port != 8444 {
 		t.Fatal("Tor feed must use the pinned HTTPS authority and the example ingress address")
 	}
 	pin, ok := strings.CutPrefix(feed.TLS.ClientSPKIDigest, "sha256:")
