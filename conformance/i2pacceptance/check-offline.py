@@ -55,6 +55,8 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_pair',
         'TestI2POutcomePublicationRelayAndRunNext/generated_foreign_route',
         'TestI2POutcomePublicationRelayAndRunNext/generated_SAM_refused',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_server_pin',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_reader_pin',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',

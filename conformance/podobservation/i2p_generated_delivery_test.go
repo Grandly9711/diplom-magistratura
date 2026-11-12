@@ -15,12 +15,22 @@ import (
 	"time"
 
 	i2pfixture "pipeline-tool/conformance/i2pacceptance/fixture"
+	"pipeline-tool/internal/aprime/adapters/outcomecrypto"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
 	job "pipeline-tool/internal/aprime/application/deliveryjob"
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 	cycle "pipeline-tool/internal/aprime/application/truststatecycle"
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
+	"pipeline-tool/internal/aprime/bootstrap/truststatedelivery"
+)
+
+const (
+	generatedPair           = "generated pair"
+	generatedForeignRoute   = "generated foreign route"
+	generatedSAMRefused     = "generated SAM refused"
+	generatedWrongServerPin = "generated wrong server pin"
+	generatedWrongReaderPin = "generated wrong reader pin"
 )
 
 type generatedFeed struct {
@@ -33,11 +43,51 @@ func (f *generatedFeed) Read(ctx context.Context) ([]byte, error) {
 	return f.read(ctx)
 }
 
+// substituteGeneratedPin changes one peer pin in the test's generated JSON
+// before the runtime loads it. Certificates, authorities and credentials stay
+// valid. Rebinding the route digest lets the server pin fail at TLS handshake.
+func substituteGeneratedPin(t *testing.T, generated, mode string) {
+	t.Helper()
+	feedPath, followPath := filepath.Join(generated, "feed.json"), filepath.Join(generated, "follow.json")
+	feed, err := truststatedelivery.ReadServeConfig(feedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, err := bootstrap.ReadFollowConfig(followPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := &follow.Fetch.Feed.I2P
+	if route.TLS.LeafSPKIDigest == feed.TLS.ClientSPKIDigest {
+		t.Fatal("pin substitution requires distinct server and reader TLS keys")
+	}
+	path := feedPath
+	var value any
+	if mode == generatedWrongServerPin {
+		route.TLS.LeafSPKIDigest = feed.TLS.ClientSPKIDigest
+		route.RouteDigest = outcomecrypto.Digest([]byte(strings.Join([]string{
+			"aprime/i2p-destination-route/v1", "3.1", route.SAMAddress, route.Destination,
+			route.TLS.ServerName, route.TLS.LeafSPKIDigest,
+		}, "\n")))
+		path, value = followPath, follow
+	} else {
+		feed.TLS.ClientSPKIDigest = route.TLS.LeafSPKIDigest
+		value = feed
+	}
+	body, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
-// peer and signed stream. The socket stays reserved while Python builds the
-// config, so no pin is rewritten after generation. Both peers bind loopback.
+// peer and signed stream. SAM stays reserved during generation. Fault cases
+// alter a temporary JSON file or refuse the stream. Both peers bind loopback.
 func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor current.Floor, policy cycle.Policy,
-	read func(context.Context) ([]byte, error), refuse bool) (func(context.Context) ([]byte, error), func(int32)) {
+	read func(context.Context) ([]byte, error), mode string) (func(context.Context) ([]byte, error), func(int32)) {
 	t.Helper()
 	sam, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -74,6 +124,9 @@ func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor 
 		"--output-dir", generated)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("generate loopback feed pair: %v\n%s", err, output)
+	}
+	if mode == generatedWrongServerPin || mode == generatedWrongReaderPin {
+		substituteGeneratedPin(t, generated, mode)
 	}
 	server, follower, err := i2pfixture.Load(fixture, generated)
 	if err != nil {
@@ -133,7 +186,9 @@ func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor 
 		t.Fatal(err)
 	}
 	samDone := make(chan error, 1)
-	go func() { samDone <- i2pfixture.ServeSAM(sam, strings.TrimSpace(string(exported)), port, refuse) }()
+	go func() {
+		samDone <- i2pfixture.ServeSAM(sam, strings.TrimSpace(string(exported)), port, mode == generatedSAMRefused)
+	}()
 	return client.Fetch, func(want int32) {
 		t.Helper()
 		select {

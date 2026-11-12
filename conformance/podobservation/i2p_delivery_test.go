@@ -201,13 +201,13 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 	modes := []string{"exact", "foreign route", "expired publication"}
 	fixture := os.Getenv("APRIME_I2P_PREFLIGHT_FIXTURE")
 	if fixture != "" {
-		modes = append(modes, "generated pair", "generated foreign route", "generated SAM refused")
+		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
-			foreignRoute := mode == "foreign route" || mode == "generated foreign route"
-			samRefused := mode == "generated SAM refused"
+			foreignRoute := mode == "foreign route" || mode == generatedForeignRoute
+			transportRefused := mode == generatedSAMRefused || mode == generatedWrongServerPin || mode == generatedWrongReaderPin
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -305,12 +305,12 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			}
 			var checkWire func(int32)
 			switch mode {
-			case "generated pair", "generated foreign route", "generated SAM refused":
-				follower.read, checkWire = generatedI2PTransport(t, fixture, scope, config.Floor, policy, follower.read, samRefused)
+			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin:
+				follower.read, checkWire = generatedI2PTransport(t, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
 			if checkWire != nil {
-				if samRefused {
+				if transportRefused {
 					checkWire(0)
 				} else {
 					checkWire(1)
@@ -320,9 +320,9 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			if readErr != nil {
 				t.Fatal(readErr)
 			}
-			if foreignRoute || samRefused {
+			if foreignRoute || transportRefused {
 				wantAdoptions := 1
-				if samRefused {
+				if transportRefused {
 					wantAdoptions = 0
 				}
 				if err == nil || status != (job.Status{}) || ledger.status.State != "attention_required" ||
