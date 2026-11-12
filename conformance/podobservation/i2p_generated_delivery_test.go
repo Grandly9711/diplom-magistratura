@@ -4,8 +4,12 @@ package podobservation_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base32"
+	"encoding/base64"
 	"encoding/json"
 	"net"
+	"net/http/httptrace"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +19,7 @@ import (
 	"time"
 
 	i2pfixture "pipeline-tool/conformance/i2pacceptance/fixture"
+	"pipeline-tool/internal/aprime/adapters/i2proute"
 	"pipeline-tool/internal/aprime/adapters/outcomecrypto"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
@@ -26,11 +31,13 @@ import (
 )
 
 const (
-	generatedPair           = "generated pair"
-	generatedForeignRoute   = "generated foreign route"
-	generatedSAMRefused     = "generated SAM refused"
-	generatedWrongServerPin = "generated wrong server pin"
-	generatedWrongReaderPin = "generated wrong reader pin"
+	generatedPair               = "generated pair"
+	generatedForeignRoute       = "generated foreign route"
+	generatedSAMRefused         = "generated SAM refused"
+	generatedWrongServerPin     = "generated wrong server pin"
+	generatedWrongReaderPin     = "generated wrong reader pin"
+	generatedWrongDestination   = "generated wrong Destination"
+	generatedReboundDestination = "generated rebound Destination"
 )
 
 type generatedFeed struct {
@@ -65,15 +72,17 @@ func substituteGeneratedPin(t *testing.T, generated, mode string) {
 	var value any
 	if mode == generatedWrongServerPin {
 		route.TLS.LeafSPKIDigest = feed.TLS.ClientSPKIDigest
-		route.RouteDigest = outcomecrypto.Digest([]byte(strings.Join([]string{
-			"aprime/i2p-destination-route/v1", "3.1", route.SAMAddress, route.Destination,
-			route.TLS.ServerName, route.TLS.LeafSPKIDigest,
-		}, "\n")))
+		route.RouteDigest = generatedRouteDigest(*route)
 		path, value = followPath, follow
 	} else {
 		feed.TLS.ClientSPKIDigest = route.TLS.LeafSPKIDigest
 		value = feed
 	}
+	writeGeneratedJSON(t, path, value)
+}
+
+func writeGeneratedJSON(t *testing.T, path string, value any) {
+	t.Helper()
 	body, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +90,47 @@ func substituteGeneratedPin(t *testing.T, generated, mode string) {
 	if err := os.WriteFile(path, body, 0600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func generatedRouteDigest(route i2proute.Config) string {
+	return outcomecrypto.Digest([]byte(strings.Join([]string{
+		"aprime/i2p-destination-route/v1", "3.1", route.SAMAddress, route.Destination,
+		route.TLS.ServerName, route.TLS.LeafSPKIDigest,
+	}, "\n")))
+}
+
+// substituteGeneratedDestination reloads the edited follow.json through the
+// runtime. Only the test's synthetic mount roots are copied from the original.
+func substituteGeneratedDestination(t *testing.T, path, destination string, rebind bool, original bootstrap.FollowConfig) bootstrap.FollowConfig {
+	t.Helper()
+	follow, err := bootstrap.ReadFollowConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := &follow.Fetch.Feed.I2P
+	if route.Destination == destination {
+		t.Fatal("Destination substitution requires a distinct public export")
+	}
+	route.Destination = destination
+	if rebind {
+		raw, err := base64.NewEncoding("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-~").Strict().DecodeString(destination)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(raw)
+		label := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
+		route.TLS.ServerName = strings.ToLower(label) + ".b32.i2p"
+		route.RouteDigest = generatedRouteDigest(*route)
+	}
+	writeGeneratedJSON(t, path, follow)
+	follow, err = bootstrap.ReadFollowConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tls := &follow.Fetch.Feed.I2P.TLS
+	mounted := original.Fetch.Feed.I2P.TLS
+	tls.CAFile, tls.CertificateFile, tls.KeyFile = mounted.CAFile, mounted.CertificateFile, mounted.KeyFile
+	return follow
 }
 
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
@@ -105,21 +155,16 @@ func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor 
 	consumer.Floor = floor
 	consumer.FloorAuthority.ServiceID, consumer.FloorAuthority.IncarnationID = scope.ServiceID, scope.IncarnationID
 	consumer.Verification.Trust.Outcome.State.SnapshotID = scope.SnapshotID
-	seed, err := json.Marshal(follow)
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir := t.TempDir()
 	seedPath, generated := filepath.Join(dir, "follow-seed.json"), filepath.Join(dir, "generated")
-	if err := os.WriteFile(seedPath, seed, 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeGeneratedJSON(t, seedPath, follow)
 	feedDestination := filepath.Join(fixture, "feed.b64")
+	workloadDestination := filepath.Join(fixture, "workload.b64")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "python3", "-I", "-B", "../../conformance/i2pacceptance/check-feed-tunnel.py",
 		"--feed", filepath.Join(fixture, "generated", "feed.json"), "--follow", seedPath,
-		"--feed-destination", feedDestination, "--workload-destination", filepath.Join(fixture, "workload.b64"),
+		"--feed-destination", feedDestination, "--workload-destination", workloadDestination,
 		"--feed-tls-dir", filepath.Join(fixture, "server-public"), "--reader-tls-dir", filepath.Join(fixture, "reader-public"),
 		"--output-dir", generated)
 	if output, err := command.CombinedOutput(); err != nil {
@@ -136,16 +181,23 @@ func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor 
 	if err != nil {
 		t.Fatal(err)
 	}
+	destination := strings.TrimSpace(string(exported))
 	loaded := follower.Fetch.Consumer
 	if follower.Policy != policy || follower.Fetch.Feed.I2P.SAMAddress != peer ||
-		follower.Fetch.Feed.I2P.Destination != strings.TrimSpace(string(exported)) ||
+		follower.Fetch.Feed.I2P.Destination != destination ||
 		follower.SnapshotID(scope.Purpose) != scope.SnapshotID || loaded.Floor != floor ||
 		loaded.FloorAuthority.ServiceID != scope.ServiceID || loaded.FloorAuthority.IncarnationID != scope.IncarnationID {
 		t.Fatal("generated pair lost the enrolled job scope, floor or SAM peer")
 	}
-	client, err := follower.Fetch.Feed.Open(follower.SnapshotID(scope.Purpose))
-	if err != nil {
-		t.Fatal(err)
+	rebind := mode == generatedReboundDestination
+	noSAM := mode == generatedWrongDestination
+	if noSAM || rebind {
+		foreign, err := os.ReadFile(workloadDestination)
+		if err != nil {
+			t.Fatal(err)
+		}
+		destination = strings.TrimSpace(string(foreign))
+		follower = substituteGeneratedDestination(t, filepath.Join(generated, "follow.json"), destination, rebind, follower)
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
@@ -182,22 +234,60 @@ func generatedI2PTransport(t *testing.T, fixture string, scope job.Scope, floor 
 			t.Error("local feed failed to stop")
 		}
 	})
-	if err := sam.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
 	samDone := make(chan error, 1)
-	go func() {
-		samDone <- i2pfixture.ServeSAM(sam, strings.TrimSpace(string(exported)), port, mode == generatedSAMRefused)
-	}()
-	return client.Fetch, func(want int32) {
-		t.Helper()
-		select {
-		case err := <-samDone:
-			if err != nil {
-				t.Fatalf("local SAM did not observe the expected session and Destination: %v", err)
+	if !noSAM {
+		if err := sam.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			samDone <- i2pfixture.ServeSAM(sam, destination, port, rebind || mode == generatedSAMRefused)
+		}()
+	}
+
+	var samDials, otherDials, lookups atomic.Int32
+	trace := &httptrace.ClientTrace{
+		DNSStart: func(httptrace.DNSStartInfo) { lookups.Add(1) },
+		ConnectStart: func(_, address string) {
+			if address == peer {
+				samDials.Add(1)
+			} else {
+				otherDials.Add(1)
 			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("local SAM did not finish")
+		},
+	}
+	var opens int
+	var openErr error
+	fetch := func(ctx context.Context) ([]byte, error) {
+		opens++
+		client, err := follower.Fetch.Feed.Open(follower.SnapshotID(scope.Purpose))
+		openErr = err
+		if err != nil {
+			return nil, err
+		}
+		return client.Fetch(httptrace.WithClientTrace(ctx, trace))
+	}
+	return fetch, func(want int32) {
+		t.Helper()
+		wantSAM := int32(0)
+		if !noSAM {
+			wantSAM = 2
+			select {
+			case err := <-samDone:
+				if err != nil {
+					t.Fatalf("local SAM did not observe the expected session and Destination: %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("local SAM did not finish")
+			}
+		}
+		if dns, direct := lookups.Load(), otherDials.Load(); dns != 0 || direct != 0 {
+			t.Fatalf("I2P fetch attempted direct fallback: DNS lookups=%d, non-SAM dials=%d", dns, direct)
+		}
+		if got := samDials.Load(); got != wantSAM {
+			t.Fatalf("SAM dials = %d, want %d", got, wantSAM)
+		}
+		if opens != 1 || (openErr != nil) != noSAM {
+			t.Fatalf("unexpected I2P route capture: attempts=%d, error=%v", opens, openErr)
 		}
 		if got := feed.calls.Load(); got != want {
 			t.Fatalf("local mTLS feed read count = %d, want %d", got, want)

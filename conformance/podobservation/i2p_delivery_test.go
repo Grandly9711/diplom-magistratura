@@ -201,13 +201,15 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 	modes := []string{"exact", "foreign route", "expired publication"}
 	fixture := os.Getenv("APRIME_I2P_PREFLIGHT_FIXTURE")
 	if fixture != "" {
-		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin)
+		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused,
+			generatedWrongServerPin, generatedWrongReaderPin, generatedWrongDestination, generatedReboundDestination)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			foreignRoute := mode == "foreign route" || mode == generatedForeignRoute
-			transportRefused := mode == generatedSAMRefused || mode == generatedWrongServerPin || mode == generatedWrongReaderPin
+			transportRefused := mode == generatedSAMRefused || mode == generatedWrongServerPin || mode == generatedWrongReaderPin ||
+				mode == generatedWrongDestination || mode == generatedReboundDestination
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -305,7 +307,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			}
 			var checkWire func(int32)
 			switch mode {
-			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin:
+			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin,
+				generatedWrongDestination, generatedReboundDestination:
 				follower.read, checkWire = generatedI2PTransport(t, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
@@ -328,7 +331,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				if err == nil || status != (job.Status{}) || ledger.status.State != "attention_required" ||
 					follower.adoptions != wantAdoptions || ledger.floor.Floor != before.Floor ||
 					ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
-					t.Fatalf("run-next did not safely reject %s: %v", mode, err)
+					t.Fatalf("run-next did not safely reject %s: state=%s adoptions=%d advances=%d checkpoint unchanged=%t error=%v",
+						mode, ledger.status.State, follower.adoptions, ledger.advances, bytes.Equal(saved, oldBytes), err)
 				}
 				return
 			}

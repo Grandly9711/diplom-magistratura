@@ -13,7 +13,7 @@ import (
 // ServeSAM checks the SAM session and Destination then forwards the opaque
 // TLS stream to the real feed server. All sockets are local test fixtures.
 func ServeSAM(listener *net.TCPListener, destination string, backendPort uint16, refuse bool) error {
-	open := func() (net.Conn, *bufio.Reader, error) {
+	open := func() (*net.TCPConn, *bufio.Reader, error) {
 		conn, err := listener.AcceptTCP()
 		if err != nil {
 			return nil, nil, err
@@ -75,7 +75,9 @@ func ServeSAM(listener *net.TCPListener, destination string, backendPort uint16,
 		close(sent)
 	}()
 	_, _ = io.Copy(stream, peer)
-	_ = stream.Close()
+	// Send EOF to the client and keep the SAM control socket open until the
+	// client closes its stream. Closing control here can cut off buffered TLS.
+	_ = stream.CloseWrite()
 	<-sent
 	return nil
 }
