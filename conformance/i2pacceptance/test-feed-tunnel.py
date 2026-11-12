@@ -5,12 +5,14 @@ import base64
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 CHECK = Path(__file__).with_name('check-feed-tunnel.py')
 profile = runpy.run_path(str(CHECK))
@@ -105,6 +107,15 @@ def check_fixture(folder):
             assert report['passed'] and report['live'] == 'NOT RUN' and report['routeDigest'] == route['RouteDigest']
             print('PASS matched separate Destination, server/reader TLS pins and both certificate chains')
 
+    def generate(output, reason=None):
+        result = subprocess.run([*argv, '--output-dir', str(output)], capture_output=True, text=True, timeout=15)
+        if reason is not None:
+            assert result.returncode == 1 and not result.stdout and reason in result.stderr, result
+        else:
+            assert result.returncode == 0 and not result.stderr, result
+            report = json.loads(result.stdout)
+            assert report['passed'] and report['live'] == 'NOT RUN' and report['outputDirectory'] == str(output)
+
     reset()
     run()
     for old, new, reason in [
@@ -147,8 +158,96 @@ def check_fixture(folder):
     openssl('x509', '-req', '-in', private / 'server.csr', '-CA', server_ca[0], '-CAkey', server_ca[1],
             '-set_serial', '2', '-days', '1', '-extfile', extensions, '-out', server / 'server.pem')
     run('feed certificate is missing the exact I2P DNS SAN')
+    wrong_name = folder / 'wrong-name'
+    generate(wrong_name, 'feed certificate is missing the exact I2P DNS SAN')
+    assert not wrong_name.exists()
+    print('PASS generation refused wrong DNS SAN without producing files')
     shutil.copyfile(feed_cert, server / 'server.pem')
     run()
+
+    # Simulate an already provisioned consumer and stale/missing transport pins.
+    # The original expected digests were derived from independent public inputs.
+    expected_feed, expected_follow = copy.deepcopy(feed), copy.deepcopy(follow)
+    consumer = expected_follow['Fetch']['Consumer']
+    stream = 'ba012345-0123-4123-a123-0123456789ab'
+    consumer['Verification']['Trust']['Outcome']['State']['SnapshotID'] = stream
+    consumer['Floor']['Sequence'] = 7
+    expected_feed['StreamID'] = stream
+    feed_seed, follow_seed = copy.deepcopy(feed), copy.deepcopy(expected_follow)
+    del feed_seed['TLS']['ClientSPKIDigest']
+    feed_seed['ServerName'] = 'unconfigured'
+    seed_route = follow_seed['Fetch']['Feed']['I2P']
+    seed_route['Destination'] = other
+    del seed_route['CADigest']
+    seed_route['CredentialDigest'] = 'stale'
+    del seed_route['RouteDigest']
+    seed_route['TLS']['ServerName'] = 'unconfigured'
+    del seed_route['TLS']['LeafSPKIDigest']
+    write_json(feed_path, feed_seed)
+    write_json(follow_path, follow_seed)
+    seeds = {file: file.read_bytes() for file in (feed_path, follow_path)}
+
+    output = folder / 'generated'
+    generate(output)
+    files = {file.name: file.read_bytes() for file in output.iterdir()}
+    assert set(files) == {'feed.json', 'follow.json'}
+    assert json.loads(files['feed.json']) == expected_feed
+    assert json.loads(files['follow.json']) == expected_follow
+    assert output.stat().st_mode & 0o777 == 0o700
+    assert all(file.stat().st_mode & 0o777 == 0o600 for file in output.iterdir())
+    assert all(file.read_bytes() == content for file, content in seeds.items())
+    verify = [str(output / 'feed.json') if arg == str(feed_path) else
+              str(output / 'follow.json') if arg == str(follow_path) else arg for arg in argv]
+    checked = subprocess.run(verify, capture_output=True, text=True, timeout=15)
+    assert checked.returncode == 0 and not checked.stderr and json.loads(checked.stdout)['passed'], checked
+    print('PASS generated pair passed check mode and preserved consumer enrollment and source files')
+
+    generate(output, 'File exists')
+    assert {file.name: file.read_bytes() for file in output.iterdir()} == files
+    second = folder / 'generated-again'
+    generate(second)
+    assert {file.name: file.read_bytes() for file in second.iterdir()} == files
+    print('PASS generation is reproducible and refused to overwrite the existing pair')
+
+    failed = folder / 'failed-write'
+    real_open = os.open
+
+    def refuse_second_write(path, flags, mode):
+        if path.name == 'follow.json':
+            assert (failed / 'feed.json').is_file()
+            raise OSError('simulated second file write failure')
+        return real_open(path, flags, mode)
+
+    with patch.object(os, 'open', side_effect=refuse_second_write):
+        try:
+            profile['write_pair'](failed, expected_feed, expected_follow)
+        except OSError as error:
+            assert str(error) == 'simulated second file write failure', error
+        else:
+            raise AssertionError('generation ignored the failed write')
+    assert not failed.exists()
+    print('PASS generation removed the partial pair after a failed write')
+
+    refused = folder / 'refused'
+    feed_destination.write_text(other + '\n')
+    generate(refused, 'reuses the workload Destination')
+    assert not refused.exists()
+    feed_destination.write_text(exported + '\n')
+    wrong = copy.deepcopy(follow_seed)
+    wrong['Fetch']['Feed']['Address'] = '127.0.0.1'
+    write_json(follow_path, wrong)
+    generate(refused, 'without a direct endpoint')
+    assert not refused.exists()
+    wrong = copy.deepcopy(follow_seed)
+    wrong['Fetch']['Feed']['I2P']['SAMAddress'] = 'sam.invalid:7656'
+    write_json(follow_path, wrong)
+    generate(refused, 'SAM address must be an exact numeric peer')
+    assert not refused.exists()
+    write_json(follow_path, follow_seed)
+    shutil.copyfile(server_ca[0], server / 'ca.pem')
+    generate(refused, 'OpenSSL verify failed')
+    assert not refused.exists()
+    print('PASS generation refused reused Destination, mixed profile, DNS SAM and foreign reader CA')
 
 
 if __name__ == '__main__':

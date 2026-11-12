@@ -60,16 +60,10 @@ SnapshotID сверяется с обеими конфигурациями и и
 
 В `publication.env` укажите `APRIME_I2P_PUBLICATION` равным этому
 каталогу и задайте реальные приватные пути, UID/GID и тег образов.
-Скопируйте оба JSON-шаблона в их отдельные каталоги под именами
-`publish-until.json` и `feed.json`. Подставьте реальные регистрационные
-значения, даты, пины и сертификаты. Синтетический SnapshotID в примере
-совпадает с примерами relay и run-next. Для рабочего прогона во всех
-четырёх конфигурациях используйте один реальный SnapshotID.
-
-Feed принимает только mTLS читателя, закреплённого по
-`TLS.ClientSPKIDigest`. Закрепите в `follow.json` полный публичный
-Destination feed, его CA и server SPKI, отдельный сертификат клиента
-и его DER digest. Детали в [настройке доставки I2P](../../../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-i2p).
+Подготовьте `publish-until.json` в каталоге publisher с регистрацией
+и сертификатами доступа к OperationStore. Для `feed.json` и
+`follow.json` используйте заполнение ниже. Для рабочего прогона
+publisher, feed, relay и run-next используют один реальный SnapshotID.
 
 ## Сверка туннеля и TLS-пинов
 
@@ -89,14 +83,52 @@ Destination feed выводится его имя `.b32.i2p`, которое д�
 точным DNS SAN серверного сертификата, `ServerName` в `feed.json`
 и `Fetch.Feed.I2P.TLS.ServerName` в `follow.json`.
 
-Перед запуском выполните офлайн-сверку на установленном Python и
-OpenSSL 3. `FEED_CONFIG` и `FOLLOW_CONFIG` указывают на заполненные
-конфигурации, `FEED_DESTINATION` и `WORKLOAD_DESTINATION` — на
-публичные экспорты feed и Kubernetes. В `FEED_PUBLIC_TLS` и
-`READER_PUBLIC_TLS` поместите только публичные сертификаты и CA
-под именами соответствующих файлов из `/feed`. При отличиях от
-шаблонов укажите `--tunnel` и `--workload-tunnel` с фактическими
-файлами конфигурации i2pd.
+Для генерации и сверки используются установленные Python и OpenSSL 3.
+`FEED_DESTINATION` и `WORKLOAD_DESTINATION` указывают на публичные
+экспорты feed и Kubernetes. В `FEED_PUBLIC_TLS` и `READER_PUBLIC_TLS`
+поместите публичные сертификаты и CA под именами соответствующих
+файлов из `/feed`. По умолчанию это `server.pem` с CA читателя на
+стороне feed и `reader.pem` с CA сервера на стороне run-next.
+Передайте фактические конфигурации i2pd через `--tunnel` и
+`--workload-tunnel`, если они отличаются от шаблонов.
+
+### Заполнение feed.json и follow.json
+
+`FEED_BASE` указывает на `feed.json.example` или подготовленный
+шаблон feed. В `FOLLOW_BASE` заранее задайте независимую конфигурацию
+`Fetch.Consumer` из регистрации `outcome_attestation`, числовой
+`Fetch.Feed.I2P.SAMAddress` и пути TLS. `OUTPUT_DIR` — новый
+подкаталог существующего каталога подготовки.
+
+~~~sh
+python3 -I -B conformance/i2pacceptance/check-feed-tunnel.py \
+  --feed "$FEED_BASE" --follow "$FOLLOW_BASE" \
+  --feed-destination "$FEED_DESTINATION" --workload-destination "$WORKLOAD_DESTINATION" \
+  --feed-tls-dir "$FEED_PUBLIC_TLS" --reader-tls-dir "$READER_PUBLIC_TLS" \
+  --output-dir "$OUTPUT_DIR"
+~~~
+
+Команда записывает в новый каталог `feed.json` и `follow.json`.
+Она заполняет Destination, TLS-имя, оба SPKI-пина, DER-дайджест
+читателя, дайджест файла CA и дайджест маршрута SAM. `StreamID` в
+feed берётся из `Fetch.Consumer.Verification.Trust.Outcome.State.SnapshotID`
+в `FOLLOW_BASE`. Настройки floor, checkpoint и корней доверия
+сохраняются из той же регистрации. Проверяются обе цепочки mTLS
+и точный SAN сервера. Команда читает публичные файлы и сохраняет
+заданные в шаблонах пути к приватным ключам.
+
+Используйте файлы из каталога подготовки после кода возврата 0.
+Команда защищает исходные файлы и существующий каталог от
+перезаписи. Для подготовки новой пары укажите новый `OUTPUT_DIR`.
+
+### Проверка перед запуском
+
+`FEED_CONFIG` и `FOLLOW_CONFIG` указывают на сгенерированную пару
+или на конфигурации, подготовленные вручную. Офлайн-сверку можно
+выполнить повторно перед переносом на целевой роутер и в Lab.
+На целевом хосте разместите `feed.json` в каталоге `APRIME_I2P_FEED`
+рядом с серверными TLS-файлами. В Lab укажите путь к `follow.json`
+в `APRIME_CONSUMER_CONFIG` и проверьте права чтения для UID каждой роли.
 
 ~~~sh
 python3 -I -B conformance/i2pacceptance/check-feed-tunnel.py \

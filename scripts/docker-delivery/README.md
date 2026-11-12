@@ -81,10 +81,10 @@ Docker-хосте внутри I2P Lab скопируйте `delivery.env.exampl
    читает OperationStore и ставит задание на floor отдельными LOGIN.
    Consumer использует свой LOGIN на floor.
 2. Приведите пути в JSON к точкам монтирования выше. В `Fetch.Feed.I2P`
-   заполните SAM, полный Destination feed, дайджесты и отдельные
-   mTLS-удостоверения читателя. `Fetch.Feed.Profile` остаётся
-   `i2p_destination_tls`. Параметры HTTPS-feed и вычисление route digest
-   описаны в [настройке доставки I2P](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-i2p).
+   задайте SAM и пути mTLS читателя. `Fetch.Feed.Profile` остаётся
+   `i2p_destination_tls`. Из подготовленного `follow.json`, публичных
+   Destination и TLS-сертификатов
+   [сгенерируйте пару конфигураций feed и run-next](profiles/i2p/PUBLICATION.md#заполнение-feedjson-и-followjson).
    Для DB и SAM используйте сетевую изоляцию I2P Lab.
 3. В env задайте реальные пути, UID/GID и тег локальных образов, собранных
    из ревизии с I2P feed. У примера отдельное имя проекта
