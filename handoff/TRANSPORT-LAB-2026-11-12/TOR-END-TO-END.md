@@ -1,0 +1,330 @@
+# Сквозная приёмка A′ через Tor exit
+
+Сценарий для отдельного учебного контура после переустановки. Базовая
+ревизия реализации `e9c4a172`. Живые этапы имеют статус `NOT RUN`.
+Проверяемый профиль — `tor_exit_tls`. Один Create через proxy v3
+связывается с независимым Witness и v2 outcome. После отзыва ключа
+тот же outcome проверяется повторно с новым доверенным checkpoint.
+
+## Подготовка после переустановки
+
+1. Восстановить Git из [комплекта переноса](MIGRATION.md). Сверить
+   `SHA256SUMS`, `HEAD.txt` и refs. В рабочей [миграции 007](../../sql/operationstore/007_plan_admission.sql)
+   условие сравнивает тип JSON с `'object'`. Архивный контрольный diff
+   с повреждённым условием остаётся отдельным воспроизводителем.
+2. Подготовить [Whonix-Gateway и Workstation](DEPLOY.md#tor-на-whonix).
+   Lab использует одну внутреннюю NIC. На Gateway выделить числовой
+   SOCKS5 listener `10.152.152.10:9153` для Lab. Адаптер посылает
+   `05 01 00` и ожидает `05 00`. Проверить ACL для точного адреса
+   Lab и выключить прозрачный TCP/DNS. Выполнить [T0 и ISO](ACCEPTANCE.md)
+   до выдачи разрешений. На хосте заблокировать прямой путь к обоим
+   публичным origins и к контрольным адресам IPv4/IPv6.
+3. Зарегистрировать два разных HTTPS origin под контролем владельца
+   стенда. Первый ведёт к узкому mTLS-входу реального одноразового
+   Kubernetes и связывается с зарегистрированной идентичностью
+   кластера, namespace, ServiceAccount и точными разрешёнными
+   маршрутами. У Create и Observe разные клиентские удостоверения
+   и полномочия. Второй origin ведёт к read-only mTLS feed. Использовать
+   отдельные имена, TLS-пины и сертификат читателя. Сырые API Kubernetes,
+   БД, KMS и управление остаются закрытыми. TLS-проба на контролируемом
+   HTTPS-сервисе и запросы к реальному Kubernetes фиксируются отдельно.
+4. Разместить authority endpoints на явно назначенных частных адресах
+   или loopback внутри Lab, с отдельными LOGIN и pinned mTLS. Publisher
+   и relay должны достичь одного OperationStore по своим scoped
+   подключениям. Для publisher на узле feed заранее подтвердить этот
+   частный маршрут в пределах существующей изоляции. Записать его в
+   схему стенда и проверить вместе с остальными связями до Create.
+   При отсутствии маршрута живую цепочку оставить `NOT RUN`.
+   Разрешённые обращения к БД, head, floor и KMS учитывать отдельно
+   от SOCKS-потоков к двум origins. Сохранить отдельный учёт kubelet
+   и registry по [матрице](ACCEPTANCE.md#kubernetes-registry-и-результаты).
+5. На новой тестовой БД применить по порядку [OperationStore 001–035](../../sql/operationstore/).
+   До 015 подготовить роли и схемы 001/003 из [Dispatch Gate](../../sql/dispatchgate/).
+   Поднять отдельные [Policy Head](../../sql/policyhead/001_current_capsule.sql),
+   [Dispatch Authority](../../sql/dispatchfence/), [якорь](../../sql/dispatchanchor/README.md),
+   [реестр непрерывности](../../sql/dispatchcontinuity/README.md) и
+   [floor 001–004](../../sql/checkpointfloor/). Для восстановления
+   существующего контура следовать [порядку переноса](MIGRATION.md).
+   Сверить квитанцию непрерывности, инкарнации, исходные floor и точные
+   байты checkpoint до запуска. Использовать отдельные учебные scope,
+   ключи и регистрации, включая активные Outcome и Witness baseline,
+   `outcome_attestation` stream, publisher job и delivery enrollment.
+   Справочники структуры входов — [фикстура Executor v2](../../conformance/executorv2kind/check.py),
+   [регистрация publisher](../../conformance/truststatejob/README.md) и
+   [регистрация relay и consumer](../APRIME-V2-DELIVERY-DISPATCH.md).
+6. На подконтрольном узле заранее запустить `aprime-trust-state-serve feed.json`.
+   `Address` и `Port` задают фактический listener, `AuthorityPort`
+   и `ServerName` — публичный HTTPS-авторитет. В `TLS.ClientSPKIDigest`
+   закрепить SPKI отдельного reader leaf. `StreamID` совпадает
+   с `SnapshotID` в публикации, relay и consumer. Publisher пишет
+   в заранее подготовленный каталог с `head.json` и `lock`.
+   Feed читает этот же каталог через read-only mount. Монтируется
+   каталог целиком для атомарной смены `head.json`. Права и формат
+   начального bundle описаны в [инструкции публичного каталога](../../scripts/docker-delivery/profiles/i2p/PUBLICATION.md#подготовка-каталога).
+   Для Tor использовать [настройки HTTPS feed](../APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor)
+   и публичный origin с прямым TCP-доступом **от Tor exit** к mTLS listener.
+   Feed получает только серверное TLS-удостоверение и публичный каталог.
+7. Подготовить и запустить в Lab [Tor-расписание](../../scripts/docker-delivery/README.md#пара-для-tor-lab).
+   `DELIVERY_ENV` указывает на заполненный env-файл, образы подготовлены
+   по инструкции расписания. Сверить service/incarnation/checkpoint/enrollment
+   и SnapshotID. Исходный пустой цикл не продвигает floor и checkpoint.
+   Держать исходную регистрацию и активные сроки достаточными для
+   всех команд, включая повторную проверку после отзыва.
+
+~~~sh
+delivery_compose=scripts/docker-delivery/compose.yaml
+docker compose --env-file "$DELIVERY_ENV" -f "$delivery_compose" config
+docker compose --env-file "$DELIVERY_ENV" -f "$delivery_compose" up -d --no-build --pull never
+~~~
+
+## 1. Авторизация и Create через proxy v3
+
+1. Удержать точные CI context, intent revision, имя, image digest и
+   подписанную release authorization для `tor_exit_tls`.
+   Подписанная `aprime-platform-qualification/v1` связывает цель
+   с UID кластера, namespace и ServiceAccount, CA/SPKI и
+   `spec.target.endpointDigest`. План использует
+   `aprime/deployment-template-bytes/v2`. Подтвердить отсутствие
+   Deployment по отдельному Observe-only доступу через закреплённый
+   SOCKS. После release/admission создать план, выдать сессии, seal plan
+   и связать наблюдение 404 с точным планом и Attempt. Получить
+   подтверждённый Guard Allow. Использовать scoped роли и актуальный
+   policy head pin.
+2. Для worker выдать `issue_admitted_session`, передав в
+   `config_digest` дайджест workload-маршрута. Это `sha256:<hex>`
+   от UTF-8 строки `"aprime/tor-exit-route/v1\n" + Endpoint + "\n" + SOCKSAddress`.
+   Координатор вызывает
+   `pipeline_api.pin_tor_dispatch_session(session_id, credential_digest, route_digest)`
+   из [032](../../sql/operationstore/032_tor_exit_dispatch.sql).
+   Дайджест удостоверения считается от DER листового сертификата
+   Create. В доверенном `aprime-dispatch-proxy/v3` сверить
+   `Executor.Session.Profile`, `Executor.Session.EndpointDigest`,
+   `Executor.Kubernetes.Endpoint`, `SOCKSAddress`, TLS CA/имя/SPKI,
+   независимый head и continuity enrollment.
+3. Выделить `fund_dispatch_budget`, выполнить `reserve_admitted_dispatch`
+   под worker и подготовить точный request из подтверждённого результата
+   и удержанных входов. Если marker ещё не записан, `MarkerVersion`
+   задаётся по текущей версии для commit внутри proxy. При уже записанном
+   marker использовать подтверждённый MarkerID и `MarkerVersion=0`.
+   Зарегистрировать Work в Dispatch Authority по независимо удержанному
+   request и сверить `Work` в proxy v3, якорь и реестр до вызова.
+   Команда `describe-work` выводит материал регистрации. Форма входа и
+   фиксация marker показаны в [фикстуре proxy](../../conformance/dispatchrestore/check.py).
+4. Выполнить один вызов под ролью proxy. Сопоставить marker в
+   OperationStore до сетевого I/O с Use в Dispatch Authority,
+   записанным после TLS и повторной проверки полномочий перед POST.
+
+~~~sh
+aprime-dispatch-proxy run proxy.json dispatch-request.json
+~~~
+
+Критерий — код 0, `UseCommitted=true`, `Response.StatusCode=201`,
+один независимый Use и один точный POST в журнале цели. Зафиксировать
+UID созданного Deployment, идентичность клиента и точный digest
+Work/команды. В Lab ожидается один SOCKS CONNECT с доменным именем
+и портом origin, затем TLS 1.3 на том же потоке. Внешняя цель видит
+Tor exit. При неопределённом ответе сохранить marker, Use и журналы,
+перейти к reconciliation и исключить повтор по старому Work.
+
+## 2. Независимый Witness и terminal
+
+1. Дождаться Ready на квалифицированном узле и перевести Attempt
+   в `verifying` через `pipeline_api.step_admitted_attempt` с
+   актуальной версией. Зарегистрировать scoped LOGIN Witness для
+   `observer` и `pod_principals` с отдельным ключом подписи.
+   Для этого LOGIN выдать отдельную `issue_admitted_session` с теми
+   же intent и revision. `config_digest` равен `sha256:<hex>` от
+   `"aprime/tor-observe-session/v1\n" + routeDigest + "\n" + credentialDigest`.
+   `credentialDigest` вычисляется от DER leaf read-only клиента.
+2. Контроллер выдаёт challenge через
+   `pipeline_api.issue_tor_pod_observation(requestID, attemptID, resourceID, witnessKeyID, ttlMillis, sessionID, credentialDigest)`.
+   [033](../../sql/operationstore/033_tor_pod_observation.sql) вводит
+   маршрут, [035](../../sql/operationstore/035_i2p_pod_observation.sql)
+   сохраняет Tor entry point. Окно сессии покрывает challenge с TTL
+   до 60 секунд. В `aprime-pod-process/v1` закрепить выданные
+   `Kubernetes.ObserveSession.ID`, `Digest` и `CredentialDigest`,
+   тот же workload origin/SOCKS и отдельное Observe mTLS. В
+   `pod-retained.json` сохранить проверяемые Work, node, head и
+   qualification. Собрать и независимо проверить ответ до следующего
+   раунда. `POD_REQUEST_ID` — UUID challenge.
+
+~~~sh
+aprime-pod-witness witness.json pod-retained.json "$POD_REQUEST_ID"
+aprime-pod-inspect inspector.json pod-retained.json
+~~~
+
+3. Сопоставить точные DSSE-байты с
+   `read_current_pod_observation(AttemptID)`. Под scoped selector
+   собрать `selection-request.json` со стабильным `SelectionID`
+   и `Conditions` из `load_pod_selection(AttemptID)`.
+   Finalizer использует тот же SelectionID, стабильный `CommandID`,
+   удержанные `Context, PlanID, PlanDigest` и условия из
+   `load_pod_finalization(AttemptID, SelectionID).Live.Conditions`.
+
+~~~sh
+aprime-pod-select selector.json pod-retained.json selection-request.json
+aprime-pod-selection-read selector.json "$SELECTION_ID"
+aprime-pod-finalize finalizer.json pod-retained.json finalization-request.json
+~~~
+
+Критерий — один answered раунд, восемь учтённых GET через восемь
+свежих SOCKS/TLS-соединений и отдельный клиент, одна принятая
+DSSE-подпись. Проверить UID цепочки Deployment → ReplicaSet → Pod,
+повторное чтение того же Deployment, image digest и
+`DesiredState=fields_match`. Finalizer подтверждает `State=succeeded`
+и версии Attempt/Operation, история эффекта остаётся `unknown`,
+ресурс `unbound`. Сохранить `VerificationID`, `SelectionID`,
+finalization `CommandID` и дедлайн `Record.Binding.ValidUntil`.
+
+## 3. Фиксация payload, KMS и независимый v2 consumer
+
+Удержать `aprime-outcome-authority/v2` для точного scope, выделенного
+root, P-256 SPKI и immutable KMS key version. Использовать раздельные
+scoped credentials freeze и signer и только токен нужной версии
+KMS. SecurityOperator выделяет бюджет через
+`pipeline_api.fund_pod_outcome_signing(AttemptID, rounds)`.
+Запросы freeze и sign используют один `Outcome` и разные стабильные
+`CommandID`. `Outcome.FinalizationID` — `CommandID` финализации,
+`AttemptVersion` — её `Version`, `OperationVersion` — её одноимённое
+поле. `Context, PlanID, PlanDigest` берутся из удержанных CI/plan.
+
+~~~sh
+aprime-pod-outcome-freeze freeze.json pod-retained.json freeze-request.json
+aprime-pod-outcome-read outcome-reader.json "$ATTEMPT_ID"
+aprime-pod-outcome-sign sign.json pod-retained.json sign-request.json > sign-result.json
+python3 -c 'import base64,json,sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["Envelope"], validate=True))' \
+  < sign-result.json > outcome-envelope.json
+aprime-pod-outcome-verify offline-consumer.json expected.json outcome-envelope.json
+aprime-pod-outcome-current verify current-consumer.json expected.json outcome-envelope.json
+~~~
+
+Сверить `Frozen.Payload` с декодированным DSSE `payload`, сохранить
+`PayloadDigest`, `SigningInputDigest` и `EnvelopeDigest`. Для новой
+подписи ожидается один GET метаданных immutable key и один POST Sign
+после подтверждённого marker. Сопоставить KMS audit с этим Attempt.
+При неопределённом результате сверить
+`aprime-pod-attestation-read` и KMS audit перед дальнейшим решением.
+
+В подписанном v2 payload проверить `tor_exit_tls` и
+`target.endpointDigest` Kubernetes из Witness и qualification.
+Consumer собирает `expected.json` независимо из CI/plan, удержанного
+Pod и terminal версий. `current-consumer.json` и `Fetch.Consumer` в
+`follow.json` указывают на одну инкарнацию floor, тот же enrollment,
+baseline, head и физический каталог checkpoint с путями своей среды. Офлайн ожидаются код 0, `CISuccess=true`
+и `CurrentTrust=false` при явно заданном `Trust.AsOf`. Current
+проверка возвращает код 0, `Outcome.CISuccess=true`,
+`Outcome.CurrentTrust=true` и подтверждённый checkpoint.
+Записать `Outcome.ValidUntil` и исходную пару floor/checkpoint
+**после** успешной current-проверки. Все роли используют разные
+удостоверения в соответствии с [контрактом consumer](../../conformance/podoutcomeverify/README.md).
+
+## 4. Отзыв, подтверждённая публикация и доставка
+
+1. Сразу после положительного current-решения SecurityOperator
+   фиксирует подписанный `revoked` через
+   `pipeline_api.set_pod_outcome_authority(expected_revision, doc, envelope, root_digest)`.
+   Использовать предыдущую ревизию authority для CAS, тот же scope,
+   ключ и root, новую ревизию и больший epoch. В outbox и job должны
+   появиться тот же source revision и отдельная ревизия потока.
+   `EVENT_REVISION` взять из `Event.Revision` job status для
+   подготовленного SnapshotID. Сверить `Event.Source.Revision`
+   с квитанцией отзыва. Заранее подготовить `publish-until.json`
+   с этим anchor, root, baseline, delegation и `OutputDirectory`
+   общего каталога. Publisher работает на узле feed в исходном
+   30-секундном окне `Event.IssuedAt ≤ время < Event.NotAfter`.
+
+~~~sh
+aprime-pod-trust-state-job status publish-until.json
+aprime-pod-trust-state-job run publish-until.json "$EVENT_REVISION"
+~~~
+
+2. В Lab наблюдать штатные запуски
+   `aprime-pod-trust-state-delivery-relay relay.json` и
+   `aprime-pod-trust-state-delivery-job run-next follow.json outcome_attestation`
+   по расписанию. Relay ставит только подтверждённый `completed`
+   publisher report. Сверить `Pin` по SnapshotID, revision, epoch,
+   envelope digest и исходному окну. `run-next` подтверждает claim,
+   открывает SOCKS на закреплённый **feed** origin и делает один
+   `GET /v1/trust-state/<SnapshotID>`. Сохранить исходный digest
+   **workload** в подписанном scope. Feed route digest и TLS-пины
+   защищают получение и удерживаются отдельно от workload.
+   Отчёт `completed` должен появиться в исходном окне и совпасть с
+   одной записью floor CAS и локальным checkpoint. Сверить
+   `Result.Sequence` с предыдущим sequence + 1, `Result.Digest`
+   с floor, точные байты deny envelope с publisher, Witness snapshot
+   с прежней головой. Время окна не продлевается перезапуском.
+
+~~~sh
+docker compose --env-file "$DELIVERY_ENV" -f "$delivery_compose" logs --no-color relay consumer
+docker compose --env-file "$DELIVERY_ENV" -f "$delivery_compose" \
+  exec -T consumer /worker status /config.json outcome_attestation "$EVENT_REVISION"
+~~~
+
+3. С теми же `expected.json`, `outcome-envelope.json` и
+   `current-consumer.json` повторить `verify`. Использовать тот же
+   checkpoint, который обслуживает `run-next`. Вызов должен закончиться
+   кодом 1 и пустым stdout до ранее сохранённого `Outcome.ValidUntil`,
+   с действующими исходными сроками, тем же доступным head и floor.
+   Сверить подлинный `revoked` снимок на диске и удостовериться, что
+   отказ сохраняет новую пару floor/checkpoint. Если исходное окно
+   доказательства уже закончилось, записать результат доставки
+   отдельно и оставить причинную проверку отказа по отзыву
+   неподтверждённой. Для нового опыта подготовить свежий учебный
+   scope и новый ключ. При необходимости историческая офлайн-проверка
+   использует исходный `AsOf` и удержанные исходные снимки.
+
+~~~sh
+aprime-pod-outcome-current verify current-consumer.json expected.json outcome-envelope.json
+~~~
+
+## Отрицательные контроли и журнал
+
+Контроли выполняются на собственных целях с отдельными Work,
+challenge или потоком по [матрице наблюдений](ACCEPTANCE.md).
+
+| Контроль | Критерий отказа |
+| --- | --- |
+| Guard, чужие profile/session/target или недоступная continuity | Ноль неавторизованных POST. При отказе до независимого Use журнал Use сохраняется. Сопоставить сохранённые локальные marker и стадию отказа. |
+| SOCKS отказал, неверны TLS CA/имя/SPKI или origin отдаёт redirect | Трасса процесса содержит только разрешённую попытку к SOCKS. Ноль прямого TCP, DNS и обращений к перенаправленной цели. На этапе TLS-отказа ноль принятых HTTP-запросов. Один уже отправленный POST остаётся учтённым. |
+| Чужая Observe-сессия или TLS Witness | Ноль принятых Witness-подписей для этого challenge. Списания соответствуют фактической стадии. |
+| Подменены expected profile/target или байты envelope | Независимый verifier выдаёт код 1 и пустой stdout. Сохранить исходный положительный контроль для тех же удержанных входов. |
+| Publisher report отсутствует или его окно истекло | Нет постановки для этой ревизии и продвижения floor. Сверить отдельно файл, подтверждённый report и очередь. |
+| SOCKS feed отказал, подменены pin маршрута или TLS feed | Для отдельной новой публикации worker отказывает, чтений feed и adoption нет. Ноль прямого TCP/DNS. Floor sequence/digest и байты checkpoint совпадают с состоянием непосредственно перед попыткой. |
+| Повтор завершённой доставки или возврат старого checkpoint | Повтор не получает новый claim. В отдельной копии старый checkpoint не проходит current-проверку с сохранённым внешним floor. Явный `recover` отдельной ролью возвращает точную голову и сохраняет отказ по отзыву. |
+
+Для каждого опыта сохранить `run_id`, ревизию, версии компонентов,
+UTC, exit code, санитизированные stdout/stderr, ID, digests и квитанции.
+Сопоставить трассу dial/резолвера в Lab, внешний захват Gateway,
+Tor exit и журналы обоих HTTPS origins. Учесть DNS на авторитетной
+точке для свежего имени, ожидаемые сокеты внутренних authorities
+и трафик узла отдельно. Приложить точные подписанные outcome и
+снимок, floor и контрольные суммы checkpoint до/после, затем
+составить `SHA256SUMS`. Приватные ключи и необработанные чувствительные
+трассы хранятся отдельно. [Снять стенд](DEPLOY.md) и записать
+результат очистки. Для живого PASS нужны все четыре этапа,
+наблюдаемый отказ по отзыву и обязательные отрицательные контроли.
+
+## Офлайн-проверка перед запуском
+
+Из корня репозитория, с уже подготовленными Go, кешем модулей,
+Python и Compose, запустить тесты и статический рендеринг.
+
+~~~sh
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
+  go test -mod=readonly -buildvcs=false -race -count=1 \
+  -run '^(TestV2TransportBootstrap|TestTorCaptureRejectsForeignRouteAndCredentials|TestTorExitTransportThroughPEP|TestTorPodReaderFixedChargedGETs|TestPodOutcomeExactFrozenBytesAndReplay|TestPodConsumerIndependentExpectedRefusals|TestTorOutcomePublicationRelayAndRunNext|TestTorScheduleProfile)$' \
+  ./internal/aprime/bootstrap/executor ./internal/aprime/adapters/kubemutate \
+  ./internal/aprime/adapters/kubeobserve ./conformance/podobservation \
+  ./internal/aprime/bootstrap/deliverydispatch &&
+python3 -I -B conformance/deliveryschedule/check-config.py
+~~~
+
+Проверки Create и Observe используют синтетические SOCKS/mTLS.
+Bootstrap отдельно проверяет конфигурации до подключения к БД. Отдельный Tor delivery-тест проверяет положительный
+v2 outcome, подписанную публикацию, relay и `run-next` с локальным
+SOCKS, штатным mTLS feed, моделями очереди и floor, файловым checkpoint
+и отказом того же outcome после отзыва. В контролях SOCKS, SPKI и
+route pin сохраняется checkpoint, прямых подключений и DNS нет.
+Compose рендерится при отсутствующем сокете Engine. Живой доступ
+через Tor exit, реальный PostgreSQL/Kubernetes/KMS и тайминги
+расписания под нагрузкой остаются `NOT RUN`.

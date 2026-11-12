@@ -181,7 +181,8 @@ Pod challenge остаётся `aprime-pod-observation/v1`.
 через Tor имеют статус `NOT RUN`.
 
 Для доставки отзыва через Tor используйте [закреплённый feed и run-next](../APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor).
-Маршрут feed задаётся отдельно от Kubernetes origin.
+Маршрут feed задаётся отдельно от Kubernetes origin. Полный порядок
+после переустановки описан в [сценарии приёмки Tor](TOR-END-TO-END.md).
 
 ## Транспорт `i2p_destination_tls`
 
