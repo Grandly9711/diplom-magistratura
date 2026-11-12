@@ -3,10 +3,12 @@
 
 import argparse
 from contextlib import contextmanager
+from datetime import date
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import select
 import subprocess
@@ -19,6 +21,7 @@ ROOT, local, require, q = ops['ROOT'], ops['local'], ops['require'], ops['restor
 common = ops['common']
 SCHEMAS = ('dispatch_continuity_core', 'dispatch_continuity_api')
 ARCHIVE = 'registry.dump'
+SCHEDULED = ROOT / 'tmp/dispatch-continuity-backups/scheduled'
 
 
 def pg(database, command, *arguments):
@@ -155,17 +158,61 @@ def backup(registry, anchor, fence, anchor_id, output):
     return record_receipt(fence, manifest)
 
 
-def retained_receipt(fence, registry_id, package, *, latest):
-    """Select the receipt from the surviving authority, never from an archive alone."""
+def retained_receipt(fence, registry_id, package, *, latest, allow_missing=False):
+    """Select the exact receipt from the surviving authority. Allow absence for a pending archive."""
     manifest = local.read(package/'manifest.json')
     selected = '' if latest else f" AND backup_id={q(manifest['backup_id'])}"
     value = sql(fence, f"""
 SELECT to_jsonb(r) FROM dispatch_fence_core.registry_backups r
 WHERE registry_id={q(registry_id)}{selected} ORDER BY sequence DESC LIMIT 1;
 """)
-    require(value and manifest == {k:v for k,v in json.loads(value).items() if k not in ('sequence','recorded_at')},
+    receipt = json.loads(value) if value else None
+    if receipt is None and allow_missing:
+        return None
+    require(receipt and manifest == {key: value for key, value in receipt.items()
+                                     if key not in ('sequence', 'recorded_at')},
             'archive does not match the independently retained registry receipt')
-    return json.loads(value)
+    return receipt
+
+
+def private_directory(directory):
+    """Require a private, nonsymlink directory owned by the current operator."""
+    require(directory.is_dir() and directory.resolve() == directory, 'unexpected backup directory')
+    info = directory.stat()
+    require(info.st_uid == os.getuid() and not info.st_mode & 0o077, 'backup directory is not operator-private')
+
+
+def scheduled_backup(registry, anchor, fence, anchor_id, day):
+    """Under the operator locks, reuse a verified archive for this slot and registry, or publish a new one."""
+    private_directory(SCHEDULED)
+    slot = SCHEDULED / day.isoformat()
+    slot.mkdir(mode=0o700, exist_ok=True)
+    private_directory(slot)
+    state = json.loads(sql(registry, 'SELECT dispatch_continuity_core.backup_state();'))
+    source_id = ops['inspect']('container', registry[0])['Id']
+    require(state['Instance'] == state['BoundInstance'], 'only the current physical registry can issue a backup')
+
+    candidates = []
+    for package in slot.iterdir():
+        if not re.fullmatch(r'backup-[0-9a-f]{32}', package.name):
+            continue
+        private_directory(package)
+        held = retained_receipt(fence, state['RegistryID'], package, latest=False, allow_missing=True)
+        if held and held['instance'] == state['Instance'] and held['source_container'] == source_id:
+            candidates.append((held['sequence'], package, held))
+
+    if candidates:
+        _, package, held = max(candidates, key=lambda candidate: candidate[0])
+        event = 'already-archived'
+    else:
+        package = slot / ('backup-' + uuid.uuid4().hex)
+        written = backup(registry, anchor, fence, anchor_id, package)
+        held = retained_receipt(fence, state['RegistryID'], package, latest=False)
+        require(held == written, 'the new registry backup receipt was not retained')
+        event = 'archived'
+
+    require(held['archive_digest'] == file_digest(package/ARCHIVE), 'registry archive digest differs')
+    return dict(Event=event, Slot=day.isoformat(), Package=str(package.relative_to(ROOT)), Receipt=held)
 
 
 def restore_archive(candidate, fence, expected_registry_id, package):
@@ -266,14 +313,20 @@ def install_schema(registry, fence):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, required=True, help='new private directory under project tmp')
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument('--output', type=Path, help='new private directory under project tmp')
+    target.add_argument('--slot', type=date.fromisoformat, help='local calendar date for the Docker backup scheduler')
     parser.add_argument('--install', action='store_true', help='install the backup and restore schema on the enrolled primaries')
     args = parser.parse_args()
-    output = args.output.resolve()
-    require(__debug__ and os.getuid() != 0 and output.is_relative_to(ROOT/'tmp') and not output.exists()
-            and output.parent.is_dir() and not any(os.getenv(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT'))
-            and local.docker('context','show').strip() == 'default', 'expected the local Docker operator and a new backup directory')
-    with ops['dispatch_lock']():
+    if args.slot is not None and args.install:
+        parser.error('--install requires --output')
+    require(__debug__ and os.getuid() != 0 and not any(os.getenv(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT'))
+            and local.docker('context','show').strip() == 'default', 'expected the local Docker operator')
+    output = args.output.resolve() if args.output is not None else None
+    if output is not None:
+        require(output.is_relative_to(ROOT/'tmp') and not output.exists() and output.parent.is_dir(),
+                'expected a new backup directory under project tmp')
+    with ops['dispatch_lock'](), local.maintenance():
         require(not ops['REGISTRY_RECOVERY_PENDING'].exists(), 'registry recovery is pending')
         operator = local.read(ops['operator_file']())
         require(operator['Version'] == ops['V3'], 'expected the enrolled proxy v3 profile')
@@ -288,7 +341,10 @@ def main():
         before = ops['delivery_snapshot']()
         if args.install:
             install_schema(registry, fence)
-        proof = backup(registry, anchor, fence, pin['ID'], output)
+        if args.slot is not None:
+            proof = scheduled_backup(registry, anchor, fence, pin['ID'], args.slot)
+        else:
+            proof = backup(registry, anchor, fence, pin['ID'], output)
         require(ops['delivery_snapshot']() == before, 'working floor, checkpoint or delivery service changed')
         print(json.dumps(proof, indent=2), flush=True)
 
