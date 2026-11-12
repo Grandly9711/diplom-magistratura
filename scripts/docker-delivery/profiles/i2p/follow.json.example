@@ -1,0 +1,77 @@
+{
+  "Version": "aprime-pod-trust-state-follow/v2",
+  "Policy": {
+    "MaxAttempts": 8,
+    "DelayMilliseconds": 450,
+    "MaxElapsedMilliseconds": 8000,
+    "AttemptMilliseconds": 4000
+  },
+  "Fetch": {
+    "Version": "aprime-pod-trust-state-fetch/v2",
+    "Consumer": {
+      "Version": "aprime-pod-outcome-current/v2",
+      "CheckpointDirectory": "/checkpoint",
+      "Floor": {
+        "CheckpointID": "a3000000-1111-1111-1111-111111111111",
+        "EnrollmentID": "a4000000-1111-1111-1111-111111111111",
+        "Sequence": 1,
+        "Digest": "sha256:5dad1e4994c1751541e3dd3d489a9553bad46c6a7d216630679dc16b4beea15e"
+      },
+      "FloorAuthority": {
+        "ServiceID": "a1000000-1111-1111-1111-111111111111",
+        "IncarnationID": "a2000000-1111-1111-1111-111111111111",
+        "Database": {
+          "Address": "127.0.0.1",
+          "Port": 25433,
+          "Name": "checkpointfloor",
+          "User": "i2p_consumer_floor",
+          "TLS": {
+            "CAFile": "/floor-client/ca.pem",
+            "CertificateFile": "/floor-client/db.pem",
+            "KeyFile": "/floor-client/db.key",
+            "ServerName": "floor.i2p-lab.example",
+            "LeafSPKIDigest": "sha256:cab9c70b95515613fdc4388a4edd2284f59f0efc4b3ec1b6a3c4f46dcaae3a93"
+          }
+        }
+      },
+      "Verification": {
+        "Version": "aprime-pod-outcome-consumer/v2",
+        "Trust": {
+          "Outcome": {
+            "AuthorityFile": "/public/outcome-authority.json",
+            "StateFile": "/public/outcome-state.json",
+            "RootPublicKey": "/public/outcome-root.pub",
+            "State": {
+              "SnapshotID": "a5000000-1111-1111-1111-111111111111"
+            }
+          },
+          "Witness": {
+            "TrustFile": "/public/witness-trust.json",
+            "StateFile": "/public/witness-state.json",
+            "RootPublicKey": "/public/witness-root.pub"
+          }
+        },
+        "Qualification": {
+          "RootPublicKey": "/public/qualification-root.pub"
+        }
+      }
+    },
+    "Feed": {
+      "Profile": "i2p_destination_tls",
+      "I2P": {
+        "SAMAddress": "172.30.50.1:7656",
+        "Destination": "BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAEAAcABA==",
+        "RouteDigest": "sha256:e91e32c6d9dd5567729b50e4b20d70ae55406c076252003b9d8a68a4c2d70d30",
+        "CADigest": "sha256:d1a9579a43642b98b8d5205800ca98037e5e4de178b67dba2911b1a01a0d8d30",
+        "CredentialDigest": "sha256:f248e7b73e712b40c99ccef0e1d745e60c6a94d7dde0b9566a4374c5d8d491ff",
+        "TLS": {
+          "CAFile": "/feed/ca.pem",
+          "CertificateFile": "/feed/reader.pem",
+          "KeyFile": "/feed/reader.key",
+          "ServerName": "odgxyjuqkfqgadmz5v7a2txulxvse6icdfz4xnoanowry2z2epka.b32.i2p",
+          "LeafSPKIDigest": "sha256:06a4ada4fd9a66c00e26a97bfe01c261ba5e9b7fce0d0b54652981ecc9d70f4c"
+        }
+      }
+    }
+  }
+}

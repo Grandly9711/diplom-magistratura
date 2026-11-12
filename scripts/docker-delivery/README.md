@@ -61,6 +61,49 @@ Compose требует существующие файлы и каталоги. 
 записи есть только у consumer на `/checkpoint`. Для Witness используйте
 `APRIME_DELIVERY_PURPOSE=observation_witness` и его собственные конфигурации.
 
+## Пара для I2P Lab
+
+Шаблоны для потока `outcome_attestation` лежат в [profiles/i2p](profiles/i2p/).
+Они содержат синтетические регистрации и пины. Для будущего запуска на
+Docker-хосте внутри I2P Lab скопируйте `delivery.env.example`,
+`relay.json.example` и `follow.json.example` в собственный каталог,
+например `/srv/aprime/i2p-outcome`, убрав суффикс `.example`.
+
+1. В `relay.json` задайте реальные `Scope`, `Source` и `Floor` для
+   зарегистрированного потока. В `follow.json` замените весь
+   `Fetch.Consumer` полной независимой конфигурацией
+   `aprime-pod-outcome-current/v2` этой регистрации. Сверьте
+   `ServiceID`, `IncarnationID`, `CheckpointID`, `EnrollmentID` и
+   `SnapshotID` с relay. Используйте действующие floor и checkpoint.
+   Для PostgreSQL укажите адреса, доступные с Docker-хоста Lab. Relay
+   читает OperationStore и ставит задание на floor отдельными LOGIN.
+   Consumer использует свой LOGIN на floor.
+2. Приведите пути в JSON к точкам монтирования выше. В `Fetch.Feed.I2P`
+   заполните SAM, полный Destination feed, дайджесты и отдельные
+   mTLS-удостоверения читателя. `Fetch.Feed.Profile` остаётся
+   `i2p_destination_tls`. Параметры HTTPS-feed и вычисление route digest
+   описаны в [настройке доставки I2P](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-i2p).
+   Для DB и SAM используйте сетевую изоляцию I2P Lab.
+3. В env задайте реальные пути, UID/GID и тег локальных образов, собранных
+   из ревизии с I2P feed. У примера отдельное имя проекта
+   `aprime-i2p-outcome-delivery`. Обе службы запускаются сразу и затем
+   через `2s` после выхода каждой команды. Бюджет чтения `8s` в примере
+   ограничен исходным 30-секундным окном публикации.
+
+Офлайн-проверка примеров из корня проекта выполняется установленными
+Python, Go и Compose. Compose только строит модель конфигурации с
+заведомо отсутствующим сокетом Docker Engine.
+
+~~~sh
+python3 -I -B conformance/deliveryschedule/check-config.py
+go test -mod=readonly -buildvcs=false -run '^TestI2PScheduleProfile$' \
+  ./internal/aprime/bootstrap/deliverydispatch
+~~~
+
+Для проверки на кешированных модулях используйте `GOPROXY=off`,
+`GOSUMDB=off`, `GOTOOLCHAIN=local` и подготовленный `GOMODCACHE`.
+Живой прогон расписания с I2P остаётся `NOT RUN`.
+
 ## Запуск и остановка
 
 Из корня проекта запустите обе службы с уникальным именем проекта Compose
