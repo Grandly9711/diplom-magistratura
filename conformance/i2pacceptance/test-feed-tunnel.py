@@ -136,6 +136,16 @@ def check_fixture(folder):
     openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', client_ca[0],
             '-purpose', 'sslserver', wrong_reader_eku)
 
+    # Keep the feed key, SAN, issuer and validity window, but issue clientAuth only.
+    wrong_feed_ext = private / 'feed-client-auth.ext'
+    wrong_feed_ext.write_text(feed_ext.read_text().replace('serverAuth', 'clientAuth'))
+    wrong_feed_eku = (replacement / 'feed-client-auth.pem').resolve()
+    issue_certificate(private, server_ca[1], leaf_start, leaf_end,
+                      '-cert', server_ca[0].name, '-in', feed_csr.name,
+                      '-extfile', wrong_feed_ext.name, '-out', wrong_feed_eku)
+    openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', server_ca[0],
+            '-purpose', 'sslclient', '-verify_hostname', name, wrong_feed_eku)
+
     # Reuse the feed CSR and extensions so the expired leaf keeps the name,
     # issuer, key and serverAuth. Verify its chain inside its former window.
     expired_feed = (replacement / 'expired-server.pem').resolve()

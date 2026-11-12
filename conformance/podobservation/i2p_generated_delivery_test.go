@@ -45,6 +45,7 @@ const (
 	generatedWrongReaderCert    = "generated wrong reader certificate"
 	generatedWrongReaderKey     = "generated wrong reader key"
 	generatedWrongReaderEKU     = "generated wrong reader EKU"
+	generatedWrongFeedEKU       = "generated wrong feed EKU"
 	generatedWrongServerName    = "generated wrong TLS ServerName"
 
 	generatedWrongRouteDigest       = "generated wrong RouteDigest"
@@ -308,6 +309,9 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedExpiredFeedCert:
 		// Keep the generated trust and the feed key. Present the expired leaf.
 		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "expired-server.pem")
+	case generatedWrongFeedEKU:
+		// Present a clientAuth-only leaf with the enrolled feed key and SAN.
+		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "feed-client-auth.pem")
 	case generatedFeedBeforeValidity:
 		// The future leaf uses the original feed key, CA and exact DNS SAN.
 		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "future-server.pem")
@@ -358,13 +362,13 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		})
 		follower.Fetch.Feed.I2P.TLS.CAFile = caPath
 	}
-	if mode == generatedExpiredFeedCert || mode == generatedFeedBeforeValidity {
+	if mode == generatedExpiredFeedCert || mode == generatedFeedBeforeValidity || mode == generatedWrongFeedEKU {
 		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
 		if err != nil {
 			t.Fatal(err)
 		}
 		if outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
-			t.Fatal("validity case requires the enrolled feed SPKI")
+			t.Fatal("feed certificate case requires the enrolled feed SPKI")
 		}
 		now := time.Now()
 		switch mode {
@@ -375,6 +379,11 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		case generatedFeedBeforeValidity:
 			if !now.Before(leaf.NotBefore) {
 				t.Fatal("NotBefore case requires a feed certificate whose validity has not begun")
+			}
+		case generatedWrongFeedEKU:
+			if now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) ||
+				len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth {
+				t.Fatal("feed EKU case requires a current clientAuth-only certificate")
 			}
 		}
 	}
