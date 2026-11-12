@@ -509,3 +509,63 @@ func TestPodUIDGraphAndReadWindowRefuse(t *testing.T) {
 		})
 	}
 }
+
+// The live gateway's unsigned pin must equal the independently retained
+// session before any GET, including after a successful ordinal charge.
+func TestPodTorObserveSessionAtEveryContact(t *testing.T) {
+	pin := pod.ObserveSession{ID: "55555555-1111-1111-1111-111111111111",
+		Digest:           observationcrypto.Digest([]byte("issued Observe session")),
+		CredentialDigest: observationcrypto.Digest([]byte("Observe credential"))}
+	for _, name := range []string{"exact", "direct with Tor round", "missing", "foreign ID", "foreign digest", "foreign credential", "changed after charge", "changed before submit"} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			f.store.info.ObserveSession = pin
+			signer, err := observationcrypto.NewPodSigner(f.trust.KeyID, f.key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantContacts := 0
+			if name != "direct with Tor round" {
+				f.service, err = pod.NewTorCollector(f.store, f.authority, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, f.reader, signer, f.scope, f.trust, pin)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch name {
+			case "exact":
+				f.collect(t)
+				return
+			case "missing":
+				f.store.info.ObserveSession = pod.ObserveSession{}
+			case "foreign ID":
+				f.store.info.ObserveSession.ID = "66666666-1111-1111-1111-111111111111"
+			case "foreign digest":
+				f.store.info.ObserveSession.Digest = observationcrypto.Digest([]byte("other session"))
+			case "foreign credential":
+				f.store.info.ObserveSession.CredentialDigest = observationcrypto.Digest([]byte("other credential"))
+			case "changed after charge":
+				wantContacts = 1
+				f.store.hook = func(stage string, ordinal int) {
+					if stage == "step" && ordinal == 2 {
+						f.store.info.ObserveSession = pod.ObserveSession{}
+					}
+				}
+			case "changed before submit":
+				wantContacts = 8
+				loads := 0
+				f.store.hook = func(stage string, _ int) {
+					if stage == "load" {
+						loads++
+						if loads == 2 {
+							f.store.info.ObserveSession = pod.ObserveSession{}
+						}
+					}
+				}
+			}
+			receipt, err := f.service.Collect(context.Background(), f.expected, f.store.info.Challenge.Identity.RequestID)
+			if err == nil || receipt.VerificationID != "" || f.reader.contacts != wantContacts || f.store.submits != 0 {
+				t.Fatalf("foreign session: receipt=%+v err=%v contacts=%d submits=%d", receipt, err, f.reader.contacts, f.store.submits)
+			}
+		})
+	}
+}

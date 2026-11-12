@@ -26,22 +26,34 @@ type Options struct{ CAFile, CertificateFile, KeyFile, ServerName, LeafSPKIDiges
 // New builds a client identity from bounded explicit files. Normal TLS chain,
 // name and time validation precede the additional leaf SPKI equality check.
 func New(o Options) (*tls.Config, error) {
+	identity, _, err := Capture(o)
+	return identity, err
+}
+
+// Capture returns the client identity and digest of the exact CA bytes it
+// loaded. Callers can match qualification without reopening the CA path.
+func Capture(o Options) (*tls.Config, string, error) {
 	if o.ServerName == "" || strings.TrimSpace(o.ServerName) != o.ServerName || !hash.MatchString(o.LeafSPKIDigest) {
-		return nil, ErrTrust
+		return nil, "", ErrTrust
 	}
 	ca, err := boundedFile(o.CAFile)
 	if err != nil {
-		return nil, ErrTrust
+		return nil, "", ErrTrust
 	}
 	cert, err := boundedFile(o.CertificateFile)
 	if err != nil {
-		return nil, ErrTrust
+		return nil, "", ErrTrust
 	}
 	key, err := boundedFile(o.KeyFile)
 	if err != nil {
-		return nil, ErrTrust
+		return nil, "", ErrTrust
 	}
-	return FromPEM(o.ServerName, o.LeafSPKIDigest, ca, cert, key)
+	identity, err := FromPEM(o.ServerName, o.LeafSPKIDigest, ca, cert, key)
+	if err != nil {
+		return nil, "", err
+	}
+	digest := sha256.Sum256(ca)
+	return identity, "sha256:" + hex.EncodeToString(digest[:]), nil
 }
 
 // FromPEM builds the same explicit identity from already captured bounded bytes.

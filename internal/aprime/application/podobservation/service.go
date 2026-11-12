@@ -60,10 +60,23 @@ type Challenge struct {
 	TemplateDigest string        `json:"templateDigest"`
 }
 
+// ObserveSession identifies the separately issued Tor Observe grant and its
+// client certificate. This collection pin is compared with trusted bootstrap
+// at every step. The signed challenge already binds the route and target.
+type ObserveSession struct {
+	ID, Digest, CredentialDigest string
+}
+
+// Valid checks the pin shape before composition. It grants no authority.
+func (p ObserveSession) Valid() bool {
+	return identifier.MatchString(p.ID) && hash.MatchString(p.Digest) && hash.MatchString(p.CredentialDigest)
+}
+
 // Context is a primary, scoped current snapshot. A collecting request may only
 // advance its exact next contact; newer issued rounds block all older answers.
 type Context struct {
 	Challenge                                 Challenge
+	ObserveSession                            ObserveSession
 	DatabaseNow                               time.Time
 	RequestState                              string
 	ContactCount                              int64
@@ -196,14 +209,15 @@ type Assessment struct {
 // Service captures independent trust and ports; nil capabilities refuse. A
 // collector additionally requires Reader/Signer, while inspection never uses them.
 type Service struct {
-	store      Store
-	authority  CurrentAuthority
-	verifier   Verifier
-	projection Projection
-	reader     Reader
-	signer     Signer
-	scope      obs.Scope
-	trust      obs.Trust
+	store          Store
+	authority      CurrentAuthority
+	verifier       Verifier
+	projection     Projection
+	reader         Reader
+	observeSession ObserveSession
+	signer         Signer
+	scope          obs.Scope
+	trust          obs.Trust
 }
 
 // New creates a one-shot collector/inspector without I/O. Witness keys are
@@ -213,7 +227,21 @@ func New(store Store, authority CurrentAuthority, verifier Verifier, projection 
 		return nil, ErrProof
 	}
 	trust.PublicKey = slices.Clone(trust.PublicKey)
-	return &Service{store, authority, verifier, projection, reader, signer, scope, trust}, nil
+	return &Service{store: store, authority: authority, verifier: verifier, projection: projection, reader: reader, signer: signer, scope: scope, trust: trust}, nil
+}
+
+// NewTorCollector requires an independently configured Observe session at
+// every collection step. A missing or foreign primary pin gives no GET.
+func NewTorCollector(store Store, authority CurrentAuthority, verifier Verifier, projection Projection, reader Reader, signer Signer, scope obs.Scope, trust obs.Trust, session ObserveSession) (*Service, error) {
+	if reader == nil || signer == nil || !session.Valid() {
+		return nil, ErrProof
+	}
+	service, err := New(store, authority, verifier, projection, reader, signer, scope, trust)
+	if err != nil {
+		return nil, err
+	}
+	service.observeSession = session
+	return service, nil
 }
 
 // Collect claims exactly once, charges each attempted read conservatively, then
@@ -352,6 +380,9 @@ func (s *Service) Assess(ctx context.Context, e Expected, stored Stored) (Assess
 }
 
 func (s *Service) validate(ctx context.Context, e Expected, i Context) (Authority, error) {
+	if s.reader != nil && i.ObserveSession != s.observeSession {
+		return Authority{}, ErrProof
+	}
 	if ctx.Err() != nil || !identifier.MatchString(e.Work.AttemptID) || !hash.MatchString(e.Work.TemplateDigest) || e.NodeName == "" || e.Head.PolicyID != "policy:"+e.Work.AttemptID || e.Head.Revision < 1 || !hash.MatchString(e.Head.Digest) {
 		return Authority{}, ErrProof
 	}

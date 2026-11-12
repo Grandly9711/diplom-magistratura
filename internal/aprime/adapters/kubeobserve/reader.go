@@ -53,12 +53,17 @@ func New(endpoint string, options securetls.Options, scope obs.Scope) (*Reader, 
 	u.Path = ""
 	u.RawPath = ""
 	u.Host = strings.ToLower(u.Host)
-	if digest([]byte(u.String())) != scope.EndpointDigest || !targetName.MatchString(scope.Namespace) || len(scope.Namespace) > 63 || strings.Contains(scope.Namespace, ".") || !targetName.MatchString(scope.Deployment) || len(scope.Deployment) > 253 {
+	if digest([]byte(u.String())) != scope.EndpointDigest || !validTarget(scope) {
 		return nil, ErrRead
 	}
 	transport := &http.Transport{TLSClientConfig: identity.Clone(), Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second}
 	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrRead }}
 	return &Reader{client, u.String(), scope}, nil
+}
+
+func validTarget(scope obs.Scope) bool {
+	return targetName.MatchString(scope.Namespace) && len(scope.Namespace) <= 63 && !strings.Contains(scope.Namespace, ".") &&
+		targetName.MatchString(scope.Deployment) && len(scope.Deployment) <= 253
 }
 
 // Read maps only an authenticated exact-resource Kubernetes Status/404 to

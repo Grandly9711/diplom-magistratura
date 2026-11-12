@@ -12,7 +12,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"pipeline-tool/internal/aprime/adapters/executorcodec"
 	"pipeline-tool/internal/aprime/adapters/kubesession"
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/adapters/torroute"
 	"pipeline-tool/internal/aprime/application/executor"
 	"pipeline-tool/internal/aprime/plan"
 )
@@ -36,7 +36,7 @@ type Creator struct {
 	session   executor.Session
 	profile   string
 	authority CreateAuthority
-	proxy     netip.AddrPort
+	route     torroute.Route
 	dialProxy func(context.Context, string, string) (net.Conn, error)
 }
 
@@ -164,7 +164,7 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 		case string(plan.DirectMTLS):
 			raw, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(call, "tcp", address)
 		case string(plan.TorExitTLS):
-			raw, err = c.openTorExit(dispatch, address)
+			raw, err = c.route.Dial(dispatch, address, c.dialProxy)
 		default:
 			return nil, ErrSend
 		}

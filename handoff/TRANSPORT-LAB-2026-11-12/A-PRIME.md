@@ -137,4 +137,42 @@ SOCKS соответственно. Регистрация работы в Dispa
 
 Тесты загрузки обоих CLI выполняются до подключения к БД. Тесты транспорта
 используют SOCKS и TLS на `net.Pipe` с синтетической PKI. Применение 032
-в PostgreSQL, сквозной Tor и отдельный Tor Observe имеют статус `NOT RUN`.
+в PostgreSQL и сквозной Tor имеют статус `NOT RUN`.
+
+## ObservationWitness для квалифицированного Pod
+
+`aprime-pod-witness` использует тот же квалифицированный HTTPS origin и
+числовой SOCKS listener, что и Create. В конфигурации
+`aprime-pod-process/v1` у Witness указать `Kubernetes.Profile = tor_exit_tls`,
+`Kubernetes.Endpoint`, `Kubernetes.SOCKSAddress` и
+`Kubernetes.ObserveSession` с полями `ID`, `Digest`, `CredentialDigest`.
+В `Kubernetes.TLS` указать отдельный клиентский сертификат Observe с
+read-only Kubernetes RBAC и его ключ. Свой LOGIN OperationStore и ключ
+подписи Witness остаются отдельными. В `Scope.EndpointDigest` и подписанной
+квалификации закрепляется тот же дайджест маршрута, что и для Create.
+
+1. Применить [миграцию 033](../../sql/operationstore/033_tor_pod_observation.sql)
+   после 032. В рамках того же scope зарегистрировать LOGIN Witness с
+   purpose `observer` в admission и как `witness` с его ключом подписи
+   в `pod_principals`.
+2. Координатор выдаёт этому LOGIN отдельную сессию через
+   `issue_admitted_session` для того же intent и revision. В `config_digest`
+   передаётся `sha256:<hex>` от UTF-8 строки
+   `"aprime/tor-observe-session/v1\n" + routeDigest + "\n" + credentialDigest`.
+   `credentialDigest` вычисляется от DER сертификата клиента Observe.
+3. После dispatch контроллер вызывает
+   `issue_tor_pod_observation(requestID, attemptID, resourceID, witnessKeyID, ttlMillis, sessionID, credentialDigest)`.
+   Сессия должна покрывать окно challenge и обслуживает один раунд.
+   Доверенная конфигурация Witness фиксирует возвращённый `ObserveSession`
+   и сверяет его на каждом шаге. Для нового раунда требуется новая сессия.
+
+Каждый из восьми учтённых GET использует один свежий SOCKS5 CONNECT с
+доменным именем и TLS 1.3 на том же соединении. Witness проверяет
+CA, имя и SPKI, сроки сертификатов и окно challenge. Отказ маршрута или
+чужой TLS приводят к отказу сбора без подписи. Фиксация и подпись outcome
+повторно строят дайджест маршрута из того же раунда. Формат подписанного
+Pod challenge остаётся `aprime-pod-observation/v1`.
+
+Офлайн-проверки используют синтетический SOCKS/mTLS на `net.Pipe` и
+подписанные фикстуры Pod. Применение 033 в PostgreSQL и сквозной прогон
+через Tor имеют статус `NOT RUN`.

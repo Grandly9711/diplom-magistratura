@@ -2,6 +2,7 @@ package kubeobserve
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"io"
 	"mime"
@@ -23,31 +24,36 @@ type PodReader struct {
 	selector pod.Selector
 	clock    executor.Clock
 	client   []*x509.Certificate
+	tor      *torClient
 }
 
 // NewPodReader captures separate mTLS/primary-clock/selection capabilities.
 // Missing ports or malformed credentials refuse before any network contact.
 func NewPodReader(endpoint string, options securetls.Options, scope obs.Scope, selector pod.Selector, clock executor.Clock) (*PodReader, error) {
-	if selector == nil || clock == nil {
-		return nil, ErrRead
-	}
 	base, err := New(endpoint, options, scope)
 	if err != nil {
 		return nil, ErrRead
 	}
 	transport, ok := base.client.Transport.(*http.Transport)
-	if !ok || len(transport.TLSClientConfig.Certificates) != 1 {
+	if !ok {
+		return nil, ErrRead
+	}
+	return newPodReader(base, transport.TLSClientConfig, selector, clock)
+}
+
+func newPodReader(base *Reader, identity *tls.Config, selector pod.Selector, clock executor.Clock) (*PodReader, error) {
+	if selector == nil || clock == nil || len(identity.Certificates) != 1 {
 		return nil, ErrRead
 	}
 	var client []*x509.Certificate
-	for _, der := range transport.TLSClientConfig.Certificates[0].Certificate {
+	for _, der := range identity.Certificates[0].Certificate {
 		c, err := x509.ParseCertificate(der)
 		if err != nil {
 			return nil, ErrRead
 		}
 		client = append(client, c)
 	}
-	return &PodReader{base, selector, clock, client}, nil
+	return &PodReader{base: base, selector: selector, clock: clock, client: client}, nil
 }
 
 // Read requires a confirmed ordinal charge immediately before each actual GET.
@@ -55,6 +61,10 @@ func NewPodReader(endpoint string, options securetls.Options, scope obs.Scope, s
 // connection is fresh; redirects, pagination, discovery and retries are refused.
 func (r *PodReader) Read(ctx context.Context, c pod.Challenge, charge func(context.Context, int64) error) (pod.Bundle, error) {
 	if r == nil || charge == nil || c.Identity.Version != pod.Version || c.Identity.Namespace != r.base.scope.Namespace || c.Identity.Name != r.base.scope.Deployment || c.Identity.Container != r.base.scope.Container || c.Identity.EndpointDigest != r.base.scope.EndpointDigest || c.Identity.LeafSPKIDigest != r.base.scope.LeafSPKIDigest {
+		return pod.Bundle{}, ErrRead
+	}
+	if r.tor != nil && (c.Identity.StoreID != r.base.scope.StoreID || c.Identity.ClusterID != r.base.scope.ClusterID ||
+		c.Identity.APIGroup != "apps" || c.Identity.APIResource != "deployments") {
 		return pod.Bundle{}, ErrRead
 	}
 	ns, name := url.PathEscape(r.base.scope.Namespace), url.PathEscape(r.base.scope.Deployment)
@@ -66,7 +76,7 @@ func (r *PodReader) Read(ctx context.Context, c pod.Challenge, charge func(conte
 		if charge(ctx, ordinal) != nil {
 			return ErrRead
 		}
-		data, err := r.get(ctx, path)
+		data, err := r.get(ctx, path, c.Identity.ExpiresAt)
 		if err != nil {
 			return ErrRead
 		}
@@ -91,10 +101,19 @@ func (r *PodReader) Read(ctx context.Context, c pod.Challenge, charge func(conte
 	return b, nil
 }
 
-func (r *PodReader) get(ctx context.Context, path string) ([]byte, error) {
+func (r *PodReader) get(ctx context.Context, path string, expiresAt time.Time) ([]byte, error) {
 	now, err := r.clock.Now(ctx)
 	if err != nil || !certificatesCurrent(r.client, now) {
 		return nil, ErrRead
+	}
+	if r.tor != nil {
+		remaining := expiresAt.Sub(now)
+		if remaining <= 0 {
+			return nil, ErrRead
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, remaining)
+		defer cancel()
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base.origin+path, nil)
 	if err != nil {
@@ -102,7 +121,11 @@ func (r *PodReader) get(ctx context.Context, path string) ([]byte, error) {
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "aprime-pod-observation/v1")
-	response, err := r.base.client.Do(request)
+	client := r.base.client
+	if r.tor != nil {
+		client = r.tor.forContact(ctx)
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, ErrRead
 	}
@@ -116,7 +139,7 @@ func (r *PodReader) get(ctx context.Context, path string) ([]byte, error) {
 		return nil, ErrRead
 	}
 	now, err = r.clock.Now(ctx)
-	if err != nil || !certificatesCurrent(r.client, now) {
+	if err != nil || !certificatesCurrent(r.client, now) || (r.tor != nil && !now.Before(expiresAt)) {
 		return nil, ErrRead
 	}
 	for _, chain := range response.TLS.VerifiedChains {

@@ -27,6 +27,7 @@ import (
 	obs "pipeline-tool/internal/aprime/application/observation"
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // Connection identifies one explicitly pinned management endpoint and LOGIN.
@@ -54,10 +55,25 @@ type Config struct {
 		Expected  q.Expected
 		Envelope  []byte
 	}
-	Kubernetes struct {
-		Endpoint string
-		TLS      securetls.Options
+	Kubernetes KubernetesConfig
+}
+
+// KubernetesConfig selects an explicit Witness transport. Tor requires a
+// separately enrolled Observe session and the numeric SOCKS listener.
+type KubernetesConfig struct {
+	Endpoint, Profile, SOCKSAddress string
+	TLS                             securetls.Options
+	ObserveSession                  pod.ObserveSession
+}
+
+func (k KubernetesConfig) validWitness() bool {
+	switch plan.TransportProfile(k.Profile) {
+	case "", plan.DirectMTLS:
+		return k.SOCKSAddress == "" && k.ObserveSession == (pod.ObserveSession{})
+	case plan.TorExitTLS:
+		return k.SOCKSAddress != "" && k.ObserveSession.Valid()
 	}
+	return false
 }
 
 type authority struct {
@@ -139,7 +155,8 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 	if err != nil || strictjson.Decode(b, &e, 3<<20) != nil || e.Head != c.Head || e.Qualification != c.Qualification.Expected.Binding || e.NodeName != c.NodeName || c.HeadPin.ServiceID != c.Head.ServiceID || c.HeadPin.IncarnationID != c.Head.IncarnationID || c.HeadPin.EnrollmentID != c.Head.EnrollmentID || c.HeadPin.PolicyID != c.Head.PolicyID || c.HeadPin.MinimumRevision != c.Head.Revision || c.HeadPin.MinimumDigest != c.Head.Digest || c.Head.PolicyID != "policy:"+e.Work.AttemptID {
 		return pod.ErrProof
 	}
-	if collect && c.Purpose != "witness" || !collect && (c.Purpose != "controller" || c.WitnessPrivateKey != "" || c.Kubernetes.Endpoint != "" || c.Kubernetes.TLS != (securetls.Options{})) {
+	if collect && (c.Purpose != "witness" || !c.Kubernetes.validWitness()) ||
+		!collect && (c.Purpose != "controller" || c.WitnessPrivateKey != "" || c.Kubernetes != (KubernetesConfig{})) {
 		return pod.ErrProof
 	}
 	if len(c.Qualification.PublicKey) != 32 || (observationprojection.PodCodec{}).Retained(e, c.Qualification.Expected.Spec) != nil {
@@ -188,11 +205,20 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 	var reader pod.Reader
 	var signer pod.Signer
 	if collect {
-		ca, err := read(c.Kubernetes.TLS.CAFile, 16384)
-		if err != nil || observationcrypto.Digest(ca) != c.Qualification.Expected.Spec.Target.CADigest {
-			return pod.ErrProof
+		kube := c.Kubernetes
+		target := c.Qualification.Expected.Spec.Target
+		if kube.Profile == string(plan.TorExitTLS) {
+			if c.Scope.EndpointDigest != target.EndpointDigest || c.Scope.LeafSPKIDigest != target.LeafSPKIDigest {
+				return pod.ErrProof
+			}
+			reader, err = kubeobserve.NewTorPodReader(kube.Endpoint, kube.SOCKSAddress, kube.TLS, c.Scope, kube.ObserveSession, target.CADigest, observationprojection.PodCodec{}, store)
+		} else {
+			ca, e := read(kube.TLS.CAFile, 16384)
+			if e != nil || observationcrypto.Digest(ca) != target.CADigest {
+				return pod.ErrProof
+			}
+			reader, err = kubeobserve.NewPodReader(kube.Endpoint, kube.TLS, c.Scope, observationprojection.PodCodec{}, store)
 		}
-		reader, err = kubeobserve.NewPodReader(c.Kubernetes.Endpoint, c.Kubernetes.TLS, c.Scope, observationprojection.PodCodec{}, store)
 		if err != nil {
 			return pod.ErrProof
 		}
@@ -205,7 +231,12 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 			return pod.ErrProof
 		}
 	}
-	service, err := pod.New(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust)
+	var service *pod.Service
+	if collect && c.Kubernetes.Profile == string(plan.TorExitTLS) {
+		service, err = pod.NewTorCollector(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust, c.Kubernetes.ObserveSession)
+	} else {
+		service, err = pod.New(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust)
+	}
 	if err != nil {
 		return pod.ErrProof
 	}

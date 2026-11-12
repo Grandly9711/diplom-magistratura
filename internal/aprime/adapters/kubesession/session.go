@@ -11,7 +11,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/adapters/torroute"
 	"pipeline-tool/internal/aprime/application/executor"
 	"pipeline-tool/internal/aprime/plan"
 )
@@ -40,7 +40,7 @@ type Description struct {
 type Captured struct {
 	description Description
 	endpoint    string
-	proxy       netip.AddrPort
+	route       torroute.Route
 	identity    *tls.Config
 }
 
