@@ -206,7 +206,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert, generatedWrongServerName, generatedWrongRouteDigest,
 			generatedWrongCADigest, generatedWrongCredentialDigest, generatedWrongReaderKey, generatedExpiredReaderCert,
 			generatedExpiredFeedCert, generatedExpiredFeedCA, generatedExpiredReaderCA, generatedReaderBeforeValidity,
-			generatedFeedBeforeValidity, generatedFeedCABeforeValidity, generatedReaderCABeforeValidity)
+			generatedFeedBeforeValidity, generatedFeedCABeforeValidity, generatedReaderCABeforeValidity, generatedWrongReaderEKU)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
@@ -218,7 +218,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest ||
 				mode == generatedWrongReaderKey || mode == generatedExpiredReaderCert || mode == generatedExpiredFeedCert ||
 				mode == generatedExpiredFeedCA || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity ||
-				mode == generatedFeedBeforeValidity || mode == generatedFeedCABeforeValidity || mode == generatedReaderCABeforeValidity
+				mode == generatedFeedBeforeValidity || mode == generatedFeedCABeforeValidity || mode == generatedReaderCABeforeValidity ||
+				mode == generatedWrongReaderEKU
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -321,7 +322,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				generatedWrongServerName, generatedWrongRouteDigest, generatedWrongCADigest, generatedWrongCredentialDigest,
 				generatedWrongReaderKey, generatedExpiredReaderCert, generatedExpiredFeedCert, generatedExpiredFeedCA,
 				generatedExpiredReaderCA, generatedReaderBeforeValidity, generatedFeedBeforeValidity, generatedFeedCABeforeValidity,
-				generatedReaderCABeforeValidity:
+				generatedReaderCABeforeValidity, generatedWrongReaderEKU:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)

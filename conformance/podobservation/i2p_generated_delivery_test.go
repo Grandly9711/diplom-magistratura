@@ -44,6 +44,7 @@ const (
 	generatedWrongCAFile        = "generated wrong CA file"
 	generatedWrongReaderCert    = "generated wrong reader certificate"
 	generatedWrongReaderKey     = "generated wrong reader key"
+	generatedWrongReaderEKU     = "generated wrong reader EKU"
 	generatedWrongServerName    = "generated wrong TLS ServerName"
 
 	generatedWrongRouteDigest       = "generated wrong RouteDigest"
@@ -232,7 +233,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress ||
 		mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName ||
 		mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest ||
-		mode == generatedWrongReaderKey
+		mode == generatedWrongReaderKey || mode == generatedWrongReaderEKU
 	followPath := filepath.Join(generated, "follow.json")
 	var substitutePeer string
 	switch mode {
@@ -283,6 +284,27 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedWrongReaderKey:
 		// Use a valid, distinct fixture key with the original reader certificate.
 		follower.Fetch.Feed.I2P.TLS.KeyFile = server.TLS.KeyFile
+	case generatedWrongReaderEKU:
+		// Keep the enrolled key and pin the exact DER of the serverAuth leaf.
+		follower.Fetch.Feed.I2P.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "reader-server-auth.pem")
+		route := follower.Fetch.Feed.I2P
+		identity, caDigest, err := securetls.Capture(route.TLS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf, err := x509.ParseCertificate(identity.Certificates[0].Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if caDigest != route.CADigest || outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != server.TLS.ClientSPKIDigest {
+			t.Fatal("reader EKU case requires the enrolled CA digest and reader SPKI")
+		}
+		if len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageServerAuth {
+			t.Fatal("reader EKU case requires a serverAuth-only certificate")
+		}
+		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+			route.CredentialDigest = outcomecrypto.Digest(leaf.Raw)
+		})
 	case generatedExpiredFeedCert:
 		// Keep the generated trust and the feed key. Present the expired leaf.
 		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "expired-server.pem")

@@ -126,6 +126,16 @@ def check_fixture(folder):
     other_der, other_spki = profile['certificate_pins'](replacement_reader)
     assert other_der != reader_der and other_spki == reader_spki
 
+    # Keep the reader key, issuer and validity window, but issue serverAuth only.
+    wrong_reader_ext = private / 'reader-server-auth.ext'
+    wrong_reader_ext.write_text(reader_ext.read_text().replace('clientAuth', 'serverAuth'))
+    wrong_reader_eku = (replacement / 'reader-server-auth.pem').resolve()
+    issue_certificate(private, client_ca[1], leaf_start, leaf_end,
+                      '-cert', client_ca[0].name, '-in', reader_csr.name,
+                      '-extfile', wrong_reader_ext.name, '-out', wrong_reader_eku)
+    openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', client_ca[0],
+            '-purpose', 'sslserver', wrong_reader_eku)
+
     # Reuse the feed CSR and extensions so the expired leaf keeps the name,
     # issuer, key and serverAuth. Verify its chain inside its former window.
     expired_feed = (replacement / 'expired-server.pem').resolve()
