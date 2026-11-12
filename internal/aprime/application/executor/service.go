@@ -248,11 +248,21 @@ func NewRecoverable(ledger Ledger, checks Checks, transport Transport, recovery 
 // recovery gate. The caller supplies a ledger and current checks enrolled for
 // this route. Direct entry points cannot select it from work input.
 func NewTorExitTLS(ledger Ledger, checks Checks, transport Transport, recovery DispatchRecoveryGate) (*Service, error) {
+	return newV2Overlay(ledger, checks, transport, recovery, plan.TorExitTLS)
+}
+
+// NewI2PDestinationTLS composes a qualified I2P Create PEP. The separate
+// recovery gate is mandatory and must remain held through the transport call.
+func NewI2PDestinationTLS(ledger Ledger, checks Checks, transport Transport, recovery DispatchRecoveryGate) (*Service, error) {
+	return newV2Overlay(ledger, checks, transport, recovery, plan.I2PDestinationTLS)
+}
+
+func newV2Overlay(ledger Ledger, checks Checks, transport Transport, recovery DispatchRecoveryGate, profile plan.TransportProfile) (*Service, error) {
 	service, err := NewRecoverable(ledger, checks, transport, recovery)
 	if err != nil {
 		return nil, err
 	}
-	service.profile = plan.TorExitTLS
+	service.profile = profile
 	return service, nil
 }
 
@@ -343,7 +353,7 @@ func validExpected(e Expected, profile plan.TransportProfile) bool {
 		c.Generation.Version > 0 && c.Generation.AdmissionEpoch > 0 && c.RosterVersion > 0 && c.ClusterGeneration > 0 && c.Key.Epoch > 0 &&
 		reference(c.AttemptID) && reference(c.CommandRef) && reference(c.GuardRef) && reference(c.ReservationRef) && reference(c.PlanDigest) && reference(c.ActionDigest) && reference(c.PreconditionDigest) &&
 		c.Kind == "create" && c.Context.Expected.ExpectedDeploymentUID == "" && c.Context.Expected.TransportProfile == string(profile) && c.Session.Profile == string(profile) &&
-		(profile == plan.DirectMTLS || profile == plan.TorExitTLS && c.Context.Expected.CanonicalizationVersion == TemplateBytesV2) && c.Session.Capability == "mutate_owned" &&
+		(profile == plan.DirectMTLS || (profile == plan.TorExitTLS || profile == plan.I2PDestinationTLS) && c.Context.Expected.CanonicalizationVersion == TemplateBytesV2) && c.Session.Capability == "mutate_owned" &&
 		c.Context.Expected.ControlDomainID == c.Key.Scope.ControlDomainID && c.Context.Expected.ClusterIdentity == c.Session.ClusterIdentity &&
 		reference(c.Session.ID) && reference(c.Session.Digest) && reference(c.Session.CredentialDigest) && reference(c.Session.EndpointDigest) && reference(c.Session.LeafSPKIDigest) && reference(c.OwnerRef) && reference(c.OwnerAnnotation) && len(c.Context.Intent.Template) > 0
 }

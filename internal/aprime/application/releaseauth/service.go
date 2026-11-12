@@ -283,6 +283,8 @@ func (e Expected) valid() bool {
 	switch e.TransportProfile {
 	case "direct_mtls", "tor_exit_tls", "tor_onion_mtls":
 		return true
+	case "i2p_destination_tls":
+		return e.CanonicalizationVersion == "aprime/deployment-template-bytes/v2"
 	}
 	return false
 }

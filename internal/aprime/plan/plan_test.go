@@ -56,7 +56,7 @@ func changedTarget(t *testing.T, original target.TargetSpec, field string) targe
 // TestPlanPreservesRequestAndResourceConditions observes both distinct actions
 // and every bound request field; caller-selected transport has no implicit default.
 func TestPlanPreservesRequestAndResourceConditions(t *testing.T) {
-	for _, profile := range []plan.TransportProfile{plan.DirectMTLS, plan.TorExitTLS, plan.TorOnionMTLS} {
+	for _, profile := range []plan.TransportProfile{plan.DirectMTLS, plan.TorExitTLS, plan.TorOnionMTLS, plan.I2PDestinationTLS} {
 		t.Run(string(profile), func(t *testing.T) {
 			m := metadata(t)
 			m.Transport = profile
@@ -105,7 +105,7 @@ func TestIncompleteMetadataNeverProducesAPlan(t *testing.T) {
 		{"principal", func(m *plan.Metadata) { m.PrincipalRef = "" }},
 		{"request-id", func(m *plan.Metadata) { m.ClientRequestID = "" }},
 		{"transport-missing", func(m *plan.Metadata) { m.Transport = "" }},
-		{"transport-unsupported", func(m *plan.Metadata) { m.Transport = "i2p_destination_tls" }},
+		{"transport-unsupported", func(m *plan.Metadata) { m.Transport = "unsupported_transport" }},
 		{"owner", func(m *plan.Metadata) { m.OwnerRef = "" }},
 		{"artifact-authorization", func(m *plan.Metadata) { m.ArtifactAuthorizationRef = "" }},
 		{"desired-state", func(m *plan.Metadata) { m.DesiredStateRef = "" }},

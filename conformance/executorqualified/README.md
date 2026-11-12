@@ -2,9 +2,10 @@
 
 `aprime-executor-v2 <trusted-config-v2-or-proxy-v3.json> <retained-request.json>`
 selects the qualified Create path. The direct route uses the standalone
-`aprime-executor/v2` bootstrap. The Tor exit route requires the
+`aprime-executor/v2` bootstrap. Tor exit and native I2P routes require the
 `aprime-dispatch-proxy/v3` bootstrap and its independent continuity gate in
-both CLIs. [Tor session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-dispatch-proxy-и-sql).
+both CLIs. [I2P session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-и-dispatch-proxy-для-i2p).
+[Tor session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-dispatch-proxy-и-sql).
 HTTP 201 is transport receipt metadata.
 
 New signed capsule content type: `application/vnd.aprime.executor-policy.v2+json`;

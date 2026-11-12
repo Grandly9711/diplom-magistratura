@@ -19,6 +19,8 @@ const (
 	TorExitTLS TransportProfile = "tor_exit_tls"
 	// TorOnionMTLS retains the user's onion route, without fallback selection.
 	TorOnionMTLS TransportProfile = "tor_onion_mtls"
+	// I2PDestinationTLS retains the selected native I2P route for authorization.
+	I2PDestinationTLS TransportProfile = "i2p_destination_tls"
 )
 
 // Metadata fixes the Effect/Plan relationship and accepted request context.
@@ -207,7 +209,7 @@ func (m Metadata) valid() bool {
 		return false
 	}
 	switch m.Transport {
-	case DirectMTLS, TorExitTLS, TorOnionMTLS:
+	case DirectMTLS, TorExitTLS, TorOnionMTLS, I2PDestinationTLS:
 		return true
 	default:
 		return false

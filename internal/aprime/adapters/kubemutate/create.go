@@ -38,6 +38,7 @@ type Creator struct {
 	authority CreateAuthority
 	route     torroute.Route
 	dialProxy func(context.Context, string, string) (net.Conn, error)
+	dialI2P   func(context.Context, string, string) (net.Conn, error)
 }
 
 // CreateAuthority authenticates current dual-root authority for one exact wire.
@@ -99,7 +100,7 @@ func NewQualifiedCaptured(captured *kubesession.Captured, authority CreateAuthor
 // Send claims once and returns metadata only. Lost replies, HTTP errors and
 // AlreadyExists never trigger retry, SSA fallback or an outcome transition.
 func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) (executor.Response, error) {
-	if c == nil || c.identity == nil {
+	if c == nil || (c.identity == nil && c.dialI2P == nil) {
 		return executor.Response{}, ErrSend
 	}
 	w, recheck, err := command.Claim()
@@ -129,7 +130,11 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	}
 	addressExpected := net.JoinHostPort(u.Hostname(), port)
 	endpoint := c.origin + "/apis/apps/v1/namespaces/" + url.PathEscape(w.Namespace) + "/deployments?fieldManager=a-prime-executor"
-	dispatch, cancel := context.WithTimeout(ctx, 10*time.Second)
+	budget := 10 * time.Second
+	if c.session.Profile == string(plan.I2PDestinationTLS) {
+		budget = 30 * time.Second
+	}
+	dispatch, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	request, err := http.NewRequestWithContext(dispatch, http.MethodPost, endpoint, bytes.NewReader(w.Body))
 	if err != nil {
@@ -146,7 +151,7 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	dialOnce := make(chan struct{}, 1)
 	dialOnce <- struct{}{}
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1, ForceAttemptHTTP2: false, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}, ResponseHeaderTimeout: 5 * time.Second}
-	if c.session.Profile == string(plan.TorExitTLS) {
+	if c.session.Profile != string(plan.DirectMTLS) {
 		transport.DialContext = func(context.Context, string, string) (net.Conn, error) { return nil, ErrSend }
 	}
 	transport.DialTLSContext = func(call context.Context, network, address string) (net.Conn, error) {
@@ -158,24 +163,8 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 		if address != addressExpected {
 			return nil, ErrSend
 		}
-		var raw net.Conn
-		var err error
-		switch c.session.Profile {
-		case string(plan.DirectMTLS):
-			raw, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(call, "tcp", address)
-		case string(plan.TorExitTLS):
-			raw, err = c.route.Dial(dispatch, address, c.dialProxy)
-		default:
-			return nil, ErrSend
-		}
+		conn, err := c.openTLS(call, dispatch, network, address)
 		if err != nil {
-			return nil, ErrSend
-		}
-		conn := tls.Client(raw, c.identity.Clone())
-		handshake, cancel := context.WithTimeout(call, 5*time.Second)
-		defer cancel()
-		if err = conn.HandshakeContext(handshake); err != nil {
-			_ = conn.Close()
 			return nil, ErrSend
 		}
 		// http.Transport can detach its dial context from request cancellation.
@@ -195,7 +184,7 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 		return conn, nil
 	}
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: transport, Timeout: budget, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
 		switch {
@@ -217,6 +206,40 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	}
 	return executor.Response{StatusCode: response.StatusCode, BodyDigest: digest(body)}, nil
 }
+func (c *Creator) openTLS(call, dispatch context.Context, network, address string) (net.Conn, error) {
+	if c.session.Profile == string(plan.I2PDestinationTLS) {
+		if c.dialI2P == nil {
+			return nil, ErrSend
+		}
+		ctx, cancel := context.WithCancel(dispatch)
+		defer cancel()
+		stop := context.AfterFunc(call, cancel)
+		defer stop()
+		return c.dialI2P(ctx, network, address)
+	}
+	var raw net.Conn
+	var err error
+	switch c.session.Profile {
+	case string(plan.DirectMTLS):
+		raw, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(call, "tcp", address)
+	case string(plan.TorExitTLS):
+		raw, err = c.route.Dial(dispatch, address, c.dialProxy)
+	default:
+		return nil, ErrSend
+	}
+	if err != nil {
+		return nil, ErrSend
+	}
+	conn := tls.Client(raw, c.identity.Clone())
+	handshake, cancel := context.WithTimeout(call, 5*time.Second)
+	defer cancel()
+	if err = conn.HandshakeContext(handshake); err != nil {
+		_ = conn.Close()
+		return nil, ErrSend
+	}
+	return conn, nil
+}
+
 func digest(data []byte) string {
 	sum := sha256.Sum256(data)
 	return "sha256:" + hex.EncodeToString(sum[:])

@@ -142,3 +142,22 @@ func TestRecheckAndZeroValue(t *testing.T) {
 		t.Fatal("zero service accepted")
 	}
 }
+
+// A signed I2P request enters the release path only for the qualified v2 body.
+func TestI2PReleaseRequiresV2(t *testing.T) {
+	for _, version := range []string{"aprime/deployment-template-bytes/v2", "aprime/deployment-template-bytes/v1"} {
+		t.Run(version, func(t *testing.T) {
+			s, v, _, m, e, a := fixture()
+			e.TransportProfile, e.CanonicalizationVersion = "i2p_destination_tls", version
+			v.decoded.Claims.TransportProfile, v.decoded.Claims.CanonicalizationVersion = e.TransportProfile, version
+			got, err := s.Verify(context.Background(), m, e, a)
+			if strings.HasSuffix(version, "/v2") {
+				if err != nil || !got.Valid() {
+					t.Fatalf("I2P v2 refused: %v", err)
+				}
+			} else if !errors.Is(err, ErrContext) || got.Valid() || v.calls != 0 {
+				t.Fatalf("I2P v1 reached authorization: %v", err)
+			}
+		})
+	}
+}

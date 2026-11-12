@@ -48,12 +48,20 @@ type Config struct {
 	TLS                                     securetls.Options
 }
 
+// Description exposes public metadata from the actual loaded TLS identity for
+// policy preflight. A zero route supplies no metadata.
+type Description struct {
+	CADigest, ServerName string
+	NotBefore, NotAfter  time.Time
+}
+
 // Route is the captured I2P Destination and its explicit client identity.
 // Construct it once per enrolled capability. Each call opens a fresh SAM
 // session and one TLS stream. A zero Route refuses before network I/O.
 type Route struct {
 	peer, destination, target string
 	identity                  *tls.Config
+	description               Description
 	dial                      func(context.Context, string, string) (net.Conn, error)
 }
 
@@ -84,12 +92,22 @@ func Capture(c Config) (*Route, error) {
 		return nil, ErrCapture
 	}
 	client, err := x509.ParseCertificate(clientDER)
-	if err != nil || client.IsCA || !slices.Contains(client.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
+	if err != nil || client.IsCA || !client.NotAfter.After(client.NotBefore) || !slices.Contains(client.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
 		return nil, ErrCapture
 	}
 	identity.NextProtos = []string{"http/1.1"}
 	return &Route{peer: c.SAMAddress, destination: c.Destination, target: net.JoinHostPort(name, "443"),
-		identity: identity, dial: (&net.Dialer{}).DialContext}, nil
+		identity: identity, description: Description{ca, name, client.NotBefore.UTC(), client.NotAfter.UTC()},
+		dial: (&net.Dialer{}).DialContext}, nil
+}
+
+// Describe returns the exact CA digest, TLS name and client certificate window
+// captured with this route. It exposes no private credential material.
+func (r *Route) Describe() Description {
+	if r == nil {
+		return Description{}
+	}
+	return r.description
 }
 
 func destinationName(encoded string) (string, bool) {

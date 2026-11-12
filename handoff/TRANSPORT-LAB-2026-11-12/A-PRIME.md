@@ -12,7 +12,7 @@
 | `i2p_destination_tls` | Контроль unsupported в тесте плана. Этот профиль отсутствует в текущем наборе release authorization и SQL admission. | SAM-адаптер и версионированный демонстрационный путь `NOT IMPLEMENTED`. | Нативная демонстрация расширяемости. Сквозной прогон `NOT RUN`. |
 
 [Профили плана](../../internal/aprime/plan/plan.go#L15) ·
-[Отрицательный тест I2P](../../internal/aprime/plan/plan_test.go#L108) ·
+[Тест профилей плана](../../internal/aprime/plan/plan_test.go#L58) ·
 [Проверка профиля в release authorization](../../internal/aprime/application/releaseauth/service.go#L283) ·
 [SQL admission](../../sql/operationstore/007_plan_admission.sql) ·
 [Доказательства рабочего direct_mtls](../HANDOFF-DISPATCH-CONTINUITY-RESTORE-DOCKER-2026-11-12.md)
@@ -205,8 +205,34 @@ aprime/i2p-destination-route/v1
 времени и SPKI. Закрытие управляющего сокета завершает поток.
 Невалидные ответы SAM и ошибки TLS приводят к отказу соединения.
 
-Граница реализации — получение проверенного TLS-потока. Подключение
-к Executor/Witness и допуск профиля в авторизации и SQL требуют
-отдельного среза. Проверки SAM и TLS используют `net.Pipe` и
-синтетическую PKI. Совместимость с живым `i2pd` и полный A′ по I2P
-имеют статус `NOT RUN`.
+Проверки SAM и TLS используют `net.Pipe` и синтетическую PKI.
+Совместимость с живым `i2pd` имеет статус `NOT RUN`.
+
+### Executor v2 и dispatch-proxy для I2P
+
+Оба CLI принимают I2P в доверенной конфигурации
+`aprime-dispatch-proxy/v3` с независимым реестром непрерывности.
+`Executor.Session.Profile` и подписанный `transportProfile` должны
+быть `i2p_destination_tls`. `Executor.Kubernetes.Endpoint` имеет вид
+`https://<вычисленное .b32.i2p-имя>`. `SAMAddress` и `Destination`
+задают числовой SAM endpoint и полный публичный Destination.
+
+1. Применить [миграцию 034](../../sql/operationstore/034_i2p_dispatch.sql)
+   после 033. Для intent с шаблоном `aprime/deployment-template-bytes/v2`
+   координатор выдаёт worker-сессию через `issue_admitted_session`
+   с `config_digest`, равным дайджесту маршрута I2P.
+2. Тем же координатором вызвать
+   `pipeline_api.pin_i2p_dispatch_session(session_id, credential_digest, route_digest)`.
+   `credential_digest` вычисляется от DER сертификата клиента.
+   Точный повтор допускается, конфликтующий pin приводит к отказу.
+3. Использовать `route_digest` в `Session.EndpointDigest` и
+   `spec.target.endpointDigest` подписанной квалификации. Сессия,
+   доверенная конфигурация и квалификация сверяют тот же маршрут и SPKI.
+   Авторизация связывает профиль с точным намерением и шаблоном.
+
+Executor вызывает существующий PEP и проверку текущей политики после
+TLS перед единственным POST. Общий лимит Executor v2 составляет 30 секунд,
+включая SAM, TLS и проверки перед записью. Офлайн-стенд с синтетическим SAM
+подтверждает один Create и отказ до HTTP при смене политики или отказе
+continuity gate. Применение 034 в PostgreSQL и сквозной прогон — `NOT RUN`.
+Отдельный I2P Observe/Witness остаётся открытым срезом.

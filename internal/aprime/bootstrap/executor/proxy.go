@@ -10,7 +10,6 @@ import (
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
 	app "pipeline-tool/internal/aprime/application/executor"
-	"pipeline-tool/internal/aprime/plan"
 )
 
 // ProxyConfig is the existing v1 last-hop configuration. Requests cannot
@@ -74,7 +73,7 @@ func RunProxy(ctx context.Context, configPath, requestPath string) (app.Result, 
 
 func runProxy(ctx context.Context, cfg ProxyConfig, anchor *selectedAnchor, request Request) (app.Result, error) {
 	if cfg.Executor.Version != "aprime-executor/v2" ||
-		(cfg.Executor.Session.Profile == string(plan.TorExitTLS) && (anchor == nil || anchor.recoverable == nil)) {
+		(requiresRecovery(cfg.Executor.Session.Profile) && (anchor == nil || anchor.recoverable == nil)) {
 		return app.Result{}, ErrConfiguration
 	}
 	for _, primary := range []Connection{cfg.Executor.Database, cfg.Executor.Authority} {

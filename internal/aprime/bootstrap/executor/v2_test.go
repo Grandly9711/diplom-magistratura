@@ -6,6 +6,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base32"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -24,7 +26,7 @@ import (
 	"pipeline-tool/internal/aprime/plan"
 )
 
-func TestV2TorBootstrap(t *testing.T) {
+func TestV2TransportBootstrap(t *testing.T) {
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
 		if strings.HasPrefix(key, "PG") {
@@ -143,6 +145,62 @@ func TestV2TorBootstrap(t *testing.T) {
 			assertRun(t, RunProxy, badProxy, badRequest, change.want)
 		})
 	}
+
+	t.Run("I2P", func(t *testing.T) {
+		raw := make([]byte, 391)
+		copy(raw[384:], []byte{5, 0, 4, 0, 7, 0, 4})
+		destination := base64.NewEncoding("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-~").EncodeToString(raw)
+		hash := sha256.Sum256(raw)
+		name := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(hash[:])) + ".b32.i2p"
+		const sam = "127.0.0.1:7656"
+		opts, der := writeV2Identity(t, name)
+		ca, err := os.ReadFile(opts.CAFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i2pCfg, retained := cfg, request
+		i2pCfg.Kubernetes.SOCKSAddress = ""
+		i2pCfg.Kubernetes.SAMAddress, i2pCfg.Kubernetes.Destination = sam, destination
+		i2pCfg.Kubernetes.Endpoint, i2pCfg.Kubernetes.TLS = "https://"+name, opts
+		i2pCfg.Session.Profile = string(plan.I2PDestinationTLS)
+		i2pCfg.Session.CredentialDigest, i2pCfg.Session.LeafSPKIDigest = digest(der), opts.LeafSPKIDigest
+		i2pCfg.Session.EndpointDigest = digest([]byte(strings.Join([]string{"aprime/i2p-destination-route/v1", "3.1", sam, destination, name, opts.LeafSPKIDigest}, "\n")))
+		target := &i2pCfg.Policy.ExpectedPlatform.Target
+		target.CADigest, target.EndpointDigest, target.LeafSPKIDigest = digest(ca), i2pCfg.Session.EndpointDigest, opts.LeafSPKIDigest
+		retained.Expected.Command.Session = i2pCfg.Session
+		retained.Expected.Command.Context.Expected.TransportProfile = i2pCfg.Session.Profile
+		retained.Expected.Command.Context.Intent.Transport = i2pCfg.Session.Profile
+		selected := proxy
+		selected.Executor = i2pCfg
+		t.Run("executor v3", func(t *testing.T) { assertRun(t, RunV2, selected, retained, securetls.ErrTrust) })
+		t.Run("proxy v3", func(t *testing.T) { assertRun(t, RunProxy, selected, retained, securetls.ErrTrust) })
+		t.Run("without continuity", func(t *testing.T) {
+			assertRun(t, RunV2, i2pCfg, retained, ErrConfiguration)
+			assertRun(t, RunProxy, ProxyConfigV2{Version: "aprime-dispatch-proxy/v2", Executor: i2pCfg, Fence: fence, Work: pin,
+				Anchor: JournalAnchor{ID: id, Database: anchor}}, retained, ErrConfiguration)
+		})
+		for _, test := range []struct {
+			name string
+			edit func(*ConfigV2, *Request)
+			want error
+		}{
+			{"foreign SAM", func(c *ConfigV2, _ *Request) { c.Kubernetes.SAMAddress = "127.0.0.1:7657" }, kubesession.ErrCapture},
+			{"foreign Destination", func(c *ConfigV2, _ *Request) { c.Kubernetes.Destination = "B" + destination[1:] }, kubesession.ErrCapture},
+			{"foreign HTTPS port", func(c *ConfigV2, _ *Request) { c.Kubernetes.Endpoint += ":443" }, kubesession.ErrCapture},
+			{"mixed routes", func(c *ConfigV2, _ *Request) { c.Kubernetes.SOCKSAddress = socks }, ErrConfiguration},
+			{"foreign session", func(_ *ConfigV2, r *Request) { r.Expected.Command.Session.ID = "other" }, ErrConfiguration},
+			{"foreign release profile", func(_ *ConfigV2, r *Request) {
+				r.Expected.Command.Context.Expected.TransportProfile = string(plan.TorExitTLS)
+			}, ErrConfiguration},
+			{"foreign qualification route", func(c *ConfigV2, _ *Request) { c.Policy.ExpectedPlatform.Target.EndpointDigest = "other" }, ErrConfiguration},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				bad, req := selected, retained
+				test.edit(&bad.Executor, &req)
+				assertRun(t, RunProxy, bad, req, test.want)
+			})
+		}
+	})
 }
 
 func writeV2Identity(t *testing.T, serverName string) (securetls.Options, []byte) {

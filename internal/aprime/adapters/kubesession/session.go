@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"pipeline-tool/internal/aprime/adapters/i2proute"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/torroute"
 	"pipeline-tool/internal/aprime/application/executor"
@@ -41,6 +42,7 @@ type Captured struct {
 	description Description
 	endpoint    string
 	route       torroute.Route
+	i2p         *i2proute.Route
 	identity    *tls.Config
 }
 
@@ -96,7 +98,7 @@ func capture(endpoint string, options securetls.Options, reference executor.Sess
 
 // Describe returns detached non-secret metadata; a zero handle gives zero data.
 func (c *Captured) Describe() Description {
-	if c == nil || c.identity == nil {
+	if c == nil {
 		return Description{}
 	}
 	return c.description
