@@ -55,6 +55,7 @@ const (
 	generatedExpiredReaderCA       = "generated expired reader CA"
 	generatedReaderBeforeValidity  = "generated reader before NotBefore"
 	generatedFeedBeforeValidity    = "generated feed before NotBefore"
+	generatedFeedCABeforeValidity  = "generated feed CA before NotBefore"
 )
 
 type generatedFeed struct {
@@ -147,22 +148,22 @@ func generatedDestinationName(t *testing.T, destination string) string {
 	return strings.ToLower(label) + ".b32.i2p"
 }
 
-// requireExpiredCA checks the fixture's trust anchor and current leaf before
-// the run-next transport exercises chain validation.
-func requireExpiredCA(t *testing.T, caPEM []byte, leaf *x509.Certificate) {
+// requireCAWithCurrentLeaf checks the fixture's trust anchor and current leaf
+// before the run-next transport exercises the CA validity boundary.
+func requireCAWithCurrentLeaf(t *testing.T, caPEM []byte, leaf *x509.Certificate, now time.Time) *x509.Certificate {
 	t.Helper()
 	block, _ := pem.Decode(caPEM)
 	if block == nil || block.Type != "CERTIFICATE" {
-		t.Fatal("expected the fixture's expired CA certificate")
+		t.Fatal("expected the fixture's CA certificate")
 	}
 	ca, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	if !ca.IsCA || !now.After(ca.NotAfter) || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
-		t.Fatal("CA expiry case requires an expired CA and a current leaf")
+	if !ca.IsCA || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
+		t.Fatal("CA validity case requires a CA certificate and a current leaf")
 	}
+	return ca
 }
 
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
@@ -296,10 +297,13 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mode == generatedExpiredFeedCA {
-		// Keep the regular feed leaf and pin the exact expired CA bytes in
-		// follow.json so route capture passes before TLS validates the chain.
+	if mode == generatedExpiredFeedCA || mode == generatedFeedCABeforeValidity {
+		// Keep the regular leaf and pin the test CA bytes in follow.json so
+		// route capture passes before TLS validates the chain.
 		caPath := filepath.Join(fixture, "replacement-public", "expired-feed-ca.pem")
+		if mode == generatedFeedCABeforeValidity {
+			caPath = filepath.Join(fixture, "replacement-public", "future-feed-ca.pem")
+		}
 		caPEM, err := os.ReadFile(caPath)
 		if err != nil {
 			t.Fatal(err)
@@ -308,9 +312,20 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		if err != nil {
 			t.Fatal(err)
 		}
-		requireExpiredCA(t, caPEM, leaf)
+		now := time.Now()
+		ca := requireCAWithCurrentLeaf(t, caPEM, leaf, now)
+		switch mode {
+		case generatedExpiredFeedCA:
+			if !now.After(ca.NotAfter) {
+				t.Fatal("expiry case requires an expired feed CA")
+			}
+		case generatedFeedCABeforeValidity:
+			if !now.Before(ca.NotBefore) {
+				t.Fatal("NotBefore case requires a feed CA whose validity has not begun")
+			}
+		}
 		if outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
-			t.Fatal("CA expiry case requires the enrolled feed SPKI")
+			t.Fatal("CA validity case requires the enrolled feed SPKI")
 		}
 		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
 			route.CADigest = outcomecrypto.Digest(caPEM)
@@ -357,7 +372,11 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			if err != nil {
 				t.Fatal(err)
 			}
-			requireExpiredCA(t, caPEM, leaf)
+			now := time.Now()
+			ca := requireCAWithCurrentLeaf(t, caPEM, leaf, now)
+			if !now.After(ca.NotAfter) {
+				t.Fatal("expiry case requires an expired reader CA")
+			}
 		case generatedExpiredReaderCert, generatedReaderBeforeValidity:
 			// Move only the feed's TLS clock across the reader leaf boundary.
 			boundary := leaf.NotAfter
