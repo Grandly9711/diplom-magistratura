@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the Tor and I2P schedules and I2P publication with no Docker engine."""
+"""Render both overlay schedules and publication profiles with no Docker engine."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / 'scripts/docker-delivery'
 I2P = PROFILE / 'profiles/i2p'
-TOR_ENV = PROFILE / 'profiles/tor/delivery.env.example'
+TOR = PROFILE / 'profiles/tor'
+TOR_ENV = TOR / 'delivery.env.example'
+TOR_PUBLICATION_ENV = TOR / 'publication.env.example'
+TOR_PUBLICATION_COMPOSE = TOR / 'publication-compose.yaml'
 I2P_ENV = I2P / 'delivery.env.example'
 PUBLICATION_ENV = I2P / 'publication.env.example'
 PUBLICATION_COMPOSE = I2P / 'publication-compose.yaml'
@@ -88,17 +91,22 @@ def main():
         version = subprocess.check_output(['docker', 'compose', 'version', '--short'], env=env, text=True).strip()
         verify(render(TOR_ENV, env), 'aprime-tor-outcome-delivery', '/srv/aprime/tor-outcome/', 'tor-lab', SERVICES)
         verify(render(I2P_ENV, env), 'aprime-i2p-outcome-delivery', '/srv/aprime/i2p-outcome/', 'i2p-lab', SERVICES)
-        source = 'aprime-i2p-outcome-source'
-        directory = '/srv/aprime/i2p-outcome-source/'
-        verify(render(PUBLICATION_ENV, env, PUBLICATION_COMPOSE), source, directory, 'i2p-lab',
-               {'feed': PUBLICATION['feed']})
-        verify(render(PUBLICATION_ENV, env, PUBLICATION_COMPOSE, '--profile', 'publish'),
-               source, directory, 'i2p-lab', PUBLICATION)
+        for overlay, template, compose in (
+            ('i2p', PUBLICATION_ENV, PUBLICATION_COMPOSE),
+            ('tor', TOR_PUBLICATION_ENV, TOR_PUBLICATION_COMPOSE),
+        ):
+            source = f'aprime-{overlay}-outcome-source'
+            directory = f'/srv/aprime/{overlay}-outcome-source/'
+            tag = f'{overlay}-lab'
+            verify(render(template, env, compose), source, directory, tag, {'feed': PUBLICATION['feed']})
+            verify(render(template, env, compose, '--profile', 'publish'), source, directory, tag, PUBLICATION)
         for template, compose, field in (
             (TOR_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_FEED_TLS'),
             (TOR_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_CHECKPOINT'),
             (I2P_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_FEED_TLS'),
             (PUBLICATION_ENV, PUBLICATION_COMPOSE, 'APRIME_I2P_PUBLICATION'),
+            (TOR_PUBLICATION_ENV, TOR_PUBLICATION_COMPOSE, 'APRIME_TOR_PUBLICATION'),
+            (TOR_PUBLICATION_ENV, TOR_PUBLICATION_COMPOSE, 'APRIME_TOR_FEED'),
         ):
             missing = Path(tmp) / 'missing-bind.env'
             lines = template.read_text().splitlines()
@@ -107,7 +115,7 @@ def main():
             require(denied.returncode != 0 and not denied.stdout and field in denied.stderr,
                     f'Compose did not refuse missing {field}')
         require(not socket.exists(), 'unexpected engine socket')
-    print(f'PASS offline Tor and I2P schedules and I2P publication (Compose {version}).')
+    print(f'PASS offline Tor and I2P schedules and publication profiles (Compose {version}).')
 
 
 if __name__ == '__main__':

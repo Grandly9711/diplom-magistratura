@@ -52,18 +52,11 @@
    Справочники структуры входов — [фикстура Executor v2](../../conformance/executorv2kind/check.py),
    [регистрация publisher](../../conformance/truststatejob/README.md) и
    [регистрация relay и consumer](../APRIME-V2-DELIVERY-DISPATCH.md).
-6. На подконтрольном узле заранее запустить `aprime-trust-state-serve feed.json`.
-   `Address` и `Port` задают фактический listener, `AuthorityPort`
-   и `ServerName` — публичный HTTPS-авторитет. В `TLS.ClientSPKIDigest`
-   закрепить SPKI отдельного reader leaf. `StreamID` совпадает
-   с `SnapshotID` в публикации, relay и consumer. Publisher пишет
-   в заранее подготовленный каталог с `head.json` и `lock`.
-   Feed читает этот же каталог через read-only mount. Монтируется
-   каталог целиком для атомарной смены `head.json`. Права и формат
-   начального bundle описаны в [инструкции публичного каталога](../../scripts/docker-delivery/profiles/i2p/PUBLICATION.md#подготовка-каталога).
-   Для Tor использовать [настройки HTTPS feed](../APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor)
-   и публичный origin с прямым TCP-доступом **от Tor exit** к mTLS listener.
-   Feed получает только серверное TLS-удостоверение и публичный каталог.
+6. На подконтрольном узле подготовить [Tor-профиль публикации](../../scripts/docker-delivery/profiles/tor/PUBLICATION.md).
+   Publisher монтирует общий каталог для записи, feed читает его
+   через read-only bind. Сверить `StreamID`, точный HTTPS-авторитет
+   и SPKI выделенного читателя. Поднять feed до выдачи коротких
+   разрешений. `PUBLICATION_ENV` указывает на env целевого узла.
 7. Подготовить и запустить в Lab [Tor-расписание](../../scripts/docker-delivery/README.md#пара-для-tor-lab).
    `DELIVERY_ENV` указывает на заполненный env-файл, образы подготовлены
    по инструкции расписания. Сверить service/incarnation/checkpoint/enrollment
@@ -234,8 +227,11 @@ baseline, head и физический каталог checkpoint с путями
    30-секундном окне `Event.IssuedAt ≤ время < Event.NotAfter`.
 
 ~~~sh
-aprime-pod-trust-state-job status publish-until.json
-aprime-pod-trust-state-job run publish-until.json "$EVENT_REVISION"
+publication_compose=scripts/docker-delivery/profiles/tor/publication-compose.yaml
+docker compose --env-file "$PUBLICATION_ENV" -f "$publication_compose" run --rm --no-deps publisher \
+  status /publisher/publish-until.json
+docker compose --env-file "$PUBLICATION_ENV" -f "$publication_compose" run --rm --no-deps publisher \
+  run /publisher/publish-until.json "$EVENT_REVISION"
 ~~~
 
 2. В Lab наблюдать штатные запуски
@@ -312,10 +308,10 @@ Python и Compose, запустить тесты и статический ре�
 ~~~sh
 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
   go test -mod=readonly -buildvcs=false -race -count=1 \
-  -run '^(TestV2TransportBootstrap|TestTorCaptureRejectsForeignRouteAndCredentials|TestTorExitTransportThroughPEP|TestTorPodReaderFixedChargedGETs|TestPodOutcomeExactFrozenBytesAndReplay|TestPodConsumerIndependentExpectedRefusals|TestTorOutcomePublicationRelayAndRunNext|TestTorScheduleProfile)$' \
+  -run '^(TestV2TransportBootstrap|TestTorCaptureRejectsForeignRouteAndCredentials|TestTorExitTransportThroughPEP|TestTorPodReaderFixedChargedGETs|TestPodOutcomeExactFrozenBytesAndReplay|TestPodConsumerIndependentExpectedRefusals|TestTorOutcomePublicationRelayAndRunNext|TestTorScheduleProfile|TestTorPublicationProfile|TestPodPublicationSharedHeadAndWindow)$' \
   ./internal/aprime/bootstrap/executor ./internal/aprime/adapters/kubemutate \
   ./internal/aprime/adapters/kubeobserve ./conformance/podobservation \
-  ./internal/aprime/bootstrap/deliverydispatch &&
+  ./internal/aprime/bootstrap/deliverydispatch ./conformance/truststatepublish &&
 python3 -I -B conformance/deliveryschedule/check-config.py
 ~~~
 
@@ -325,6 +321,8 @@ v2 outcome, подписанную публикацию, relay и `run-next` с 
 SOCKS, штатным mTLS feed, моделями очереди и floor, файловым checkpoint
 и отказом того же outcome после отзыва. В контролях SOCKS, SPKI и
 route pin сохраняется checkpoint, прямых подключений и DNS нет.
-Compose рендерится при отсутствующем сокете Engine. Живой доступ
+Профиль публикации проверяет RO mount feed, атомарную смену головы
+и отказ на исходной границе 30 секунд. Compose рендерится при
+отсутствующем сокете Engine. Живой доступ
 через Tor exit, реальный PostgreSQL/Kubernetes/KMS и тайминги
 расписания под нагрузкой остаются `NOT RUN`.

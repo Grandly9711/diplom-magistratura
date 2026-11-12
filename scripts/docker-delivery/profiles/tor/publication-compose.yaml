@@ -1,0 +1,48 @@
+x-process: &process
+  pull_policy: never
+  network_mode: host
+  init: true
+  user: "${APRIME_TOR_PUBLICATION_UID:?set the shared owner UID}:${APRIME_TOR_PUBLICATION_GID:?set the shared owner GID}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  publisher:
+    <<: *process
+    profiles: [publish]
+    image: "aprime-v2-delivery-publisher:${APRIME_TOR_PUBLICATION_TAG:-tor-lab}"
+    restart: "no"
+    command: [status, /publisher/publish-until.json]
+    volumes:
+      - type: bind
+        source: "${APRIME_TOR_PUBLISHER:?set the publisher configuration and credentials directory}"
+        target: /publisher
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_TOR_PUBLICATION:?set the enrolled public publication directory}"
+        target: /state
+        bind: {create_host_path: false}
+
+  feed:
+    <<: *process
+    image: "aprime-v2-delivery-feed:${APRIME_TOR_PUBLICATION_TAG:-tor-lab}"
+    restart: unless-stopped
+    command: [/feed/feed.json]
+    volumes:
+      - type: bind
+        source: "${APRIME_TOR_FEED:?set the feed configuration and server TLS directory}"
+        target: /feed
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${APRIME_TOR_PUBLICATION:?set the enrolled public publication directory}"
+        target: /state
+        read_only: true
+        bind: {create_host_path: false}

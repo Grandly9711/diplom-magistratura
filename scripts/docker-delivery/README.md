@@ -108,6 +108,8 @@ go test -mod=readonly -buildvcs=false -run '^TestI2PScheduleProfile$' \
 
 ## Пара для Tor Lab
 
+На целевом HTTPS-узле подготовьте [общий каталог publisher и Tor feed](profiles/tor/PUBLICATION.md).
+
 Для потока `outcome_attestation` используйте
 [шаблоны Tor](profiles/tor/) с общей `compose.yaml`. Скопируйте
 `delivery.env.example`, `relay.json.example` и `follow.json.example`

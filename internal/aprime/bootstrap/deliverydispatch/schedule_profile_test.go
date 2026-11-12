@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/netip"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -114,7 +116,35 @@ func checkScheduleEnrollment(t *testing.T, name string, feedTLS func(delivery.Po
 // TestI2PPublicationProfile checks the same mounted directory and source stream
 // used by the publisher, feed and independent consumer. No endpoint is opened.
 func TestI2PPublicationProfile(t *testing.T) {
-	profile := filepath.Join("..", "..", "..", "..", "scripts", "docker-delivery", "profiles", "i2p")
+	feed, follow := checkPublicationEnrollment(t, "i2p")
+	if feed.Address != "127.0.0.1" || feed.Port != 8444 || feed.AuthorityPort != 443 ||
+		feed.ServerName != follow.Fetch.Feed.I2P.TLS.ServerName {
+		t.Fatal("I2P feed must use the pinned authority on a loopback tunnel backend")
+	}
+}
+
+// TestTorPublicationProfile binds the shipped feed's HTTPS authority and
+// reader pin to the Tor source profile without opening a listener.
+func TestTorPublicationProfile(t *testing.T) {
+	feed, follow := checkPublicationEnrollment(t, "tor")
+	tor := follow.Fetch.Feed.Tor
+	route, err := torroute.Parse(tor.Endpoint, tor.SOCKSAddress, tor.TLS.ServerName, tor.RouteDigest)
+	if follow.Fetch.Feed.Profile != plan.TorExitTLS || err != nil ||
+		route.Authority() != net.JoinHostPort(feed.ServerName, strconv.Itoa(int(feed.AuthorityPort))) ||
+		feed.Address != "192.0.2.44" || feed.Port != 8444 {
+		t.Fatal("Tor feed must use the pinned HTTPS authority and the example ingress address")
+	}
+	pin, ok := strings.CutPrefix(feed.TLS.ClientSPKIDigest, "sha256:")
+	raw, err := hex.DecodeString(pin)
+	if !ok || err != nil || len(raw) != sha256.Size || pin != strings.ToLower(pin) ||
+		feed.TLS.ClientSPKIDigest == tor.TLS.LeafSPKIDigest {
+		t.Fatal("Tor feed must select a separate reader SPKI pin")
+	}
+}
+
+func checkPublicationEnrollment(t *testing.T, overlay string) (delivery.ServeConfig, cycle.FollowConfig) {
+	t.Helper()
+	profile := filepath.Join("..", "..", "..", "..", "scripts", "docker-delivery", "profiles", overlay)
 	publisher, err := cycle.ReadPublishConfig(filepath.Join(profile, "publish-until.json.example"))
 	if err != nil {
 		t.Fatal(err)
@@ -129,17 +159,13 @@ func TestI2PPublicationProfile(t *testing.T) {
 	}
 	feed, err := delivery.ReadServeConfig(filepath.Join(profile, "feed.json.example"))
 	if err != nil {
-		t.Fatal("could not decode I2P feed server example", err)
+		t.Fatal("could not decode feed server example", err)
 	}
 	publication := publisher.Publisher.Publisher
 	if publication.OutputDirectory != "/state" || feed.Directory != publication.OutputDirectory ||
 		feed.StreamID != publication.Anchor.SnapshotID || feed.StreamID != relay.Scope.SnapshotID ||
 		feed.StreamID != follow.SnapshotID(outcomecurrent.Outcome) || publication.Anchor.Purpose != outcomecurrent.Outcome {
-		t.Fatal("I2P publisher, feed and delivery must use the enrolled stream and shared directory")
-	}
-	if feed.Address != "127.0.0.1" || feed.Port != 8444 || feed.AuthorityPort != 443 ||
-		feed.ServerName != follow.Fetch.Feed.I2P.TLS.ServerName {
-		t.Fatal("I2P feed must use the pinned authority on a loopback tunnel backend")
+		t.Fatal("publisher, feed and delivery must use the enrolled stream and shared directory")
 	}
 	for _, file := range []string{feed.TLS.CAFile, feed.TLS.CertificateFile, feed.TLS.KeyFile} {
 		if filepath.Dir(file) != "/feed" {
@@ -147,7 +173,8 @@ func TestI2PPublicationProfile(t *testing.T) {
 		}
 	}
 	for _, file := range []string{publication.RootPrivateKey, publication.RootPublicKey,
-		publication.BaselineFile, publication.DelegationFile, publication.Database.TLS.KeyFile} {
+		publication.BaselineFile, publication.DelegationFile, publication.Database.TLS.CAFile,
+		publication.Database.TLS.CertificateFile, publication.Database.TLS.KeyFile} {
 		if filepath.Dir(file) != "/publisher" {
 			t.Fatalf("publisher input %q is outside its own mount", file)
 		}
@@ -157,4 +184,5 @@ func TestI2PPublicationProfile(t *testing.T) {
 		publication.Database.TLS.LeafSPKIDigest != relay.Source.TLS.LeafSPKIDigest {
 		t.Fatal("publisher and relay require separate LOGINs on the same source")
 	}
+	return feed, follow
 }

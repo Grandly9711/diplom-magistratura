@@ -296,12 +296,17 @@ func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportP
 			if _, err = deliverydispatch.Relay(ctx, env, policy, scope, primary, ledger); err == nil || ledger.status.State != "" {
 				t.Fatal("relay queued an unconfirmed publication")
 			}
+			if mode == torExpiredFetch {
+				ledger.now = event.IssuedAt.Add(29 * time.Second)
+				clock.now, primary.snapshot.DatabaseNow = ledger.now, ledger.now
+			}
 			report, err := pubjob.Run(ctx, primary, deliveryEventPublisher{publisher}, ledger, event.SnapshotID, event.Revision)
 			if err != nil || report.State != "completed" {
 				t.Fatalf("%s revocation publication was not confirmed: %v", profile, err)
 			}
 			enqueued, err := deliverydispatch.Relay(ctx, env, policy, scope, primary, ledger)
-			if err != nil || enqueued.Pin.EnvelopeDigest != report.EnvelopeDigest || !enqueued.Pin.NotAfter.Equal(event.NotAfter) {
+			if err != nil || enqueued.Pin.EnvelopeDigest != report.EnvelopeDigest ||
+				!enqueued.Pin.IssuedAt.Equal(event.IssuedAt) || !enqueued.Pin.NotAfter.Equal(event.NotAfter) {
 				t.Fatalf("relay lost the confirmed publication pin: %v", err)
 			}
 
@@ -334,8 +339,25 @@ func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportP
 				generatedExpiredReaderCA, generatedReaderBeforeValidity, generatedFeedBeforeValidity, generatedFeedCABeforeValidity,
 				generatedReaderCABeforeValidity, generatedWrongReaderEKU, generatedWrongFeedEKU:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
-			case torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute:
+			case torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute, torExpiredFetch:
 				ctx, follower.read, checkWire = torDeliveryTransport(t, ctx, scope, policy, follower.read, mode)
+			}
+			if mode == torExpiredFetch {
+				published, err := file.Read(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				fetch := follower.read
+				follower.read = func(ctx context.Context) ([]byte, error) {
+					body, err := fetch(ctx)
+					if err != nil || !bytes.Equal(body, published) {
+						t.Fatalf("Tor feed did not return the exact publication: %v", err)
+					}
+					// The real feed completed a read. Adoption sees the original
+					// exclusive deadline on both modeled clocks.
+					ledger.now, clock.now = event.NotAfter, event.NotAfter
+					return body, err
+				}
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
 			if checkWire != nil {
@@ -359,6 +381,14 @@ func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportP
 					ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
 					t.Fatalf("run-next did not safely reject %s: state=%s adoptions=%d advances=%d checkpoint unchanged=%t error=%v",
 						mode, ledger.status.State, follower.adoptions, ledger.advances, bytes.Equal(saved, oldBytes), err)
+				}
+				return
+			}
+			if mode == torExpiredFetch {
+				if err == nil || status != (job.Status{}) || ledger.status.State != "attention_required" ||
+					follower.adoptions != 1 || ledger.floor.Floor != before.Floor || ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
+					t.Fatalf("Tor fetch crossing expiry advanced trust: state=%s adoptions=%d advances=%d error=%v",
+						ledger.status.State, follower.adoptions, ledger.advances, err)
 				}
 				return
 			}

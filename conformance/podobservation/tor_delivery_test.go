@@ -34,11 +34,12 @@ const (
 	torSOCKSRefused = "SOCKS refused"
 	torWrongSPKI    = "wrong feed SPKI"
 	torWrongRoute   = "wrong Tor route"
+	torExpiredFetch = "Tor fetch crossed publication expiry"
 )
 
 func TestTorOutcomePublicationRelayAndRunNext(t *testing.T) {
 	testOutcomePublicationRelayAndRunNext(t, plan.TorExitTLS,
-		[]string{torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute}, "")
+		[]string{torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute, torExpiredFetch}, "")
 }
 
 // torDeliveryTransport loads the run-next config and connects its real feed
@@ -116,7 +117,7 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 	feed := &generatedFeed{read: read}
 	backendPort := startLoopbackFeed(t, truststatehttp.ServerOptions{Address: "127.0.0.1",
 		AuthorityPort: authorityPort, ServerName: name, StreamID: scope.SnapshotID, TLS: serverTLS},
-		feed, mode == torFeed || mode == torWrongSPKI)
+		feed, mode == torFeed || mode == torWrongSPKI || mode == torExpiredFetch)
 	done := make(chan error, 1)
 	if mode != torWrongRoute {
 		if err := proxy.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
