@@ -46,16 +46,17 @@ const (
 	generatedWrongReaderKey     = "generated wrong reader key"
 	generatedWrongServerName    = "generated wrong TLS ServerName"
 
-	generatedWrongRouteDigest      = "generated wrong RouteDigest"
-	generatedWrongCADigest         = "generated wrong CADigest"
-	generatedWrongCredentialDigest = "generated wrong CredentialDigest"
-	generatedExpiredReaderCert     = "generated expired reader certificate"
-	generatedExpiredFeedCert       = "generated expired feed certificate"
-	generatedExpiredFeedCA         = "generated expired feed CA"
-	generatedExpiredReaderCA       = "generated expired reader CA"
-	generatedReaderBeforeValidity  = "generated reader before NotBefore"
-	generatedFeedBeforeValidity    = "generated feed before NotBefore"
-	generatedFeedCABeforeValidity  = "generated feed CA before NotBefore"
+	generatedWrongRouteDigest       = "generated wrong RouteDigest"
+	generatedWrongCADigest          = "generated wrong CADigest"
+	generatedWrongCredentialDigest  = "generated wrong CredentialDigest"
+	generatedExpiredReaderCert      = "generated expired reader certificate"
+	generatedExpiredFeedCert        = "generated expired feed certificate"
+	generatedExpiredFeedCA          = "generated expired feed CA"
+	generatedExpiredReaderCA        = "generated expired reader CA"
+	generatedReaderBeforeValidity   = "generated reader before NotBefore"
+	generatedFeedBeforeValidity     = "generated feed before NotBefore"
+	generatedFeedCABeforeValidity   = "generated feed CA before NotBefore"
+	generatedReaderCABeforeValidity = "generated reader CA before NotBefore"
 )
 
 type generatedFeed struct {
@@ -292,6 +293,9 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		// Only the feed's reader trust anchor is expired. Keep both leaf
 		// certificates, their keys and the generated route and leaf pins.
 		server.TLS.CAFile = filepath.Join(fixture, "replacement-public", "expired-reader-ca.pem")
+	case generatedReaderCABeforeValidity:
+		// Present the original reader leaf to the feed's future trust anchor.
+		server.TLS.CAFile = filepath.Join(fixture, "replacement-public", "future-reader-ca.pem")
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
@@ -352,7 +356,8 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			}
 		}
 	}
-	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity {
+	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity ||
+		mode == generatedReaderCABeforeValidity {
 		route := follower.Fetch.Feed.I2P
 		reader, _, err := securetls.Capture(route.TLS)
 		if err != nil {
@@ -367,14 +372,18 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			t.Fatal("validity case requires the enrolled reader certificate and SPKI")
 		}
 		switch mode {
-		case generatedExpiredReaderCA:
+		case generatedExpiredReaderCA, generatedReaderCABeforeValidity:
 			caPEM, err := os.ReadFile(server.TLS.CAFile)
 			if err != nil {
 				t.Fatal(err)
 			}
 			now := time.Now()
 			ca := requireCAWithCurrentLeaf(t, caPEM, leaf, now)
-			if !now.After(ca.NotAfter) {
+			if mode == generatedReaderCABeforeValidity {
+				if !now.Before(ca.NotBefore) {
+					t.Fatal("NotBefore case requires a reader CA whose validity has not begun")
+				}
+			} else if !now.After(ca.NotAfter) {
 				t.Fatal("expiry case requires an expired reader CA")
 			}
 		case generatedExpiredReaderCert, generatedReaderBeforeValidity:

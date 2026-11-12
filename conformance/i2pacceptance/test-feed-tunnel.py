@@ -151,6 +151,11 @@ def check_fixture(folder):
     openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', future_feed_ca,
             '-attime', int(future_start.timestamp()), '-purpose', 'sslserver',
             '-verify_hostname', name, feed_cert)
+    future_reader_ca = (replacement / 'future-reader-ca.pem').resolve()
+    issue_certificate(private, client_ca[1], future_start, now + timedelta(days=2),
+                      '-selfsign', '-extensions', 'root', '-in', 'test-reader-ca.csr', '-out', future_reader_ca)
+    openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', future_reader_ca,
+            '-attime', int(future_start.timestamp()), '-purpose', 'sslclient', reader_cert)
 
     # Reissue the same trust anchor with a shorter validity window. The
     # regular feed leaf must chain to it before expiry without changing keys.

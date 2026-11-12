@@ -74,6 +74,7 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_reader_before_NotBefore',
         'TestI2POutcomePublicationRelayAndRunNext/generated_feed_before_NotBefore',
         'TestI2POutcomePublicationRelayAndRunNext/generated_feed_CA_before_NotBefore',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_reader_CA_before_NotBefore',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
