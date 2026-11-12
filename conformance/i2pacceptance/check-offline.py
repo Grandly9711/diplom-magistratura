@@ -52,6 +52,9 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/exact',
         'TestI2POutcomePublicationRelayAndRunNext/foreign_route',
         'TestI2POutcomePublicationRelayAndRunNext/expired_publication',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_pair',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_foreign_route',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_SAM_refused',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
@@ -125,14 +128,17 @@ def main():
         fixture = str(Path(scratch) / 'fixture')
         feed = [sys.executable, '-I', '-B', 'conformance/i2pacceptance/test-feed-tunnel.py', '--fixture-dir', fixture]
         loader = ['go', 'run', '-mod=readonly', '-buildvcs=false', '-race', './conformance/i2pacceptance', fixture]
-        commands = [('go', go, 180), ('compose', compose, 45), ('feed-tunnel', feed, 45), ('generated-config', loader, 180)]
+        commands = [('feed-tunnel', feed, 45), ('generated-config', loader, 180), ('go', go, 180), ('compose', compose, 45)]
         for label, command, limit in commands:
             if label == 'generated-config' and report['commands']['feed-tunnel']['exitCode'] != 0:
                 report['commands'][label] = {'argv': command, 'exitCode': None, 'reason': 'fixture generation failed'}
                 continue
             stdout = out / ('go.jsonl' if label == 'go' else label + '.log')
             stderr = out / (label + '.stderr')
-            code = run(command, stdout, stderr, env, limit)
+            command_env = env
+            if label == 'go' and report['commands']['generated-config']['exitCode'] == 0:
+                command_env = dict(env, APRIME_I2P_PREFLIGHT_FIXTURE=fixture)
+            code = run(command, stdout, stderr, command_env, limit)
             report['commands'][label] = {'argv': command, 'exitCode': code, 'stdout': stdout.name, 'stderr': stderr.name}
     try:
         report['missingPass'], report['refusedActions'] = read_tests(out / 'go.jsonl')

@@ -147,15 +147,16 @@ func (l *i2pDeliveryLedger) Report(_ context.Context, revision int64, token stri
 	return *s, nil
 }
 
-// i2pDeliveryFollower runs the actual bounded follow and pinned adoption with
-// a local feed file in place of SAM. The SAM/TLS hop has a separate wire test.
+// i2pDeliveryFollower runs bounded acquisition and real pinned adoption with
+// the local queue/floor models. The generated-config cases use the runtime
+// I2P client as the acquisition source.
 type i2pDeliveryFollower struct {
-	env      cycle.Environment
-	policy   cycle.Policy
-	feed     *truststatefile.File
-	consumer *current.PodService
-	pin      current.DeliveryPin
-	override []byte
+	env       cycle.Environment
+	policy    cycle.Policy
+	read      func(context.Context) ([]byte, error)
+	consumer  *current.PodService
+	pin       current.DeliveryPin
+	adoptions int
 }
 
 func (f *i2pDeliveryFollower) Deliver(ctx context.Context, pin current.DeliveryPin) (current.Receipt, error) {
@@ -164,14 +165,16 @@ func (f *i2pDeliveryFollower) Deliver(ctx context.Context, pin current.DeliveryP
 	return r.Receipt, err
 }
 
-func (f *i2pDeliveryFollower) Fetch(ctx context.Context, _ time.Duration) ([]byte, error) {
-	if f.override != nil {
-		return bytes.Clone(f.override), nil
-	}
-	return f.feed.Read(ctx)
+func (f *i2pDeliveryFollower) Fetch(ctx context.Context, budget time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	return f.read(ctx)
 }
 
-func (f *i2pDeliveryFollower) Adopt(ctx context.Context, _ string, body []byte, _ time.Duration) (current.Receipt, error) {
+func (f *i2pDeliveryFollower) Adopt(ctx context.Context, _ string, body []byte, budget time.Duration) (current.Receipt, error) {
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	f.adoptions++
 	return f.consumer.AdoptDelivery(ctx, f.pin, body)
 }
 
@@ -195,9 +198,16 @@ func provisionDeliveryHead(t *testing.T, head any) string {
 }
 
 func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
-	for _, mode := range []string{"exact", "foreign route", "expired publication"} {
+	modes := []string{"exact", "foreign route", "expired publication"}
+	fixture := os.Getenv("APRIME_I2P_PREFLIGHT_FIXTURE")
+	if fixture != "" {
+		modes = append(modes, "generated pair", "generated foreign route", "generated SAM refused")
+	}
+	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
+			foreignRoute := mode == "foreign route" || mode == "generated foreign route"
+			samRefused := mode == "generated SAM refused"
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -273,8 +283,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				t.Fatalf("relay lost the confirmed publication pin: %v", err)
 			}
 
-			follower := &i2pDeliveryFollower{env: env, policy: policy, feed: file, consumer: consumer}
-			if mode == "foreign route" {
+			follower := &i2pDeliveryFollower{env: env, policy: policy, read: file.Read, consumer: consumer}
+			if foreignRoute {
 				foreign := v.c
 				signState(t, &foreign, true, func(state *offline.KeyState) {
 					state.Scope.EndpointDigest = i2pFixtureRoute(v.f.scope.LeafSPKIDigest, 2)
@@ -283,24 +293,42 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				}, v.outcomeRoot)
 				// Model corrupt queue/feed inputs that agree on a valid signature
 				// under the right root, snapshot ID and window but a foreign scope.
-				follower.override, err = json.Marshal(struct{ Envelope []byte }{foreign.Trust.OutcomeStateEnvelope})
+				body, err := json.Marshal(struct{ Envelope []byte }{foreign.Trust.OutcomeStateEnvelope})
 				if err != nil {
 					t.Fatal(err)
 				}
+				follower.read = func(context.Context) ([]byte, error) { return bytes.Clone(body), nil }
 				ledger.status.Pin.EnvelopeDigest = foreign.Trust.OutcomeState.EnvelopeDigest
 			}
 			if mode == "expired publication" {
 				ledger.now, clock.now = event.NotAfter, event.NotAfter
 			}
+			var checkWire func(int32)
+			switch mode {
+			case "generated pair", "generated foreign route", "generated SAM refused":
+				follower.read, checkWire = generatedI2PTransport(t, fixture, scope, config.Floor, policy, follower.read, samRefused)
+			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
+			if checkWire != nil {
+				if samRefused {
+					checkWire(0)
+				} else {
+					checkWire(1)
+				}
+			}
 			saved, readErr := os.ReadFile(checkpointPath)
 			if readErr != nil {
 				t.Fatal(readErr)
 			}
-			if mode == "foreign route" {
+			if foreignRoute || samRefused {
+				wantAdoptions := 1
+				if samRefused {
+					wantAdoptions = 0
+				}
 				if err == nil || status != (job.Status{}) || ledger.status.State != "attention_required" ||
-					ledger.floor.Floor != before.Floor || ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
-					t.Fatal("foreign signed route advanced the consumer floor or checkpoint")
+					follower.adoptions != wantAdoptions || ledger.floor.Floor != before.Floor ||
+					ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
+					t.Fatalf("run-next did not safely reject %s: %v", mode, err)
 				}
 				return
 			}
@@ -324,7 +352,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			disk, errDisk := (trustcheckpointfile.Codec{}).DecodeHead(saved)
 			if err != nil || errDisk != nil || status.State != "completed" || !status.Pin.Equal(enqueued.Pin) ||
 				status.Result != (job.Result{Sequence: before.Floor.Sequence + 1, Digest: ledger.floor.Floor.Digest}) ||
-				disk.Sequence != status.Result.Sequence || ledger.advances != 2 ||
+				disk.Sequence != status.Result.Sequence || follower.adoptions != 1 || ledger.advances != 2 ||
 				!bytes.Equal(disk.OutcomeEnvelope, primary.snapshot.Envelope) || !bytes.Equal(disk.WitnessEnvelope, initial.head.WitnessEnvelope) {
 				t.Fatalf("run-next did not confirm one exact adoption: %v %v", err, errDisk)
 			}
