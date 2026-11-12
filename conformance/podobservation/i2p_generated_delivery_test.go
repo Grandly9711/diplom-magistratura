@@ -224,22 +224,32 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The production listener requires a nonzero port. Reserve a free loopback
-	// port briefly, preserving the generated HTTPS authority on port 443.
-	reserved, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := uint16(reserved.Addr().(*net.TCPAddr).Port)
-	_ = reserved.Close()
 	feed := &generatedFeed{read: read}
-	http, err := truststatehttp.OpenServer(truststatehttp.ServerOptions{
-		Address: server.Address, Port: port, AuthorityPort: server.AuthorityPort,
+	options := truststatehttp.ServerOptions{
+		Address: server.Address, AuthorityPort: server.AuthorityPort,
 		ServerName: server.ServerName, StreamID: server.StreamID, TLS: tls,
-	}, feed)
-	if err != nil {
-		t.Fatal(err)
 	}
+	var http *truststatehttp.Server
+	// OpenServer binds a nonzero port itself. Another local test can take a
+	// released candidate before that bind. Retry with a fresh loopback port.
+	for range 4 {
+		reserved, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		options.Port = uint16(reserved.Addr().(*net.TCPAddr).Port)
+		if err := reserved.Close(); err != nil {
+			t.Fatal(err)
+		}
+		http, err = truststatehttp.OpenServer(options, feed)
+		if err == nil {
+			break
+		}
+	}
+	if http == nil {
+		t.Fatal("could not bind the generated loopback HTTPS feed after four port candidates")
+	}
+	port := options.Port
 	serveCtx, stop := context.WithCancel(context.Background())
 	serverDone := make(chan error, 1)
 	go func() { serverDone <- http.Serve(serveCtx) }()
