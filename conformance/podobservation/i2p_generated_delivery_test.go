@@ -54,6 +54,7 @@ const (
 	generatedExpiredFeedCA         = "generated expired feed CA"
 	generatedExpiredReaderCA       = "generated expired reader CA"
 	generatedReaderBeforeValidity  = "generated reader before NotBefore"
+	generatedFeedBeforeValidity    = "generated feed before NotBefore"
 )
 
 type generatedFeed struct {
@@ -283,6 +284,9 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedExpiredFeedCert:
 		// Keep the generated trust and the feed key. Present the expired leaf.
 		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "expired-server.pem")
+	case generatedFeedBeforeValidity:
+		// The future leaf uses the original feed key, CA and exact DNS SAN.
+		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "future-server.pem")
 	case generatedExpiredReaderCA:
 		// Only the feed's reader trust anchor is expired. Keep both leaf
 		// certificates, their keys and the generated route and leaf pins.
@@ -313,14 +317,24 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		})
 		follower.Fetch.Feed.I2P.TLS.CAFile = caPath
 	}
-	if mode == generatedExpiredFeedCert {
+	if mode == generatedExpiredFeedCert || mode == generatedFeedBeforeValidity {
 		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !time.Now().After(leaf.NotAfter) ||
-			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
-			t.Fatal("expiry case requires an expired feed certificate with the enrolled SPKI")
+		if outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
+			t.Fatal("validity case requires the enrolled feed SPKI")
+		}
+		now := time.Now()
+		switch mode {
+		case generatedExpiredFeedCert:
+			if !now.After(leaf.NotAfter) {
+				t.Fatal("expiry case requires an expired feed certificate")
+			}
+		case generatedFeedBeforeValidity:
+			if !now.Before(leaf.NotBefore) {
+				t.Fatal("NotBefore case requires a feed certificate whose validity has not begun")
+			}
 		}
 	}
 	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity {

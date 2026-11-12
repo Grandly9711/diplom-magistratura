@@ -135,6 +135,15 @@ def check_fixture(folder):
             '-verify_hostname', name, expired_feed)
     assert profile['certificate_pins'](expired_feed)[1] == server_spki
 
+    # Issue a leaf that starts in the future without changing the CA, SAN or key.
+    future_start = now + timedelta(hours=1)
+    future_feed = (replacement / 'future-server.pem').resolve()
+    issue_certificate(private, server_ca[1], future_start, leaf_end, *feed_signing, '-out', future_feed)
+    openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', server_ca[0],
+            '-attime', int(future_start.timestamp()), '-purpose', 'sslserver',
+            '-verify_hostname', name, future_feed)
+    assert profile['certificate_pins'](future_feed)[1] == server_spki
+
     # Reissue the same trust anchor with a shorter validity window. The
     # regular feed leaf must chain to it before expiry without changing keys.
     expired_feed_ca = (replacement / 'expired-feed-ca.pem').resolve()
