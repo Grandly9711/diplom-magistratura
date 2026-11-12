@@ -79,14 +79,24 @@ func Fetch(ctx context.Context, path, purpose string, out io.Writer) error {
 	return json.NewEncoder(out).Encode(r)
 }
 
+// ReadServeConfig loads the bounded, exact-schema feed config. It returns
+// no config on failure and opens neither credential files nor listeners.
+func ReadServeConfig(path string) (ServeConfig, error) {
+	b, err := file(path, 65536)
+	var c ServeConfig
+	if err != nil || strictjson.Decode(b, &c, 65536) != nil {
+		return ServeConfig{}, delivery.ErrDelivery
+	}
+	return c, nil
+}
+
 // Serve exposes one public file stream until cancellation. It mounts no publisher
 // private authority. The ready record only confirms bind/config; each GET reads
 // a bounded public head, and clients must authenticate actual root signatures.
 func Serve(ctx context.Context, path string, out io.Writer) error {
-	b, err := file(path, 65536)
-	var c ServeConfig
-	if err != nil || strictjson.Decode(b, &c, 65536) != nil {
-		return delivery.ErrDelivery
+	c, err := ReadServeConfig(path)
+	if err != nil {
+		return err
 	}
 	reader, err := truststatefile.Open(c.Directory)
 	if err != nil {

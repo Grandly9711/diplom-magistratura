@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = 'pipeline-tool/'
@@ -113,7 +114,6 @@ def main():
     go = ['go', 'test', '-mod=readonly', '-buildvcs=false', '-count=1', '-race', '-json', '-run', pattern,
           *('./' + package for package in CASES)]
     compose = [sys.executable, '-I', '-B', 'conformance/deliveryschedule/check-config.py']
-    feed = [sys.executable, '-I', '-B', 'conformance/i2pacceptance/test-feed-tunnel.py']
     report = {
         'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'goVersion': subprocess.check_output(['go', 'version'], cwd=ROOT, env=env, text=True).strip(),
@@ -121,11 +121,19 @@ def main():
         'requiredTests': CASES,
         'commands': {},
     }
-    for label, command, limit in [('go', go, 180), ('compose', compose, 45), ('feed-tunnel', feed, 45)]:
-        stdout = out / ('go.jsonl' if label == 'go' else label + '.log')
-        stderr = out / (label + '.stderr')
-        code = run(command, stdout, stderr, env, limit)
-        report['commands'][label] = {'argv': command, 'exitCode': code, 'stdout': stdout.name, 'stderr': stderr.name}
+    with tempfile.TemporaryDirectory(prefix='aprime-i2p-preflight-') as scratch:
+        fixture = str(Path(scratch) / 'fixture')
+        feed = [sys.executable, '-I', '-B', 'conformance/i2pacceptance/test-feed-tunnel.py', '--fixture-dir', fixture]
+        loader = ['go', 'run', '-mod=readonly', '-buildvcs=false', '-race', './conformance/i2pacceptance', fixture]
+        commands = [('go', go, 180), ('compose', compose, 45), ('feed-tunnel', feed, 45), ('generated-config', loader, 180)]
+        for label, command, limit in commands:
+            if label == 'generated-config' and report['commands']['feed-tunnel']['exitCode'] != 0:
+                report['commands'][label] = {'argv': command, 'exitCode': None, 'reason': 'fixture generation failed'}
+                continue
+            stdout = out / ('go.jsonl' if label == 'go' else label + '.log')
+            stderr = out / (label + '.stderr')
+            code = run(command, stdout, stderr, env, limit)
+            report['commands'][label] = {'argv': command, 'exitCode': code, 'stdout': stdout.name, 'stderr': stderr.name}
     try:
         report['missingPass'], report['refusedActions'] = read_tests(out / 'go.jsonl')
     except (ValueError, KeyError) as failure:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the offline feed checker with ephemeral X.509 test identities."""
 
+import argparse
 import base64
 import copy
 import hashlib
@@ -247,9 +248,21 @@ def check_fixture(folder):
     shutil.copyfile(server_ca[0], server / 'ca.pem')
     generate(refused, 'OpenSSL verify failed')
     assert not refused.exists()
+    shutil.copyfile(client_ca[0], server / 'ca.pem')
     print('PASS generation refused reused Destination, mixed profile, DNS SAM and foreign reader CA')
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--fixture-dir', type=Path, help='new private scratch directory for the Go loader check')
+    args = parser.parse_args()
+    if args.fixture_dir is not None:
+        args.fixture_dir.mkdir(mode=0o700)
+        check_fixture(args.fixture_dir)
+    else:
+        with tempfile.TemporaryDirectory(prefix='aprime-feed-pins-') as directory:
+            check_fixture(Path(directory))
+
+
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory(prefix='aprime-feed-pins-') as directory:
-        check_fixture(Path(directory))
+    main()

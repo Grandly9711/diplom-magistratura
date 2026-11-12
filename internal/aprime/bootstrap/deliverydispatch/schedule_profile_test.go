@@ -6,13 +6,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/netip"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"pipeline-tool/internal/aprime/adapters/securetls"
-	"pipeline-tool/internal/aprime/adapters/strictjson"
 	"pipeline-tool/internal/aprime/application/deliveryjob"
 	"pipeline-tool/internal/aprime/application/outcomecurrent"
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
@@ -96,9 +94,8 @@ func TestI2PPublicationProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var feed delivery.ServeConfig
-	raw, err := os.ReadFile(filepath.Join(profile, "feed.json.example"))
-	if err != nil || strictjson.Decode(raw, &feed, 65536) != nil {
+	feed, err := delivery.ReadServeConfig(filepath.Join(profile, "feed.json.example"))
+	if err != nil {
 		t.Fatal("could not decode I2P feed server example", err)
 	}
 	publication := publisher.Publisher.Publisher
