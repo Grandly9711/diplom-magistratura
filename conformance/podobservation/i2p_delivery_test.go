@@ -204,7 +204,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused,
 			generatedWrongServerPin, generatedWrongReaderPin, generatedWrongDestination, generatedReboundDestination,
 			generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert, generatedWrongServerName, generatedWrongRouteDigest,
-			generatedWrongCADigest, generatedWrongCredentialDigest, generatedWrongReaderKey)
+			generatedWrongCADigest, generatedWrongCredentialDigest, generatedWrongReaderKey, generatedExpiredReaderCert)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
@@ -214,7 +214,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				mode == generatedWrongDestination || mode == generatedReboundDestination || mode == generatedWrongSAMAddress ||
 				mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName ||
 				mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest ||
-				mode == generatedWrongReaderKey
+				mode == generatedWrongReaderKey || mode == generatedExpiredReaderCert
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -315,7 +315,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin,
 				generatedWrongDestination, generatedReboundDestination, generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert,
 				generatedWrongServerName, generatedWrongRouteDigest, generatedWrongCADigest, generatedWrongCredentialDigest,
-				generatedWrongReaderKey:
+				generatedWrongReaderKey, generatedExpiredReaderCert:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)

@@ -5,6 +5,7 @@ package podobservation_test
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
@@ -47,6 +48,7 @@ const (
 	generatedWrongRouteDigest      = "generated wrong RouteDigest"
 	generatedWrongCADigest         = "generated wrong CADigest"
 	generatedWrongCredentialDigest = "generated wrong CredentialDigest"
+	generatedExpiredReaderCert     = "generated expired reader certificate"
 )
 
 type generatedFeed struct {
@@ -259,6 +261,37 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if mode == generatedExpiredReaderCert {
+		// Keep the generated credentials and pins. Advance only the feed's
+		// TLS verification clock so the reader leaf has expired.
+		route := follower.Fetch.Feed.I2P
+		reader, _, err := securetls.Capture(route.TLS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf, err := x509.ParseCertificate(reader.Certificates[0].Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if outcomecrypto.Digest(leaf.Raw) != route.CredentialDigest ||
+			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != server.TLS.ClientSPKIDigest {
+			t.Fatal("expiry case requires the enrolled reader certificate and SPKI")
+		}
+		chains, err := leaf.Verify(x509.VerifyOptions{
+			Roots: tls.ClientCAs, CurrentTime: leaf.NotAfter,
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		})
+		if err != nil {
+			t.Fatalf("reader chain invalid at the leaf expiry boundary: %v", err)
+		}
+		expiredAt := leaf.NotAfter.Add(time.Second)
+		for _, issuer := range chains[0][1:] {
+			if issuer.NotAfter.Before(expiredAt) {
+				t.Fatal("expiry case requires an unexpired reader issuer")
+			}
+		}
+		tls.Time = func() time.Time { return expiredAt }
 	}
 	feed := &generatedFeed{read: read}
 	options := truststatehttp.ServerOptions{
