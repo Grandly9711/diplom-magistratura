@@ -202,14 +202,15 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 	fixture := os.Getenv("APRIME_I2P_PREFLIGHT_FIXTURE")
 	if fixture != "" {
 		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused,
-			generatedWrongServerPin, generatedWrongReaderPin, generatedWrongDestination, generatedReboundDestination)
+			generatedWrongServerPin, generatedWrongReaderPin, generatedWrongDestination, generatedReboundDestination,
+			generatedWrongSAMAddress)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			foreignRoute := mode == "foreign route" || mode == generatedForeignRoute
 			transportRefused := mode == generatedSAMRefused || mode == generatedWrongServerPin || mode == generatedWrongReaderPin ||
-				mode == generatedWrongDestination || mode == generatedReboundDestination
+				mode == generatedWrongDestination || mode == generatedReboundDestination || mode == generatedWrongSAMAddress
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -308,8 +309,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			var checkWire func(int32)
 			switch mode {
 			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin,
-				generatedWrongDestination, generatedReboundDestination:
-				follower.read, checkWire = generatedI2PTransport(t, fixture, scope, config.Floor, policy, follower.read, mode)
+				generatedWrongDestination, generatedReboundDestination, generatedWrongSAMAddress:
+				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
 			if checkWire != nil {

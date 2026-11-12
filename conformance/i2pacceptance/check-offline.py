@@ -59,6 +59,7 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_reader_pin',
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_Destination',
         'TestI2POutcomePublicationRelayAndRunNext/generated_rebound_Destination',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_SAM_address',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
