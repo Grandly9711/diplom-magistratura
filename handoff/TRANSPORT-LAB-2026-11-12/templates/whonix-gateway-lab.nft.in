@@ -1,0 +1,9 @@
+# Apply inside Whonix-Gateway after bootstrap and time checks.
+table inet aprime_whonix_lab {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "@TOR_GUEST_LAN_IF@" ip saddr 10.152.152.11 ip daddr 10.152.152.10 tcp dport 9153 counter accept
+        iifname "@TOR_GUEST_LAN_IF@" counter drop
+        tcp dport 9153 counter drop
+    }
+}
