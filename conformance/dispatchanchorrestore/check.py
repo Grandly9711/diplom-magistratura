@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Qualify a logically restored dispatch anchor behind an independent frozen gate."""
+"""Qualify registry unavailability, restart and anchor restore on an owned Docker stand."""
 
 import json
 from pathlib import Path
 import runpy
 import subprocess
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,12 +24,50 @@ class Registry(restore['Authority']):
     role = 'aprime_dispatch_continuity_reader'
     migrations = ('sql/dispatchcontinuity/001_dispatch_continuity.sql',)
 
+    def data_mount(self):
+        """Keep PGDATA across this registry's stop/start. Docker owns its disposable volume."""
+        return ['--mount', 'type=volume,target=/var/lib/postgresql']
+
+    def inspect(self):
+        """Read the exact Docker container owned by this fixture."""
+        container = json.loads(self.run(['docker', 'inspect', '--type', 'container', self.name]))[0]
+        label, owner = self.suite.run.label.split('=', 1)
+        assert container['Config']['Labels'].get(label) == owner
+        return container
+
+    @staticmethod
+    def data_volume(container):
+        mounts = [m for m in container['Mounts'] if m['Destination'] == '/var/lib/postgresql']
+        assert len(mounts) == 1 and mounts[0]['Type'] == 'volume' and mounts[0]['RW']
+        return mounts[0]['Name']
+
+    def identity(self):
+        """Read PostgreSQL and LOGIN identity independently from the Docker instance."""
+        return json.loads(self.sql(f"""
+SELECT jsonb_build_object('systemIdentifier',(pg_control_system()).system_identifier::text,
+ 'databaseOID',d.oid::text,'loginOID',r.oid::text,'postmasterStartedAt',pg_postmaster_start_time())
+FROM pg_database d CROSS JOIN pg_roles r WHERE d.datname=current_database() AND r.rolname={q(self.principal)};
+"""))
+
+    def close(self):
+        """Remove and verify the owned container, private bridge and anonymous PGDATA."""
+        volume = None
+        try:
+            if self.running:
+                volume = self.data_volume(self.inspect())
+        finally:
+            cleaned = super().close()
+        return cleaned and (volume is None or not self.run(['docker', 'volume', 'ls', '-q', '--filter', f'name=^{volume}$']))
+
     def snapshot(self):
         return json.loads(self.sql("""
 SELECT jsonb_build_object('head',(SELECT to_jsonb(h) FROM dispatch_continuity_core.heads h),
  'freezes',(SELECT count(*) FROM dispatch_continuity_core.freezes),
  'permits',(SELECT count(*) FROM dispatch_continuity_core.permits),
- 'confirmations',(SELECT count(*) FROM dispatch_continuity_core.confirmations));
+ 'confirmations',(SELECT count(*) FROM dispatch_continuity_core.confirmations),
+ 'incarnations',(SELECT jsonb_agg(to_jsonb(i) ORDER BY anchor_id,incarnation) FROM dispatch_continuity_core.incarnations i),
+ 'principals',(SELECT jsonb_agg(to_jsonb(p) ORDER BY anchor_id,authority_id,lineage_id,scope_id,login)
+               FROM dispatch_continuity_core.principals p));
 """))
 
 
@@ -179,17 +218,113 @@ SELECT has_function_privilege({login},'dispatch_continuity_core.confirm(uuid,uui
        has_function_privilege({login},'dispatch_continuity_api.require_active(uuid,uuid,text,uuid,uuid,text)','EXECUTE');
 """) == 'f|t'
 
+    def active_registry_tls(self, config):
+        """Verify actual TLS and the scoped registry API before and after restart."""
+        registry = self.registry
+        anchor, pin = config['Anchor'], config['Work']
+        args = ','.join(q(value) for value in (anchor['ID'], anchor['Incarnation'], anchor['Instance'],
+                                               pin['AuthorityID'], pin['LineageID'], pin['ScopeID']))
+        sql = f"""
+SELECT jsonb_build_object('login',session_user,'tls',version,
+ 'active',dispatch_continuity_api.require_active({args}))
+FROM pg_stat_ssl WHERE pid=pg_backend_pid();
+"""
+        command = self.psql(registry.network, registry.connection, registry.client)
+        result = self.run.command(command + ['-c', sql], timeout=15)
+        assert result['exitCode'] == 0, result
+        observed = json.loads(result['stdout'])
+        assert observed == dict(login=registry.principal, tls='TLSv1.3', active=True), observed
+        return observed
+
+    def registry_outage(self, flow, config):
+        """Stop only this registry and restart the same PostgreSQL against the same PGDATA."""
+        registry = self.registry
+        before = registry.inspect()
+        attachment = before['NetworkSettings']['Networks']
+        assert before['State']['Running'] and set(attachment) == {registry.network}
+        assert attachment[registry.network]['IPAddress'] == registry.connection['Address']
+        volume = registry.data_volume(before)
+        identity, state = registry.identity(), registry.snapshot()
+        tls = self.active_registry_tls(config)
+        anchor_checkpoint, journal = self.checkpoint(self.anchor), self.journal()
+        creates = lambda: [event for event in self.kubernetes.audit() if event['verb'] == 'create']
+        prior_creates = creates()
+        assert not self.runtime_audit() and not self.authority.uses()
+
+        request = json.loads((self.client/'request.json').read_bytes())['Expected']
+        marker = request['Marker']
+        store, cluster, marker_id = map(q, (marker['Gate']['Store']['UUID'], marker['Gate']['Cluster'], marker['MarkerID']))
+        use_query = f"""
+SELECT jsonb_agg(jsonb_build_object('state',state,'invocation',invocation_id) ORDER BY ledger_version)
+FROM aprime_gate.use_events WHERE (store_uuid,cluster_id,marker_id)=({store},{cluster},{marker_id});
+"""
+        local_uses = lambda: json.loads(self.stand.script(flow.c.database, use_query))
+        assert [row['state'] for row in local_uses()] == ['unused']
+        registry.run(['docker', 'stop', '--time', '20', before['Id']])
+        try:
+            stopped = registry.inspect()
+            assert stopped['Id'] == before['Id'] and stopped['State']['Status'] == 'exited'
+            assert stopped['State']['ExitCode'] == 0 and registry.data_volume(stopped) == volume
+            refused = self.require_refusal(config, GATE_REFUSAL, [], [])
+            consumed = local_uses()
+            assert [row['state'] for row in consumed] == ['unused', 'use_authorized']
+            assert consumed[-1]['invocation'] == request['InvocationID']
+            assert creates() == prior_creates and self.checkpoint(self.anchor) == anchor_checkpoint and self.journal() == journal
+            self.mark('unavailable registry refuses approved work with zero Kubernetes Create and zero independent Use')
+        finally:
+            registry.run(['docker', 'start', before['Id']])
+
+        deadline = time.monotonic() + 20
+        ready = ['docker', 'exec', '-u', 'postgres', before['Id'], 'pg_isready', '-t', '1', '-d', registry.database]
+        while subprocess.run(ready, capture_output=True, timeout=5).returncode != 0:
+            assert time.monotonic() < deadline, 'restarted registry is not ready'
+            time.sleep(0.1)
+        after = registry.inspect()
+        assert after['Id'] == before['Id'] and after['State']['Running']
+        assert after['State']['StartedAt'] != before['State']['StartedAt'] and registry.data_volume(after) == volume
+        networks = after['NetworkSettings']['Networks']
+        assert set(networks) == {registry.network}
+        assert networks[registry.network]['NetworkID'] == attachment[registry.network]['NetworkID']
+        assert networks[registry.network]['IPAddress'] == registry.connection['Address']
+        current = registry.identity()
+        assert current['postmasterStartedAt'] != identity['postmasterStartedAt']
+        assert dict(current, postmasterStartedAt=identity['postmasterStartedAt']) == identity
+        assert registry.snapshot() == state and self.active_registry_tls(config) == tls
+        assert self.checkpoint(self.anchor) == anchor_checkpoint and self.journal() == journal
+        self.mark('registry restart preserves PGDATA, incarnation, LOGIN and TLS route')
+
+        repeat, result = self.send(config)
+        assert repeat['exitCode'] == 1 and 'executor: command already used or absent' in repeat['stderr'], repeat
+        assert not result['UseCommitted'] and result['Response']['StatusCode'] == 0
+        assert local_uses() == consumed and creates() == prior_creates and not self.authority.uses()
+        assert self.kubernetes.request('observe', 'GET', kube.TARGET)[0] == 404
+        self.mark('restarting the registry does not release the already consumed work')
+        return dict(refusal=refused, markerID=marker['MarkerID'], workID=config['Work']['WorkID'], localUses=consumed,
+                    containerID=before['Id'], dataVolume=volume, dockerStarts=[before['State']['StartedAt'],after['State']['StartedAt']],
+                    postgresBefore=identity, postgresAfter=current, retainedRegistry=state, retainedAnchor=anchor_checkpoint,
+                    retainedJournal=journal, tls=tls, replayExitCode=repeat['exitCode'], replayDiagnostic=repeat['stderr'].strip())
+
     def cases(self, report):
         self.check_recovery_acl()
-        first, inputs = self.flow('initial-recoverable-create')
-        config, work = self.protect(first, inputs, True)
+        blocked, inputs = self.flow('approved-while-registry-unavailable')
+        config, blocked_work = self.protect(blocked, inputs, True)
         retained = self.seed(config)
         initial_id = config['Anchor']['Instance']
-        first_uid = self.create(config, kube.MUTATE, 1)
+        outage = self.registry_outage(blocked, config)
+        report['registryOutage'] = outage
+
+        first, inputs = self.flow('fresh-approved-work-after-registry-restart')
+        cfg, work = self.protect(first, inputs, False)
+        assert cfg['Anchor'] == config['Anchor'] and cfg['Work']['WorkID'] != config['Work']['WorkID']
+        assert work['RequestID'] != blocked_work['RequestID']
+        first_uid = self.create(cfg, kube.MUTATE, 1)
         uses, audit = self.authority.uses(), self.runtime_audit()
-        assert len(uses) == 1 and uses[0]['command_digest'] == work['CommandDigest']
-        assert self.heads(self.anchor)[0]['Revision'] == 2
-        self.mark('original registered incarnation performs one Create')
+        assert len(uses) == 1 and uses[0]['work_id'] == cfg['Work']['WorkID'] and uses[0]['command_digest'] == work['CommandDigest']
+        assert uses[0]['marker_id'] != outage['markerID'] and self.heads(self.anchor)[0]['Revision'] == 2
+        report['createAfterRegistryRestart'] = dict(workID=cfg['Work']['WorkID'], requestID=work['RequestID'],
+                                                   markerID=uses[0]['marker_id'], httpStatus=201,
+                                                   observeStatus=200, deploymentUID=first_uid, journalUseCount=1)
+        self.mark('fresh approved work creates once after registry restart')
 
         stale = self.backup_anchor()
         stale_digest = self.checkpoint(self.anchor)

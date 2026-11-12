@@ -64,12 +64,16 @@ class Authority:
         return self.run(['docker', 'exec', '-i', '-u', 'postgres', self.name, 'psql',
                          '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-d', database or self.database], statement)
 
+    def data_mount(self):
+        """Use this stand's explicit bind or the default disposable PostgreSQL tmpfs."""
+        return pg_storage(self.storage, '512m', self.owner_label)
+
     def setup(self):
         suite = self.suite
         self.run(['docker', 'network', 'create', '--internal', '--subnet', self.subnet, '--label', suite.run.label, self.network])
         self.network_created = True
         self.run(['docker', 'run', '--detach', '--pull=never', '--name', self.name, '--label', suite.run.label,
-                  '--network', self.network, *pg_storage(self.storage, '512m', self.owner_label),
+                  '--network', self.network, *self.data_mount(),
                   '-e', 'POSTGRES_DB=' + self.database, '-e', 'POSTGRES_PASSWORD=disposable-local-only',
                   '-e', 'POSTGRES_HOST_AUTH_METHOD=reject', suite.postgres_image])
         self.running = True
