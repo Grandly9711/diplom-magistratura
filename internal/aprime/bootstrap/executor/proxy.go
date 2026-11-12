@@ -10,6 +10,7 @@ import (
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
 	app "pipeline-tool/internal/aprime/application/executor"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // ProxyConfig is the existing v1 last-hop configuration. Requests cannot
@@ -65,7 +66,15 @@ type selectedAnchor struct {
 func RunProxy(ctx context.Context, configPath, requestPath string) (app.Result, error) {
 	cfg, anchor, err := readProxyConfig(configPath)
 	var request Request
-	if err != nil || read(requestPath, &request, 3<<20) != nil || cfg.Executor.Version != "aprime-executor/v2" {
+	if err != nil || read(requestPath, &request, 3<<20) != nil {
+		return app.Result{}, ErrConfiguration
+	}
+	return runProxy(ctx, cfg, anchor, request)
+}
+
+func runProxy(ctx context.Context, cfg ProxyConfig, anchor *selectedAnchor, request Request) (app.Result, error) {
+	if cfg.Executor.Version != "aprime-executor/v2" ||
+		(cfg.Executor.Session.Profile == string(plan.TorExitTLS) && (anchor == nil || anchor.recoverable == nil)) {
 		return app.Result{}, ErrConfiguration
 	}
 	for _, primary := range []Connection{cfg.Executor.Database, cfg.Executor.Authority} {
@@ -120,6 +129,10 @@ func readProxyConfig(path string) (ProxyConfig, *selectedAnchor, error) {
 	if err != nil {
 		return ProxyConfig{}, nil, err
 	}
+	return decodeProxyConfig(data, limit)
+}
+
+func decodeProxyConfig(data []byte, limit int) (ProxyConfig, *selectedAnchor, error) {
 	var old ProxyConfig
 	if strictjson.Decode(data, &old, limit) == nil && old.Version == "aprime-dispatch-proxy/v1" {
 		return old, nil, nil

@@ -106,8 +106,35 @@ CA и сертификат клиента считываются один раз
 аутентификации SOCKS. PEP и authority повторно проверяются после
 TLS перед POST. Результат содержит HTTP-статус и SHA-256 ответа.
 
-`executor.NewTorExitTLS` требует внешний recovery gate и явное
-совпадение профиля команды и сессии. Рабочие CLI и SQL dispatch
-по-прежнему выбирают `direct_mtls`. Сквозной Tor и отдельный Observe
-в стенде имеют статус `NOT RUN`. Тесты нового адаптера используют
-SOCKS и TLS на `net.Pipe` с синтетической PKI.
+## Executor v2, dispatch-proxy и SQL
+
+Для Tor оба CLI, `aprime-executor-v2` и `aprime-dispatch-proxy`, принимают
+доверенную конфигурацию `aprime-dispatch-proxy/v3`. В её `Executor.Session`
+закрепляется `Profile: tor_exit_tls`. Поля `Executor.Kubernetes.Endpoint` и
+`Executor.Kubernetes.SOCKSAddress` задают HTTPS origin и числовой адрес
+SOCKS соответственно. Регистрация работы в Dispatch Authority включает
+полную сессию команды. Перед Create действуют независимые fence, anchor и
+реестр непрерывности. Самостоятельный `aprime-executor/v2` и proxy v1/v2
+допускают только прямой маршрут.
+
+1. Применить [миграцию 032](../../sql/operationstore/032_tor_exit_dispatch.sql)
+   после 031. Для авторизованного intent `tor_exit_tls` координатор вызывает
+   `issue_admitted_session` для worker и передаёт дайджест Tor-маршрута
+   в `config_digest`.
+2. Тем же координатором вызвать
+   `pipeline_api.pin_tor_dispatch_session(session_id, credential_digest, route_digest)`.
+   Дайджест удостоверения вычисляется от DER клиентского сертификата.
+   SQL сверяет живую scoped сессию, LOGIN/OID, профиль intent и выданный
+   дайджест маршрута. Точный повтор закрепления допустим.
+3. Использовать полученный `Session.EndpointDigest` в поле
+   `spec.target.endpointDigest` подписанной квалификации и в доверенном
+   `ExpectedPlatform.Target.EndpointDigest`. Сохранить
+   привязку к зарегистрированному кластеру и SPKI, точному namespace,
+   Deployment, контейнеру, образу и владельцу. При резервировании,
+   записи маркера, consume и проверке после TLS SQL пересобирает ту же
+   команду. Для Tor обязательна замороженная авторизация профиля
+   `aprime/deployment-template-bytes/v2`.
+
+Тесты загрузки обоих CLI выполняются до подключения к БД. Тесты транспорта
+используют SOCKS и TLS на `net.Pipe` с синтетической PKI. Применение 032
+в PostgreSQL, сквозной Tor и отдельный Tor Observe имеют статус `NOT RUN`.

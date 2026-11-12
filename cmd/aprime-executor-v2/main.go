@@ -12,7 +12,7 @@ import (
 
 func main() {
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "Использование: aprime-executor-v2 <trusted-config-v2.json> <retained-request.json>")
+		fmt.Fprintln(os.Stderr, "Использование: aprime-executor-v2 <trusted-config-v2-or-proxy-v3.json> <retained-request.json>")
 		os.Exit(2)
 	}
 	result, err := executor.RunV2(context.Background(), os.Args[1], os.Args[2])

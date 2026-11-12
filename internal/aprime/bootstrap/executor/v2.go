@@ -13,7 +13,9 @@ import (
 	"pipeline-tool/internal/aprime/adapters/kubesession"
 	"pipeline-tool/internal/aprime/adapters/policyheadstore"
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/adapters/strictjson"
 	app "pipeline-tool/internal/aprime/application/executor"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // Connection fixes one management database's independent endpoint/LOGIN/TLS.
@@ -35,22 +37,32 @@ type ConfigV2 struct {
 	PlatformPublicKey []byte
 	Session           app.Session
 	Kubernetes        struct {
-		Endpoint string
-		TLS      securetls.Options
+		Endpoint     string
+		SOCKSAddress string `json:",omitempty"`
+		TLS          securetls.Options
 	}
 	Database, Authority Connection
 }
 
-// RunV2 preflights both roots/current head before optional marker, then uses
-// existing locked consume and a separately qualified Create transport. HTTP201
-// is receipt metadata only; no terminal outcome, ownership or blind retry follows.
+// RunV2 selects standalone direct mTLS or Tor with the explicit proxy v3
+// bootstrap and its independent continuity gate. Both paths verify current
+// policy before the optional marker. HTTP 201 is transport receipt metadata.
 func RunV2(ctx context.Context, configPath, requestPath string) (app.Result, error) {
-	var cfg ConfigV2
+	const configLimit = 65536
+	data, err := readInput(configPath, configLimit)
 	var request Request
-	if read(configPath, &cfg, 65536) != nil || read(requestPath, &request, 3<<20) != nil {
+	if err != nil || read(requestPath, &request, 3<<20) != nil {
 		return app.Result{}, ErrConfiguration
 	}
-	return runV2(ctx, cfg, request, nil, nil)
+	var cfg ConfigV2
+	if strictjson.Decode(data, &cfg, configLimit) == nil && cfg.Version == "aprime-executor/v2" {
+		return runV2(ctx, cfg, request, nil, nil)
+	}
+	proxy, anchor, err := decodeProxyConfig(data, configLimit)
+	if err != nil || anchor == nil || anchor.recoverable == nil || proxy.Executor.Session.Profile != string(plan.TorExitTLS) {
+		return app.Result{}, ErrConfiguration
+	}
+	return runProxy(ctx, proxy, anchor, request)
 }
 
 func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.DispatchFence, recovery app.DispatchRecoveryGate) (app.Result, error) {
@@ -65,7 +77,11 @@ func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.Dispatc
 	if e.CanonicalizationVersion != app.TemplateBytesV2 || executorcodec.ValidateCreateV2Image(w, cfg.Policy.ExpectedPlatform.Target.Image) != nil {
 		return app.Result{}, ErrConfiguration
 	}
-	captured, err := kubesession.Capture(cfg.Kubernetes.Endpoint, cfg.Kubernetes.TLS, cfg.Session)
+	tor := cfg.Session.Profile == string(plan.TorExitTLS)
+	if tor && recovery == nil {
+		return app.Result{}, ErrConfiguration
+	}
+	captured, err := captureV2Session(cfg, c)
 	if err != nil {
 		return app.Result{}, err
 	}
@@ -108,12 +124,19 @@ func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.Dispatc
 	if err != nil {
 		return app.Result{}, err
 	}
-	transport, err := kubemutate.NewQualifiedCaptured(captured, source)
+	var transport app.Transport
+	if tor {
+		transport, err = kubemutate.NewTorExitTLS(captured, source)
+	} else {
+		transport, err = kubemutate.NewQualifiedCaptured(captured, source)
+	}
 	if err != nil {
 		return app.Result{}, err
 	}
 	var service *app.Service
 	switch {
+	case tor:
+		service, err = app.NewTorExitTLS(store, checks, transport, recovery)
 	case recovery != nil:
 		service, err = app.NewRecoverable(store, checks, transport, recovery)
 	case fence != nil:
@@ -135,4 +158,21 @@ func runV2(ctx context.Context, cfg ConfigV2, request Request, fence app.Dispatc
 		request.Expected.Marker = marker
 	}
 	return service.Execute(ctx, request.Expected)
+}
+
+func captureV2Session(cfg ConfigV2, command app.Command) (*kubesession.Captured, error) {
+	profile := cfg.Session.Profile
+	if cfg.Session != command.Session || profile != command.Context.Expected.TransportProfile || profile != command.Context.Intent.Transport {
+		return nil, ErrConfiguration
+	}
+	kube := cfg.Kubernetes
+	switch plan.TransportProfile(profile) {
+	case plan.DirectMTLS:
+		if kube.SOCKSAddress == "" {
+			return kubesession.Capture(kube.Endpoint, kube.TLS, cfg.Session)
+		}
+	case plan.TorExitTLS:
+		return kubesession.CaptureTorExit(kube.Endpoint, kube.SOCKSAddress, kube.TLS, cfg.Session)
+	}
+	return nil, ErrConfiguration
 }

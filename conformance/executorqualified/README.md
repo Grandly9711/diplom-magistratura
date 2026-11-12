@@ -1,9 +1,11 @@
 # Explicit dual-root Executor v2 reference path
 
-`aprime-executor-v2 <trusted-config-v2.json> <retained-request.json>` selects only
-the new qualified Create path. Existing `aprime-executor`, v1 capsule/Policy JSON,
-constructors and body semantics remain v1-only; no mode probing or fallback exists.
-An HTTP201 is a receipt, never ownership, deployment success or an outcome proof.
+`aprime-executor-v2 <trusted-config-v2-or-proxy-v3.json> <retained-request.json>`
+selects the qualified Create path. The direct route uses the standalone
+`aprime-executor/v2` bootstrap. The Tor exit route requires the
+`aprime-dispatch-proxy/v3` bootstrap and its independent continuity gate in
+both CLIs. [Tor session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-dispatch-proxy-и-sql).
+HTTP 201 is transport receipt metadata.
 
 New signed capsule content type: `application/vnd.aprime.executor-policy.v2+json`;
 document version `aprime-executor-policy/v2`. The closed native DTO is
