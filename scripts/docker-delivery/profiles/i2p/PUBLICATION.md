@@ -5,10 +5,10 @@ publisher и HTTPS-feed. Publisher использует scoped mTLS для до�
 к тому же OperationStore, из которого relay читает завершённые jobs.
 Профиль рассчитан на существующий частный маршрут к этой БД.
 Заполните числовые endpoints, доступные каждому процессу, и
-сверьте идентичность OperationStore и SnapshotID. Feed слушает loopback `127.0.0.1:8444`. Серверный туннель отдельного
-Destination feed ведёт на этот порт. Kubernetes-туннель может
-сохранить свой порт `8443`. HTTPS-имя feed и логический `AuthorityPort=443`
-сверяются с независимым клиентским pin.
+сверьте идентичность OperationStore и SnapshotID. Feed слушает
+`127.0.0.1:8444`. [Серверный туннель i2pd](../../../../handoff/TRANSPORT-LAB-2026-11-12/templates/i2pd-feed-tunnel.conf)
+на этом же хосте ведёт к feed. Kubernetes API сохраняет свой туннель
+на `127.0.0.1:8443`.
 
 [Compose профиль](publication-compose.yaml) · [Env-шаблон](publication.env.example) ·
 [Publisher](publish-until.json.example) · [Feed](feed.json.example)
@@ -71,6 +71,48 @@ Feed принимает только mTLS читателя, закреплённ
 Destination feed, его CA и server SPKI, отдельный сертификат клиента
 и его DER digest. Детали в [настройке доставки I2P](../../../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-i2p).
 
+## Сверка туннеля и TLS-пинов
+
+На целевом роутере подключите секцию `aprime-i2p-outcome-feed` как
+отдельный серверный туннель. Выделите для него собственный
+`aprime-i2p-feed-destination.dat`. Для Kubernetes API используется
+`aprime-lab-destination.dat`. i2pd передаёт TCP-поток в
+`127.0.0.1:8444`, а mTLS завершается в `aprime-trust-state-serve`.
+Логический порт HTTPS-авторитета в конфигурации feed — `443`.
+
+Из каждой фактически выбранной идентичности i2pd экспортируйте
+публичный Destination в отдельный файл с одной строкой полного
+канонического I2P Base64. Сверьте связь экспортов с ключами секций
+туннелей у оператора роутера. Приватные файлы `.dat` и TLS-ключи
+хранятся отдельно от этих экспортов и материалов проверки. Из
+Destination feed выводится его имя `.b32.i2p`, которое должно быть
+точным DNS SAN серверного сертификата, `ServerName` в `feed.json`
+и `Fetch.Feed.I2P.TLS.ServerName` в `follow.json`.
+
+Перед запуском выполните офлайн-сверку на установленном Python и
+OpenSSL 3. `FEED_CONFIG` и `FOLLOW_CONFIG` указывают на заполненные
+конфигурации, `FEED_DESTINATION` и `WORKLOAD_DESTINATION` — на
+публичные экспорты feed и Kubernetes. В `FEED_PUBLIC_TLS` и
+`READER_PUBLIC_TLS` поместите только публичные сертификаты и CA
+под именами соответствующих файлов из `/feed`. При отличиях от
+шаблонов укажите `--tunnel` и `--workload-tunnel` с фактическими
+файлами конфигурации i2pd.
+
+~~~sh
+python3 -I -B conformance/i2pacceptance/check-feed-tunnel.py \
+  --feed "$FEED_CONFIG" --follow "$FOLLOW_CONFIG" \
+  --feed-destination "$FEED_DESTINATION" --workload-destination "$WORKLOAD_DESTINATION" \
+  --feed-tls-dir "$FEED_PUBLIC_TLS" --reader-tls-dir "$READER_PUBLIC_TLS"
+~~~
+
+Проверка сверяет разные Destination, обе TLS-цепочки, пин server
+SPKI в `run-next` и пин reader SPKI в feed. Она также сравнивает
+DER-дайджест сертификата читателя, дайджест байтов CA в `run-next`,
+дайджест маршрута SAM и SnapshotID. При несовпадении код возврата
+ненулевой. Связь экспорта с приватным `.dat` подтверждает оператор.
+Загрузка туннеля в i2pd и запрос через живую сеть имеют статус
+`NOT RUN`.
+
 ## Будущий запуск
 
 Используйте два локальных образа из одной ревизии. Опциональная группа
@@ -105,5 +147,6 @@ Publisher устанавливает `head.json` через временный �
 
 Офлайн проверены модель Compose без Engine, замена под открытым
 читателем, подписание в конце окна, точный повтор и отказ на границе
-истечения. Сборка образов Docker и живой I2P-прогон имеют статус
-`NOT RUN`.
+истечения. Синтетические сертификаты, пины и отказы проверяются
+в [офлайн-приёмке](../../../../handoff/TRANSPORT-LAB-2026-11-12/I2P-END-TO-END.md#офлайн-проверка-перед-запуском).
+Сборка образов Docker и живой I2P-прогон имеют статус `NOT RUN`.

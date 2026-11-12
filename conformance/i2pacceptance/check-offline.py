@@ -56,6 +56,7 @@ CASES = {
         'TestI2PFeedFetchPinsSAMTLSAndStream',
         'TestI2PFeedFetchPinsSAMTLSAndStream/claimed_follower',
         'TestI2PFeedFetchPinsSAMTLSAndStream/wrong_TLS_key',
+        'TestI2PFeedFetchPinsSAMTLSAndStream/wrong_reader_key',
         'TestI2PFeedFetchPinsSAMTLSAndStream/wrong_stream',
         'TestI2PFeedFetchPinsSAMTLSAndStream/unreachable_Destination',
     ),
@@ -112,6 +113,7 @@ def main():
     go = ['go', 'test', '-mod=readonly', '-buildvcs=false', '-count=1', '-race', '-json', '-run', pattern,
           *('./' + package for package in CASES)]
     compose = [sys.executable, '-I', '-B', 'conformance/deliveryschedule/check-config.py']
+    feed = [sys.executable, '-I', '-B', 'conformance/i2pacceptance/test-feed-tunnel.py']
     report = {
         'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'goVersion': subprocess.check_output(['go', 'version'], cwd=ROOT, env=env, text=True).strip(),
@@ -119,8 +121,8 @@ def main():
         'requiredTests': CASES,
         'commands': {},
     }
-    for label, command, limit in [('go', go, 180), ('compose', compose, 45)]:
-        stdout = out / ('go.jsonl' if label == 'go' else 'compose.log')
+    for label, command, limit in [('go', go, 180), ('compose', compose, 45), ('feed-tunnel', feed, 45)]:
+        stdout = out / ('go.jsonl' if label == 'go' else label + '.log')
         stderr = out / (label + '.stderr')
         code = run(command, stdout, stderr, env, limit)
         report['commands'][label] = {'argv': command, 'exitCode': code, 'stdout': stdout.name, 'stderr': stderr.name}

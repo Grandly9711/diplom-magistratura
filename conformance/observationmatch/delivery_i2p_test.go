@@ -106,9 +106,12 @@ func TestI2PFeedFetchPinsSAMTLSAndStream(t *testing.T) {
 	name := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(d[:])) + ".b32.i2p"
 	const sid = "ac000000-1111-1111-1111-111111111111"
 
-	for _, mode := range []string{"exact", "claimed follower", "wrong TLS key", "wrong stream", "unreachable Destination"} {
+	for _, mode := range []string{"exact", "claimed follower", "wrong TLS key", "wrong reader key", "wrong stream", "unreachable Destination"} {
 		t.Run(mode, func(t *testing.T) {
 			pki := newDeliveryPKI(t, name)
+			if mode == "wrong reader key" {
+				pki.server.ClientSPKIDigest = (trustcheckpointfile.Codec{}).Digest([]byte("foreign reader SPKI"))
+			}
 			feed := &deliveryReader{body: []byte("{\"Envelope\":\"test\"}")}
 			port := startDeliveryServerAt(t, pki, sid, feed, 443)
 			sam, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})

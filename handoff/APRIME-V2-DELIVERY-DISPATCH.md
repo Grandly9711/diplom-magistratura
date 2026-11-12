@@ -109,7 +109,7 @@ aprime-pod-trust-state-delivery-job run-next FOLLOW_CONFIG outcome_attestation
 Опустите прямые поля `Address`, `Port` и `TLS` внутри `Fetch.Feed`.
 Сертификат клиента feed выдаётся отдельно от Executor и Witness.
 Используйте `AuthorityPort = 443` в конфигурации HTTPS-feed. `Address` и
-`Port` задают фактический listener туннеля, например `127.0.0.1:8443`.
+`Port` задают фактический listener туннеля, например `127.0.0.1:8444`.
 `ServerName` совпадает с именем TLS feed. `StreamID` и закреплённый mTLS
 читатель соответствуют исходной регистрации consumer.
 

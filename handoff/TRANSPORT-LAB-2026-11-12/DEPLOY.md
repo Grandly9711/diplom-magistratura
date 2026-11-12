@@ -187,6 +187,12 @@ curl -q --noproxy '' --proxy socks5h://10.152.152.10:9153 \
    выполнить TLS поверх этого же потока.
    [SAM v3](https://i2p.net/en/docs/api/samv3/) ·
    [Серверные туннели i2pd](https://docs.i2pd.website/en/latest/user-guide/tunnels/)
+6. Для доставки снимков на независимом целевом роутере подготовить
+   [отдельный TCP-туннель feed](templates/i2pd-feed-tunnel.conf)
+   к `127.0.0.1:8444`. Его ключ и публичный Destination выделяются
+   отдельно от туннеля Kubernetes. До запуска сверить экспорт
+   Destination, TLS-пины и SnapshotID по
+   [профилю публикации](../../scripts/docker-delivery/profiles/i2p/PUBLICATION.md#сверка-туннеля-и-tls-пинов).
 
 ## Исходники, снимки и экспорт журналов
 

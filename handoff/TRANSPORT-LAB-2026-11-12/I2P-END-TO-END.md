@@ -191,7 +191,9 @@ Current результат должен быть `Outcome.CISuccess=true, Curren
 1. В Docker-хосте I2P Lab заполнить [профиль расписания](../../scripts/docker-delivery/README.md#пара-для-i2p-lab)
    реальными регистрациями, локальными тегами образов и путями. Feed
    заранее читает публичную голову на своём Destination с `AuthorityPort=443`
-   и отдельным reader mTLS. Оба планировщика запустить до этапа Create.
+   и отдельным reader mTLS. На целевом хосте сверить
+   [серверный туннель и TLS-пины](../../scripts/docker-delivery/profiles/i2p/PUBLICATION.md#сверка-туннеля-и-tls-пинов)
+   с `run-next` до запуска feed. Оба планировщика запустить до этапа Create.
    Ожидание пустой очереди не должно продвигать floor/checkpoint.
 
 ~~~sh
@@ -265,7 +267,7 @@ pins, квитанции Use/Create, Witness DSSE, terminal/freeze/KMS receipt,
 
 ## Офлайн-проверка перед запуском
 
-Запустить из корня Git на установленных Go, Python и Compose. Оба кеша
+Запустить из корня Git на установленных Go, Python, OpenSSL 3 и Compose. Оба кеша
 должны уже существовать. `--output` задаёт новый каталог evidence.
 
 ~~~sh
@@ -276,7 +278,8 @@ python3 -I -B conformance/i2pacceptance/check-offline.py \
 Отчёт требует фактических PASS для выбранных пакетов и тестов. Он
 связывает синтетические release, SAM/TLS, Create и Observe, точные
 подписи v2, публикацию и доставку отзыва на моделях БД, реальный
-файловый checkpoint и статический рендеринг Compose. Используются
-локальные тестовые peers; Compose обращается только к отсутствующему
-сокету. Критерии реального I2P uplink, Kubernetes, SQL, KMS и Docker
+файловый checkpoint, статический рендеринг Compose и сверку отдельного
+Destination и TLS-пинов туннеля feed на временных сертификатах.
+Сверка записывается в `feed-tunnel.log`. Используются локальные
+тестовые peers. Compose обращается только к отсутствующему сокету. Критерии реального I2P uplink, Kubernetes, SQL, KMS и Docker
 расписания проверяются в отдельном будущем живом прогоне.
