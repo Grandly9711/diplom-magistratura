@@ -9,6 +9,7 @@ import (
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"net"
 	"net/http/httptrace"
 	"os"
@@ -50,6 +51,7 @@ const (
 	generatedWrongCredentialDigest = "generated wrong CredentialDigest"
 	generatedExpiredReaderCert     = "generated expired reader certificate"
 	generatedExpiredFeedCert       = "generated expired feed certificate"
+	generatedExpiredFeedCA         = "generated expired feed CA"
 )
 
 type generatedFeed struct {
@@ -265,6 +267,36 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if mode == generatedExpiredFeedCA {
+		// Keep the regular feed leaf and pin the exact expired CA bytes in
+		// follow.json so route capture passes before TLS validates the chain.
+		caPath := filepath.Join(fixture, "replacement-public", "expired-feed-ca.pem")
+		caPEM, err := os.ReadFile(caPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode(caPEM)
+		if block == nil || block.Type != "CERTIFICATE" {
+			t.Fatal("expected the fixture's expired CA certificate")
+		}
+		ca, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		if !ca.IsCA || !now.After(ca.NotAfter) || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) ||
+			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
+			t.Fatal("CA expiry case requires an expired feed CA and a current leaf with the enrolled SPKI")
+		}
+		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+			route.CADigest = outcomecrypto.Digest(caPEM)
+		})
+		follower.Fetch.Feed.I2P.TLS.CAFile = caPath
 	}
 	if mode == generatedExpiredFeedCert {
 		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
