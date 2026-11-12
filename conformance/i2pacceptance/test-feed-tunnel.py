@@ -4,6 +4,7 @@
 import argparse
 import base64
 import copy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -31,6 +32,37 @@ def make_ca(folder, name):
     openssl('req', '-x509', '-newkey', 'ed25519', '-noenc', '-days', '2', '-subj', f'/CN={name}',
             '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign',
             '-keyout', key, '-out', cert)
+    return cert, key
+
+
+def issue_feed_certificate(folder, *args):
+    result = subprocess.run(['openssl', 'ca', '-batch', '-notext', '-config', 'feed-ca.cnf',
+                             '-keyfile', 'test-feed-ca.key', *map(str, args)],
+                            cwd=folder, capture_output=True, text=True, timeout=15)
+    if result.returncode:
+        raise ValueError(f'OpenSSL fixture CA failed: {result.stderr.strip()}')
+
+
+def certificate_date(at):
+    return at.strftime('%Y%m%d%H%M%SZ')
+
+
+def make_feed_ca(folder, now):
+    # Backdate the synthetic issuer so the expired leaf was valid under it.
+    (folder / 'feed-ca.cnf').write_text(
+        '[ca]\ndefault_ca = fixture\n'
+        '[fixture]\ndatabase = index.txt\nserial = serial\nnew_certs_dir = .\n'
+        'default_md = default\npolicy = subject\n'
+        '[subject]\ncommonName = supplied\n'
+        '[root]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign\n')
+    (folder / 'index.txt').touch()
+    (folder / 'serial').write_text('10\n')
+    cert, key, csr = (folder / f'test-feed-ca.{ext}' for ext in ('pem', 'key', 'csr'))
+    openssl('req', '-new', '-newkey', 'ed25519', '-noenc', '-subj', '/CN=test-feed-ca',
+            '-keyout', key, '-out', csr)
+    issue_feed_certificate(folder, '-selfsign', '-extensions', 'root', '-in', csr.name, '-out', cert.name,
+                           '-startdate', certificate_date(now - timedelta(days=1)),
+                           '-enddate', certificate_date(now + timedelta(days=2)))
     return cert, key
 
 
@@ -66,7 +98,8 @@ def check_fixture(folder):
     for directory in (private, server, client):
         directory.mkdir(mode=0o700)
     name = feed['ServerName']
-    server_ca = make_ca(private, 'test-feed-ca')
+    now = datetime.now(timezone.utc)
+    server_ca = make_feed_ca(private, now)
     client_ca = make_ca(private, 'test-reader-ca')
     feed_cert = make_leaf(private, 'server', server_ca, f'extendedKeyUsage=serverAuth\nsubjectAltName=DNS:{name}\n')
     reader_cert = make_leaf(private, 'reader', client_ca, 'extendedKeyUsage=clientAuth\n')
@@ -90,6 +123,18 @@ def check_fixture(folder):
     profile['verify_certificate'](replacement_reader, client_ca[0], 'sslclient')
     other_der, other_spki = profile['certificate_pins'](replacement_reader)
     assert other_der != reader_der and other_spki == reader_spki
+
+    # Reuse the feed CSR and extensions so the expired leaf keeps the name,
+    # issuer, key and serverAuth. Verify its chain inside its former window.
+    expired_feed = (replacement / 'expired-server.pem').resolve()
+    issue_feed_certificate(private, '-cert', server_ca[0].name, '-in', 'server.csr',
+                           '-extfile', 'server.ext', '-out', expired_feed,
+                           '-startdate', certificate_date(now - timedelta(hours=3)),
+                           '-enddate', certificate_date(now - timedelta(hours=1)))
+    openssl('verify', '-no-CApath', '-no-CAstore', '-CAfile', server_ca[0],
+            '-attime', int((now - timedelta(hours=2)).timestamp()), '-purpose', 'sslserver',
+            '-verify_hostname', name, expired_feed)
+    assert profile['certificate_pins'](expired_feed)[1] == server_spki
 
     feed['TLS']['ClientSPKIDigest'] = reader_spki
     route['TLS']['LeafSPKIDigest'] = server_spki

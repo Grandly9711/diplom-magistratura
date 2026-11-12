@@ -49,6 +49,7 @@ const (
 	generatedWrongCADigest         = "generated wrong CADigest"
 	generatedWrongCredentialDigest = "generated wrong CredentialDigest"
 	generatedExpiredReaderCert     = "generated expired reader certificate"
+	generatedExpiredFeedCert       = "generated expired feed certificate"
 )
 
 type generatedFeed struct {
@@ -257,10 +258,23 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedWrongReaderKey:
 		// Use a valid, distinct fixture key with the original reader certificate.
 		follower.Fetch.Feed.I2P.TLS.KeyFile = server.TLS.KeyFile
+	case generatedExpiredFeedCert:
+		// Keep the generated trust and the feed key. Present the expired leaf.
+		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "expired-server.pem")
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if mode == generatedExpiredFeedCert {
+		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !time.Now().After(leaf.NotAfter) ||
+			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
+			t.Fatal("expiry case requires an expired feed certificate with the enrolled SPKI")
+		}
 	}
 	if mode == generatedExpiredReaderCert {
 		// Keep the generated credentials and pins. Advance only the feed's

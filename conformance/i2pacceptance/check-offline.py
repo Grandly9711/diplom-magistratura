@@ -68,6 +68,7 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_CredentialDigest',
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_reader_key',
         'TestI2POutcomePublicationRelayAndRunNext/generated_expired_reader_certificate',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_expired_feed_certificate',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
