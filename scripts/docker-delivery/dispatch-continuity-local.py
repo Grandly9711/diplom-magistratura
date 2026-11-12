@@ -86,11 +86,28 @@ def prepare_cluster(suite, previous_deployment):
     require(observe in ([rule], [extended]), 'unexpected scoped Observe role')
     patch(stand, 'role', 'observe-anchor', '/rules', observe, [extended], *scope)
 
+    capture_cluster_clients(suite, previous_deployment)
+
+    path = kube.COLLECTION + '?dryRun=All'
+    anchored['wait_for'](lambda: stand.request('mutate', 'POST', path, stand.protected)[0] == 201,
+                         'exact v3 target admission did not converge')
+    for name in (kube.NAME, old_name):
+        retired = copy.deepcopy(stand.protected)
+        retired['metadata']['name'] = name
+        code, result = stand.request('mutate', 'POST', path, retired)
+        require(code == 403 and policy_name in result.get('message', ''), 'previous Create target remains allowed')
+    require(stand.request('observe', 'GET', kube.COLLECTION + '/' + TARGET)[0] == 404, 'v3 target already exists')
+    return dict(newDryRun=201, previousDryRun=403, preCreateObserve=404)
+
+
+def capture_cluster_clients(suite, previous_deployment, *, observer_seconds=ops['DAYS'] * 86400):
+    """Capture the installed mutator and an independent Observe session for an exact qualification."""
+    stand = suite.kubernetes
     users = local.read(STATE/'cluster/kind/runtime-audit.json')['rules'][0]['users']
     require(MUTATE in users and OBSERVE in users, 'existing Kubernetes actors are missing from audit')
     observed = 'observe-continuity-' + uuid.uuid4().hex[:8]
     suite.key(observed)
-    kube.certificates.Stand.issue(stand, suite.private, observed, OBSERVE, expiration_seconds=ops['DAYS'] * 86400)
+    kube.certificates.Stand.issue(stand, suite.private, observed, OBSERVE, expiration_seconds=observer_seconds)
     stand.clients['observe'] = stand.clients[observed]
     for extension in ('pem', 'key'):
         shutil.copyfile(suite.client/('kube.' + extension), suite.private/('retained-mutator.' + extension))
@@ -104,17 +121,6 @@ def prepare_cluster(suite, previous_deployment):
     suite.endpoint, suite.api_pin, suite.credential = stand.endpoint, stand.pin, stand.credential
     stand.report['server_version'] = json.loads(stand.kube('get', '--raw', '/version'))
     stand.report['image_loads'] = [dict(reference=stand.image, retainedDeploymentUID=previous_deployment['UID'])]
-
-    path = kube.COLLECTION + '?dryRun=All'
-    anchored['wait_for'](lambda: stand.request('mutate', 'POST', path, stand.protected)[0] == 201,
-                         'exact v3 target admission did not converge')
-    for name in (kube.NAME, old_name):
-        retired = copy.deepcopy(stand.protected)
-        retired['metadata']['name'] = name
-        code, result = stand.request('mutate', 'POST', path, retired)
-        require(code == 403 and policy_name in result.get('message', ''), 'previous Create target remains allowed')
-    require(stand.request('observe', 'GET', kube.COLLECTION + '/' + TARGET)[0] == 404, 'v3 target already exists')
-    return dict(newDryRun=201, previousDryRun=403, preCreateObserve=404)
 
 
 def provision_registry(suite, subnet):
@@ -256,11 +262,11 @@ def qualify(suite, registry, operator, config, work, old_uses, baseline, output)
     events = proxy_events(suite)
     require(events[:-1] == audit and len(events) == len(audit)+1 and events[-1]['verb'] == 'create'
             and events[-1]['responseStatus']['code'] == 201
-            and events[-1]['objectRef']['namespace'] == kube.NAMESPACE and events[-1]['objectRef']['name'] == TARGET,
+            and events[-1]['objectRef']['namespace'] == kube.NAMESPACE and events[-1]['objectRef']['name'] == suite.target,
             'exact v3 Kubernetes Create audit missing')
     event = events[-1]
     uid = event['responseObject']['metadata']['uid']
-    status, deployment = suite.kubernetes.request('observe', 'GET', kube.COLLECTION + '/' + TARGET)
+    status, deployment = suite.kubernetes.request('observe', 'GET', kube.COLLECTION + '/' + suite.target)
     require(status == 200 and deployment['metadata']['uid'] == uid, 'independent Observe UID differs')
     head = suite.authority.sql(f"SELECT dispatch_fence_core.journal_head({anchored['journal_key'](config['Work'])})")
     receipt = dict(Revision=2, Baseline=baseline, Head=head)
@@ -269,7 +275,7 @@ def qualify(suite, registry, operator, config, work, old_uses, baseline, output)
     result = json.loads(repeat.stdout)
     require(repeat.returncode == 1 and not result['UseCommitted'] and result['Response']['StatusCode'] == 0
             and suite.authority.uses() == uses and proxy_events(suite) == events, 'repeat dispatched v3 work')
-    suite.kubernetes.kube('-n', kube.NAMESPACE, 'rollout', 'status', 'deployment/'+TARGET, '--timeout=45s')
+    suite.kubernetes.kube('-n', kube.NAMESPACE, 'rollout', 'status', 'deployment/'+suite.target, '--timeout=45s')
     return dict(passed=True, workID=wid, image=operator['Image'], deploymentUID=uid, dispatchUse=uses[-1],
                 priorUses=old_uses, anchorReceipt=receipt, registrySession=registry_proof, firstJob=job,
                 replayJob=repeat_job, witnessGET=status, kubernetes=suite.kubernetes.report['server_version']['gitVersion'],

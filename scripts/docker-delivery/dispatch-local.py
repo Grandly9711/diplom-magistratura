@@ -8,6 +8,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -37,6 +38,9 @@ CONTINUITY_NETWORK = CONTINUITY_CONTAINER + '-net'
 V1, V2, V3 = (f'aprime-dispatch-docker/v{version}' for version in (1, 2, 3))
 TRANSITION = STATE / 'anchor-transition.json'
 CONTINUITY_TRANSITION = STATE / 'continuity-transition.json'
+REGISTRY_RECOVERY_PENDING = STATE / 'continuity-recovery-pending.json'
+REGISTRY_RECOVERY_DATA = re.compile(r'continuity-restore-[0-9a-f]{32}-data')
+REGISTRY_RECOVERY_CLIENT = re.compile(r'continuity-restore-[0-9a-f]{32}-(main|probe)-client')
 MOUNTS = {'/client': 'client', '/authority': 'policy-client', '/fence': 'fence-client'}
 DB_FILES = ('ca.pem', 'db.pem', 'db.key')
 CLIENT_FILES = DB_FILES + ('kube-ca.pem', 'kube.pem', 'kube.key')
@@ -161,11 +165,15 @@ def topology(anchored=False, continuity=False):
             data = [item for item in service['Mounts'] if item['Destination'] == '/var/lib/postgresql']
             require(service['Config']['Labels'].get('aprime.delivery.work') == local.PROJECT
                     and not service['HostConfig']['PortBindings'] and len(data) == 1
-                    and data[0]['Type'] == 'bind' and data[0]['RW']
-                    and Path(data[0]['Source']) == STATE / (role + '-data'),
-                    'unexpected PostgreSQL storage or route: ' + role)
+                    and data[0]['Type'] == 'bind' and data[0]['RW'], 'unexpected PostgreSQL storage or route: ' + role)
+            storage = Path(data[0]['Source'])
+            restored = role == 'continuity' and storage.parent == STATE and REGISTRY_RECOVERY_DATA.fullmatch(storage.name)
+            require((storage == STATE / (role + '-data') or restored) and storage.resolve() == storage,
+                    'unexpected PostgreSQL storage: ' + role)
         result[role] = dict(Name=name, ID=service['Id'], Network=network['Name'], NetworkID=network['Id'],
                             Address=endpoint['IPAddress'])
+        if role == 'continuity' and restored:
+            result[role]['Storage'] = storage.name
     require(len({item['NetworkID'] for item in result.values()}) == len(containers), 'shared dispatch network')
     return result
 
@@ -201,7 +209,7 @@ def work_directory(work_id):
     return directory
 
 
-def mounted_clients(directory, anchored=False, continuity=False):
+def mounted_clients(directory, anchored=False, continuity=False, *, registry_client='continuity-client'):
     result = {target: STATE / name for target, name in MOUNTS.items()}
     result['/work'] = directory
     expected = {'/client': CLIENT_FILES, '/authority': DB_FILES, '/fence': DB_FILES, '/work': WORK_FILES}
@@ -209,7 +217,9 @@ def mounted_clients(directory, anchored=False, continuity=False):
         result.update({'/client': STATE / 'client-v2', '/anchor': STATE / 'anchor-client'})
         expected['/anchor'] = DB_FILES
     if continuity:
-        result['/continuity'] = STATE / 'continuity-client'
+        require(registry_client == 'continuity-client' or REGISTRY_RECOVERY_CLIENT.fullmatch(registry_client),
+                'unexpected continuity credential directory')
+        result['/continuity'] = STATE / registry_client
         expected['/continuity'] = DB_FILES
     for target, source in result.items():
         require(source.is_dir() and source.resolve() == source and source.stat().st_mode & 0o077 == 0,
@@ -254,7 +264,8 @@ def run_work(operator, work_id):
     image = installed_image(operator)
     work = work_directory(work_id)
     anchored, continuity = operator['Version'] in (V2, V3), operator['Version'] == V3
-    mounts = mounted_clients(work, anchored, continuity)
+    mounts = mounted_clients(work, anchored, continuity,
+                             registry_client=operator.get('ContinuityClient','continuity-client'))
     approved_config(operator, work_id, work)
     networks = {role: service['Network'] for role, service in operator['Topology'].items()}
     user = f'{os.getuid()}:{os.getgid()}'
@@ -515,14 +526,29 @@ def verify_record(kubectl, operator, report, *, historical=False):
     require(report['passed'] is True and report['workID'] == work_id and report['image'] == image,
             'the enrolled Create report changed')
     work = work_directory(work_id)
-    config = approved_config(operator, work_id, work)
+    recovery = operator.get('RegistryRecovery')
+    recorded = operator
+    if recovery is not None:
+        require(version == V3 and recovery['WorkID'] == work_id, 'registry recovery references a different Create')
+        recorded = dict(operator, Anchor=dict(operator['Anchor'], Continuity=recovery['QualificationContinuity']))
+    config = approved_config(recorded, work_id, work)
     retained = retained_create(operator, report, config, local.read(work / 'request.json'))
     deployment = live_deployment(config, retained, report['deploymentUID'], kubectl)
     if version in (V2, V3):
         retained['Anchor'] = retained_anchor(config, report['anchorReceipt'], historical=historical)
     if version == V3:
-        retained['Continuity'] = retained_continuity(config)
-        require(retained['Continuity'] == report['continuityReceipt'], 'the registered continuity pin changed')
+        active = dict(config, Anchor=operator['Anchor'])
+        retained['Continuity'] = retained_continuity(active)
+        receipt = report['continuityReceipt'] if recovery is None else recovery['ContinuityReceipt']
+        require(retained['Continuity'] == receipt, 'the registered continuity pin changed')
+        if recovery is not None:
+            activation = read_installed_record('continuity', active['Anchor']['Continuity']['Name'], """
+SELECT jsonb_build_object('RecoveryID',a.recovery_id,'BackupID',a.backup_id,'Instance',i.instance)
+FROM dispatch_continuity_core.registry_identity i JOIN dispatch_continuity_core.registry_activations a USING(recovery_id)
+WHERE i.singleton AND i.instance=a.instance
+""")
+            require(activation == recovery['Activation'], 'the registered recovery activation changed')
+            retained['RegistryRecovery'] = activation
     floor, containers = delivery_snapshot()
     return dict(Verified=True, WorkID=work_id, Deployment=deployment, Retained=retained,
                 Floor=dict(Sequence=floor['sequence'], Digest=floor['checkpointDigest'],
@@ -616,6 +642,7 @@ def main():
         print(json.dumps(verify_create(args.kubectl, legacy=args.legacy, anchor_v2=args.anchor_v2), indent=2))
         return 0
     with dispatch_lock():
+        require(not REGISTRY_RECOVERY_PENDING.exists(), 'registry recovery is pending')
         operator = local.read(operator_file())
         require(operator['Version'] in (V2, V3) or not TRANSITION.exists(), 'anchored rollout is pending')
         require(operator['Version'] == V3 or not CONTINUITY_TRANSITION.exists(), 'continuity rollout is pending')

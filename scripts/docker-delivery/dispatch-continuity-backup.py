@@ -274,6 +274,7 @@ def main():
             and output.parent.is_dir() and not any(os.getenv(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT'))
             and local.docker('context','show').strip() == 'default', 'expected the local Docker operator and a new backup directory')
     with ops['dispatch_lock']():
+        require(not ops['REGISTRY_RECOVERY_PENDING'].exists(), 'registry recovery is pending')
         operator = local.read(ops['operator_file']())
         require(operator['Version'] == ops['V3'], 'expected the enrolled proxy v3 profile')
         ops['installed_image'](operator)
