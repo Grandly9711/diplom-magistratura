@@ -106,6 +106,53 @@ go test -mod=readonly -buildvcs=false -run '^TestI2PScheduleProfile$' \
 `GOSUMDB=off`, `GOTOOLCHAIN=local` и подготовленный `GOMODCACHE`.
 Живой прогон расписания с I2P остаётся `NOT RUN`.
 
+## Пара для Tor Lab
+
+Для потока `outcome_attestation` используйте
+[шаблоны Tor](profiles/tor/) с общей `compose.yaml`. Скопируйте
+`delivery.env.example`, `relay.json.example` и `follow.json.example`
+на Docker-хост внутри Tor Lab, например в `/srv/aprime/tor-outcome`,
+убрав суффикс `.example`. В примере используются синтетические пины
+и регистрации, имя проекта `aprime-tor-outcome-delivery` и тег образов
+`tor-lab`.
+
+1. Заполните `relay.json` для зарегистрированного потока. В `follow.json`
+   замените весь `Fetch.Consumer` независимой конфигурацией consumer.
+   Сверьте `ServiceID`, `IncarnationID`, `CheckpointID`,
+   `EnrollmentID` и `SnapshotID` с relay. Используйте действующий
+   floor и соответствующий файловый checkpoint. Укажите три отдельных
+   PostgreSQL LOGIN для чтения подтверждённой публикации, постановки
+   задания и выполнения задания. Соединения с БД идут по явно заданным
+   адресам mTLS в частном контуре Lab.
+2. Оставьте `Fetch.Feed.Profile=tor_exit_tls` и заполните
+   [пины Tor feed](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor).
+   В шаблоне `Tor.SOCKSAddress` указывает на выделенный listener
+   Whonix-Gateway `10.152.152.10:9153`. Для этого адаптера listener
+   должен принимать SOCKS5 `NO AUTHENTICATION REQUIRED` и быть доступен
+   только из Tor Lab. При смене origin или SOCKS-адреса
+   пересчитайте `RouteDigest`. Поместите отдельное удостоверение читателя
+   в каталог, смонтированный в `/feed`. Relay не получает этот каталог.
+   Host networking использует сетевую изоляцию Tor Lab, описанную в
+   [плане стенда](../../handoff/TRANSPORT-LAB-2026-11-12/DEPLOY.md).
+3. Задайте реальные пути, UID/GID и тег локальных образов. Обе службы
+   начинают сразу и запускают следующий вызов через `2s` после выхода
+   предыдущего. Бюджет ожидания `8s` в примере ограничен подписанным
+   30-секундным окном события. Для команд запуска, просмотра журналов и
+   остановки используйте этот env-файл и имя проекта из него.
+
+Офлайн из корня проекта выполните статический рендеринг и проверку
+совместимости JSON с загрузчиками relay и `run-next`.
+
+~~~sh
+python3 -I -B conformance/deliveryschedule/check-config.py
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local \
+  go test -mod=readonly -buildvcs=false -run '^TestTorScheduleProfile$' \
+  ./internal/aprime/bootstrap/deliverydispatch
+~~~
+
+Для Go нужен подготовленный `GOMODCACHE`. Живой запуск расписания через
+Tor имеет статус `NOT RUN`.
+
 ## Запуск и остановка
 
 Из корня проекта запустите обе службы с уникальным именем проекта Compose

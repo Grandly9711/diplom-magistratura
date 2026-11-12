@@ -1,0 +1,77 @@
+{
+  "Version": "aprime-pod-trust-state-follow/v2",
+  "Policy": {
+    "MaxAttempts": 8,
+    "DelayMilliseconds": 450,
+    "MaxElapsedMilliseconds": 8000,
+    "AttemptMilliseconds": 4000
+  },
+  "Fetch": {
+    "Version": "aprime-pod-trust-state-fetch/v2",
+    "Consumer": {
+      "Version": "aprime-pod-outcome-current/v2",
+      "CheckpointDirectory": "/checkpoint",
+      "Floor": {
+        "CheckpointID": "b3000000-1111-1111-1111-111111111111",
+        "EnrollmentID": "b4000000-1111-1111-1111-111111111111",
+        "Sequence": 1,
+        "Digest": "sha256:5bc6c3122be755136105bacea48d8823be3d26c28cdb4992b4281923731af85b"
+      },
+      "FloorAuthority": {
+        "ServiceID": "b1000000-1111-1111-1111-111111111111",
+        "IncarnationID": "b2000000-1111-1111-1111-111111111111",
+        "Database": {
+          "Address": "127.0.0.1",
+          "Port": 25433,
+          "Name": "checkpointfloor",
+          "User": "tor_consumer_floor",
+          "TLS": {
+            "CAFile": "/floor-client/ca.pem",
+            "CertificateFile": "/floor-client/db.pem",
+            "KeyFile": "/floor-client/db.key",
+            "ServerName": "floor.tor-lab.example",
+            "LeafSPKIDigest": "sha256:f59bfbfeefdf30b723a6e4ef6f3a134f8c8f35a1fc2b38a1511c67ce9c4831b0"
+          }
+        }
+      },
+      "Verification": {
+        "Version": "aprime-pod-outcome-consumer/v2",
+        "Trust": {
+          "Outcome": {
+            "AuthorityFile": "/public/outcome-authority.json",
+            "StateFile": "/public/outcome-state.json",
+            "RootPublicKey": "/public/outcome-root.pub",
+            "State": {
+              "SnapshotID": "b5000000-1111-1111-1111-111111111111"
+            }
+          },
+          "Witness": {
+            "TrustFile": "/public/witness-trust.json",
+            "StateFile": "/public/witness-state.json",
+            "RootPublicKey": "/public/witness-root.pub"
+          }
+        },
+        "Qualification": {
+          "RootPublicKey": "/public/qualification-root.pub"
+        }
+      }
+    },
+    "Feed": {
+      "Profile": "tor_exit_tls",
+      "Tor": {
+        "Endpoint": "https://feed.tor-lab.example",
+        "SOCKSAddress": "10.152.152.10:9153",
+        "RouteDigest": "sha256:13f47c63338cf6be089deaa66f541ccdc2024fd5ed7000cfe75263bc38cb534d",
+        "CADigest": "sha256:5f3a95f2c59d701a31becb5552a711b367bc4cd2412ca5806bed3f95251c564c",
+        "CredentialDigest": "sha256:7e9ce27f37b6a375d228530a701e36dbd298243925afddd6d417a1230b94c0fd",
+        "TLS": {
+          "CAFile": "/feed/ca.pem",
+          "CertificateFile": "/feed/reader.pem",
+          "KeyFile": "/feed/reader.key",
+          "ServerName": "feed.tor-lab.example",
+          "LeafSPKIDigest": "sha256:696705c130fe63104622cb1545bda4d59bdd43506c3ea041ed303bf7a7539e50"
+        }
+      }
+    }
+  }
+}

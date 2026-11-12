@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the I2P schedule and publication pair with an unreachable engine socket."""
+"""Render the Tor and I2P schedules and I2P publication with no Docker engine."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / 'scripts/docker-delivery'
 I2P = PROFILE / 'profiles/i2p'
-ENV_FILE = I2P / 'delivery.env.example'
+TOR_ENV = PROFILE / 'profiles/tor/delivery.env.example'
+I2P_ENV = I2P / 'delivery.env.example'
 PUBLICATION_ENV = I2P / 'publication.env.example'
 PUBLICATION_COMPOSE = I2P / 'publication-compose.yaml'
 SERVICES = {
@@ -52,15 +53,15 @@ def render(env_file, env, compose=PROFILE / 'compose.yaml', *options):
     )
 
 
-def verify(result, project, base, services):
+def verify(result, project, base, tag, services):
     require(result.returncode == 0 and not result.stderr, result.stderr)
     model = json.loads(result.stdout)
-    require(model['name'] == project, 'wrong I2P Compose project')
-    require(set(model['services']) == set(services), 'wrong I2P service set')
+    require(model['name'] == project, f'wrong Compose project, expected {project}')
+    require(set(model['services']) == set(services), f'{project} has the wrong service set')
     for name, (command, mounts) in services.items():
         worker = model['services'][name]
         require(worker['command'] == command, f'wrong {name} schedule command')
-        require(worker['image'] == f'aprime-v2-delivery-{name}:i2p-lab' and worker['pull_policy'] == 'never',
+        require(worker['image'] == f'aprime-v2-delivery-{name}:{tag}' and worker['pull_policy'] == 'never',
                 f'{name} must use its local worker image')
         require(worker['user'] == '1000:1000' and worker['read_only'] is True and worker['init'] is True,
                 f'{name} must use the unprivileged read-only schedule')
@@ -85,14 +86,18 @@ def main():
         socket = Path(tmp) / 'absent.sock'
         env = dict(PATH=os.defpath, HOME=tmp, DOCKER_CONFIG=tmp, DOCKER_HOST=f'unix://{socket}')
         version = subprocess.check_output(['docker', 'compose', 'version', '--short'], env=env, text=True).strip()
-        verify(render(ENV_FILE, env), 'aprime-i2p-outcome-delivery', '/srv/aprime/i2p-outcome/', SERVICES)
+        verify(render(TOR_ENV, env), 'aprime-tor-outcome-delivery', '/srv/aprime/tor-outcome/', 'tor-lab', SERVICES)
+        verify(render(I2P_ENV, env), 'aprime-i2p-outcome-delivery', '/srv/aprime/i2p-outcome/', 'i2p-lab', SERVICES)
         source = 'aprime-i2p-outcome-source'
         directory = '/srv/aprime/i2p-outcome-source/'
-        verify(render(PUBLICATION_ENV, env, PUBLICATION_COMPOSE), source, directory, {'feed': PUBLICATION['feed']})
+        verify(render(PUBLICATION_ENV, env, PUBLICATION_COMPOSE), source, directory, 'i2p-lab',
+               {'feed': PUBLICATION['feed']})
         verify(render(PUBLICATION_ENV, env, PUBLICATION_COMPOSE, '--profile', 'publish'),
-               source, directory, PUBLICATION)
+               source, directory, 'i2p-lab', PUBLICATION)
         for template, compose, field in (
-            (ENV_FILE, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_FEED_TLS'),
+            (TOR_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_FEED_TLS'),
+            (TOR_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_CHECKPOINT'),
+            (I2P_ENV, PROFILE / 'compose.yaml', 'APRIME_CONSUMER_FEED_TLS'),
             (PUBLICATION_ENV, PUBLICATION_COMPOSE, 'APRIME_I2P_PUBLICATION'),
         ):
             missing = Path(tmp) / 'missing-bind.env'
@@ -102,7 +107,7 @@ def main():
             require(denied.returncode != 0 and not denied.stdout and field in denied.stderr,
                     f'Compose did not refuse missing {field}')
         require(not socket.exists(), 'unexpected engine socket')
-    print(f'PASS offline I2P schedule and publication config (Compose {version}). Feed publication bind is read-only.')
+    print(f'PASS offline Tor and I2P schedules and I2P publication (Compose {version}).')
 
 
 if __name__ == '__main__':

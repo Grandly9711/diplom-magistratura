@@ -130,6 +130,8 @@ aprime-pod-trust-state-delivery-job run-next FOLLOW_CONFIG outcome_attestation
 
 ## Доставка снимка доверия v2 через Tor
 
+Для расписания используйте [профиль Docker Compose для Tor Lab](../scripts/docker-delivery/README.md#пара-для-tor-lab).
+
 Для `run-next` и одноразового v2 fetch задайте в `Fetch.Feed`
 `Profile: tor_exit_tls` и вложенный объект `Tor`.
 

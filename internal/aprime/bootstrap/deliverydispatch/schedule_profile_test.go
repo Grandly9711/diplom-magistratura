@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"net/netip"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/adapters/torroute"
 	"pipeline-tool/internal/aprime/application/deliveryjob"
 	"pipeline-tool/internal/aprime/application/outcomecurrent"
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
@@ -21,42 +23,9 @@ import (
 // TestI2PScheduleProfile loads the shipped examples through the actual CLI
 // parsers, then checks the enrollment and independent transport pins.
 func TestI2PScheduleProfile(t *testing.T) {
-	profile := filepath.Join("..", "..", "..", "..", "scripts", "docker-delivery", "profiles", "i2p")
-	relay, err := readConfig(filepath.Join(profile, "relay.json.example"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	follow, err := cycle.ReadFollowConfig(filepath.Join(profile, "follow.json.example"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	consumer := follow.Fetch.Consumer
-	floor := consumer.FloorAuthority
-	scope := deliveryjob.Scope{ServiceID: floor.ServiceID, IncarnationID: floor.IncarnationID,
-		CheckpointID: consumer.Floor.CheckpointID, EnrollmentID: consumer.Floor.EnrollmentID,
-		Purpose: outcomecurrent.Outcome, SnapshotID: follow.SnapshotID(outcomecurrent.Outcome)}
-	if !scope.Valid() || relay.Scope != scope {
-		t.Fatal("I2P relay and run-next select different enrollments")
-	}
-	queue, worker := relay.Floor, floor.Database
-	if relay.Source.User == queue.User || relay.Source.User == worker.User || queue.User == worker.User ||
-		queue.Address != worker.Address || queue.Port != worker.Port || queue.Name != worker.Name ||
-		queue.TLS.ServerName != worker.TLS.ServerName || queue.TLS.LeafSPKIDigest != worker.TLS.LeafSPKIDigest {
-		t.Fatal("I2P relay and run-next need separate LOGINs on the enrolled source and floor")
-	}
-	for mount, tls := range map[string]securetls.Options{
-		"/source": relay.Source.TLS, "/queue": queue.TLS, "/floor-client": worker.TLS, "/feed": follow.Fetch.Feed.I2P.TLS,
-	} {
-		for _, file := range []string{tls.CAFile, tls.CertificateFile, tls.KeyFile} {
-			if filepath.Dir(file) != mount {
-				t.Fatalf("I2P credential path %q is outside %s", file, mount)
-			}
-		}
-	}
-	if consumer.CheckpointDirectory != "/checkpoint" {
-		t.Fatal("I2P checkpoint is outside the writable mount")
-	}
-
+	follow := checkScheduleEnrollment(t, "i2p", func(feed delivery.PodFeedConfig) securetls.Options {
+		return feed.I2P.TLS
+	})
 	feed := follow.Fetch.Feed
 	route := feed.I2P
 	peer, err := netip.ParseAddrPort(route.SAMAddress)
@@ -76,6 +45,70 @@ func TestI2PScheduleProfile(t *testing.T) {
 	if name != route.TLS.ServerName || fmt.Sprintf("sha256:%x", pin) != route.RouteDigest {
 		t.Fatal("I2P feed Destination, TLS name and route digest disagree")
 	}
+}
+
+// TestTorScheduleProfile checks the deployed config readers and exact SOCKS
+// route, without reading credentials or connecting to any peer.
+func TestTorScheduleProfile(t *testing.T) {
+	follow := checkScheduleEnrollment(t, "tor", func(feed delivery.PodFeedConfig) securetls.Options {
+		return feed.Tor.TLS
+	})
+	feed := follow.Fetch.Feed
+	tor := feed.Tor
+	route, err := torroute.Parse(tor.Endpoint, tor.SOCKSAddress, tor.TLS.ServerName, tor.RouteDigest)
+	if feed.Profile != plan.TorExitTLS || tor.SOCKSAddress != "10.152.152.10:9153" ||
+		err != nil || route.Authority() != "feed.tor-lab.example:443" {
+		t.Fatal("Tor feed must select the enrolled Lab SOCKS peer and exact HTTPS origin")
+	}
+	for _, pin := range []string{tor.CADigest, tor.CredentialDigest, tor.TLS.LeafSPKIDigest} {
+		encoded, ok := strings.CutPrefix(pin, "sha256:")
+		raw, err := hex.DecodeString(encoded)
+		if !ok || err != nil || len(raw) != sha256.Size || encoded != strings.ToLower(encoded) {
+			t.Fatal("Tor example needs a canonical digest for each credential pin")
+		}
+	}
+}
+
+// checkScheduleEnrollment checks the shared relay/worker enrollment and the
+// credential paths inside the isolated Compose mounts.
+func checkScheduleEnrollment(t *testing.T, name string, feedTLS func(delivery.PodFeedConfig) securetls.Options) cycle.FollowConfig {
+	t.Helper()
+	profile := filepath.Join("..", "..", "..", "..", "scripts", "docker-delivery", "profiles", name)
+	relay, err := readConfig(filepath.Join(profile, "relay.json.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, err := cycle.ReadFollowConfig(filepath.Join(profile, "follow.json.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer := follow.Fetch.Consumer
+	floor := consumer.FloorAuthority
+	scope := deliveryjob.Scope{ServiceID: floor.ServiceID, IncarnationID: floor.IncarnationID,
+		CheckpointID: consumer.Floor.CheckpointID, EnrollmentID: consumer.Floor.EnrollmentID,
+		Purpose: outcomecurrent.Outcome, SnapshotID: follow.SnapshotID(outcomecurrent.Outcome)}
+	if !scope.Valid() || relay.Scope != scope {
+		t.Fatal("relay and run-next select different enrollments")
+	}
+	queue, worker := relay.Floor, floor.Database
+	if relay.Source.User == queue.User || relay.Source.User == worker.User || queue.User == worker.User ||
+		queue.Address != worker.Address || queue.Port != worker.Port || queue.Name != worker.Name ||
+		queue.TLS.ServerName != worker.TLS.ServerName || queue.TLS.LeafSPKIDigest != worker.TLS.LeafSPKIDigest {
+		t.Fatal("relay and run-next need separate LOGINs on the enrolled source and floor")
+	}
+	for mount, tls := range map[string]securetls.Options{
+		"/source": relay.Source.TLS, "/queue": queue.TLS, "/floor-client": worker.TLS, "/feed": feedTLS(follow.Fetch.Feed),
+	} {
+		for _, file := range []string{tls.CAFile, tls.CertificateFile, tls.KeyFile} {
+			if filepath.Dir(file) != mount {
+				t.Fatalf("credential path %q is outside %s", file, mount)
+			}
+		}
+	}
+	if consumer.CheckpointDirectory != "/checkpoint" {
+		t.Fatal("checkpoint is outside the writable mount")
+	}
+	return follow
 }
 
 // TestI2PPublicationProfile checks the same mounted directory and source stream
