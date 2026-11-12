@@ -6,14 +6,17 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/adapters/strictjson"
 	"pipeline-tool/internal/aprime/application/deliveryjob"
 	"pipeline-tool/internal/aprime/application/outcomecurrent"
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
+	delivery "pipeline-tool/internal/aprime/bootstrap/truststatedelivery"
 	"pipeline-tool/internal/aprime/plan"
 )
 
@@ -74,5 +77,54 @@ func TestI2PScheduleProfile(t *testing.T) {
 	}, "\n")))
 	if name != route.TLS.ServerName || fmt.Sprintf("sha256:%x", pin) != route.RouteDigest {
 		t.Fatal("I2P feed Destination, TLS name and route digest disagree")
+	}
+}
+
+// TestI2PPublicationProfile checks the same mounted directory and source stream
+// used by the publisher, feed and independent consumer. No endpoint is opened.
+func TestI2PPublicationProfile(t *testing.T) {
+	profile := filepath.Join("..", "..", "..", "..", "scripts", "docker-delivery", "profiles", "i2p")
+	publisher, err := cycle.ReadPublishConfig(filepath.Join(profile, "publish-until.json.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, err := cycle.ReadFollowConfig(filepath.Join(profile, "follow.json.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay, err := readConfig(filepath.Join(profile, "relay.json.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var feed delivery.ServeConfig
+	raw, err := os.ReadFile(filepath.Join(profile, "feed.json.example"))
+	if err != nil || strictjson.Decode(raw, &feed, 65536) != nil {
+		t.Fatal("could not decode I2P feed server example", err)
+	}
+	publication := publisher.Publisher.Publisher
+	if publication.OutputDirectory != "/state" || feed.Directory != publication.OutputDirectory ||
+		feed.StreamID != publication.Anchor.SnapshotID || feed.StreamID != relay.Scope.SnapshotID ||
+		feed.StreamID != follow.SnapshotID(outcomecurrent.Outcome) || publication.Anchor.Purpose != outcomecurrent.Outcome {
+		t.Fatal("I2P publisher, feed and delivery must use the enrolled stream and shared directory")
+	}
+	if feed.Address != "127.0.0.1" || feed.Port != 8444 || feed.AuthorityPort != 443 ||
+		feed.ServerName != follow.Fetch.Feed.I2P.TLS.ServerName {
+		t.Fatal("I2P feed must use the pinned authority on a loopback tunnel backend")
+	}
+	for _, file := range []string{feed.TLS.CAFile, feed.TLS.CertificateFile, feed.TLS.KeyFile} {
+		if filepath.Dir(file) != "/feed" {
+			t.Fatalf("feed credential %q is outside its own mount", file)
+		}
+	}
+	for _, file := range []string{publication.RootPrivateKey, publication.RootPublicKey,
+		publication.BaselineFile, publication.DelegationFile, publication.Database.TLS.KeyFile} {
+		if filepath.Dir(file) != "/publisher" {
+			t.Fatalf("publisher input %q is outside its own mount", file)
+		}
+	}
+	if publication.Database.User == relay.Source.User || publication.Database.Name != relay.Source.Name ||
+		publication.Database.TLS.ServerName != relay.Source.TLS.ServerName ||
+		publication.Database.TLS.LeafSPKIDigest != relay.Source.TLS.LeafSPKIDigest {
+		t.Fatal("publisher and relay require separate LOGINs on the same source")
 	}
 }

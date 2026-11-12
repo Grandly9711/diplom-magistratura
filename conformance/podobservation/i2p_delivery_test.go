@@ -195,7 +195,7 @@ func provisionDeliveryHead(t *testing.T, head any) string {
 }
 
 func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
-	for _, mode := range []string{"exact", "foreign route"} {
+	for _, mode := range []string{"exact", "foreign route", "expired publication"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
@@ -289,6 +289,9 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				}
 				ledger.status.Pin.EnvelopeDigest = foreign.Trust.OutcomeState.EnvelopeDigest
 			}
+			if mode == "expired publication" {
+				ledger.now, clock.now = event.NotAfter, event.NotAfter
+			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
 			saved, readErr := os.ReadFile(checkpointPath)
 			if readErr != nil {
@@ -298,6 +301,22 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				if err == nil || status != (job.Status{}) || ledger.status.State != "attention_required" ||
 					ledger.floor.Floor != before.Floor || ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
 					t.Fatal("foreign signed route advanced the consumer floor or checkpoint")
+				}
+				return
+			}
+			if mode == "expired publication" {
+				if err == nil || status != (job.Status{}) || ledger.status.State != "queued" ||
+					follower.pin != (current.DeliveryPin{}) || ledger.floor.Floor != before.Floor ||
+					ledger.advances != 1 || !bytes.Equal(saved, oldBytes) {
+					t.Fatal("run-next used a publication at the exclusive expiry boundary")
+				}
+				body, err := file.Read(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				receipt, err := consumer.AdoptDelivery(ctx, enqueued.Pin, body)
+				if err == nil || receipt != (current.Receipt{}) || ledger.floor.Floor != before.Floor || ledger.advances != 1 {
+					t.Fatal("historical feed bytes at expiry advanced the independent floor")
 				}
 				return
 			}

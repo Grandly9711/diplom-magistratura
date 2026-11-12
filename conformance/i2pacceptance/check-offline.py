@@ -50,6 +50,7 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext',
         'TestI2POutcomePublicationRelayAndRunNext/exact',
         'TestI2POutcomePublicationRelayAndRunNext/foreign_route',
+        'TestI2POutcomePublicationRelayAndRunNext/expired_publication',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
@@ -58,8 +59,12 @@ CASES = {
         'TestI2PFeedFetchPinsSAMTLSAndStream/wrong_stream',
         'TestI2PFeedFetchPinsSAMTLSAndStream/unreachable_Destination',
     ),
+    'conformance/truststatepublish': (
+        'TestPodPublicationSharedHeadAndWindow',
+    ),
     'internal/aprime/bootstrap/deliverydispatch': (
         'TestI2PScheduleProfile',
+        'TestI2PPublicationProfile',
     ),
 }
 

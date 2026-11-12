@@ -63,6 +63,8 @@ Compose требует существующие файлы и каталоги. 
 
 ## Пара для I2P Lab
 
+На целевом хосте подготовьте [общий каталог публикации и read-only feed](profiles/i2p/PUBLICATION.md).
+
 Шаблоны для потока `outcome_attestation` лежат в [profiles/i2p](profiles/i2p/).
 Они содержат синтетические регистрации и пины. Для будущего запуска на
 Docker-хосте внутри I2P Lab скопируйте `delivery.env.example`,

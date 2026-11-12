@@ -2,10 +2,27 @@
 # Build one static worker per image using a locally cached Go image and modules.
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  printf 'Usage: %s CACHED_GO_IMAGE GO_MODULE_CACHE IMAGE_TAG\n' "$0" >&2
+usage() {
+  printf 'Usage: %s CACHED_GO_IMAGE GO_MODULE_CACHE IMAGE_TAG [schedule|publication]\n' "$0" >&2
   exit 2
+}
+
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+  usage
 fi
+
+case "${4:-schedule}" in
+  schedule)
+    roles=(relay consumer)
+    packages=(./cmd/aprime-v2-delivery-schedule ./cmd/aprime-pod-trust-state-delivery-relay ./cmd/aprime-pod-trust-state-delivery-job)
+    ;;
+  publication)
+    roles=(publisher feed)
+    packages=(./cmd/aprime-pod-trust-state-job ./cmd/aprime-trust-state-serve)
+    ;;
+  *) usage ;;
+esac
+
 profile=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo=$(cd -- "$profile/../.." && pwd -P)
 builder=$(docker image inspect --format '{{.Id}}' -- "$1")
@@ -33,9 +50,9 @@ docker run --rm --pull=never --network none --read-only --cap-drop=ALL \
   --env CGO_ENABLED=0 --env GOTOOLCHAIN=local --env GOPROXY=off --env GOSUMDB=off \
   --env GOMODCACHE=/modules --env GOCACHE=/cache --workdir /src --entrypoint go "$builder" \
   build -buildvcs=false -mod=readonly -trimpath -o /out/ \
-  ./cmd/aprime-v2-delivery-schedule ./cmd/aprime-pod-trust-state-delivery-relay ./cmd/aprime-pod-trust-state-delivery-job
+  "${packages[@]}"
 
-for role in relay consumer; do
+for role in "${roles[@]}"; do
   docker build --network none --pull=false --target "$role" \
     --tag "aprime-v2-delivery-$role:$tag" --file "$profile/Dockerfile" "$build/context"
 done

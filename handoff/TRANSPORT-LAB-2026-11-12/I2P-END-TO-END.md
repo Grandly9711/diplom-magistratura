@@ -30,15 +30,11 @@ SecurityOperator отзывает тестовый outcome key. `relay` пере
    дайджест полного SAM-маршрута. TLS ingress цели связывается с
    фактическим API, Kubernetes audit и UID кластера. В журнале
    фиксировать клиентскую идентичность и разрешённый путь.
-4. До начала окна подтвердить, что publisher устанавливает публичный
-   `head.json` в каталог, который feed читает через отдельное read-only
-   монтирование. Для нового стенда это условие обеспечивается размещением
-   обоих процессов в одной подконтрольной зоне с разрешённым scoped
-   mTLS-доступом publisher к **тому же** OperationStore. Если службы
-   находятся на разных узлах, до опыта согласовать и проверить доставку
-   одного атомарного публичного файла в исходном 30-секундном окне.
-   Эта связь требует отдельного обеспечения при развёртывании. При её
-   отсутствии этап доставки остаётся `NOT RUN`.
+4. На целевом хосте подготовить [общий каталог публикации](../../scripts/docker-delivery/profiles/i2p/PUBLICATION.md).
+   Publisher пишет его, feed читает тот же каталог через read-only bind.
+   Поднять feed и сверить публичную голову до начала 30-секундного
+   окна. Использовать отдельный Destination feed с backend на loopback
+   8444. Publisher подключается по scoped mTLS к исходному OperationStore.
 5. Сверить доступность локальных PostgreSQL и KMS endpoint с их
    разрешённых процессов по явно заданным mTLS адресам. Разместить
    эти подключения в частном контуре. Из Lab во внешнюю сеть для
@@ -208,10 +204,15 @@ docker compose --env-file "$DELIVERY_ENV" -f scripts/docker-delivery/compose.yam
    с предыдущей ревизией как CAS, тем же scope и ключом, новыми epoch
    и revision. Из `Event.Revision` в job status получить `EVENT_REVISION`.
    Запустить publisher по этому ID в пределах его исходного окна.
+   Первые две команды Compose выполняются на целевом хосте с
+   `PUBLICATION_ENV`, остальные — в Lab с `DELIVERY_ENV`.
 
 ~~~sh
-aprime-pod-trust-state-job status publisher-until.json
-aprime-pod-trust-state-job run publisher-until.json "$EVENT_REVISION"
+publication_profile=scripts/docker-delivery/profiles/i2p/publication-compose.yaml
+docker compose --env-file "$PUBLICATION_ENV" -f "$publication_profile" run --rm --no-deps publisher \
+  status /publisher/publish-until.json
+docker compose --env-file "$PUBLICATION_ENV" -f "$publication_profile" run --rm --no-deps publisher \
+  run /publisher/publish-until.json "$EVENT_REVISION"
 docker compose --env-file "$DELIVERY_ENV" -f scripts/docker-delivery/compose.yaml logs --no-color relay consumer
 docker compose --env-file "$DELIVERY_ENV" -f scripts/docker-delivery/compose.yaml \
   exec -T consumer /worker status /config.json outcome_attestation "$EVENT_REVISION"
