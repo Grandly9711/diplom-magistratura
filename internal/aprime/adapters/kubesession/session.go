@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -19,6 +20,7 @@ import (
 
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/application/executor"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // ErrCapture yields no usable handle on absent, substituted or unsupported material.
@@ -38,6 +40,7 @@ type Description struct {
 type Captured struct {
 	description Description
 	endpoint    string
+	proxy       netip.AddrPort
 	identity    *tls.Config
 }
 
@@ -47,11 +50,18 @@ type Captured struct {
 // again, and the server still authenticates CA/name/time/SPKI at every send.
 func Capture(endpoint string, options securetls.Options, reference executor.Session) (*Captured, error) {
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "https" || net.ParseIP(u.Hostname()) == nil || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || reference.Profile != "direct_mtls" || reference.Capability != "mutate_owned" || reference.ID == "" || reference.Digest == "" || reference.ClusterIdentity == "" || reference.LeafSPKIDigest != options.LeafSPKIDigest {
+	if err != nil || u.Scheme != "https" || net.ParseIP(u.Hostname()) == nil || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || reference.Profile != string(plan.DirectMTLS) {
 		return nil, ErrCapture
 	}
 	u.Path, u.RawPath, u.Host = "", "", strings.ToLower(u.Host)
 	if digest([]byte(u.String())) != reference.EndpointDigest {
+		return nil, ErrCapture
+	}
+	return capture(u.String(), options, reference)
+}
+
+func capture(endpoint string, options securetls.Options, reference executor.Session) (*Captured, error) {
+	if reference.Capability != "mutate_owned" || reference.ID == "" || reference.Digest == "" || reference.ClusterIdentity == "" || reference.LeafSPKIDigest != options.LeafSPKIDigest {
 		return nil, ErrCapture
 	}
 	ca, err := read(options.CAFile)
@@ -81,7 +91,7 @@ func Capture(endpoint string, options securetls.Options, reference executor.Sess
 	if !client {
 		return nil, ErrCapture
 	}
-	return &Captured{Description{reference, digest(ca), options.ServerName, leaf.NotBefore.UTC(), leaf.NotAfter.UTC()}, u.String(), identity}, nil
+	return &Captured{description: Description{reference, digest(ca), options.ServerName, leaf.NotBefore.UTC(), leaf.NotAfter.UTC()}, endpoint: endpoint, identity: identity}, nil
 }
 
 // Describe returns detached non-secret metadata; a zero handle gives zero data.
@@ -96,6 +106,13 @@ func (c *Captured) Describe() Description {
 // It grants the sealed TLS client only for the exact retained session. PEP must
 // still supply an opaque single-use command before any network write.
 func (c *Captured) Client(expected executor.Session) (string, *tls.Config, error) {
+	if expected.Profile != string(plan.DirectMTLS) {
+		return "", nil, ErrCapture
+	}
+	return c.client(expected)
+}
+
+func (c *Captured) client(expected executor.Session) (string, *tls.Config, error) {
 	if c == nil || c.identity == nil || expected != c.description.Session {
 		return "", nil, ErrCapture
 	}

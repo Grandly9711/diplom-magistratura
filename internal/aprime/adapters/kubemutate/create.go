@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -20,20 +21,23 @@ import (
 	"pipeline-tool/internal/aprime/adapters/kubesession"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/application/executor"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // ErrSend denotes an unavailable/refused call, not NO_EFFECT. The consumed
 // marker must remain even when TLS or reading a response failed.
 var ErrSend = errors.New("executor: exact Kubernetes call refused or unavailable")
 
-// Creator owns one explicit IP endpoint and cloned mTLS identity. Each Send
-// authenticates TLS and rechecks current command authority before writing HTTP.
+// Creator owns one explicit route and cloned mTLS identity. Each Send checks
+// the frozen command and rechecks current authority before writing HTTP.
 type Creator struct {
 	origin    string
 	identity  *tls.Config
 	session   executor.Session
 	profile   string
 	authority CreateAuthority
+	proxy     netip.AddrPort
+	dialProxy func(context.Context, string, string) (net.Conn, error)
 }
 
 // CreateAuthority authenticates current dual-root authority for one exact wire.
@@ -142,6 +146,9 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 	dialOnce := make(chan struct{}, 1)
 	dialOnce <- struct{}{}
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1, ForceAttemptHTTP2: false, TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}, ResponseHeaderTimeout: 5 * time.Second}
+	if c.session.Profile == string(plan.TorExitTLS) {
+		transport.DialContext = func(context.Context, string, string) (net.Conn, error) { return nil, ErrSend }
+	}
 	transport.DialTLSContext = func(call context.Context, network, address string) (net.Conn, error) {
 		select {
 		case <-dialOnce:
@@ -151,7 +158,16 @@ func (c *Creator) Send(ctx context.Context, command executor.AuthorizedCommand) 
 		if address != addressExpected {
 			return nil, ErrSend
 		}
-		raw, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(call, "tcp", address)
+		var raw net.Conn
+		var err error
+		switch c.session.Profile {
+		case string(plan.DirectMTLS):
+			raw, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(call, "tcp", address)
+		case string(plan.TorExitTLS):
+			raw, err = c.openTorExit(dispatch, address)
+		default:
+			return nil, ErrSend
+		}
 		if err != nil {
 			return nil, ErrSend
 		}

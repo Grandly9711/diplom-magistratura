@@ -14,6 +14,7 @@ import (
 	app "pipeline-tool/internal/aprime/application"
 	intake "pipeline-tool/internal/aprime/application/releaseadmission"
 	"pipeline-tool/internal/aprime/application/releaseauth"
+	"pipeline-tool/internal/aprime/plan"
 )
 
 // TemplateBytesV1 is the narrow lab projection of the exact full Deployment
@@ -203,6 +204,7 @@ type Service struct {
 	transport Transport
 	fence     DispatchFence
 	recovery  DispatchRecoveryGate
+	profile   plan.TransportProfile
 }
 
 // New wires mandatory capabilities without I/O. Typed nil ports are composition errors.
@@ -210,7 +212,7 @@ func New(ledger Ledger, checks Checks, transport Transport) (*Service, error) {
 	if ledger == nil || checks == nil || transport == nil {
 		return nil, ErrConfiguration
 	}
-	return &Service{ledger: ledger, checks: checks, transport: transport}, nil
+	return &Service{ledger: ledger, checks: checks, transport: transport, profile: plan.DirectMTLS}, nil
 }
 
 // NewFenced composes a restore-enabled last-hop process. Its mandatory fence
@@ -242,6 +244,18 @@ func NewRecoverable(ledger Ledger, checks Checks, transport Transport, recovery 
 	return service, nil
 }
 
+// NewTorExitTLS explicitly composes a v2 Tor exit PEP with an independent
+// recovery gate. The caller supplies a ledger and current checks enrolled for
+// this route. Direct entry points cannot select it from work input.
+func NewTorExitTLS(ledger Ledger, checks Checks, transport Transport, recovery DispatchRecoveryGate) (*Service, error) {
+	service, err := NewRecoverable(ledger, checks, transport, recovery)
+	if err != nil {
+		return nil, err
+	}
+	service.profile = plan.TorExitTLS
+	return service, nil
+}
+
 // Execute checks, consumes and performs at most one physical Create. Every
 // invocation checks again; neither marker replay nor cached Allow grants I/O.
 // An uncertain commit stops before transport. Post-consume refusal preserves the
@@ -254,7 +268,7 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 		return Result{}, err
 	}
 	expected = copyExpected(expected)
-	if !validExpected(expected) {
+	if !validExpected(expected, s.profile) {
 		return Result{}, ErrContext
 	}
 	err := s.ledger.Consume(ctx, expected, func(ctx context.Context, snapshot Snapshot, clock Clock) error {
@@ -322,13 +336,14 @@ func (s *Service) Execute(ctx context.Context, expected Expected) (Result, error
 	return Result{UseCommitted: true, Response: response}, err
 }
 
-func validExpected(e Expected) bool {
+func validExpected(e Expected, profile plan.TransportProfile) bool {
 	c := e.Command
 	return intake.ConsistentContext(c.Context) && reference(e.Marker.MarkerID) && reference(e.InvocationID) && e.Marker.Gate.Store == c.Key.Store && e.Marker.Gate.Cluster != "" &&
 		reference(c.Key.Store.UUID) && c.Key.Store.SchemaVersion > 0 && c.Key.Store.CanonicalizationVersion > 0 && reference(c.Key.WorkerID) && reference(c.Key.Scope.ControlDomainID) && reference(c.Key.Scope.PlacementID) && reference(c.Key.Scope.CoordinationID) && reference(c.Key.Identity.OperationID) && reference(c.Key.Identity.EffectID) && reference(c.Key.Identity.PlanID) &&
 		c.Generation.Version > 0 && c.Generation.AdmissionEpoch > 0 && c.RosterVersion > 0 && c.ClusterGeneration > 0 && c.Key.Epoch > 0 &&
 		reference(c.AttemptID) && reference(c.CommandRef) && reference(c.GuardRef) && reference(c.ReservationRef) && reference(c.PlanDigest) && reference(c.ActionDigest) && reference(c.PreconditionDigest) &&
-		c.Kind == "create" && c.Context.Expected.ExpectedDeploymentUID == "" && c.Context.Expected.TransportProfile == "direct_mtls" && c.Session.Profile == "direct_mtls" && c.Session.Capability == "mutate_owned" &&
+		c.Kind == "create" && c.Context.Expected.ExpectedDeploymentUID == "" && c.Context.Expected.TransportProfile == string(profile) && c.Session.Profile == string(profile) &&
+		(profile == plan.DirectMTLS || profile == plan.TorExitTLS && c.Context.Expected.CanonicalizationVersion == TemplateBytesV2) && c.Session.Capability == "mutate_owned" &&
 		c.Context.Expected.ControlDomainID == c.Key.Scope.ControlDomainID && c.Context.Expected.ClusterIdentity == c.Session.ClusterIdentity &&
 		reference(c.Session.ID) && reference(c.Session.Digest) && reference(c.Session.CredentialDigest) && reference(c.Session.EndpointDigest) && reference(c.Session.LeafSPKIDigest) && reference(c.OwnerRef) && reference(c.OwnerAnnotation) && len(c.Context.Intent.Template) > 0
 }
