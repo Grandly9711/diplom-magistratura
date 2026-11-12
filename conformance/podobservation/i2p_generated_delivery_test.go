@@ -53,6 +53,7 @@ const (
 	generatedExpiredFeedCert       = "generated expired feed certificate"
 	generatedExpiredFeedCA         = "generated expired feed CA"
 	generatedExpiredReaderCA       = "generated expired reader CA"
+	generatedReaderBeforeValidity  = "generated reader before NotBefore"
 )
 
 type generatedFeed struct {
@@ -322,7 +323,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			t.Fatal("expiry case requires an expired feed certificate with the enrolled SPKI")
 		}
 	}
-	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA {
+	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity {
 		route := follower.Fetch.Feed.I2P
 		reader, _, err := securetls.Capture(route.TLS)
 		if err != nil {
@@ -334,7 +335,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		}
 		if outcomecrypto.Digest(leaf.Raw) != route.CredentialDigest ||
 			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != server.TLS.ClientSPKIDigest {
-			t.Fatal("expiry case requires the enrolled reader certificate and SPKI")
+			t.Fatal("validity case requires the enrolled reader certificate and SPKI")
 		}
 		switch mode {
 		case generatedExpiredReaderCA:
@@ -343,22 +344,27 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 				t.Fatal(err)
 			}
 			requireExpiredCA(t, caPEM, leaf)
-		case generatedExpiredReaderCert:
-			// Advance only the feed's verification clock to expire the leaf.
+		case generatedExpiredReaderCert, generatedReaderBeforeValidity:
+			// Move only the feed's TLS clock across the reader leaf boundary.
+			boundary := leaf.NotAfter
+			verifyAt := boundary.Add(time.Second)
+			if mode == generatedReaderBeforeValidity {
+				boundary = leaf.NotBefore
+				verifyAt = boundary.Add(-time.Second)
+			}
 			chains, err := leaf.Verify(x509.VerifyOptions{
-				Roots: tls.ClientCAs, CurrentTime: leaf.NotAfter,
+				Roots: tls.ClientCAs, CurrentTime: boundary,
 				KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 			})
 			if err != nil {
-				t.Fatalf("reader chain invalid at the leaf expiry boundary: %v", err)
+				t.Fatalf("reader chain invalid at the leaf validity boundary: %v", err)
 			}
-			expiredAt := leaf.NotAfter.Add(time.Second)
 			for _, issuer := range chains[0][1:] {
-				if issuer.NotAfter.Before(expiredAt) {
-					t.Fatal("expiry case requires an unexpired reader issuer")
+				if verifyAt.Before(issuer.NotBefore) || verifyAt.After(issuer.NotAfter) {
+					t.Fatal("reader issuer must be valid at the feed verification time")
 				}
 			}
-			tls.Time = func() time.Time { return expiredAt }
+			tls.Time = func() time.Time { return verifyAt }
 		}
 	}
 	feed := &generatedFeed{read: read}
@@ -387,23 +393,25 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		t.Fatal("could not bind the generated loopback HTTPS feed after four port candidates")
 	}
 	port := options.Port
-	serveCtx, stop := context.WithCancel(context.Background())
-	serverDone := make(chan error, 1)
-	go func() { serverDone <- http.Serve(serveCtx) }()
-	t.Cleanup(func() {
-		stop()
-		defer http.Close()
-		select {
-		case err := <-serverDone:
-			if err != nil {
-				t.Error(err)
-			}
-		case <-time.After(4 * time.Second):
-			t.Error("local feed failed to stop")
-		}
-	})
+	t.Cleanup(func() { _ = http.Close() })
 	samDone := make(chan error, 1)
+	// Before-SAM refusals keep the endpoint bound for the dial trace.
+	// They never need to run the HTTPS server or race its startup with cleanup.
 	if !noSAM {
+		serveCtx, stop := context.WithCancel(context.Background())
+		serverDone := make(chan error, 1)
+		go func() { serverDone <- http.Serve(serveCtx) }()
+		t.Cleanup(func() {
+			stop()
+			select {
+			case err := <-serverDone:
+				if err != nil {
+					t.Error(err)
+				}
+			case <-time.After(4 * time.Second):
+				t.Error("local feed failed to stop")
+			}
+		})
 		if err := sam.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
 			t.Fatal(err)
 		}
