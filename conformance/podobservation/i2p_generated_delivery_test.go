@@ -41,6 +41,7 @@ const (
 	generatedWrongSAMAddress    = "generated wrong SAM address"
 	generatedWrongCAFile        = "generated wrong CA file"
 	generatedWrongReaderCert    = "generated wrong reader certificate"
+	generatedWrongReaderKey     = "generated wrong reader key"
 	generatedWrongServerName    = "generated wrong TLS ServerName"
 
 	generatedWrongRouteDigest      = "generated wrong RouteDigest"
@@ -202,7 +203,8 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	rebind := mode == generatedReboundDestination
 	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress ||
 		mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName ||
-		mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest
+		mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest ||
+		mode == generatedWrongReaderKey
 	followPath := filepath.Join(generated, "follow.json")
 	var substitutePeer string
 	switch mode {
@@ -250,6 +252,9 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedWrongReaderCert:
 		// The replacement retains the original key but changes the leaf DER.
 		follower.Fetch.Feed.I2P.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "reader.pem")
+	case generatedWrongReaderKey:
+		// Use a valid, distinct fixture key with the original reader certificate.
+		follower.Fetch.Feed.I2P.TLS.KeyFile = server.TLS.KeyFile
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
