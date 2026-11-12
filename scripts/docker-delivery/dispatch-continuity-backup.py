@@ -74,7 +74,10 @@ SELECT jsonb_build_object('AnchorID',h.anchor_id,'Incarnation',h.incarnation,
  'Journal',(SELECT jsonb_agg(jsonb_build_object('AuthorityID',s.authority_id,'LineageID',s.lineage_id,
    'ScopeID',s.scope_id,'Digest',e.digest) ORDER BY s.authority_id,s.lineage_id,s.scope_id COLLATE "C")
    FROM dispatch_anchor_core.scopes s JOIN dispatch_anchor_core.history e
-   USING(anchor_id,authority_id,lineage_id,scope_id,revision) WHERE s.anchor_id=h.anchor_id))
+   USING(anchor_id,authority_id,lineage_id,scope_id,revision) WHERE s.anchor_id=h.anchor_id),
+ 'ActiveScopes',(SELECT COALESCE(jsonb_agg(jsonb_build_object('anchor_id',s.anchor_id,'authority_id',s.authority_id,
+   'lineage_id',s.lineage_id,'scope_id',s.scope_id) ORDER BY s.authority_id,s.lineage_id,s.scope_id COLLATE "C"),'[]'::JSONB)
+   FROM dispatch_anchor_core.scopes s WHERE s.anchor_id=h.anchor_id AND s.halted_at IS NULL))
 FROM dispatch_anchor_core.incarnation_heads h JOIN dispatch_anchor_core.incarnations i USING(anchor_id,incarnation)
 WHERE h.anchor_id={q(anchor_id)};
 """))
@@ -96,7 +99,7 @@ def require_anchor(registry_state, authorities):
 def record_receipt(fence, manifest):
     """Append a sequenced owner receipt after the archive has been published."""
     columns = ','.join(manifest)
-    values = ','.join(q(value) for value in manifest.values())
+    values = ','.join(q(json.dumps(value) if isinstance(value,list) else value) for value in manifest.values())
     return json.loads(sql(fence, f"""
 BEGIN;
 SELECT dispatch_fence_core.primary_write();
@@ -129,7 +132,8 @@ def backup(registry, anchor, fence, anchor_id, output):
         require(json.loads(sql(registry, 'SELECT dispatch_continuity_core.backup_state();')) == state
                 and authority_state(anchor, fence, anchor_id) == independent, 'authority state changed during backup')
         manifest = dict(backup_id=str(uuid.uuid4()), registry_id=state['RegistryID'], instance=state['Instance'],
-                        source_container=source['Id'], archive_digest=file_digest(archive),
+                        source_container=source['Id'], source_database=registry[1], eligible_scopes=state['EligibleScopes'],
+                        archive_digest=file_digest(archive),
                         checkpoint_digest=state['Checkpoint'], anchor_id=anchor_id,
                         anchor_checkpoint=independent['Checkpoint'], journal_digest=independent['JournalDigest'])
         (stage/'manifest.json').write_bytes(common.encoded(manifest, True))
@@ -183,12 +187,44 @@ def restore_archive(candidate, fence, expected_registry_id, package):
 def fenced_source(container_id):
     """Observe fencing of the exact backed-up Docker instance before operator activation."""
     present = local.docker('ps','-aq','--no-trunc','--filter','id='+container_id).strip()
+    running = False
     if present:
         require(present == container_id, 'old registry identity is ambiguous')
         old = ops['inspect']('container', container_id)
         require(old['Id'] == container_id and not old['NetworkSettings']['Networks'],
                 'old registry still has a Docker route')
-    return dict(ContainerID=container_id, NetworkEndpoints=0, Present=bool(present))
+        running = old['State']['Running']
+    return dict(ContainerID=container_id, NetworkEndpoints=0, Present=bool(present), Running=running)
+
+
+def seal_source(fence, receipt):
+    """Retain the final checkpoint of the exact fenced registry before losing local access."""
+    proof = fenced_source(receipt['source_container'])
+    backup_id = q(receipt['backup_id'])
+    stable = dict(ContainerID=receipt['source_container'], NetworkEndpoints=0, BackupID=receipt['backup_id'],
+                  Instance=receipt['instance'], Checkpoint=receipt['checkpoint_digest'])
+    digest = common.digest(common.encoded(stable, True))
+    if proof['Running']:
+        source = receipt['source_container'], receipt['source_database']
+        current = json.loads(sql(source, 'SELECT dispatch_continuity_core.backup_state();'))
+        require(current['RegistryID'] == receipt['registry_id']
+                and current['Instance'] == current['BoundInstance'] == receipt['instance']
+                and current['Checkpoint'] == receipt['checkpoint_digest'] and current['EligibleScopes'] == receipt['eligible_scopes'],
+                'fenced registry changed since the latest retained backup')
+        sql(fence, f"""
+BEGIN;
+SELECT dispatch_fence_core.primary_write();
+LOCK TABLE dispatch_fence_core.registry_backups IN SHARE ROW EXCLUSIVE MODE;
+INSERT INTO dispatch_fence_core.registry_backup_fences(backup_id,fence_digest)
+SELECT backup_id,{q(digest)} FROM dispatch_fence_core.registry_backups r
+WHERE r.backup_id={backup_id} AND r.sequence=(SELECT max(x.sequence) FROM dispatch_fence_core.registry_backups x
+                                              WHERE x.registry_id=r.registry_id)
+ON CONFLICT DO NOTHING;
+COMMIT;
+""")
+    held = sql(fence,f"SELECT to_jsonb(r) FROM dispatch_fence_core.registry_backup_fences r WHERE backup_id={backup_id};")
+    require(held and json.loads(held)['fence_digest'] == digest, 'missing independent final registry fence receipt')
+    return dict(source=proof, receipt=json.loads(held))
 
 
 def confirm_restore(candidate, anchor, fence, expected_registry_id, package, recovery, readers):
@@ -204,13 +240,17 @@ def confirm_restore(candidate, anchor, fence, expected_registry_id, package, rec
     require_anchor(state, independent)
     require(independent['Checkpoint'] == manifest['anchor_checkpoint'] and independent['JournalDigest'] == manifest['journal_digest'],
             'surviving anchor and journal changed since the retained backup')
-    proof = fenced_source(manifest['source_container'])
-    fence_digest = common.digest(common.encoded(proof, True))
+    fields = ('anchor_id','authority_id','lineage_id','scope_id')
+    permitted = lambda rows: {tuple(row[field] for field in fields) for row in rows}
+    allowed = permitted(independent['ActiveScopes']) & permitted(manifest['eligible_scopes'])
+    require(readers and permitted(readers) <= allowed, 'registry recovery LOGIN scope was not eligible at the surviving authorities')
+    seal = seal_source(fence, manifest)
+    fence_digest = seal['receipt']['fence_digest']
     arguments = (recovery,manifest['backup_id'],manifest['instance'],state['Instance'],manifest['archive_digest'],
                  manifest['checkpoint_digest'],independent['Checkpoint'],independent['JournalDigest'],fence_digest,
                  json.dumps(readers))
     sql(candidate, f"SELECT dispatch_continuity_core.confirm_registry_restore({','.join(map(q, arguments))}::jsonb);")
-    return dict(receipt=held, sourceFence=proof, fenceDigest=fence_digest, recovery=recovery,
+    return dict(receipt=held, sourceFence=seal['source'], fenceReceipt=seal['receipt'], fenceDigest=fence_digest, recovery=recovery,
                 restored=state, confirmed=json.loads(sql(candidate, 'SELECT dispatch_continuity_core.backup_state();')))
 
 

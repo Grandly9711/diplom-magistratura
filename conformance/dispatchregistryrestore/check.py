@@ -30,16 +30,16 @@ class Candidate(v3['Registry']):
 
     def databases(self):
         """Expose only the two owned restore candidates to exact test LOGINs."""
-        older, current = 'older_registry', 'recovered_registry'
-        for database in (older,current):
+        databases = ('older_registry','recovered_registry','sealed_registry')
+        for database in databases:
             self.sql('CREATE DATABASE ' + database, database='postgres')
         hba = self.sql('SHOW hba_file')
-        rules = (f'local all postgres trust\nhostssl {older},{current} {self.principal},{self.fresh} 0.0.0.0/0 cert\n'
+        rules = (f'local all postgres trust\nhostssl {",".join(databases)} {self.principal},{self.fresh} 0.0.0.0/0 cert\n'
                  'host all all 0.0.0.0/0 reject\n')
         self.run(['docker','exec','-i','-u','postgres',self.name,'dd','of='+hba,'status=none'],rules)
         assert self.sql('SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL') == '0'
         assert self.sql('SELECT pg_reload_conf()') == 't'
-        return (self.name,older), (self.name,current)
+        return tuple((self.name,database) for database in databases)
 
 
 class Suite(v3['Suite']):
@@ -103,7 +103,7 @@ SELECT {q(self.anchor.aid)},{scope},rolname,oid FROM pg_roles WHERE rolname={q(s
         assert old_receipt['checkpoint_digest'] != new_receipt['checkpoint_digest']
         self.mark('Docker backups share a surviving journal but capture different exact registry states')
 
-        stale_db, fresh_db = self.candidate.databases()
+        stale_db, fresh_db, sealed_db = self.candidate.databases()
         registry_id = new_receipt['registry_id']
         stale = backup['restore_archive'](stale_db,fence,registry_id,older)
         restored = backup['restore_archive'](fresh_db,fence,registry_id,latest)
@@ -113,7 +113,6 @@ SELECT {q(self.anchor.aid)},{scope},rolname,oid FROM pg_roles WHERE rolname={q(s
         source_oid = self.registry.identity()['loginOID']
         assert self.candidate.identity()['loginOID'] == source_oid, 'preserve actual old LOGIN/OID for the negative control'
         previous_route = dict(self.candidate.connection,Name=fresh_db[1])
-        next_route = dict(previous_route,User=self.candidate.fresh)
         refused = self.refuse('exact-registry-copy-before-confirmation',previous_route,audit,uses)
         self.mark('exact restored registry refuses a qualified Create even with the copied scoped LOGIN/OID')
 
@@ -129,16 +128,41 @@ SELECT {q(self.anchor.aid)},{scope},rolname,oid FROM pg_roles WHERE rolname={q(s
         recovery['rejected'](lambda:confirm(fresh_db,latest),'old registry still has a Docker route')
         self.mark('stale backup, wrong restored state and an unfenced prior route cannot confirm')
 
+        late = anchored['scope'](dict(pin,ScopeID='unrelated-live'))
+        self.registry.sql(f"""
+INSERT INTO dispatch_continuity_core.principals
+SELECT {q(self.anchor.aid)},{late},rolname,oid FROM pg_roles WHERE rolname={q(self.registry.principal)};
+""")
         fenced = self.fence_registry()
-        recovery['rejected'](lambda:confirm(fresh_db,latest,[dict(readers[0],login=self.candidate.principal)]),
+        recovery['rejected'](lambda:confirm(fresh_db,latest),'fenced registry changed since the latest retained backup')
+        assert self.authority.sql('SELECT count(*) FROM dispatch_fence_core.registry_backup_fences') == '0'
+        self.mark('an unarchived change on the fenced source invalidates the previously latest receipt')
+
+        sealed_package = self.temporary/'sealed-backup'
+        sealed_receipt = backup['backup'](registry,anchor,fence,self.anchor.aid,sealed_package)
+        assert sealed_receipt['journal_digest'] == new_receipt['journal_digest']
+        assert sealed_receipt['checkpoint_digest'] != new_receipt['checkpoint_digest']
+        sealed_state = backup['restore_archive'](sealed_db,fence,registry_id,sealed_package)
+        assert sealed_state['Checkpoint'] == sealed_receipt['checkpoint_digest']
+        final_previous = dict(previous_route,Name=sealed_db[1])
+        next_route = dict(final_previous,User=self.candidate.fresh)
+        sealed_refusal = self.refuse('sealed-registry-copy-before-confirmation',final_previous,audit,uses)
+        seal = backup['seal_source'](fence,sealed_receipt)
+        assert seal['source']['Running'] and seal['source']['NetworkEndpoints'] == 0
+        self.registry.run(['docker','stop','--time','20',fenced])
+        assert self.registry.inspect()['State']['Status'] == 'exited'
+        self.mark('the final fenced checkpoint is retained independently before the original database stops')
+
+        recovery['rejected'](lambda:confirm(sealed_db,sealed_package,[dict(readers[0],login=self.candidate.principal)]),
                              'fresh scoped registry LOGIN roster required')
-        assert self.candidate.sql('SELECT count(*) FROM dispatch_continuity_core.registry_activations',database=fresh_db[1]) == '0'
-        confirmed = confirm(fresh_db,latest)
+        assert self.candidate.sql('SELECT count(*) FROM dispatch_continuity_core.registry_activations',database=sealed_db[1]) == '0'
+        confirmed = confirm(sealed_db,sealed_package)
         assert confirmed['sourceFence']['ContainerID'] == fenced and confirmed['sourceFence']['NetworkEndpoints'] == 0
-        assert confirmed['confirmed']['Instance'] == confirmed['confirmed']['BoundInstance'] == restored['Instance']
-        assert confirmed['confirmed']['Heads'] == restored['Heads']
-        assert self.candidate.sql('SELECT count(*) FROM dispatch_continuity_core.registry_activations',database=fresh_db[1]) == '1'
-        retired = self.refuse('archived-registry-reader-after-confirmation',previous_route,audit,uses)
+        assert not confirmed['sourceFence']['Running'] and confirmed['fenceReceipt'] == seal['receipt']
+        assert confirmed['confirmed']['Instance'] == confirmed['confirmed']['BoundInstance'] == sealed_state['Instance']
+        assert confirmed['confirmed']['Heads'] == sealed_state['Heads']
+        assert self.candidate.sql('SELECT count(*) FROM dispatch_continuity_core.registry_activations',database=sealed_db[1]) == '1'
+        retired = self.refuse('archived-registry-reader-after-confirmation',final_previous,audit,uses)
         self.mark('exact independent confirmation activates only the fresh scoped registry LOGIN')
 
         fresh, inputs = self.flow('new-approved-work-after-registry-recovery')
@@ -149,8 +173,9 @@ SELECT {q(self.anchor.aid)},{scope},rolname,oid FROM pg_roles WHERE rolname={q(s
         assert new_uid != uid and len(current) == 2 and current[0] == uses[0]
         assert current[-1]['work_id'] == cfg['Work']['WorkID'] and current[-1]['command_digest'] == new_work['CommandDigest']
         assert self.heads(self.anchor)[0]['Revision'] == 3
-        report.update(olderReceipt=old_receipt,latestReceipt=new_receipt,restoredState=restored,
-                      beforeConfirmation=refused,retiredReader=retired,confirmation=confirmed,
+        report.update(olderReceipt=old_receipt,intermediateReceipt=new_receipt,latestReceipt=sealed_receipt,
+                      restoredState=sealed_state,beforeConfirmation=refused,sealedBeforeConfirmation=sealed_refusal,
+                      finalSourceSeal=seal,retiredReader=retired,confirmation=confirmed,
                       deploymentUIDs=[uid,new_uid],uses=current,createAudit=self.runtime_audit())
         self.mark('fresh approved work creates once through the independently confirmed restored registry')
 

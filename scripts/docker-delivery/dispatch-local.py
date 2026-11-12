@@ -484,6 +484,18 @@ WHERE (h.anchor_id,p.authority_id,p.lineage_id,p.scope_id,p.login)=('{enrolled}'
   AND pg_has_role(r.oid,'aprime_dispatch_continuity_reader','MEMBER')
   AND NOT pg_has_role(r.oid,'aprime_dispatch_continuity_owner','MEMBER')
 """)
+    database = anchor['Continuity']['Name']
+    if local.sql(CONTINUITY_CONTAINER, database, "SELECT to_regclass('dispatch_continuity_core.registry_identity') IS NOT NULL;") == 't':
+        recovered = read_installed_record('continuity', database, f"""
+SELECT jsonb_build_object('Active',i.instance=dispatch_continuity_core.registry_instance(),
+ 'LoginAllowed',i.recovery_id IS NULL OR EXISTS (
+    SELECT 1 FROM dispatch_continuity_core.registry_readers r
+    WHERE (r.recovery_id,r.anchor_id,r.authority_id,r.lineage_id,r.scope_id,r.login,r.login_oid)=
+          (i.recovery_id,'{enrolled}','{aid}','{lid}',{sid},{login},{int(state['LoginOID'])})
+ ))
+FROM dispatch_continuity_core.registry_identity i WHERE i.singleton
+""")
+        require(recovered['Active'] and recovered['LoginAllowed'], 'registry instance or restored LOGIN is unconfirmed')
     actual = read_installed_record('anchor', anchor['Database']['Name'], f"""
 SELECT jsonb_build_object('Incarnation',h.incarnation,'Instance',i.instance,'ActualInstance',dispatch_anchor_core.instance())
 FROM dispatch_anchor_core.incarnation_heads h JOIN dispatch_anchor_core.incarnations i USING(anchor_id,incarnation)

@@ -77,7 +77,18 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
         'Instance',dispatch_continuity_core.registry_instance(),'Checkpoint',dispatch_continuity_core.registry_checkpoint(),
         'Heads',(SELECT jsonb_agg(jsonb_build_object('AnchorID',h.anchor_id,'Incarnation',h.incarnation,
                      'Instance',a.instance,'Pending',h.pending) ORDER BY h.anchor_id)
-                 FROM dispatch_continuity_core.heads h JOIN dispatch_continuity_core.incarnations a USING(anchor_id,incarnation)))
+                 FROM dispatch_continuity_core.heads h JOIN dispatch_continuity_core.incarnations a USING(anchor_id,incarnation)),
+        'EligibleScopes',(SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.anchor_id,p.authority_id,p.lineage_id,p.scope_id COLLATE "C"),'[]'::JSONB)
+             FROM (SELECT DISTINCT b.anchor_id,b.authority_id,b.lineage_id,b.scope_id
+                   FROM dispatch_continuity_core.principals b JOIN pg_roles r ON (r.rolname,r.oid)=(b.login,b.login_oid)
+                   WHERE r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls)
+                     AND pg_has_role(r.oid,'aprime_dispatch_continuity_reader','MEMBER')
+                     AND NOT pg_has_role(r.oid,'aprime_dispatch_continuity_owner','MEMBER')
+                     AND (i.recovery_id IS NULL OR EXISTS (
+                        SELECT 1 FROM dispatch_continuity_core.registry_readers x
+                        WHERE (x.recovery_id,x.anchor_id,x.authority_id,x.lineage_id,x.scope_id,x.login,x.login_oid)=
+                              (i.recovery_id,b.anchor_id,b.authority_id,b.lineage_id,b.scope_id,b.login,b.login_oid)
+                     ))) p))
     FROM dispatch_continuity_core.registry_identity i WHERE i.singleton;
 $$;
 COMMENT ON FUNCTION dispatch_continuity_core.backup_state()
