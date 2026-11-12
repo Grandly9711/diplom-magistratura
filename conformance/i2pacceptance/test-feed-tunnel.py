@@ -77,6 +77,20 @@ def check_fixture(folder):
     server_spki = digest(openssl('pkey', '-in', private / 'server.key', '-pubout', '-outform', 'DER'))
     reader_spki = digest(openssl('pkey', '-in', private / 'reader.key', '-pubout', '-outform', 'DER'))
     reader_der = digest(openssl('x509', '-in', reader_cert, '-outform', 'DER'))
+
+    # Keep both substitutions usable for mTLS so the Go cases isolate the
+    # pinned CA bytes and reader DER rather than PEM or key-pair errors.
+    replacement = folder / 'replacement-public'
+    replacement.mkdir(mode=0o700)
+    replacement_ca, replacement_reader = replacement / 'ca.pem', replacement / 'reader.pem'
+    replacement_ca.write_bytes(server_ca[0].read_bytes() + client_ca[0].read_bytes())
+    openssl('x509', '-req', '-in', private / 'reader.csr', '-CA', client_ca[0], '-CAkey', client_ca[1],
+            '-set_serial', '2', '-days', '1', '-extfile', private / 'reader.ext', '-out', replacement_reader)
+    profile['verify_certificate'](feed_cert, replacement_ca, 'sslserver', name)
+    profile['verify_certificate'](replacement_reader, client_ca[0], 'sslclient')
+    other_der, other_spki = profile['certificate_pins'](replacement_reader)
+    assert other_der != reader_der and other_spki == reader_spki
+
     feed['TLS']['ClientSPKIDigest'] = reader_spki
     route['TLS']['LeafSPKIDigest'] = server_spki
     route['CADigest'] = digest((client / 'ca.pem').read_bytes())

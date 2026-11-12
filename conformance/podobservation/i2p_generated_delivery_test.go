@@ -39,6 +39,8 @@ const (
 	generatedWrongDestination   = "generated wrong Destination"
 	generatedReboundDestination = "generated rebound Destination"
 	generatedWrongSAMAddress    = "generated wrong SAM address"
+	generatedWrongCAFile        = "generated wrong CA file"
+	generatedWrongReaderCert    = "generated wrong reader certificate"
 )
 
 type generatedFeed struct {
@@ -140,7 +142,8 @@ func substituteGeneratedDestination(t *testing.T, route *i2proute.Config, destin
 
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
 // peer and signed stream. SAM stays reserved during generation. Fault cases
-// alter a temporary JSON file or refuse the stream. Both peers bind loopback.
+// alter temporary config or TLS material, or refuse the SAM stream.
+// Both peers bind loopback.
 func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, scope job.Scope, floor current.Floor, policy cycle.Policy,
 	read func(context.Context) ([]byte, error), mode string) (context.Context, func(context.Context) ([]byte, error), func(int32)) {
 	t.Helper()
@@ -199,7 +202,8 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		t.Fatal("generated pair lost the enrolled job scope, floor or SAM peer")
 	}
 	rebind := mode == generatedReboundDestination
-	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress
+	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress ||
+		mode == generatedWrongCAFile || mode == generatedWrongReaderCert
 	followPath := filepath.Join(generated, "follow.json")
 	var substitutePeer string
 	switch mode {
@@ -219,6 +223,12 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
 			route.SAMAddress = substitutePeer
 		})
+	case generatedWrongCAFile:
+		// Model substituted reader-side mount bytes with the original CADigest.
+		follower.Fetch.Feed.I2P.TLS.CAFile = filepath.Join(fixture, "replacement-public", "ca.pem")
+	case generatedWrongReaderCert:
+		// The replacement retains the original key but changes the leaf DER.
+		follower.Fetch.Feed.I2P.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "reader.pem")
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {

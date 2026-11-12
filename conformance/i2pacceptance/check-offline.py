@@ -60,6 +60,8 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_Destination',
         'TestI2POutcomePublicationRelayAndRunNext/generated_rebound_Destination',
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_SAM_address',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_CA_file',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_reader_certificate',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
