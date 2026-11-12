@@ -64,6 +64,8 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_reader_certificate',
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_TLS_ServerName',
         'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_RouteDigest',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_CADigest',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_wrong_CredentialDigest',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',

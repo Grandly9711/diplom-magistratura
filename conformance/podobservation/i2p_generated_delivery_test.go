@@ -42,7 +42,10 @@ const (
 	generatedWrongCAFile        = "generated wrong CA file"
 	generatedWrongReaderCert    = "generated wrong reader certificate"
 	generatedWrongServerName    = "generated wrong TLS ServerName"
-	generatedWrongRouteDigest   = "generated wrong RouteDigest"
+
+	generatedWrongRouteDigest      = "generated wrong RouteDigest"
+	generatedWrongCADigest         = "generated wrong CADigest"
+	generatedWrongCredentialDigest = "generated wrong CredentialDigest"
 )
 
 type generatedFeed struct {
@@ -199,7 +202,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	rebind := mode == generatedReboundDestination
 	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress ||
 		mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName ||
-		mode == generatedWrongRouteDigest
+		mode == generatedWrongRouteDigest || mode == generatedWrongCADigest || mode == generatedWrongCredentialDigest
 	followPath := filepath.Join(generated, "follow.json")
 	var substitutePeer string
 	switch mode {
@@ -232,6 +235,14 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedWrongRouteDigest:
 		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
 			route.RouteDigest = outcomecrypto.Digest([]byte("foreign I2P route fixture"))
+		})
+	case generatedWrongCADigest, generatedWrongCredentialDigest:
+		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+			if mode == generatedWrongCADigest {
+				route.CADigest = outcomecrypto.Digest([]byte("foreign I2P CA digest fixture"))
+			} else {
+				route.CredentialDigest = outcomecrypto.Digest([]byte("foreign I2P reader credential digest fixture"))
+			}
 		})
 	case generatedWrongCAFile:
 		// Model substituted reader-side mount bytes with the original CADigest.
