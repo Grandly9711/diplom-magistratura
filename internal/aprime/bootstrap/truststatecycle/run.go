@@ -208,8 +208,8 @@ func Follow(ctx context.Context, path, purpose string, output, diagnostics io.Wr
 	return json.NewEncoder(output).Encode(result)
 }
 
-// ReadFollowConfig loads the closed v2 follower profile shared by the direct
-// CLI and the scoped delivery-job worker.
+// ReadFollowConfig loads the closed v2 profile shared by the standalone
+// follower and the scoped delivery-job worker.
 func ReadFollowConfig(path string) (FollowConfig, error) {
 	b, err := read(path)
 	var config FollowConfig

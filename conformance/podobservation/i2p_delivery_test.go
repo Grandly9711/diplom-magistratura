@@ -27,14 +27,14 @@ import (
 
 const deliveryToken = "9a000000-1111-1111-1111-111111111111"
 
-// i2pPublicationLedger models the OperationStore event, publication and
+// deliveryPublicationLedger models the OperationStore event, publication and
 // worker report. Signing, the file sink and application checks are real.
-type i2pPublicationLedger struct {
+type deliveryPublicationLedger struct {
 	snapshot pub.Snapshot
 	status   pubjob.Status
 }
 
-func (l *i2pPublicationLedger) FreezeTrustState(ctx context.Context, _ string, check func(context.Context, pub.Snapshot) ([]byte, string, error)) (pub.Snapshot, error) {
+func (l *deliveryPublicationLedger) FreezeTrustState(ctx context.Context, _ string, check func(context.Context, pub.Snapshot) ([]byte, string, error)) (pub.Snapshot, error) {
 	payload, digest, err := check(ctx, l.snapshot)
 	if err != nil {
 		return pub.Snapshot{}, err
@@ -43,7 +43,7 @@ func (l *i2pPublicationLedger) FreezeTrustState(ctx context.Context, _ string, c
 	return l.snapshot, nil
 }
 
-func (l *i2pPublicationLedger) AcceptTrustState(ctx context.Context, _ string, envelope []byte, digest string, check func(context.Context, pub.Snapshot) error) (pub.Snapshot, error) {
+func (l *deliveryPublicationLedger) AcceptTrustState(ctx context.Context, _ string, envelope []byte, digest string, check func(context.Context, pub.Snapshot) error) (pub.Snapshot, error) {
 	if err := check(ctx, l.snapshot); err != nil {
 		return pub.Snapshot{}, err
 	}
@@ -51,11 +51,11 @@ func (l *i2pPublicationLedger) AcceptTrustState(ctx context.Context, _ string, e
 	return l.snapshot, nil
 }
 
-func (l *i2pPublicationLedger) DeliverTrustState(ctx context.Context, _ string, check func(context.Context, pub.Snapshot) error) (pub.Snapshot, error) {
+func (l *deliveryPublicationLedger) DeliverTrustState(ctx context.Context, _ string, check func(context.Context, pub.Snapshot) error) (pub.Snapshot, error) {
 	return l.snapshot, check(ctx, l.snapshot)
 }
 
-func (l *i2pPublicationLedger) Claim(_ context.Context, snapshotID string, revision int64) (pubjob.Claim, error) {
+func (l *deliveryPublicationLedger) Claim(_ context.Context, snapshotID string, revision int64) (pubjob.Claim, error) {
 	s := &l.status
 	if s.State != "queued" || s.Event.SnapshotID != snapshotID || s.Event.Revision != revision {
 		return pubjob.Claim{}, pubjob.ErrJob
@@ -64,7 +64,7 @@ func (l *i2pPublicationLedger) Claim(_ context.Context, snapshotID string, revis
 	return pubjob.Claim{Job: *s, Token: deliveryToken}, nil
 }
 
-func (l *i2pPublicationLedger) Report(_ context.Context, snapshotID string, revision int64, token, digest string) (pubjob.Status, error) {
+func (l *deliveryPublicationLedger) Report(_ context.Context, snapshotID string, revision int64, token, digest string) (pubjob.Status, error) {
 	s := &l.status
 	if s.State != "claimed" || token != deliveryToken || s.Event.SnapshotID != snapshotID || s.Event.Revision != revision || digest != l.snapshot.EnvelopeDigest {
 		return pubjob.Status{}, pubjob.ErrJob
@@ -73,7 +73,7 @@ func (l *i2pPublicationLedger) Report(_ context.Context, snapshotID string, revi
 	return *s, nil
 }
 
-func (l *i2pPublicationLedger) Confirmed(context.Context) (current.DeliveryPin, bool, error) {
+func (l *deliveryPublicationLedger) Confirmed(context.Context) (current.DeliveryPin, bool, error) {
 	s := l.status
 	if s.State != "completed" || s.EnvelopeDigest != l.snapshot.EnvelopeDigest {
 		return current.DeliveryPin{}, false, nil
@@ -83,27 +83,27 @@ func (l *i2pPublicationLedger) Confirmed(context.Context) (current.DeliveryPin, 
 		IssuedAt: s.Event.IssuedAt, NotAfter: s.Event.NotAfter}, true, nil
 }
 
-type i2pEventPublisher struct{ *pub.Service }
+type deliveryEventPublisher struct{ *pub.Service }
 
-func (p i2pEventPublisher) Publish(ctx context.Context, event pub.Event) (pub.Publication, error) {
+func (p deliveryEventPublisher) Publish(ctx context.Context, event pub.Event) (pub.Publication, error) {
 	return p.PublishEvent(ctx, event)
 }
 
-// i2pDeliveryLedger models the distinct floor queue and exact CAS. It provides
+// deliveryLedger models the distinct floor queue and exact CAS. It provides
 // no crypto authority. The real fence wraps the real local checkpoint file.
-type i2pDeliveryLedger struct {
+type deliveryLedger struct {
 	now      time.Time
 	status   job.Status
 	floor    fence.Record
 	advances int
 }
 
-func (l *i2pDeliveryLedger) Now() time.Time                             { return l.now }
-func (*i2pDeliveryLedger) Wait(context.Context, time.Duration) error    { return cycle.ErrCycle }
-func (*i2pDeliveryLedger) Record(context.Context, cycle.Event) error    { return nil }
-func (l *i2pDeliveryLedger) Read(context.Context) (fence.Record, error) { return l.floor, nil }
+func (l *deliveryLedger) Now() time.Time                             { return l.now }
+func (*deliveryLedger) Wait(context.Context, time.Duration) error    { return cycle.ErrCycle }
+func (*deliveryLedger) Record(context.Context, cycle.Event) error    { return nil }
+func (l *deliveryLedger) Read(context.Context) (fence.Record, error) { return l.floor, nil }
 
-func (l *i2pDeliveryLedger) Advance(_ context.Context, prior current.Floor, next current.Head) (fence.Record, error) {
+func (l *deliveryLedger) Advance(_ context.Context, prior current.Floor, next current.Head) (fence.Record, error) {
 	if prior != l.floor.Floor || next.Sequence != prior.Sequence+1 {
 		return fence.Record{}, fence.ErrFence
 	}
@@ -116,16 +116,16 @@ func (l *i2pDeliveryLedger) Advance(_ context.Context, prior current.Floor, next
 	return l.floor, nil
 }
 
-func (l *i2pDeliveryLedger) Enqueue(_ context.Context, pin current.DeliveryPin) (deliverydispatch.EnqueueResult, error) {
+func (l *deliveryLedger) Enqueue(_ context.Context, pin current.DeliveryPin) (deliverydispatch.EnqueueResult, error) {
 	l.status.Pin, l.status.State, l.status.EnqueuedAt = pin, "queued", l.now
 	return deliverydispatch.EnqueueResult{Scope: l.status.Scope, Pin: pin, EnqueuedAt: l.now}, nil
 }
 
-func (l *i2pDeliveryLedger) ReadLatest(context.Context) (job.Status, bool, error) {
+func (l *deliveryLedger) ReadLatest(context.Context) (job.Status, bool, error) {
 	return l.status, l.status.State != "", nil
 }
 
-func (l *i2pDeliveryLedger) Claim(_ context.Context, revision int64) (job.Claim, error) {
+func (l *deliveryLedger) Claim(_ context.Context, revision int64) (job.Claim, error) {
 	s := &l.status
 	if s.State != "queued" || s.Pin.Revision != revision {
 		return job.Claim{}, job.ErrJob
@@ -135,7 +135,7 @@ func (l *i2pDeliveryLedger) Claim(_ context.Context, revision int64) (job.Claim,
 	return job.Claim{Job: *s, Token: deliveryToken}, nil
 }
 
-func (l *i2pDeliveryLedger) Report(_ context.Context, revision int64, token string, result job.Result) (job.Status, error) {
+func (l *deliveryLedger) Report(_ context.Context, revision int64, token string, result job.Result) (job.Status, error) {
 	s := &l.status
 	if s.State != "claimed" || revision != s.Pin.Revision || token != deliveryToken {
 		return job.Status{}, job.ErrJob
@@ -147,10 +147,10 @@ func (l *i2pDeliveryLedger) Report(_ context.Context, revision int64, token stri
 	return *s, nil
 }
 
-// i2pDeliveryFollower runs bounded acquisition and real pinned adoption with
-// the local queue/floor models. The generated-config cases use the runtime
-// I2P client as the acquisition source.
-type i2pDeliveryFollower struct {
+// deliveryFollower runs bounded acquisition and real pinned adoption with
+// the local queue/floor models. The transport cases use the runtime
+// feed client as the acquisition source.
+type deliveryFollower struct {
 	env       cycle.Environment
 	policy    cycle.Policy
 	read      func(context.Context) ([]byte, error)
@@ -159,19 +159,19 @@ type i2pDeliveryFollower struct {
 	adoptions int
 }
 
-func (f *i2pDeliveryFollower) Deliver(ctx context.Context, pin current.DeliveryPin) (current.Receipt, error) {
+func (f *deliveryFollower) Deliver(ctx context.Context, pin current.DeliveryPin) (current.Receipt, error) {
 	f.pin = pin
 	r, err := cycle.Follow(ctx, f.env, f.policy, f, f, pin.Purpose)
 	return r.Receipt, err
 }
 
-func (f *i2pDeliveryFollower) Fetch(ctx context.Context, budget time.Duration) ([]byte, error) {
+func (f *deliveryFollower) Fetch(ctx context.Context, budget time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	return f.read(ctx)
 }
 
-func (f *i2pDeliveryFollower) Adopt(ctx context.Context, _ string, body []byte, budget time.Duration) (current.Receipt, error) {
+func (f *deliveryFollower) Adopt(ctx context.Context, _ string, body []byte, budget time.Duration) (current.Receipt, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	f.adoptions++
@@ -209,6 +209,13 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			generatedFeedBeforeValidity, generatedFeedCABeforeValidity, generatedReaderCABeforeValidity, generatedWrongReaderEKU,
 			generatedWrongFeedEKU)
 	}
+	testOutcomePublicationRelayAndRunNext(t, plan.I2PDestinationTLS, modes, fixture)
+}
+
+// testOutcomePublicationRelayAndRunNext runs the real publisher, relay, job
+// and fenced consumer with local authority models and the selected feed.
+func testOutcomePublicationRelayAndRunNext(t *testing.T, profile plan.TransportProfile, modes []string, fixture string) {
+	t.Helper()
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
@@ -220,14 +227,16 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				mode == generatedWrongReaderKey || mode == generatedExpiredReaderCert || mode == generatedExpiredFeedCert ||
 				mode == generatedExpiredFeedCA || mode == generatedExpiredReaderCA || mode == generatedReaderBeforeValidity ||
 				mode == generatedFeedBeforeValidity || mode == generatedFeedCABeforeValidity || mode == generatedReaderCABeforeValidity ||
-				mode == generatedWrongReaderEKU || mode == generatedWrongFeedEKU
-			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
+				mode == generatedWrongReaderEKU || mode == generatedWrongFeedEKU ||
+				mode == torSOCKSRefused || mode == torWrongSPKI || mode == torWrongRoute
+			v, initial, clock, _, ports, config := currentConsumer(t, profile)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
 			baseline, err := v.p.States.VerifyState(ctx, trust.OutcomeStateEnvelope, anchor)
-			if err != nil || baseline.Scope != v.f.scope ||
-				baseline.Scope.EndpointDigest != i2pFixtureRoute(v.f.scope.LeafSPKIDigest, 1) {
-				t.Fatalf("publisher baseline lost its I2P scope: %v", err)
+			if err != nil || baseline.Scope != v.f.scope || v.document.Predicate.Request.Intent.Transport != string(profile) ||
+				profile == plan.I2PDestinationTLS && baseline.Scope.EndpointDigest != i2pFixtureRoute(v.f.scope.LeafSPKIDigest, 1) ||
+				profile == plan.TorExitTLS && baseline.Scope.EndpointDigest != torWorkloadFixtureDigest() {
+				t.Fatalf("publisher baseline lost its %s scope: %v", profile, err)
 			}
 			publishDir := provisionDeliveryHead(t, pub.Publication{State: baseline, Anchor: anchor, Envelope: trust.OutcomeStateEnvelope})
 			file, err := truststatefile.Open(publishDir)
@@ -237,7 +246,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			event := pub.Event{SnapshotID: anchor.SnapshotID, Revision: baseline.Revision + 1, Epoch: baseline.Epoch + 1,
 				Status: "revoked", IssuedAt: clock.now, NotAfter: clock.now.Add(30 * time.Second),
 				Source: pub.Source{Kind: "pod_outcome_authority", ID: trust.Authority.AuthorityID, Actor: "security_operator", ActorOID: 3, Revision: 2, RecordedAt: clock.now}}
-			primary := &i2pPublicationLedger{
+			primary := &deliveryPublicationLedger{
 				snapshot: pub.Snapshot{Baseline: baseline, RootKeyDigest: anchor.RootKeyDigest, AuthorityID: trust.Authority.AuthorityID,
 					Status: event.Status, Revision: event.Revision, Epoch: event.Epoch, Source: event.Source,
 					IssuedAt: event.IssuedAt, NotAfter: event.NotAfter, DatabaseNow: clock.now},
@@ -261,7 +270,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ledger := &i2pDeliveryLedger{now: clock.now, status: job.Status{Scope: scope},
+			ledger := &deliveryLedger{now: clock.now, status: job.Status{Scope: scope},
 				floor: fence.Record{ServiceID: scope.ServiceID, IncarnationID: scope.IncarnationID, Floor: config.Floor, Head: initial.head}}
 			ports.Store, err = fence.New(local, ledger, trustcheckpointfile.Codec{}, fence.Pin{ServiceID: scope.ServiceID, IncarnationID: scope.IncarnationID, Minimum: config.Floor})
 			if err != nil {
@@ -273,7 +282,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			}
 			active, err := consumer.Verify(ctx, v.e, v.envelope)
 			if err != nil || !active.Outcome.CISuccess || !active.Outcome.CurrentTrust || ledger.advances != 1 {
-				t.Fatalf("original I2P outcome was not current before revoke: %v", err)
+				t.Fatalf("original %s outcome was not current before revoke: %v", profile, err)
 			}
 			before := ledger.floor
 			checkpointPath := filepath.Join(consumerDir, "head.json")
@@ -287,16 +296,16 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			if _, err = deliverydispatch.Relay(ctx, env, policy, scope, primary, ledger); err == nil || ledger.status.State != "" {
 				t.Fatal("relay queued an unconfirmed publication")
 			}
-			report, err := pubjob.Run(ctx, primary, i2pEventPublisher{publisher}, ledger, event.SnapshotID, event.Revision)
+			report, err := pubjob.Run(ctx, primary, deliveryEventPublisher{publisher}, ledger, event.SnapshotID, event.Revision)
 			if err != nil || report.State != "completed" {
-				t.Fatalf("I2P revocation publication was not confirmed: %v", err)
+				t.Fatalf("%s revocation publication was not confirmed: %v", profile, err)
 			}
 			enqueued, err := deliverydispatch.Relay(ctx, env, policy, scope, primary, ledger)
 			if err != nil || enqueued.Pin.EnvelopeDigest != report.EnvelopeDigest || !enqueued.Pin.NotAfter.Equal(event.NotAfter) {
 				t.Fatalf("relay lost the confirmed publication pin: %v", err)
 			}
 
-			follower := &i2pDeliveryFollower{env: env, policy: policy, read: file.Read, consumer: consumer}
+			follower := &deliveryFollower{env: env, policy: policy, read: file.Read, consumer: consumer}
 			if foreignRoute {
 				foreign := v.c
 				signState(t, &foreign, true, func(state *offline.KeyState) {
@@ -325,6 +334,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				generatedExpiredReaderCA, generatedReaderBeforeValidity, generatedFeedBeforeValidity, generatedFeedCABeforeValidity,
 				generatedReaderCABeforeValidity, generatedWrongReaderEKU, generatedWrongFeedEKU:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
+			case torFeed, torSOCKSRefused, torWrongSPKI, torWrongRoute:
+				ctx, follower.read, checkWire = torDeliveryTransport(t, ctx, scope, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)
 			if checkWire != nil {
@@ -376,7 +387,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 				t.Fatalf("run-next did not confirm one exact adoption: %v %v", err, errDisk)
 			}
 			if r, err := consumer.Verify(ctx, v.e, v.envelope); err == nil || r != (current.PodResult{}) || ledger.advances != 2 {
-				t.Fatal("current consumer accepted the I2P outcome after delivery")
+				t.Fatalf("current consumer accepted the %s outcome after delivery", profile)
 			}
 			if _, err = job.RunNext(ctx, ledger, follower, env, policy, scope); err == nil || ledger.advances != 2 {
 				t.Fatal("completed delivery was replayed")

@@ -5,15 +5,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
-	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,8 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"pipeline-tool/conformance/truststatefixture"
 	"pipeline-tool/internal/aprime/adapters/securetls"
-	"pipeline-tool/internal/aprime/adapters/trustcheckpointfile"
 	"pipeline-tool/internal/aprime/adapters/truststatefile"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
@@ -56,79 +51,20 @@ func (r *deliveryReader) Read(context.Context) ([]byte, error) {
 	return bytes.Clone(r.body), r.err
 }
 
-// deliveryPKI uses actual ephemeral X.509/TLS with test-only transport keys,
-// distinct from the actual root signatures in the reused checkpoint fixture.
 type deliveryPKI struct {
-	dir       string
-	server    securetls.ServerOptions
-	client    securetls.Options
-	clientPin string
+	dir    string
+	server securetls.ServerOptions
+	client securetls.Options
 }
 
 func newDeliveryPKI(t *testing.T, names ...string) *deliveryPKI {
 	t.Helper()
-	serverName := "feed.fixture.test"
+	name := "feed.fixture.test"
 	if len(names) != 0 {
-		serverName = names[0]
+		name = names[0]
 	}
-	dir := t.TempDir()
-	p := &deliveryPKI{dir: dir}
-	now := time.Now().UTC()
-	caKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{81}, 32))
-	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test-feed-CA"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
-	raw, err := x509.CreateCertificate(rand.Reader, ca, ca, caKey.Public(), caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ca, err = x509.ParseCertificate(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	write := func(name string, b []byte) string {
-		t.Helper()
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, b, 0600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	caPath := write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: raw}))
-	for i, name := range []string{"server", "reader", "intruder"} {
-		key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(82 + i)}, 32))
-		usage := []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
-		if i == 0 {
-			usage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
-		}
-		c := &x509.Certificate{SerialNumber: big.NewInt(int64(i + 2)), Subject: pkix.Name{CommonName: name}, DNSNames: []string{serverName}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: usage}
-		raw, err = x509.CreateCertificate(rand.Reader, c, ca, key.Public(), caKey)
-		if err != nil {
-			t.Fatal(err)
-		}
-		certPath := write(name+".pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: raw}))
-		private, err := x509.MarshalPKCS8PrivateKey(key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		keyPath := write(name+".key", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private}))
-		pub, err := x509.MarshalPKIXPublicKey(key.Public())
-		if err != nil {
-			t.Fatal(err)
-		}
-		pin := (trustcheckpointfile.Codec{}).Digest(pub)
-		if i == 0 {
-			p.server = securetls.ServerOptions{CAFile: caPath, CertificateFile: certPath, KeyFile: keyPath}
-			p.client.ServerName = serverName
-			p.client.LeafSPKIDigest = pin
-		}
-		if i == 1 {
-			p.client.CAFile = caPath
-			p.client.CertificateFile = certPath
-			p.client.KeyFile = keyPath
-			p.clientPin = pin
-			p.server.ClientSPKIDigest = pin
-		}
-	}
-	return p
+	p := truststatefixture.NewPKI(t, name)
+	return &deliveryPKI{dir: p.Dir, server: p.Server, client: p.Client}
 }
 func (p *deliveryPKI) clientTLS(t *testing.T, change func(*securetls.Options)) *tls.Config {
 	t.Helper()

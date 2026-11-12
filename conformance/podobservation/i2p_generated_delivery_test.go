@@ -445,46 +445,11 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		Address: server.Address, AuthorityPort: server.AuthorityPort,
 		ServerName: server.ServerName, StreamID: server.StreamID, TLS: tls,
 	}
-	var http *truststatehttp.Server
-	// OpenServer binds a nonzero port itself. Another local test can take a
-	// released candidate before that bind. Retry with a fresh loopback port.
-	for range 4 {
-		reserved, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		options.Port = uint16(reserved.Addr().(*net.TCPAddr).Port)
-		if err := reserved.Close(); err != nil {
-			t.Fatal(err)
-		}
-		http, err = truststatehttp.OpenServer(options, feed)
-		if err == nil {
-			break
-		}
-	}
-	if http == nil {
-		t.Fatal("could not bind the generated loopback HTTPS feed after four port candidates")
-	}
-	port := options.Port
-	t.Cleanup(func() { _ = http.Close() })
+	port := startLoopbackFeed(t, options, feed, !noSAM)
 	samDone := make(chan error, 1)
 	// Before-SAM refusals keep the endpoint bound for the dial trace.
 	// They never need to run the HTTPS server or race its startup with cleanup.
 	if !noSAM {
-		serveCtx, stop := context.WithCancel(context.Background())
-		serverDone := make(chan error, 1)
-		go func() { serverDone <- http.Serve(serveCtx) }()
-		t.Cleanup(func() {
-			stop()
-			select {
-			case err := <-serverDone:
-				if err != nil {
-					t.Error(err)
-				}
-			case <-time.After(4 * time.Second):
-				t.Error("local feed failed to stop")
-			}
-		})
 		if err := sam.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
 			t.Fatal(err)
 		}
@@ -548,4 +513,49 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			t.Fatalf("local mTLS feed read count = %d, want %d", got, want)
 		}
 	}
+}
+
+// startLoopbackFeed binds the production HTTPS feed at a free test port.
+// Before-network refusals keep the port bound without serving requests.
+func startLoopbackFeed(t *testing.T, options truststatehttp.ServerOptions, feed *generatedFeed, serve bool) uint16 {
+	t.Helper()
+	var http *truststatehttp.Server
+	// OpenServer binds a nonzero port itself. Another local test can take a
+	// released candidate before that bind. Retry with a fresh loopback port.
+	for range 4 {
+		reserved, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		options.Port = uint16(reserved.Addr().(*net.TCPAddr).Port)
+		if err := reserved.Close(); err != nil {
+			t.Fatal(err)
+		}
+		http, err = truststatehttp.OpenServer(options, feed)
+		if err == nil {
+			break
+		}
+	}
+	if http == nil {
+		t.Fatal("could not bind the generated loopback HTTPS feed after four port candidates")
+	}
+	port := options.Port
+	t.Cleanup(func() { _ = http.Close() })
+	if serve {
+		serveCtx, stop := context.WithCancel(context.Background())
+		serverDone := make(chan error, 1)
+		go func() { serverDone <- http.Serve(serveCtx) }()
+		t.Cleanup(func() {
+			stop()
+			select {
+			case err := <-serverDone:
+				if err != nil {
+					t.Error(err)
+				}
+			case <-time.After(4 * time.Second):
+				t.Error("local feed failed to stop")
+			}
+		})
+	}
+	return port
 }

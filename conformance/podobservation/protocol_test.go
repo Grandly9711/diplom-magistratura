@@ -159,6 +159,12 @@ func witnessFixtureRoot() ed25519.PrivateKey {
 	return ed25519.NewKeyFromSeed(slices.Repeat([]byte{73}, 32))
 }
 
+// torWorkloadFixtureDigest pins a synthetic workload origin separately from
+// the Tor trust-state feed.
+func torWorkloadFixtureDigest() string {
+	return observationcrypto.Digest([]byte("aprime/tor-exit-route/v1\nhttps://api.fixture.test\n127.0.0.1:9050"))
+}
+
 func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 	t.Helper()
 	var data struct {
@@ -177,10 +183,14 @@ func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 	if len(profiles) != 0 {
 		profile = profiles[0]
 	}
-	if profile == plan.I2PDestinationTLS {
-		digest := i2pFixtureRoute(data.Scope.LeafSPKIDigest, 1)
-		data.Scope.EndpointDigest = digest
-		data.Platform.Target.EndpointDigest = digest
+	switch profile {
+	case plan.I2PDestinationTLS:
+		data.Scope.EndpointDigest = i2pFixtureRoute(data.Scope.LeafSPKIDigest, 1)
+	case plan.TorExitTLS:
+		data.Scope.EndpointDigest = torWorkloadFixtureDigest()
+	}
+	if profile == plan.I2PDestinationTLS || profile == plan.TorExitTLS {
+		data.Platform.Target.EndpointDigest = data.Scope.EndpointDigest
 	}
 	ctx := context.Background()
 	c := &clock{time.Date(2026, 11, 9, 21, 0, 0, 0, time.UTC)}
@@ -226,9 +236,9 @@ func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 		t.Fatal(err)
 	}
 	var service *pod.Service
-	if profile == plan.I2PDestinationTLS {
+	if profile == plan.I2PDestinationTLS || profile == plan.TorExitTLS {
 		pin := pod.ObserveSession{ID: "55555555-1111-1111-1111-111111111111",
-			Digest: h([]byte("I2P Observe grant")), CredentialDigest: h([]byte("I2P Observe certificate"))}
+			Digest: h([]byte("overlay Observe grant")), CredentialDigest: h([]byte("overlay Observe certificate"))}
 		s.info.ObserveSession = pin
 		service, err = pod.NewPinnedCollector(s, a, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, r, signer, data.Scope, trust, pin)
 	} else {

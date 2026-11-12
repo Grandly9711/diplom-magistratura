@@ -25,24 +25,29 @@ type PodFetchConfig struct {
 }
 
 // PodFeedConfig is trusted reader provisioning for one v2 HTTPS feed.
-// Empty Profile selects the existing direct configuration. I2P uses only its
-// nested pin and a dedicated TLS reader identity, separate from workload pins.
+// Empty Profile selects the existing direct configuration. Overlay profiles
+// use their nested route pin and reader identity, separate from workload pins.
 type PodFeedConfig struct {
 	Profile plan.TransportProfile
 	Address string
 	Port    uint16
 	TLS     securetls.Options
 	I2P     i2proute.Config `json:",omitzero"`
+	Tor     TorFeedConfig   `json:",omitzero"`
 }
 
 // Valid checks that exactly one supported transport is selected. It does not
 // read credentials or open a connection before the delivery claim.
 func (c PodFeedConfig) Valid() bool {
+	noDirect := c.Address == "" && c.Port == 0 && c.TLS == (securetls.Options{})
+	hasI2P, hasTor := c.I2P != (i2proute.Config{}), c.Tor != (TorFeedConfig{})
 	switch c.Profile {
 	case "", plan.DirectMTLS:
-		return c.I2P == (i2proute.Config{})
+		return !hasI2P && !hasTor
 	case plan.I2PDestinationTLS:
-		return c.I2P != (i2proute.Config{}) && c.Address == "" && c.Port == 0 && c.TLS == (securetls.Options{})
+		return noDirect && hasI2P && !hasTor
+	case plan.TorExitTLS:
+		return noDirect && !hasI2P && hasTor
 	default:
 		return false
 	}
@@ -54,18 +59,22 @@ func (c PodFeedConfig) Open(streamID string) (*truststatehttp.Client, error) {
 	if !c.Valid() {
 		return nil, delivery.ErrDelivery
 	}
-	if c.Profile == plan.I2PDestinationTLS {
+	switch c.Profile {
+	case plan.TorExitTLS:
+		return c.Tor.open(streamID)
+	case plan.I2PDestinationTLS:
 		route, err := i2proute.Capture(c.I2P)
 		if err != nil {
 			return nil, delivery.ErrDelivery
 		}
 		return truststatehttp.NewI2PClient(route, streamID)
+	default:
+		tls, err := securetls.New(c.TLS)
+		if err != nil {
+			return nil, delivery.ErrDelivery
+		}
+		return truststatehttp.NewClient(truststatehttp.ClientOptions{Address: c.Address, Port: c.Port, StreamID: streamID, TLS: tls})
 	}
-	tls, err := securetls.New(c.TLS)
-	if err != nil {
-		return nil, delivery.ErrDelivery
-	}
-	return truststatehttp.NewClient(truststatehttp.ClientOptions{Address: c.Address, Port: c.Port, StreamID: streamID, TLS: tls})
 }
 
 // FetchPod performs one pinned mTLS transfer and actual v2 fenced adoption.

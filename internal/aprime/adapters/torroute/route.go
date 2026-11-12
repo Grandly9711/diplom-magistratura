@@ -47,6 +47,10 @@ func Parse(endpoint, proxyAddress, serverName, endpointDigest string) (Route, er
 	return Route{target: net.JoinHostPort(serverName, strconv.FormatUint(port, 10)), host: serverName, port: uint16(port), proxy: proxy}, nil
 }
 
+// Authority returns the enrolled HTTPS host and port without opening a stream.
+// An uninitialized route has no authority.
+func (r Route) Authority() string { return r.target }
+
 func torExitOrigin(endpoint, serverName string) bool {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Scheme != "https" || endpoint != "https://"+u.Host || u.Hostname() != serverName {

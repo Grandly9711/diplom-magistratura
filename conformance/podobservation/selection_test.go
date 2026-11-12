@@ -44,7 +44,7 @@ func selectionFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture
 	t.Helper()
 	f := setup(t, profiles...)
 	f.collect(t)
-	if f.profile == plan.I2PDestinationTLS {
+	if f.profile == plan.I2PDestinationTLS || f.profile == plan.TorExitTLS {
 		// Finalization and outcome use the public-only inspector composition.
 		inspector, err := pod.New(f.store, f.authority, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, nil, nil, f.scope, f.trust)
 		if err != nil {

@@ -180,6 +180,9 @@ Pod challenge остаётся `aprime-pod-observation/v1`.
 подписанные фикстуры Pod. Применение 033 в PostgreSQL и сквозной прогон
 через Tor имеют статус `NOT RUN`.
 
+Для доставки отзыва через Tor используйте [закреплённый feed и run-next](../APRIME-V2-DELIVERY-DISPATCH.md#доставка-снимка-доверия-v2-через-tor).
+Маршрут feed задаётся отдельно от Kubernetes origin.
+
 ## Транспорт `i2p_destination_tls`
 
 `i2proute.Capture` закрепляет числовой SAM endpoint, полный публичный

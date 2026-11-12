@@ -127,3 +127,39 @@ aprime-pod-trust-state-delivery-job run-next FOLLOW_CONFIG outcome_attestation
 `run-next` с синтетическими ключами, моделью БД и файловым checkpoint.
 Подписанная подмена маршрута отклоняется до продвижения floor. Живой
 прогон с PostgreSQL, KMS и `i2pd` имеет статус `NOT RUN`.
+
+## Доставка снимка доверия v2 через Tor
+
+Для `run-next` и одноразового v2 fetch задайте в `Fetch.Feed`
+`Profile: tor_exit_tls` и вложенный объект `Tor`.
+
+| Поле | Значение |
+| --- | --- |
+| `Tor.Endpoint` | Точный HTTPS origin feed, например `https://feed.example.test`. Используйте DNS-имя и явный порт, если требуется порт, отличный от 443. |
+| `Tor.SOCKSAddress` | Числовой IP и порт выделенного SOCKS5 listener |
+| `Tor.RouteDigest` | SHA-256 от UTF-8 строки `"aprime/tor-exit-route/v1\n" + Endpoint + "\n" + SOCKSAddress` |
+| `Tor.CADigest`, `Tor.CredentialDigest` | SHA-256 точных байтов CA-файла и DER листового сертификата читателя |
+| `Tor.TLS` | `CAFile`, `CertificateFile`, `KeyFile`, точное `ServerName` feed и `LeafSPKIDigest` |
+
+Дайджесты задаются в формате `sha256:<hex>`. Используйте отдельный
+mTLS-сертификат читателя feed с `clientAuth`. В `Fetch.Feed` опустите
+`Address`, `Port`, `TLS` и `I2P`. На HTTPS feed укажите
+публичное имя и `AuthorityPort` из origin, а адрес и порт listener
+задайте по фактической топологии. `StreamID` совпадает с регистрацией
+consumer. Дайджест Tor-маршрута feed закрепляется отдельно от
+дайджеста Kubernetes-маршрута в подписанном outcome и снимке доверия.
+
+После claim читатель отправляет точное имя feed в SOCKS5 CONNECT и
+проверяет TLS 1.3 на том же потоке. Отказ SOCKS или TLS завершает
+попытку без прямого соединения. Независимый consumer применяет
+подписанный снимок по pin задания и фиксирует новую голову floor
+и checkpoint.
+
+~~~sh
+GOPROXY=off GOSUMDB=off go test -mod=readonly -race \
+  -run '^TestTorOutcomePublicationRelayAndRunNext$' ./conformance/podobservation
+~~~
+
+Тест использует синтетический SOCKS на loopback, штатный mTLS feed,
+модели очереди и floor и файловый checkpoint. Живой прогон через Tor
+имеет статус `NOT RUN`.

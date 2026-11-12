@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"pipeline-tool/internal/aprime/adapters/i2proute"
+	"pipeline-tool/internal/aprime/adapters/torroute"
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
 )
 
@@ -49,16 +50,13 @@ type Client struct {
 // immutable for this instance; rotation requires constructing a new client.
 func NewClient(o ClientOptions) (*Client, error) {
 	t := o.TLS
-	if !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || t == nil || t.InsecureSkipVerify || t.RootCAs == nil || t.VerifyConnection == nil || t.MinVersion < tls.VersionTLS13 || len(t.Certificates) == 0 || len(t.ServerName) > 253 || !dns.MatchString(t.ServerName) {
+	if !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || !validClientTLS(t) {
 		return nil, delivery.ErrDelivery
 	}
 	host := net.JoinHostPort(t.ServerName, strconv.Itoa(int(o.Port)))
 	target := net.JoinHostPort(o.Address, strconv.Itoa(int(o.Port)))
-	tlsConfig := t.Clone()
-	tlsConfig.NextProtos = []string{"http/1.1"}
-	tlsConfig.ClientSessionCache = nil
 	tr := newTransport()
-	tr.TLSClientConfig = tlsConfig
+	tr.TLSClientConfig = clientTLS(t)
 	tr.DialContext = func(ctx context.Context, network, requested string) (net.Conn, error) {
 		if network != "tcp" || requested != host {
 			return nil, delivery.ErrDelivery
@@ -67,6 +65,39 @@ func NewClient(o ClientOptions) (*Client, error) {
 		return d.DialContext(ctx, "tcp", target)
 	}
 	return newClient(host, o.StreamID, tr), nil
+}
+
+// NewTorExitClient uses an enrolled SOCKS route and the feed's dedicated mTLS
+// identity for one stream. The only dial is to the route's numeric SOCKS peer.
+// A refused SOCKS CONNECT or TLS handshake ends the fetch.
+func NewTorExitClient(target torroute.Route, streamID string, identity *tls.Config) (*Client, error) {
+	host := target.Authority()
+	name, _, err := net.SplitHostPort(host)
+	if err != nil || !uuid.MatchString(streamID) || !validClientTLS(identity) || identity.ServerName != name {
+		return nil, delivery.ErrDelivery
+	}
+	tr := newTransport()
+	tr.TLSClientConfig = clientTLS(identity)
+	dial := (&net.Dialer{}).DialContext
+	tr.DialContext = func(ctx context.Context, network, requested string) (net.Conn, error) {
+		if network != "tcp" {
+			return nil, delivery.ErrDelivery
+		}
+		return target.Dial(ctx, requested, dial)
+	}
+	return newClient(host, streamID, tr), nil
+}
+
+func validClientTLS(t *tls.Config) bool {
+	return t != nil && !t.InsecureSkipVerify && t.RootCAs != nil && t.VerifyConnection != nil &&
+		t.MinVersion >= tls.VersionTLS13 && len(t.Certificates) != 0 && len(t.ServerName) <= 253 && dns.MatchString(t.ServerName)
+}
+
+func clientTLS(t *tls.Config) *tls.Config {
+	identity := t.Clone()
+	identity.NextProtos = []string{"http/1.1"}
+	identity.ClientSessionCache = nil
+	return identity
 }
 
 // NewI2PClient binds the configured public stream to a captured SAM/TLS route.
