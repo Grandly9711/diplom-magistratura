@@ -198,7 +198,7 @@ func adapterBridge(source, destination string) bool {
 	if source == "internal/aprime/adapters/strictjson" && destination == "internal/aprime/adapters/dsse" {
 		return true
 	}
-	if source == "internal/aprime/adapters/kubesession" && destination == "internal/aprime/adapters/securetls" {
+	if (source == "internal/aprime/adapters/kubesession" || source == "internal/aprime/adapters/i2proute") && destination == "internal/aprime/adapters/securetls" {
 		return true
 	}
 	if source == "internal/aprime/adapters/kubemutate" && destination == "internal/aprime/adapters/kubesession" {
