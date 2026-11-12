@@ -60,7 +60,7 @@ type Challenge struct {
 	TemplateDigest string        `json:"templateDigest"`
 }
 
-// ObserveSession identifies the separately issued Tor Observe grant and its
+// ObserveSession identifies the separately issued Observe grant and its
 // client certificate. This collection pin is compared with trusted bootstrap
 // at every step. The signed challenge already binds the route and target.
 type ObserveSession struct {
@@ -230,9 +230,9 @@ func New(store Store, authority CurrentAuthority, verifier Verifier, projection 
 	return &Service{store: store, authority: authority, verifier: verifier, projection: projection, reader: reader, signer: signer, scope: scope, trust: trust}, nil
 }
 
-// NewTorCollector requires an independently configured Observe session at
-// every collection step. A missing or foreign primary pin gives no GET.
-func NewTorCollector(store Store, authority CurrentAuthority, verifier Verifier, projection Projection, reader Reader, signer Signer, scope obs.Scope, trust obs.Trust, session ObserveSession) (*Service, error) {
+// NewPinnedCollector checks the independently enrolled Observe session at
+// every collection step. A missing or foreign pin yields no further contact.
+func NewPinnedCollector(store Store, authority CurrentAuthority, verifier Verifier, projection Projection, reader Reader, signer Signer, scope obs.Scope, trust obs.Trust, session ObserveSession) (*Service, error) {
 	if reader == nil || signer == nil || !session.Valid() {
 		return nil, ErrProof
 	}

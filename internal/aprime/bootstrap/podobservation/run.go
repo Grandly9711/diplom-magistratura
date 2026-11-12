@@ -24,6 +24,7 @@ import (
 	"pipeline-tool/internal/aprime/adapters/policyheadstore"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
+	"pipeline-tool/internal/aprime/application/executor"
 	obs "pipeline-tool/internal/aprime/application/observation"
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
@@ -58,22 +59,52 @@ type Config struct {
 	Kubernetes KubernetesConfig
 }
 
-// KubernetesConfig selects an explicit Witness transport. Tor requires a
-// separately enrolled Observe session and the numeric SOCKS listener.
+// KubernetesConfig selects an explicit Witness transport. Tor and I2P
+// require their own route configuration and a separately enrolled Observe pin.
 type KubernetesConfig struct {
 	Endpoint, Profile, SOCKSAddress string
+	SAMAddress, Destination         string `json:",omitempty"`
 	TLS                             securetls.Options
 	ObserveSession                  pod.ObserveSession
 }
 
 func (k KubernetesConfig) validWitness() bool {
+	hasSAM := k.SAMAddress != "" || k.Destination != ""
 	switch plan.TransportProfile(k.Profile) {
 	case "", plan.DirectMTLS:
-		return k.SOCKSAddress == "" && k.ObserveSession == (pod.ObserveSession{})
+		return k.SOCKSAddress == "" && !hasSAM && k.ObserveSession == (pod.ObserveSession{})
 	case plan.TorExitTLS:
-		return k.SOCKSAddress != "" && k.ObserveSession.Valid()
+		return k.SOCKSAddress != "" && !hasSAM && k.ObserveSession.Valid()
+	case plan.I2PDestinationTLS:
+		return k.SOCKSAddress == "" && k.SAMAddress != "" && k.Destination != "" && k.ObserveSession.Valid()
 	}
 	return false
+}
+
+func (k KubernetesConfig) pinned() bool {
+	return k.Profile == string(plan.TorExitTLS) || k.Profile == string(plan.I2PDestinationTLS)
+}
+
+func newWitnessReader(c Config, clock executor.Clock) (*kubeobserve.PodReader, error) {
+	kube := c.Kubernetes
+	target := c.Qualification.Expected.Spec.Target
+	if kube.pinned() && (c.Scope.EndpointDigest != target.EndpointDigest || c.Scope.LeafSPKIDigest != target.LeafSPKIDigest) {
+		return nil, pod.ErrProof
+	}
+	selector := observationprojection.PodCodec{}
+	switch plan.TransportProfile(kube.Profile) {
+	case plan.TorExitTLS:
+		return kubeobserve.NewTorPodReader(kube.Endpoint, kube.SOCKSAddress, kube.TLS, c.Scope, kube.ObserveSession, target.CADigest, selector, clock)
+	case plan.I2PDestinationTLS:
+		return kubeobserve.NewI2PPodReader(kube.Endpoint, kube.SAMAddress, kube.Destination, kube.TLS, c.Scope, kube.ObserveSession, target.CADigest, selector, clock)
+	case "", plan.DirectMTLS:
+		ca, err := read(kube.TLS.CAFile, 16384)
+		if err != nil || observationcrypto.Digest(ca) != target.CADigest {
+			return nil, pod.ErrProof
+		}
+		return kubeobserve.NewPodReader(kube.Endpoint, kube.TLS, c.Scope, selector, clock)
+	}
+	return nil, pod.ErrProof
 }
 
 type authority struct {
@@ -205,23 +236,11 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 	var reader pod.Reader
 	var signer pod.Signer
 	if collect {
-		kube := c.Kubernetes
-		target := c.Qualification.Expected.Spec.Target
-		if kube.Profile == string(plan.TorExitTLS) {
-			if c.Scope.EndpointDigest != target.EndpointDigest || c.Scope.LeafSPKIDigest != target.LeafSPKIDigest {
-				return pod.ErrProof
-			}
-			reader, err = kubeobserve.NewTorPodReader(kube.Endpoint, kube.SOCKSAddress, kube.TLS, c.Scope, kube.ObserveSession, target.CADigest, observationprojection.PodCodec{}, store)
-		} else {
-			ca, e := read(kube.TLS.CAFile, 16384)
-			if e != nil || observationcrypto.Digest(ca) != target.CADigest {
-				return pod.ErrProof
-			}
-			reader, err = kubeobserve.NewPodReader(kube.Endpoint, kube.TLS, c.Scope, observationprojection.PodCodec{}, store)
-		}
+		captured, err := newWitnessReader(c, store)
 		if err != nil {
 			return pod.ErrProof
 		}
+		reader = captured
 		key, err := observationcrypto.ReadPrivateKey(c.WitnessPrivateKey)
 		if err != nil || !bytes.Equal(key.Public().(ed25519.PublicKey), trust.PublicKey) {
 			return pod.ErrProof
@@ -232,8 +251,8 @@ func run(ctx context.Context, configPath, retainedPath, requestID string, out io
 		}
 	}
 	var service *pod.Service
-	if collect && c.Kubernetes.Profile == string(plan.TorExitTLS) {
-		service, err = pod.NewTorCollector(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust, c.Kubernetes.ObserveSession)
+	if collect && c.Kubernetes.pinned() {
+		service, err = pod.NewPinnedCollector(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust, c.Kubernetes.ObserveSession)
 	} else {
 		service, err = pod.New(store, source, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, reader, signer, c.Scope, trust)
 	}

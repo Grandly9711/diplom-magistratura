@@ -20,11 +20,11 @@ import (
 // The old Reader/New remain Deployment-only. Lists are namespace/label scoped;
 // no caller/candidate can supply a URL, selector, retry or mutation method.
 type PodReader struct {
-	base     *Reader
-	selector pod.Selector
-	clock    executor.Clock
-	client   []*x509.Certificate
-	tor      *torClient
+	base          *Reader
+	selector      pod.Selector
+	clock         executor.Clock
+	clientCurrent func(time.Time) bool
+	overlay       *overlayClient
 }
 
 // NewPodReader captures separate mTLS/primary-clock/selection capabilities.
@@ -38,11 +38,16 @@ func NewPodReader(endpoint string, options securetls.Options, scope obs.Scope, s
 	if !ok {
 		return nil, ErrRead
 	}
-	return newPodReader(base, transport.TLSClientConfig, selector, clock)
+	chain, err := podClientCertificates(transport.TLSClientConfig)
+	if err != nil || selector == nil || clock == nil {
+		return nil, ErrRead
+	}
+	return &PodReader{base: base, selector: selector, clock: clock,
+		clientCurrent: func(at time.Time) bool { return certificatesCurrent(chain, at) }}, nil
 }
 
-func newPodReader(base *Reader, identity *tls.Config, selector pod.Selector, clock executor.Clock) (*PodReader, error) {
-	if selector == nil || clock == nil || len(identity.Certificates) != 1 {
+func podClientCertificates(identity *tls.Config) ([]*x509.Certificate, error) {
+	if len(identity.Certificates) != 1 || len(identity.Certificates[0].Certificate) == 0 {
 		return nil, ErrRead
 	}
 	var client []*x509.Certificate
@@ -53,17 +58,17 @@ func newPodReader(base *Reader, identity *tls.Config, selector pod.Selector, clo
 		}
 		client = append(client, c)
 	}
-	return &PodReader{base: base, selector: selector, clock: clock, client: client}, nil
+	return client, nil
 }
 
 // Read requires a confirmed ordinal charge immediately before each actual GET.
 // Foreign/ambiguous list membership stops before following its names. Every
 // connection is fresh; redirects, pagination, discovery and retries are refused.
 func (r *PodReader) Read(ctx context.Context, c pod.Challenge, charge func(context.Context, int64) error) (pod.Bundle, error) {
-	if r == nil || charge == nil || c.Identity.Version != pod.Version || c.Identity.Namespace != r.base.scope.Namespace || c.Identity.Name != r.base.scope.Deployment || c.Identity.Container != r.base.scope.Container || c.Identity.EndpointDigest != r.base.scope.EndpointDigest || c.Identity.LeafSPKIDigest != r.base.scope.LeafSPKIDigest {
+	if r == nil || r.base == nil || charge == nil || c.Identity.Version != pod.Version || c.Identity.Namespace != r.base.scope.Namespace || c.Identity.Name != r.base.scope.Deployment || c.Identity.Container != r.base.scope.Container || c.Identity.EndpointDigest != r.base.scope.EndpointDigest || c.Identity.LeafSPKIDigest != r.base.scope.LeafSPKIDigest {
 		return pod.Bundle{}, ErrRead
 	}
-	if r.tor != nil && (c.Identity.StoreID != r.base.scope.StoreID || c.Identity.ClusterID != r.base.scope.ClusterID ||
+	if r.overlay != nil && (c.Identity.StoreID != r.base.scope.StoreID || c.Identity.ClusterID != r.base.scope.ClusterID ||
 		c.Identity.APIGroup != "apps" || c.Identity.APIResource != "deployments") {
 		return pod.Bundle{}, ErrRead
 	}
@@ -103,10 +108,10 @@ func (r *PodReader) Read(ctx context.Context, c pod.Challenge, charge func(conte
 
 func (r *PodReader) get(ctx context.Context, path string, expiresAt time.Time) ([]byte, error) {
 	now, err := r.clock.Now(ctx)
-	if err != nil || !certificatesCurrent(r.client, now) {
+	if err != nil || !r.clientCurrent(now) {
 		return nil, ErrRead
 	}
-	if r.tor != nil {
+	if r.overlay != nil {
 		remaining := expiresAt.Sub(now)
 		if remaining <= 0 {
 			return nil, ErrRead
@@ -122,8 +127,8 @@ func (r *PodReader) get(ctx context.Context, path string, expiresAt time.Time) (
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "aprime-pod-observation/v1")
 	client := r.base.client
-	if r.tor != nil {
-		client = r.tor.forContact(ctx)
+	if r.overlay != nil {
+		client = r.overlay.forContact(ctx)
 	}
 	response, err := client.Do(request)
 	if err != nil {
@@ -139,7 +144,7 @@ func (r *PodReader) get(ctx context.Context, path string, expiresAt time.Time) (
 		return nil, ErrRead
 	}
 	now, err = r.clock.Now(ctx)
-	if err != nil || !certificatesCurrent(r.client, now) || (r.tor != nil && !now.Before(expiresAt)) {
+	if err != nil || !r.clientCurrent(now) || (r.overlay != nil && !now.Before(expiresAt)) {
 		return nil, ErrRead
 	}
 	for _, chain := range response.TLS.VerifiedChains {

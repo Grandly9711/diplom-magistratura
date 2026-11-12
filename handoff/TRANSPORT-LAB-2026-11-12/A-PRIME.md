@@ -235,4 +235,33 @@ TLS перед единственным POST. Общий лимит Executor v2 
 включая SAM, TLS и проверки перед записью. Офлайн-стенд с синтетическим SAM
 подтверждает один Create и отказ до HTTP при смене политики или отказе
 continuity gate. Применение 034 в PostgreSQL и сквозной прогон — `NOT RUN`.
-Отдельный I2P Observe/Witness остаётся открытым срезом.
+
+### Независимый ObservationWitness для I2P
+
+В конфигурации `aprime-pod-process/v1` указать
+`Kubernetes.Profile = i2p_destination_tls`, `Endpoint`, `SAMAddress`,
+`Destination` и `ObserveSession`. TLS-настройки содержат отдельный
+клиентский сертификат Observe с read-only RBAC и его ключ. Имя,
+CA, серверный SPKI и `Scope.EndpointDigest` соответствуют той же
+квалифицированной цели, что и для Create.
+
+1. Применить [миграцию 035](../../sql/operationstore/035_i2p_pod_observation.sql)
+   после 034. Зарегистрировать LOGIN Witness с purpose `observer` в
+   admission и `witness` с отдельным ключом подписи в `pod_principals`.
+2. Для того же intent и revision координатор выдаёт этому LOGIN
+   Observe-сессию. В `config_digest` передаётся `sha256:<hex>` от UTF-8
+   строки `"aprime/i2p-observe-session/v1\n" + routeDigest + "\n" + credentialDigest`.
+   Дайджест удостоверения вычисляется от DER сертификата Observe.
+3. После dispatch контроллер вызывает
+   `issue_i2p_pod_observation(requestID, attemptID, resourceID, witnessKeyID, ttlMillis, sessionID, credentialDigest)`.
+   Время жизни Observe-сессии покрывает окно challenge. Сессия закрепляется
+   за одним раундом. Возвращённый `ObserveSession` фиксируется в доверенной
+   конфигурации Witness.
+
+Witness сверяет pin при claim, после каждого списания контакта и перед
+отправкой подписи. Каждый из восьми GET выполняется в свежем SAM/TLS-потоке
+в пределах challenge. Сертификат клиента и проверенная цепочка сервера
+проверяются по часам primary. Подмена маршрута или сессии прерывает сбор.
+Существующий подписанный `aprime-pod-observation/v1` закрепляет маршрут и
+точную цель. Применение 035 в PostgreSQL и сквозной прогон через живой
+`i2pd` имеют статус `NOT RUN`.

@@ -512,11 +512,11 @@ func TestPodUIDGraphAndReadWindowRefuse(t *testing.T) {
 
 // The live gateway's unsigned pin must equal the independently retained
 // session before any GET, including after a successful ordinal charge.
-func TestPodTorObserveSessionAtEveryContact(t *testing.T) {
+func TestPodPinnedObserveSessionAtEveryContact(t *testing.T) {
 	pin := pod.ObserveSession{ID: "55555555-1111-1111-1111-111111111111",
 		Digest:           observationcrypto.Digest([]byte("issued Observe session")),
 		CredentialDigest: observationcrypto.Digest([]byte("Observe credential"))}
-	for _, name := range []string{"exact", "direct with Tor round", "missing", "foreign ID", "foreign digest", "foreign credential", "changed after charge", "changed before submit"} {
+	for _, name := range []string{"exact", "direct with pinned round", "missing", "foreign ID", "foreign digest", "foreign credential", "changed after charge", "changed before submit"} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
 			f.store.info.ObserveSession = pin
@@ -525,8 +525,8 @@ func TestPodTorObserveSessionAtEveryContact(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantContacts := 0
-			if name != "direct with Tor round" {
-				f.service, err = pod.NewTorCollector(f.store, f.authority, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, f.reader, signer, f.scope, f.trust, pin)
+			if name != "direct with pinned round" {
+				f.service, err = pod.NewPinnedCollector(f.store, f.authority, observationcrypto.PodVerifier{}, observationprojection.PodCodec{}, f.reader, signer, f.scope, f.trust, pin)
 				if err != nil {
 					t.Fatal(err)
 				}

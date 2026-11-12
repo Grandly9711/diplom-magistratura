@@ -202,7 +202,7 @@ func adapterBridge(source, destination string) bool {
 		return true
 	}
 	// I2P capture seals the existing SAM route and its TLS metadata to one session.
-	if source == "internal/aprime/adapters/kubesession" && destination == "internal/aprime/adapters/i2proute" {
+	if (source == "internal/aprime/adapters/kubesession" || source == "internal/aprime/adapters/kubeobserve") && destination == "internal/aprime/adapters/i2proute" {
 		return true
 	}
 	if source == "internal/aprime/adapters/kubemutate" && destination == "internal/aprime/adapters/kubesession" {

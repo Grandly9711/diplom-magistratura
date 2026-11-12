@@ -42,7 +42,7 @@ func (testSelector) Select(pod.Challenge, pod.Bundle) (pod.Names, error) {
 }
 
 // This local PKI presents different keys for the server and Observe client.
-func observePKI(t *testing.T) (securetls.Options, *tls.Config, string, string) {
+func observePKI(t *testing.T, host string) (securetls.Options, *tls.Config, string, string) {
 	t.Helper()
 	pair := func() (ed25519.PublicKey, ed25519.PrivateKey) {
 		pub, key, err := ed25519.GenerateKey(rand.Reader)
@@ -64,7 +64,7 @@ func observePKI(t *testing.T) (securetls.Options, *tls.Config, string, string) {
 	}
 	caDER := sign(ca, caPub)
 	serverPub, serverKey := pair()
-	serverDER := sign(&x509.Certificate{SerialNumber: big.NewInt(2), DNSNames: []string{torHost}, NotBefore: ca.NotBefore,
+	serverDER := sign(&x509.Certificate{SerialNumber: big.NewInt(2), DNSNames: []string{host}, NotBefore: ca.NotBefore,
 		NotAfter: ca.NotAfter, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, serverPub)
 	clientPub, clientKey := pair()
 	clientDER := sign(&x509.Certificate{SerialNumber: big.NewInt(3), NotBefore: ca.NotBefore, NotAfter: ca.NotAfter,
@@ -93,7 +93,7 @@ func observePKI(t *testing.T) (securetls.Options, *tls.Config, string, string) {
 	if !roots.AppendCertsFromPEM(caPEM) {
 		t.Fatal("test root")
 	}
-	return securetls.Options{CAFile: caPath, CertificateFile: certPath, KeyFile: keyPath, ServerName: torHost, LeafSPKIDigest: digest(spki)},
+	return securetls.Options{CAFile: caPath, CertificateFile: certPath, KeyFile: keyPath, ServerName: host, LeafSPKIDigest: digest(spki)},
 		&tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: roots, NextProtos: []string{"http/1.1"},
 			Certificates: []tls.Certificate{{Certificate: [][]byte{serverDER}, PrivateKey: serverKey}}},
 		digest(caPEM), digest(clientDER)
@@ -154,16 +154,18 @@ func observePipe(raw net.Conn, server *tls.Config, path, credential, mode string
 	return err
 }
 
+var observePaths = []string{"/api/v1/namespaces/lab", "/api/v1/namespaces/lab/serviceaccounts/app-runtime",
+	"/apis/apps/v1/namespaces/lab/deployments/app", "/apis/apps/v1/namespaces/lab/replicasets?labelSelector=app%3Dapp",
+	"/api/v1/namespaces/lab/pods?labelSelector=app%3Dapp", "/apis/apps/v1/namespaces/lab/replicasets/app-rs",
+	"/api/v1/namespaces/lab/pods/app-pod", "/apis/apps/v1/namespaces/lab/deployments/app"}
+
 func TestTorPodReaderFixedChargedGETs(t *testing.T) {
 	t.Setenv("HTTPS_PROXY", "http://foreign.witness.test:3128")
-	options, tlsServer, ca, credential := observePKI(t)
+	options, tlsServer, ca, credential := observePKI(t, torHost)
 	scope := obs.Scope{Namespace: "lab", Deployment: "app", Container: "app",
 		EndpointDigest: digest([]byte("aprime/tor-exit-route/v1\n" + torOrigin + "\n" + torSOCKS)), LeafSPKIDigest: options.LeafSPKIDigest}
 	session := pod.ObserveSession{ID: "11111111-1111-1111-1111-111111111111", Digest: digest([]byte("Observe session")), CredentialDigest: credential}
-	paths := []string{"/api/v1/namespaces/lab", "/api/v1/namespaces/lab/serviceaccounts/app-runtime",
-		"/apis/apps/v1/namespaces/lab/deployments/app", "/apis/apps/v1/namespaces/lab/replicasets?labelSelector=app%3Dapp",
-		"/api/v1/namespaces/lab/pods?labelSelector=app%3Dapp", "/apis/apps/v1/namespaces/lab/replicasets/app-rs",
-		"/api/v1/namespaces/lab/pods/app-pod", "/apis/apps/v1/namespaces/lab/deployments/app"}
+	paths := observePaths
 	for _, mode := range []string{"success", "SOCKS denied", "foreign TLS", "redirect", "foreign challenge", "expired challenge", "charge refused", "foreign credential", "foreign CA", "foreign SOCKS"} {
 		t.Run(mode, func(t *testing.T) {
 			opts, s, pin, caPin, socks := options, scope, session, ca, torSOCKS
@@ -199,7 +201,7 @@ func TestTorPodReaderFixedChargedGETs(t *testing.T) {
 			}
 			var contacts, charged int
 			proxyDone := make(chan error, len(paths))
-			reader.tor.dial = func(_ context.Context, network, address string) (net.Conn, error) {
+			reader.overlay.dialer.(*torClient).dial = func(_ context.Context, network, address string) (net.Conn, error) {
 				if network != "tcp" || address != torSOCKS || contacts >= len(paths) || charged != contacts+1 {
 					return nil, fmt.Errorf("unexpected dial %s %s after charge %d", network, address, charged)
 				}

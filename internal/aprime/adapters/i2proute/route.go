@@ -62,6 +62,7 @@ type Route struct {
 	peer, destination, target string
 	identity                  *tls.Config
 	description               Description
+	clientChain               []*x509.Certificate
 	dial                      func(context.Context, string, string) (net.Conn, error)
 }
 
@@ -91,14 +92,22 @@ func Capture(c Config) (*Route, error) {
 	if digest(clientDER) != c.CredentialDigest {
 		return nil, ErrCapture
 	}
-	client, err := x509.ParseCertificate(clientDER)
-	if err != nil || client.IsCA || !client.NotAfter.After(client.NotBefore) || !slices.Contains(client.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
+	var chain []*x509.Certificate
+	for _, der := range identity.Certificates[0].Certificate {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			return nil, ErrCapture
+		}
+		chain = append(chain, cert)
+	}
+	client := chain[0]
+	if client.IsCA || !client.NotAfter.After(client.NotBefore) || !slices.Contains(client.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
 		return nil, ErrCapture
 	}
 	identity.NextProtos = []string{"http/1.1"}
 	return &Route{peer: c.SAMAddress, destination: c.Destination, target: net.JoinHostPort(name, "443"),
 		identity: identity, description: Description{ca, name, client.NotBefore.UTC(), client.NotAfter.UTC()},
-		dial: (&net.Dialer{}).DialContext}, nil
+		clientChain: chain, dial: (&net.Dialer{}).DialContext}, nil
 }
 
 // Describe returns the exact CA digest, TLS name and client certificate window
@@ -108,6 +117,20 @@ func (r *Route) Describe() Description {
 		return Description{}
 	}
 	return r.description
+}
+
+// ClientCurrent checks the captured client chain at the caller's trusted time.
+// Witness samples its primary clock before and after each contact.
+func (r *Route) ClientCurrent(at time.Time) bool {
+	if r == nil || at.IsZero() || len(r.clientChain) == 0 {
+		return false
+	}
+	for _, cert := range r.clientChain {
+		if at.Before(cert.NotBefore) || !at.Before(cert.NotAfter) {
+			return false
+		}
+	}
+	return true
 }
 
 func destinationName(encoded string) (string, bool) {
