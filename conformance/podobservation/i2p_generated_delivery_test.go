@@ -52,6 +52,7 @@ const (
 	generatedExpiredReaderCert     = "generated expired reader certificate"
 	generatedExpiredFeedCert       = "generated expired feed certificate"
 	generatedExpiredFeedCA         = "generated expired feed CA"
+	generatedExpiredReaderCA       = "generated expired reader CA"
 )
 
 type generatedFeed struct {
@@ -142,6 +143,24 @@ func generatedDestinationName(t *testing.T, destination string) string {
 	sum := sha256.Sum256(raw)
 	label := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
 	return strings.ToLower(label) + ".b32.i2p"
+}
+
+// requireExpiredCA checks the fixture's trust anchor and current leaf before
+// the run-next transport exercises chain validation.
+func requireExpiredCA(t *testing.T, caPEM []byte, leaf *x509.Certificate) {
+	t.Helper()
+	block, _ := pem.Decode(caPEM)
+	if block == nil || block.Type != "CERTIFICATE" {
+		t.Fatal("expected the fixture's expired CA certificate")
+	}
+	ca, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if !ca.IsCA || !now.After(ca.NotAfter) || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
+		t.Fatal("CA expiry case requires an expired CA and a current leaf")
+	}
 }
 
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
@@ -263,6 +282,10 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	case generatedExpiredFeedCert:
 		// Keep the generated trust and the feed key. Present the expired leaf.
 		server.TLS.CertificateFile = filepath.Join(fixture, "replacement-public", "expired-server.pem")
+	case generatedExpiredReaderCA:
+		// Only the feed's reader trust anchor is expired. Keep both leaf
+		// certificates, their keys and the generated route and leaf pins.
+		server.TLS.CAFile = filepath.Join(fixture, "replacement-public", "expired-reader-ca.pem")
 	}
 	tls, err := securetls.Server(server.TLS)
 	if err != nil {
@@ -276,22 +299,13 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		if err != nil {
 			t.Fatal(err)
 		}
-		block, _ := pem.Decode(caPEM)
-		if block == nil || block.Type != "CERTIFICATE" {
-			t.Fatal("expected the fixture's expired CA certificate")
-		}
-		ca, err := x509.ParseCertificate(block.Bytes)
-		if err != nil {
-			t.Fatal(err)
-		}
 		leaf, err := x509.ParseCertificate(tls.Certificates[0].Certificate[0])
 		if err != nil {
 			t.Fatal(err)
 		}
-		now := time.Now()
-		if !ca.IsCA || !now.After(ca.NotAfter) || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) ||
-			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
-			t.Fatal("CA expiry case requires an expired feed CA and a current leaf with the enrolled SPKI")
+		requireExpiredCA(t, caPEM, leaf)
+		if outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
+			t.Fatal("CA expiry case requires the enrolled feed SPKI")
 		}
 		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
 			route.CADigest = outcomecrypto.Digest(caPEM)
@@ -308,9 +322,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			t.Fatal("expiry case requires an expired feed certificate with the enrolled SPKI")
 		}
 	}
-	if mode == generatedExpiredReaderCert {
-		// Keep the generated credentials and pins. Advance only the feed's
-		// TLS verification clock so the reader leaf has expired.
+	if mode == generatedExpiredReaderCert || mode == generatedExpiredReaderCA {
 		route := follower.Fetch.Feed.I2P
 		reader, _, err := securetls.Capture(route.TLS)
 		if err != nil {
@@ -324,20 +336,30 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 			outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != server.TLS.ClientSPKIDigest {
 			t.Fatal("expiry case requires the enrolled reader certificate and SPKI")
 		}
-		chains, err := leaf.Verify(x509.VerifyOptions{
-			Roots: tls.ClientCAs, CurrentTime: leaf.NotAfter,
-			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-		})
-		if err != nil {
-			t.Fatalf("reader chain invalid at the leaf expiry boundary: %v", err)
-		}
-		expiredAt := leaf.NotAfter.Add(time.Second)
-		for _, issuer := range chains[0][1:] {
-			if issuer.NotAfter.Before(expiredAt) {
-				t.Fatal("expiry case requires an unexpired reader issuer")
+		switch mode {
+		case generatedExpiredReaderCA:
+			caPEM, err := os.ReadFile(server.TLS.CAFile)
+			if err != nil {
+				t.Fatal(err)
 			}
+			requireExpiredCA(t, caPEM, leaf)
+		case generatedExpiredReaderCert:
+			// Advance only the feed's verification clock to expire the leaf.
+			chains, err := leaf.Verify(x509.VerifyOptions{
+				Roots: tls.ClientCAs, CurrentTime: leaf.NotAfter,
+				KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+			})
+			if err != nil {
+				t.Fatalf("reader chain invalid at the leaf expiry boundary: %v", err)
+			}
+			expiredAt := leaf.NotAfter.Add(time.Second)
+			for _, issuer := range chains[0][1:] {
+				if issuer.NotAfter.Before(expiredAt) {
+					t.Fatal("expiry case requires an unexpired reader issuer")
+				}
+			}
+			tls.Time = func() time.Time { return expiredAt }
 		}
-		tls.Time = func() time.Time { return expiredAt }
 	}
 	feed := &generatedFeed{read: read}
 	options := truststatehttp.ServerOptions{

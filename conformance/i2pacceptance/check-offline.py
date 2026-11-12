@@ -70,6 +70,7 @@ CASES = {
         'TestI2POutcomePublicationRelayAndRunNext/generated_expired_reader_certificate',
         'TestI2POutcomePublicationRelayAndRunNext/generated_expired_feed_certificate',
         'TestI2POutcomePublicationRelayAndRunNext/generated_expired_feed_CA',
+        'TestI2POutcomePublicationRelayAndRunNext/generated_expired_reader_CA',
     ),
     'conformance/observationmatch': (
         'TestI2PFeedFetchPinsSAMTLSAndStream',
