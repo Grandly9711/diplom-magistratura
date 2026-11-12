@@ -203,7 +203,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 	if fixture != "" {
 		modes = append(modes, generatedPair, generatedForeignRoute, generatedSAMRefused,
 			generatedWrongServerPin, generatedWrongReaderPin, generatedWrongDestination, generatedReboundDestination,
-			generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert)
+			generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert, generatedWrongServerName)
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
@@ -211,7 +211,7 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			foreignRoute := mode == "foreign route" || mode == generatedForeignRoute
 			transportRefused := mode == generatedSAMRefused || mode == generatedWrongServerPin || mode == generatedWrongReaderPin ||
 				mode == generatedWrongDestination || mode == generatedReboundDestination || mode == generatedWrongSAMAddress ||
-				mode == generatedWrongCAFile || mode == generatedWrongReaderCert
+				mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName
 			v, initial, clock, _, ports, config := currentConsumer(t, plan.I2PDestinationTLS)
 			trust := v.c.Trust
 			anchor := trust.OutcomeState
@@ -310,7 +310,8 @@ func TestI2POutcomePublicationRelayAndRunNext(t *testing.T) {
 			var checkWire func(int32)
 			switch mode {
 			case generatedPair, generatedForeignRoute, generatedSAMRefused, generatedWrongServerPin, generatedWrongReaderPin,
-				generatedWrongDestination, generatedReboundDestination, generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert:
+				generatedWrongDestination, generatedReboundDestination, generatedWrongSAMAddress, generatedWrongCAFile, generatedWrongReaderCert,
+				generatedWrongServerName:
 				ctx, follower.read, checkWire = generatedI2PTransport(t, ctx, fixture, scope, config.Floor, policy, follower.read, mode)
 			}
 			status, err := job.RunNext(ctx, ledger, follower, env, policy, scope)

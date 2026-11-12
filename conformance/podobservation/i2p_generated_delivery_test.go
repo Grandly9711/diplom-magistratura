@@ -41,6 +41,7 @@ const (
 	generatedWrongSAMAddress    = "generated wrong SAM address"
 	generatedWrongCAFile        = "generated wrong CA file"
 	generatedWrongReaderCert    = "generated wrong reader certificate"
+	generatedWrongServerName    = "generated wrong TLS ServerName"
 )
 
 type generatedFeed struct {
@@ -122,22 +123,15 @@ func editGeneratedRoute(t *testing.T, path string, original bootstrap.FollowConf
 	return follow
 }
 
-func substituteGeneratedDestination(t *testing.T, route *i2proute.Config, destination string, rebind bool) {
+func generatedDestinationName(t *testing.T, destination string) string {
 	t.Helper()
-	if route.Destination == destination {
-		t.Fatal("Destination substitution requires a distinct public export")
+	raw, err := base64.NewEncoding("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-~").Strict().DecodeString(destination)
+	if err != nil {
+		t.Fatal(err)
 	}
-	route.Destination = destination
-	if rebind {
-		raw, err := base64.NewEncoding("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-~").Strict().DecodeString(destination)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sum := sha256.Sum256(raw)
-		label := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
-		route.TLS.ServerName = strings.ToLower(label) + ".b32.i2p"
-		route.RouteDigest = generatedRouteDigest(*route)
-	}
+	sum := sha256.Sum256(raw)
+	label := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
+	return strings.ToLower(label) + ".b32.i2p"
 }
 
 // generatedI2PTransport generates and loads a pair pinned to this test's SAM
@@ -203,19 +197,29 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 	}
 	rebind := mode == generatedReboundDestination
 	noSAM := mode == generatedWrongDestination || mode == generatedWrongSAMAddress ||
-		mode == generatedWrongCAFile || mode == generatedWrongReaderCert
+		mode == generatedWrongCAFile || mode == generatedWrongReaderCert || mode == generatedWrongServerName
 	followPath := filepath.Join(generated, "follow.json")
 	var substitutePeer string
 	switch mode {
-	case generatedWrongDestination, generatedReboundDestination:
+	case generatedWrongDestination, generatedReboundDestination, generatedWrongServerName:
 		foreign, err := os.ReadFile(workloadDestination)
 		if err != nil {
 			t.Fatal(err)
 		}
-		destination = strings.TrimSpace(string(foreign))
+		foreignDestination := strings.TrimSpace(string(foreign))
+		if destination == foreignDestination {
+			t.Fatal("route substitution requires a distinct public Destination")
+		}
 		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
-			substituteGeneratedDestination(t, route, destination, rebind)
+			if mode != generatedWrongServerName {
+				route.Destination = foreignDestination
+			}
+			if rebind || mode == generatedWrongServerName {
+				route.TLS.ServerName = generatedDestinationName(t, foreignDestination)
+				route.RouteDigest = generatedRouteDigest(*route)
+			}
 		})
+		destination = follower.Fetch.Feed.I2P.Destination
 	case generatedWrongSAMAddress:
 		// Keep both numeric endpoints available. The generated digest still
 		// pins the original peer, so neither socket should receive a dial.
