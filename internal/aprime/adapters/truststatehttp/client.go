@@ -6,11 +6,13 @@ package truststatehttp
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -68,19 +70,35 @@ func NewClient(o ClientOptions) (*Client, error) {
 }
 
 // NewTorExitClient uses an enrolled SOCKS route and the feed's dedicated mTLS
-// identity for one stream. The only dial is to the route's numeric SOCKS peer.
-// A refused SOCKS CONNECT or TLS handshake ends the fetch.
+// identity for one stream. It checks the reader certificate against the TLS
+// clock at construction and again before each connection to the SOCKS peer.
 func NewTorExitClient(target torroute.Route, streamID string, identity *tls.Config) (*Client, error) {
 	host := target.Authority()
 	name, _, err := net.SplitHostPort(host)
-	if err != nil || !uuid.MatchString(streamID) || !validClientTLS(identity) || identity.ServerName != name {
+	if err != nil || !uuid.MatchString(streamID) || !validClientTLS(identity) || identity.ServerName != name ||
+		len(identity.Certificates) != 1 || len(identity.Certificates[0].Certificate) == 0 {
+		return nil, delivery.ErrDelivery
+	}
+	leaf, err := x509.ParseCertificate(identity.Certificates[0].Certificate[0])
+	if err != nil || leaf.IsCA || !leaf.NotAfter.After(leaf.NotBefore) || !slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
+		return nil, delivery.ErrDelivery
+	}
+	clock := identity.Time
+	if clock == nil {
+		clock = time.Now
+	}
+	readerCurrent := func() bool {
+		now := clock()
+		return !now.Before(leaf.NotBefore) && !now.After(leaf.NotAfter)
+	}
+	if !readerCurrent() {
 		return nil, delivery.ErrDelivery
 	}
 	tr := newTransport()
 	tr.TLSClientConfig = clientTLS(identity)
 	dial := (&net.Dialer{}).DialContext
 	tr.DialContext = func(ctx context.Context, network, requested string) (net.Conn, error) {
-		if network != "tcp" {
+		if network != "tcp" || !readerCurrent() {
 			return nil, delivery.ErrDelivery
 		}
 		return target.Dial(ctx, requested, dial)

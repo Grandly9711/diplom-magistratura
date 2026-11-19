@@ -8,6 +8,7 @@ import (
 	"pipeline-tool/internal/aprime/adapters/i2proute"
 	"pipeline-tool/internal/aprime/adapters/securetls"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
+	"pipeline-tool/internal/aprime/adapters/torroute"
 	"pipeline-tool/internal/aprime/adapters/truststatehttp"
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
@@ -36,32 +37,40 @@ type PodFeedConfig struct {
 	Tor     TorFeedConfig   `json:",omitzero"`
 }
 
-// Valid checks that exactly one supported transport is selected. It does not
-// read credentials or open a connection before the delivery claim.
+// Valid checks the selected transport and the Tor route pin before the job
+// opens its queue. Credential files are read only when the feed is opened.
 func (c PodFeedConfig) Valid() bool {
+	_, ok := c.validate()
+	return ok
+}
+
+// validate also returns the parsed route that Open uses for a Tor feed.
+func (c PodFeedConfig) validate() (torroute.Route, bool) {
 	noDirect := c.Address == "" && c.Port == 0 && c.TLS == (securetls.Options{})
 	hasI2P, hasTor := c.I2P != (i2proute.Config{}), c.Tor != (TorFeedConfig{})
 	switch c.Profile {
 	case "", plan.DirectMTLS:
-		return !hasI2P && !hasTor
+		return torroute.Route{}, !hasI2P && !hasTor
 	case plan.I2PDestinationTLS:
-		return noDirect && hasI2P && !hasTor
+		return torroute.Route{}, noDirect && hasI2P && !hasTor
 	case plan.TorExitTLS:
-		return noDirect && !hasI2P && hasTor
+		route, err := torroute.Parse(c.Tor.Endpoint, c.Tor.SOCKSAddress, c.Tor.TLS.ServerName, c.Tor.RouteDigest)
+		return route, noDirect && !hasI2P && err == nil
 	default:
-		return false
+		return torroute.Route{}, false
 	}
 }
 
 // Open captures the selected feed route before a fetch. Mixed or substituted
 // configuration fails closed. StreamID comes from the independent enrollment.
 func (c PodFeedConfig) Open(streamID string) (*truststatehttp.Client, error) {
-	if !c.Valid() {
+	route, ok := c.validate()
+	if !ok {
 		return nil, delivery.ErrDelivery
 	}
 	switch c.Profile {
 	case plan.TorExitTLS:
-		return c.Tor.open(streamID)
+		return c.Tor.open(route, streamID)
 	case plan.I2PDestinationTLS:
 		route, err := i2proute.Capture(c.I2P)
 		if err != nil {

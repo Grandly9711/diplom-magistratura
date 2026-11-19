@@ -83,7 +83,7 @@ func TestTorFeedPublicPins(t *testing.T) {
 		{name: "wrong CA pin", want: "TLS pins", change: func(_ *delivery.ServeConfig, f *cycle.FollowConfig, _ *string) {
 			f.Fetch.Feed.Tor.CADigest = outcomecrypto.Digest([]byte("foreign CA bytes"))
 		}},
-		{name: "wrong route pin", want: "exact pinned", change: func(_ *delivery.ServeConfig, f *cycle.FollowConfig, _ *string) {
+		{name: "wrong route pin", want: "load run-next config", change: func(_ *delivery.ServeConfig, f *cycle.FollowConfig, _ *string) {
 			f.Fetch.Feed.Tor.RouteDigest = outcomecrypto.Digest([]byte("foreign route"))
 		}},
 		{name: "same pins but wrong DNS SAN", want: "verify feed TLS", change: func(f *delivery.ServeConfig, c *cycle.FollowConfig, _ *string) {
