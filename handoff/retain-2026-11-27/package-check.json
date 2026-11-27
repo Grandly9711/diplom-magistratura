@@ -1,0 +1,164 @@
+{
+  "observed_at": "2026-11-27T02:15:27.555617+00:00",
+  "project_head_before_packaging": "944d65805664dc59110467ce66925ab1cd4bba94",
+  "retain_source_commit": "0439934f93fa271a8ea5f04eefbc679d52280574",
+  "retain_source_tree": "fa1eee88f0c4e65b54b13caec92fc2aeb4dae58d",
+  "source_package_sha256": "089f8ae77ea9f5bda867f55ad384eeb42bf83bda14c28641ac09528260fdc4dc",
+  "platform": "linux/amd64",
+  "go": "1.26.11",
+  "umoci": "0.5.1",
+  "kubectl": "1.37.0",
+  "kustomize": "5.8.1",
+  "docker_engine": "26.1.5+dfsg1",
+  "build_networks": {},
+  "image": {
+    "manifest": "sha256:e382ae1cd8cd28c922c825e8d25323cce0379dffdaa8738b4a7f10f4cb7a5294",
+    "config": "sha256:21f2de0db6b2fefd3e9ec4bb653d6d91386fa8e0030c747fe0cfc882b1eaf803",
+    "executable": "sha256:f9c755ff09ae7f1187c8fbc5ebc070fa02843270bf06d239e2b0a1d6fac830a4"
+  },
+  "identical_images_from": [
+    "measured working tree",
+    "clean source bundle with empty build cache",
+    "staged release inputs",
+    "root README command"
+  ],
+  "rendered_objects": 7,
+  "replicas": {
+    "image_manifest": "sha256:e382ae1cd8cd28c922c825e8d25323cce0379dffdaa8738b4a7f10f4cb7a5294",
+    "target": "test-ns/release",
+    "replicas": [
+      {
+        "deployment": "aprime-retain-a",
+        "api_secret": "aprime-retain-api-a",
+        "database_secret": "aprime-retain-db"
+      },
+      {
+        "deployment": "aprime-retain-b",
+        "api_secret": "aprime-retain-api-b",
+        "database_secret": "aprime-retain-db"
+      }
+    ]
+  },
+  "profiles_with_loopback_https_receiver": {
+    "executable": "sha256:f9c755ff09ae7f1187c8fbc5ebc070fa02843270bf06d239e2b0a1d6fac830a4",
+    "requests": [
+      {
+        "replica": "a",
+        "client_der_digest": "sha256:8e5ba7146e75980016b0eff7f7fdac18be9030abeba54b461cdff6bf18f4d9e8",
+        "method": "GET",
+        "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads",
+        "field_selector": [
+          "metadata.name=release"
+        ],
+        "response": 403
+      },
+      {
+        "replica": "b",
+        "client_der_digest": "sha256:7b3321067a13f56bb194bce95a85c4f8b8defdf50fe53a81095f893966fee19a",
+        "method": "GET",
+        "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads",
+        "field_selector": [
+          "metadata.name=release"
+        ],
+        "response": 403
+      }
+    ],
+    "other_client_digest_exit": 1
+  },
+  "docker_entrypoint": [
+    {
+      "case": "usage",
+      "args": [],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "usage: aprime-secureworkload-retain watch PROFILE.json\n"
+    },
+    {
+      "case": "missing",
+      "args": [
+        "watch",
+        "/missing"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Retain profile rejected\n"
+    },
+    {
+      "case": "template",
+      "args": [
+        "watch",
+        "/profile.json"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "expected a numeric enrolled endpoint\n"
+    }
+  ],
+  "manifest_controls": [
+    "mutable image rejected",
+    "shared API secret rejected",
+    "overlapping selectors rejected",
+    "extra verb rejected"
+  ],
+  "initial_invalid_namespace_exit": 2,
+  "initial_incorrect_image_pin_exit": 2,
+  "commands": [
+    {
+      "cmd": "git bundle verify handoff/retain-2026-11-27/source.bundle",
+      "exit": 0
+    },
+    {
+      "cmd": "python3 -I -B conformance/releaseadmission/test-retain-times.py -v",
+      "cwd": "extracted timing.zip",
+      "passed": 8,
+      "exit": 0
+    },
+    {
+      "cmd": "python3 -I -B conformance/retainpackage/run-docker.py --envtest-archive tmp/envtest.tar.gz --output tmp/verified",
+      "cwd": "copy of staged files",
+      "exit": 0
+    },
+    {
+      "cmd": "python3 -I -B conformance/retainpackage/run-docker.py",
+      "cwd": "project root",
+      "exit": 0
+    },
+    {
+      "cmd": "python3 -I -B scripts/check-aprime.py --output /reports/gate --envtest-assets /tmp/tools/controller-tools/envtest --argocd /assets/argocd",
+      "cwd": "isolated Linux builder",
+      "exit": 0
+    }
+  ],
+  "source_gate": {
+    "passed": 26,
+    "total": 26,
+    "sources_unchanged": true
+  },
+  "cleanup": {
+    "temporary_containers_remaining": 0,
+    "runtime_image_refs_remaining": 0,
+    "builder_before": "absent",
+    "builder_after": "absent"
+  },
+  "package_file_sha256": {
+    "conformance/retainpackage/build-oci.sh": "572708e57604068d4ecf655870d267e8b25fb1135d21b91b959ae9fe3d49c936",
+    "conformance/retainpackage/check-manifests.py": "3a40ab47e79c7af32f589fff6a674ff9d4d2722d58e54845e36aad4366da7351",
+    "conformance/retainpackage/check.sh": "bd5e37bbde7f413267643bcefad475d51d25106452668eec7637244531ddd2fd",
+    "conformance/retainpackage/layout.py": "976115570493413d0aeae974dd28cfc165b03770b7bc4c5155b177c8cb3aedbf",
+    "conformance/retainpackage/prepare.sh": "223bbf33f7ad183b372c8cfe05b5ef7cbe3523b8c3bb296aab53a0b29a152275",
+    "conformance/retainpackage/run-docker.py": "a60ab39ad94362cfd00f526517331eae08d5d885b157a78ef4f969750ccfe3a0",
+    "conformance/retainpackage/test-manifests.py": "79f4287deb1972a96b0b36ee06eb8a295a3a89d11080a34b1e676b631fc90f66",
+    "conformance/retainpackage/test-profiles.py": "4ba4faba7021a9570b0b4e5708c94ebb260b5a31bb958b279d8506bb97424eee",
+    "conformance/retainpackage/testdata/read-manifests.go": "5e55b090b765af897ef42af60e1191944df499510cfd6ebcbb6150375374d119",
+    "k8s/argocd/lifecycle-finalizer/kustomization.yaml": "bfa8cdb03ab0e8b5a288cf79c750cdf12bb7cbfa11e82197714de5dd334401d5",
+    "k8s/argocd/lifecycle-finalizer/policy.yaml": "7461ac506e810f41d19888e710d66ef09e7e6b8e7c0ca1b8baca4889916cfc21",
+    "k8s/argocd/retain-pair/README.md": "aeece0a3869953ef28792617b352d747dbc3cab9f9388b1874dbefd53f773b68",
+    "k8s/argocd/retain-pair/a/kustomization.yaml": "c5c1b5edc0d106e520571acff0ec5ae2bd8a3c99874e8d09c907c1581c7c0055",
+    "k8s/argocd/retain-pair/access.yaml": "5363748904078b8241050251522fce44e436b4bd7dbba76fe97abc06e9c2076d",
+    "k8s/argocd/retain-pair/b/kustomization.yaml": "220f0c2a363e189832ef8a977cbd1b6bb3dcfe8a33a1d97753768054a35c640a",
+    "k8s/argocd/retain-pair/base/deployment.yaml": "0133364eccd45972637936bf7cf758e381d79fd901f9dc50dab4cb56d26c4228",
+    "k8s/argocd/retain-pair/base/kustomization.yaml": "eba7655f3b3bec4416954f6797313259094f860b5c9aaec217644406fe000b3b",
+    "k8s/argocd/retain-pair/kustomization.yaml": "98a9c12311f177731b0725d0b2a893e3d32a3dfddfb1c7e0398b21912ded72f5",
+    "k8s/argocd/retain-pair/profile.template.json": "9169778c6187620d2a2363092084342cdd064dc984fbe03df9a6ff5d673406aa"
+  }
+}

@@ -5,6 +5,7 @@
 Получить исходники из этого комплекта можно из корня проекта.
 
 ```sh
+mkdir -p "$PWD/tmp"
 out=$(mktemp -d "$PWD/tmp/retain-source.XXXXXXXX")
 git bundle verify handoff/retain-2026-11-27/source.bundle
 git clone -q -b retain-linux-amd64 handoff/retain-2026-11-27/source.bundle "$out/source"
@@ -19,3 +20,5 @@ git -C "$out/source" rev-parse HEAD
 python3 -I -B -m zipfile -e handoff/retain-2026-11-27/timing.zip "$out/timing"
 (cd "$out/timing" && python3 -I -B conformance/releaseadmission/test-retain-times.py -v)
 ```
+
+Готовый пакет двух экземпляров содержит шаблон профиля, именную роль и манифесты с закреплённым образом. В протоколе сборки указаны digest образа, наблюдения mTLS-приёмника, коды завершения Docker и результаты проверки исходников. [Пакет и команда воспроизведения](../../k8s/argocd/retain-pair/README.md) · [Протокол подготовки к кластерному опыту](package-check.json)

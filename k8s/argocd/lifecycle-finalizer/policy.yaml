@@ -1,0 +1,45 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: aprime-lifecycle-owner
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["aprime.example.test"]
+      apiVersions: ["v1alpha1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["secureworkloads"]
+  matchConditions:
+  - name: enrolled-name
+    expression: "request.namespace == 'test-ns' && object.metadata.name == 'release'"
+  variables:
+  - name: key
+    expression: "'aprime.pipeline-tool.dev/lifecycle'"
+  - name: owner
+    expression: "request.userInfo.username == 'aprime-lifecycle'"
+  - name: oldKeys
+    expression: "oldObject != null && has(oldObject.metadata.finalizers) ? oldObject.metadata.finalizers : []"
+  - name: newKeys
+    expression: "has(object.metadata.finalizers) ? object.metadata.finalizers : []"
+  validations:
+  - expression: "variables.owner || ((variables.key in variables.oldKeys) == (variables.key in variables.newKeys))"
+    message: "Only the enrolled lifecycle principal can change the A-prime finalizer."
+  - expression: >-
+      !variables.owner || (request.operation == 'UPDATE'
+      && object.spec == oldObject.spec
+      && (has(object.metadata.labels) ? object.metadata.labels : {}) == (has(oldObject.metadata.labels) ? oldObject.metadata.labels : {})
+      && (has(object.metadata.annotations) ? object.metadata.annotations : {}) == (has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {})
+      && (has(object.metadata.ownerReferences) ? object.metadata.ownerReferences : []) == (has(oldObject.metadata.ownerReferences) ? oldObject.metadata.ownerReferences : [])
+      && variables.newKeys.filter(k, k != variables.key) == variables.oldKeys.filter(k, k != variables.key)
+      && ((variables.key in variables.oldKeys) != (variables.key in variables.newKeys))
+      && ((variables.key in variables.newKeys) != has(oldObject.metadata.deletionTimestamp)))
+    message: "The lifecycle principal may only add its finalizer before deletion or remove it during deletion."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: aprime-lifecycle-owner
+spec:
+  policyName: aprime-lifecycle-owner
+  validationActions: ["Deny"]

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aprime-retain
+  namespace: test-ns
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aprime-retain
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aprime-retain
+    spec:
+      serviceAccountName: aprime-retain
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: retain
+        image: registry.invalid/aprime/retain
+        imagePullPolicy: IfNotPresent
+        args: ["watch", "/var/run/aprime/api/profile.json"]
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: api
+          mountPath: /var/run/aprime/api
+          readOnly: true
+        - name: database
+          mountPath: /var/run/aprime/db
+          readOnly: true
+      volumes:
+      - name: api
+        secret:
+          secretName: aprime-retain-api
+          defaultMode: 0440
+          items:
+          - {key: profile.json, path: profile.json}
+          - {key: ca.crt, path: ca.crt}
+          - {key: tls.crt, path: tls.crt}
+          - {key: tls.key, path: tls.key}
+      - name: database
+        secret:
+          secretName: aprime-retain-db
+          defaultMode: 0440
+          items:
+          - {key: ca.crt, path: ca.crt}
+          - {key: tls.crt, path: tls.crt}
+          - {key: tls.key, path: tls.key}
