@@ -15,7 +15,7 @@ snapshot: 29.09.2026. This is the **full-copy** of the last surviving `diplom.zi
 
 ## Where to look.
 
-1. [AGENTS.md](../AGENTS.md) describes current code and project skills.
+1. See the [README](../README.en.md) for the current code and the [project skills](../.agents/skills/) for agent workflows.
 2. [First handoff](ARCHIVE.en.md#agent-kickoff.md) and [roleplay](ARCHIVE.en.md#agent-skills-roles-2026-09-29.md) are available in the archive.
 3. `ADR.md`, `ADR-2026-09-29-GITOPS-SCALE.md`, `ADR-2026-09-29-ATTESTATION-INTEROP.md`, then `AGENT-CONTEXT.md`, `BRIEF-FOR-MAIN-AGENT.md`, `ARCHITECTURE-REPORT.md`. These documents specify **TARGET**, rather than describing the code that has already been implemented. `README.md`, `schema/operation-store-target.postgresql.sql`, `diagrams/09-effect-attempt-state.mmd` and the two protocols are close together – historical references to the 12/22.09 model for resolving links out of context are not new accepted migrations.
 4. `witness-signature-check-2026-09-28/` is a saved strict SQL kit, including `run-all-strict.sh`, tests and logs. He's **leakless** into the new base circuit. Do not run a script on a working database: it is designed for an explicitly selected disposable PostgreSQL.

@@ -4,7 +4,7 @@
 
 Follow [the operator guide](../../../../cmd/negnu/OPERATIONS.md). Argo CD manages the Deployment and the DeploymentVerification request. The observer reads the registered target, checks approval, rollout, controller ownership, runtime image and readiness, then writes only the named request status. An unauthenticated, expired, partial or stale observation cannot produce a verified result. The CLI verifies the signed report against independently supplied trust and the current request identity. Argo CD health is a projection. Keep release and witness keys separate.
 
-Test the observer with a scoped identity, real API and local Argo CD health evaluator. Distinguish fixture status from a live rollout. A real Git sync, Deployment controller and kubelet are needed for a complete cluster experiment. Check the [current priorities](../../../../ROADMAP.md).
+Test the observer with a scoped identity, real API and local Argo CD health evaluator. Distinguish fixture status from a live rollout. A real Git sync, Deployment controller and kubelet are needed for a complete cluster experiment. Consult the local `ROADMAP.md` at the repository root when available.
 
 ## Standalone profile — SecureWorkload
 

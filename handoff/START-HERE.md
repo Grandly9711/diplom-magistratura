@@ -15,7 +15,7 @@
 
 ## Куда смотреть
 
-1. [AGENTS.md](../AGENTS.md) описывает текущий код и проектные skills.
+1. [README](../README.md) описывает текущий код, а [инструкции проекта](../.agents/skills/) описывают порядок работы агента.
 2. [Первый handoff](ARCHIVE.md#agent-kickoff.md) и [историческое распределение ролей](ARCHIVE.md#agent-skills-roles-2026-09-29.md) доступны в архиве.
 3. `ADR.md`, `ADR-2026-09-29-GITOPS-SCALE.md`, `ADR-2026-09-29-ATTESTATION-INTEROP.md`, затем `AGENT-CONTEXT.md`, `BRIEF-FOR-MAIN-AGENT.md`, `ARCHITECTURE-REPORT.md`. Эти документы задают **TARGET**, а не описывают уже реализованный код. `README.md`, `schema/operation-store-target.postgresql.sql`, `diagrams/09-effect-attempt-state.mmd` и два протокола рядом — исторические ссылки на модель 12/22.09 для разрешения ссылок из контекста, не новая принятая миграция.
 4. `witness-signature-check-2026-09-28/` — сохранённый строгий SQL-комплект, включая `run-all-strict.sh`, тесты и логи. Он **не слит** в новую базовую схему. Не запускать скрипт на рабочей БД: он рассчитан на явно выбранную одноразовую PostgreSQL.

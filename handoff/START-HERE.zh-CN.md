@@ -15,7 +15,7 @@
 
 ## 何处看。
 
-1. [AGENTS.md](../AGENTS.md)描述了当前的代码和项目技能。
+1. 参阅 [README](../README.zh-CN.md) 了解当前代码，并参阅[项目技能](../.agents/skills/)了解代理的工作流程。
 2. [首发](ARCHIVE.zh-CN.md#agent-kickoff.md)和[角色扮演游戏](ARCHIVE.zh-CN.md#agent-skills-roles-2026-09-29.md)在档案中可供使用。
 3. `ADR.md`，`ADR-2026-09-29-GITOPS-SCALE.md`，`ADR-2026-09-29-ATTESTATION-INTEROP.md`，则 `AGENT-CONTEXT.md`，`BRIEF-FOR-MAIN-AGENT.md`，`ARCHITECTURE-REPORT.md`。 这些文件指定了**TARGET**，而不是描述已经执行的代码。 `README.md`，`schema/operation-store-target.postgresql.sql`，`diagrams/09-effect-attempt-state.mmd`和两个协议关系密切 — 历史参考12/22.09模式解决上下文链接并不是新接受的迁移。
 4. `witness-signature-check-2026-09-28/`是保存的严格SQL套装，包括`run-all-strict.sh`，测试和日志。 他的**无泄漏**进入了新的基线电路。 在工作数据库中不要运行脚本：它的设计是针对明确选择的可支配PostgreSQL。
