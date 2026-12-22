@@ -1,73 +1,73 @@
-# Joined Executor PEP on owned kind
+# Create в одноразовом Kubernetes
 
-This opt-in profile runs the existing real Go Authorizer/intake/Guard/Executor
-and operationstore 001–015 + dispatchgate 001/003 against a real Kubernetes API.
-No runtime Go or SQL is replaced. The loopback Python API from the
-[joined protocol](../executorjoin/README.md) is stopped before any workload flow;
-the enrolled endpoint, CA, leaf SPKI, client certificate digest and kube-system
-UID then come from this run's owned kind cluster.
+<details>
+<summary>На других языках</summary>
 
-The falsifiable criterion is one actual Deployment Create after confirmed
-write-ahead marker and fresh consume, with no second request on replay, no SSA
-fallback after 409, and retained charges/uncertainty after 403 or TLS refusal.
-Apiserver audit must identify the distinct mTLS runtime principal and exactly
-three runtime requests: Create 201, Create 409 and Create 403. A separate Observe
-credential reads the actual UID/owner/image. This is not signed Witness evidence,
-a ResourceBinding, a rollout test or a terminal deployment verdict.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-## Authority and profile
+</details>
 
-The trusted stand operator creates one new internal Docker bridge and kind
-cluster with the pinned node image, explicit private /24 and read-only hosts
-mapping. A known external kubeconfig-export failure is accepted only in the
-explicit internal-IP profile; the real node image/label/network/state, CA/name,
-readiness and Kubernetes version must independently pass. Ambient kubeconfigs,
-external cluster URLs, automatic image pulls and Alpine are not used.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-The CA private key stays in the control plane. The operator approves two
-short-lived client CSRs with distinct CNs and no privileged groups:
+Профиль запускает приёмку и исполнитель против выделенного Kubernetes API и OperationStore. Наблюдения связывают запрос конкретного исполнителя с фактическим ответом API.
 
-- `aprime-create-observer`: exact named Deployment GET only, no broad read/write.
-- `aprime-create-executor`: namespace-scoped Deployment Create only, no GET,
-  update, patch, delete, Pod or Secret access. No operator/Observe key is mounted
-  in the Executor process. DB credentials are separate again.
+**Что проверить**
 
-RBAC cannot constrain a top-level Create by resource name. Therefore this
-qualified lab profile also installs a fail-closed ValidatingAdmissionPolicy and
-Deny binding for the dedicated mutator. It requires the enrolled target,
-registered owner annotation, exact immutable image/container and replicas=0.
-It is a **static lab scope policy**, not a production release-verifying admission
-controller or a full pod security policy. Current release/artifact verification
-and joined PG/PEP gates remain mandatory in the Go path. See the official
-[RBAC create limitation](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources)
-and [ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/).
+Отмечайте, какой кластер выдал ответ и какой ресурс прочитан затем. Результаты такого прогона относятся к использованной конфигурации kind.
 
-Before the scope policy is installed, a foreign-name dry-run Create must return
-201 and fail the **same named refusal oracle** later used for the enforced
-profile. The caught `ScopeViolation` is recorded as a semantic RED; no object is
-persisted. After installation, target/owner/image/replica substitutions must each
-return 403 with the expected policy name and specific reason. A valid dry-run
-Create must still return 201. Fifteen additional actual RBAC probes must return
-403 for the right authorization reason, while the exact Observe GET returns 404.
+**Объекты и поля**
 
-Zero replicas prevent Pod execution and workload image downloads. The image
-digest/permission is the existing synthetic artifact fixture; no real registry
-provenance or runnable signed image is claimed. A fresh authentic Observe 404
-feeds the test producer's SQL preflight assertion; this is still not a production
-ObservationWitness/challenge integration. Object defaulting means the audit
-requestObject is a decoded/defaulted object, not the original HTTP byte stream.
-Exact wire-byte behavior remains covered by the existing codec/transport tests;
-kind verifies method/URI/principal, projected content, actual object and response.
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
 
-## Reproduce
+Реализация · [create.go · New](../../internal/aprime/adapters/kubemutate/create.go#L54)
 
-Prepare kind v0.33.0 and kubectl v1.37.0 from their official distributions and
-verify the published SHA-256 checksums. Tool downloads are separate from the
-runner. The runner never installs tools or pulls images. The pinned node is
-`kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5`.
-Cached ordinary Debian golang/postgres images and exact go.mod/go.sum modules in
-`/tmp/aprime-pg-modcache` are also required. Output must be absent; private /24s
-must be explicitly chosen and unused.
+Проверка или материалы · [check.py · main](check.py#L144)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/executorkind/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="joined-executor-pep-on-owned-kind"></a>
+
+## Присоединился к исполнителю PEP по собственному виду
+
+В этом профиле опции работает существующий реальный Go Authorizer/intake/Guard/Executor и операционный магазин 001 - 015 + диспетчерская 001/003 против реального Kubernetes API. Сроки выполнения Go или SQL не заменяются. Обратная связь Python API от [Соединенный протокол](../executorjoin/README.md) останавливается перед любым потоком рабочей нагрузки; зарегистрированные конечная точка, CA, лист SPKI, клиентский сертификат дайджест и кубе-система UID затем поступают из кластера, принадлежащего этому запуску.
+
+Фальсифицируемым критерием является один фактический Deployment Create после подтвержденного маркера записи и свежего потребления, без второго запроса на повторение, без резервного SSA после 409 и с сохранением charges/uncertainty после отказа 403 или TLS. Аудит Apiserver должен определить четкий принцип выполнения mTLS и точно три запроса выполнения: Создать 201, Создать 409 и Создать 403. Отдельный учетный документ Observe гласит: UID/owner/image. Это не подписанные доказательства Witness, ResourceBinding, тест на развертывание или вердикт о развертывании терминала.
+
+<a id="authority-and-profile"></a>
+
+### Полномочия и профиль
+
+Доверенный оператор стенда создает один новый внутренний мост Docker и добрый кластер с изображением прикрепленного узла, явным частным отображением хостов /24 и только для чтения. Известный внешний отказ кубеконфига-экспорта принимается только в явном внутреннем профиле IP; реальный узел image/label/network/state, CA/name, готовность и версия Kubernetes должны пройти самостоятельно. Не используются эмбиентные kubeconfigs, внешние URL-адреса кластеров, автоматические вытягивания изображений и Alpine.
+
+CA закрытый ключ находится в плоскости управления. Оператор утверждает два краткосрочных клиентских КСО с отдельными CN и без привилегированных групп:
+
+- `aprime-create-observer`: точное название Deployment GET, нет широкого read/write.
+- `aprime-create-executor`: пространство имён -scoped Deployment Создавать только, без GET, обновлять, патчи, удалять, Pod или Секретный доступ. Ключ operator/Observe не устанавливается в процессе исполнения. Учетные данные DB снова разделены.
+
+RBAC не может ограничить создание на верхнем уровне по названию ресурса. Таким образом, этот квалифицированный лабораторный профиль также устанавливает неисправно закрытый ValidatingAdmissionPolicy и привязку Deny для выделенного мутатора. Для этого требуется зарегистрированная цель, аннотация владельца, точные неизменяемые image/container и реплики = 0. Это **статическое лабораторное поле политики**, а не контроллер допуска, проверяющий выпуск продукции или полную политику безопасности контейнеров. Текущая проверка release/artifact и присоединенные к ней ворота PG/PEP остаются обязательными на пути Go. См. официальные [RBAC — ограничение](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources) и [ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/).
+
+Перед установкой политики масштаба, иноязычное «Создание» должно вернуть 201 и выйти из строя **Тот же самый отказ оракул**, позже использованного для принудительной реализации профиля. Пойманный `ScopeViolation` записывается как семантический RED; ни один объект не сохраняется. После установки замены target/owner/image/replica каждый из них должен возвращать 403 с ожидаемым названием политики и конкретной причиной. Действительный сухий запуск Create должен вернуть 201. Пятнадцать дополнительных реальных зондов RBAC должны вернуть 403 по правильной причине авторизации, в то время как точный Observe GET возвращает 404.
+
+Нулевые реплики предотвращают выполнение Pod и загрузку изображений. Изображение digest/permission является существующим синтетическим артефактом тестовые данные; не требуется никакого реального происхождения реестра или исполняемого подписанного изображения. Свежий аутентичный Observe 404 подпитывает предполетное утверждение тест-продюсера SQL; это все еще не интеграция с ObservationWitness/challenge. По умолчанию объект означает, что аудит requestObject является объектом decoded/defaulted, а не исходным потоком байтов HTTP. Точное поведение проволочного байта остается в рамках существующих тестов codec/transport; вид проверяет method/URI/principal, проецируемое содержание, фактический объект и ответ.
+
+<a id="reproduce"></a>
+
+### воспроизводить
+
+Prepare-тип v0.33.0 и kubectl-v1.37.0 из их официальных дистрибутивов и проверяют опубликованные контрольные суммы SHA-256. Загрузка инструментов отделена от бегуна. Бегун никогда не устанавливает инструменты и не тянет изображения. Зажатый узел — `kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5`. Также требуются кэшированные обычные изображения Debian golang/postgres и точные модули go.mod/go.sum в `/tmp/aprime-pg-modcache`. Выход должен отсутствовать; приватный /24s должен быть явно выбран и не использован.
 
 ```sh
 python3 -I -B conformance/executorkind/check.py \
@@ -76,29 +76,12 @@ python3 -I -B conformance/executorkind/check.py \
   --kind-subnet 172.30.226.0/24 --postgres-subnet 172.30.223.0/24
 ```
 
-The stand uses an explicit private Docker IP for both Kube API and PostgreSQL,
-on separate internal networks, with the PEP process in the owned host-network
-test profile. It records actual network Internal/IPAM, server/node/tool versions,
-server audit, public requests, PG state/receipts and exact source hashes. Keys,
-operator kubeconfig and temporary volumes are removed. Public reports never
-archive arbitrary command stdout that could contain kubeconfig private keys.
+На стенде используется явная приватная Docker IP для Kube API и PostgreSQL в отдельных внутренних сетях с процессом PEP в собственном тестовом профиле хост-сети. Он записывает фактические версии сети Internal/IPAM, server/node/tool, аудит сервера, публичные запросы, PG state/receipts и точный источник хеши. Удалены ключи, оператор kubeconfig и временные тома. Публичные отчеты никогда не архивируют произвольные командные строки, которые могли бы содержать kubeconfig закрытый ключ.
 
-The nine live checks cover CSR/RBAC/admission scope; one actual Create + exact
-Observe GET; historical marker/consume replay; a real absent-read → competing
-foreign Create race yielding 409 and preserving UID/owner/image; removal of the
-mutator RoleBinding yielding 403 without retry; forged Controller DB `valid`;
-foreign retained command; a deliberately wrong operator leaf pin; and exact
-server audit/no Pods. HTTP response metadata does not finalize Operation:
-`indeterminate`, consumed reservations/use and hold remain. Exit 0 from this
-developer process means it returned transport metadata, including 409/403;
-it does not mean a deployment succeeded.
+Девять живых проверок охватывают область CSR/RBAC/admission; один фактический Create + точный Observe GET; исторический повтор marker/consume; реальное отсутствующее чтение → конкурирующая иностранная гонка Create, дающая 409 и сохраняющая UID/owner/image; удаление мутатора RoleBinding, дающего 403 без повтора; поддельный Controller DB `valid`; иностранная сохраненная команда; намеренно неправильный значок листа оператора; и точный сервер audit/no Pods. HTTP ответ метаданные не завершает Operation: `indeterminate`, потребляется reservations/use и удерживается. Выход 0 из этого процесса разработчика означает, что он вернул транспорт метаданные, включая 409/403; это не означает, что развертывание увенчалось успехом.
 
-## Remaining work
+<a id="remaining-work"></a>
 
-Production signed/current policy loading, enrollment/qualification/clock health,
-Controller/CRD/Argo intake, complete budgets/recovery/classification and signed
-Witness matching/selection remain open. The full JSON byte-hash lab profile is
-not SecureWorkload/JCS. Owned Update/adoption, UID/resourceVersion SSA gates and
-FW-03/FW-04 remain refused. There is no exactly-once guarantee or server-side
-revocation fence. One author implements/self-reviews this slice; independent
-acceptance and the general audit are deferred by the owner.
+### Оставшаяся работа
+
+Загрузка полиса signed/current производства, здоровье enrollment/qualification/clock, потребление Controller /CRD/Argo, завершение budgets/recovery/classification и подписанный Witness matching/selection остаются открытыми. Полный профиль лаборатории байт-хэша JSON не является SecureWorkload/JCS. Owned Update/adoption, ворота UID/resourceVersion SSA и FW-03/FW-04 остаются отклоненными. Нет никакой гарантии или забора отзыв на стороне сервера. Один автор implements/self-reviews этого кусочка; самостоятельное принятие и общий аудит отложены владельцем.

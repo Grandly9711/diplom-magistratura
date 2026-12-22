@@ -26,6 +26,11 @@ if LEGACY:sys.argv.remove('--legacy')
 def event(action,**extra):return dict(Action=action,Package='probe',**extra)
 def green():return [event('start'),event('run',Test='TestA'),event('pass',Test='TestA'),event('run',Test='TestSkip'),event('skip',Test='TestSkip'),event('pass')]
 class GoLifecycleTests(unittest.TestCase):
+ """Exercise parsing of Go test events and the recorded process status.
+
+ Package or test failure must remain visible even if other expected pass events are
+ present.
+ """
  def check_trace(self,data,code=0,**kwargs):
   with tempfile.TemporaryDirectory(prefix='aprime-json-go-') as tmp:
    p=Path(tmp)/'go.jsonl';p.write_text('\n'.join(json.dumps(x) for x in data)+'\n');return policy.validate_go(p,code,**kwargs)
@@ -61,6 +66,11 @@ class GoLifecycleTests(unittest.TestCase):
     with self.assertRaises(policy.EvidenceError):policy.validate_go(p,0)
 
 class PacketRegressionTests(unittest.TestCase):
+ """Check acceptance of the original delivery packet and rejection after controlled
+ changes to its event history.
+
+ Rehashing an altered input alone cannot make the run a successful delivery result.
+ """
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory(prefix='aprime-packet-policy-');self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name)/'handoff'/PACKET;archive['export'](PACKET,self.base)
  def run_checker(self,optimized=False):

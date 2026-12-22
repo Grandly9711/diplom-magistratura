@@ -1,76 +1,72 @@
-# Independent present-Pod v2 outcome consumer
+# Независимая проверка отчёта Pod
 
-`aprime-pod-outcome-verify CONFIG EXPECTED ENVELOPE` reads bounded public files
-only. It authenticates actual P256/DSSE BEFORE Statement decoding, then checks
-independent exact CI/plan/terminal/work/node/head/qualification pins, actual
-Witness and platform Ed25519, protected Pod projection and the original receipt/
-challenge/deadline. Separate signed purpose/root states must be active and fresh
-at explicit `Trust.AsOf`; signer issuedAt cannot renew proof. Only the unchanged
-present-Pod/v2 `succeeded / fields_match / unknown / unbound` profile is accepted.
+<details>
+<summary>На других языках</summary>
 
-Exit0 plus `CISuccess=true, CurrentTrust=false` describes the exact request at
-that explicit assessment time. It is historical knowledge under the named roots/
-snapshots, not current wall-clock trust, causal authorship, ownership, no-effect,
-a new binding or retry permission. Error gives exit1 and empty stdout; usage2.
-V1 absence profiles and their separate non-success CLI remain unchanged.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Public `bootstrap/podoutcomeverify.Config` contains:
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Читатель заранее задаёт доверенные корни, ожидаемое задание и время AsOf. В гибридном профиле нужны P‑256 и ML‑DSA‑44 одного Statement и делегирование от отдельного корня.
+
+Подготовьте `CONFIG`, `EXPECTED` и `ENVELOPE` из раздельных источников. Поле `AsOf` определяет момент исторической проверки. Сравните `ImageID`, `PodUID`, время наблюдения и `EnvelopeDigest` с входами. Положительный результат сохраняет `CurrentTrust=false`. Чтобы потребовать вторую подпись, укажите строгий профиль в доверенном `CONFIG` и закрепите публичное делегирование. Для живой оценки нужны собственные источники текущего состояния и checkpoint.
+
+**Что проверить**
+
+Исторический успех выдаёт CISuccess=true и CurrentTrust=false. Удаление, повреждение или подмена обязательной подписи приводит к отказу.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
+
+Реализация · [run.go · ReadConfig](../../internal/aprime/bootstrap/podoutcomeverify/run.go#L70)
+
+Проверка или материалы · [check-mldsa44.py · invoke](check-mldsa44.py#L17)
+
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Нужны Go из go.mod, OpenSSL с ML‑DSA‑44 и оба Git-объекта архивного опыта. Сборка CLI и расшифровка отказов приведены в статье о криптографии.
+
+```sh
+python3 -I -B conformance/podoutcomeverify/check-mldsa44.py --verifier tmp/bin/aprime-pod-outcome-verify
+```
+
+<a id="record"></a>
+
+<a id="independent-present-pod-v2-outcome-consumer"></a>
+
+## Независимый потребитель Pod v2
+
+`aprime-pod-outcome-verify CONFIG EXPECTED ENVELOPE` читает только ограниченные общедоступные файлы. Он аутентифицирует фактическое декодирование P256/DSSE BEFORE, затем проверяет независимые точные контакты CI/plan/terminal/work/node/head/qualification, фактический Witness и платформу Ed25519, защищенную проекцию Pod и оригинальные состояния квитанция / challenge/deadline. Separate, подписанные purpose/root, должны быть активными и свежими при явном `Trust.AsOf`; подписывающий issuedAt не может возобновить доказательство. Принимается только неизмененный профиль present-Pod/v2 `succeeded / fields_match / unknown / unbound`.
+
+Exit0 плюс `CISuccess=true, CurrentTrust=false` описывает точный запрос в это явное время оценки. Это историческое знание под названными корнями / снимок, а не текущее доверие к часам, причинное авторство, собственность, отсутствие эффекта, новое разрешение на связывание или повторную попытку. Ошибка дает выход 1 и пустой стад; использование 2. Профили отсутствия V1 и их отдельные неуспешные CLI остаются неизменными.
+
+Публичный `bootstrap/podoutcomeverify.Config` содержит:
 
 - `Version="aprime-pod-outcome-consumer/v2"`;
-- `Trust`: the existing public scope/AsOf/limits, Outcome authority/root/state
-  file pins, and independently rooted Witness bundle/state pins;
-- `Qualification`: `RootPublicKey` PEM path, independent `Anchor` and full
-  `Expected` physical spec/binding/separate-key enrollment.
+- `Trust`: существующие общедоступные scope/AsOf/limits, исходные authority/root/state-файловые контакты и независимо укорененные Witness-коды bundle/state;
+- `Qualification`: путь `RootPublicKey` PEM, независимый `Anchor` и полный `Expected` физический spec/binding/separate-key регистрация.
 
-Expected input is the complete independently retained `podoutcome.Expected`:
-CI context, plan/terminal versions and `Pod` work/node/head/qualification. The
-JSON-omitted Intent.Template is restored from retained Pod.Work.Template only.
-Do not construct expected values or roots from the candidate. Inline root bytes,
-credentials/endpoints/unknown fields, null and ambiguous aliases refuse.
+Предполагаемый ввод представляет собой полный независимо сохраненный контекст `podoutcome.Expected`: CI, версии plan/terminal и `Pod` work/node/head/qualification. The JSON-omitted Intent.Template восстанавливается только из сохраненного Pod. Work.Template. Не стройте из кандидата ожидаемых значений или корней. Встроенные байты корня, поля credentials/endpoints/unknown, нулевые и двусмысленные псевдонимы отказываются.
 
-`aprime-pod-outcome-current verify CONFIG EXPECTED ENVELOPE` additionally requires
-fresh primary mTLS reads of an independent active policy head and a separate
-floor CAS, Linux checkpoint persistence and process wall-clock samples. Exact
-head is rechecked before/after crypto and after persistence. No config AsOf,
-offline/static-floor fallback, KMS/OperationStore/Kubernetes capability exists.
-Exit0 includes `Outcome.CISuccess=true, CurrentTrust=true` and the confirmed
-`Checkpoint` receipt. This means bounded fresh known trust at the reported time,
-not knowledge of unseen revocations or a distributed multi-authority snapshot.
+`aprime-pod-outcome-current verify CONFIG EXPECTED ENVELOPE` также требует свежих первичных считываний mTLS независимого активного руководителя политики и отдельного этажа CAS, стойкости Linux контрольная точка и обработки образцов настенных часов. Точная головка перепроверяется before/after и после настойчивости. Конфигурации AsOf, offline/static-floor, KMS/OperationStore/Kubernetes не существует. Exit0 включает `Outcome.CISuccess=true, CurrentTrust=true` и подтвержденный `Checkpoint` квитанция. Это означает ограниченное свежее известное доверие в отчетное время, а не знание невидимых отзывов или распределенного многоавторитета снимок.
 
-The current config has `Version="aprime-pod-outcome-current/v2"`,
-`CheckpointDirectory`, initial independently retained `Floor`, `Verification`
-(the public config above with AsOf omitted/zero), `FloorAuthority` service/
-incarnation and `Database`, and `HeadAuthority.Pin` plus a distinct `Database`.
-Each connection fixes IP/port/name/LOGIN/TLS; PG* ambient inputs refuse. Runtime
-has only floor writer and policy-head reader TLS keys, no outcome/Witness/root
-signing key or token. The preprovisioned0700 checkpoint has0600 lock/head.json;
-missing/corrupt state never initializes itself. Existing v1 checkpoint/floor and
-signed key-state formats are reused as data protocols, never as a v1 verifier.
+Читайте `EvidenceReceivedAt` и `ImageID` вместе с `AsOf`, `ValidUntil` и `CurrentTrust`. Текущий CLI гнездит эти поля под `Outcome`. Отказ в проверке выходит с ошибкой и не дает результата. В локальном эксперименте отзыв повторно используется один и тот же подписанный конверт в обоих режимах. Вторая проверка проходит исторический CLI с публичными отчетами из двух архивных кластеров, каждый из которых имеет свои собственные корни и ожидаемую цель. [Командования и наблюдения](../../docs/trust-revocation.md)
 
-`... adopt CONFIG PURPOSE PUBLICATION` persists an actual signed deny independent
-of outcome/head validity. `... recover CONFIG` requires the separately registered
-read-only floor recovery LOGIN. Adoption/recovery exit0 is administrative, not CI
-success. Lost remote CAS COMMIT returns zero; remote may be ahead, local state
-is not silently repaired, verification cannot repeat blind CAS. Explicit recovery
-only copies the authenticated exact head forward. Known deny stays deny after
-expiry and old config; restoring local cache cannot lower the external floor.
+Текущий конфигуратор имеет `Version="aprime-pod-outcome-current/v2"`, `CheckpointDirectory`, начальный независимо сохраненный `Floor`, `Verification` (публичный конфигуратор выше с AsOf omitted/zero), `FloorAuthority` сервис / воплощение и `Database`, и `HeadAuthority.Pin` плюс отдельный `Database`. Каждое соединение фиксирует IP/port/name/LOGIN/TLS; Входные данные PG * отклоняются. В Runtime есть только клавиши TLS, без outcome/Witness/root закрытый ключ или токена. Предусмотренный 0700 контрольная точка имеет 0600 lock/head.json; Состояние missing/corrupt никогда не инициализирует себя. Существующие v1 checkpoint/floor и подписанные форматы ключевых состояний используются повторно в качестве протоколов данных, а не в качестве верификатора v1.
 
-Production root custody/distribution, active refresh/new-key enrollment, full
-floor/head-authority restore and wall-clock integrity remain separate gates.
-V2 SecurityOperator-to-snapshot publication is not added here; root-signed v2
-status provisioning/delivery is an independent obligation. Current verification
-uses known fresh snapshots, not an OperationStore accepted/status assertion.
-Pod facts describe a bounded eight-read interval, not an atomic or runtime
-measurement. General audit remains deferred.
+`... adopt CONFIG PURPOSE PUBLICATION` сохраняет фактическое подписанное отрицание независимо от действительности outcome/head. `... recover CONFIG` требует отдельно зарегистрированного восстановления пола только для чтения LOGIN. Adoption/recovery exit0 — это административный результат, а не CI. Потерянный пульт CAS COMMIT возвращается на ноль; пульт может быть впереди, местное состояние не отремонтировано бесшумно, проверка не может повторить слепой CAS. Явное восстановление копирует только аутентифицированную точную голову вперед. Известный отказ остается отрицать после истечения срока действия и старой конфигурации; восстановление локального тайника не может опустить внешний пол.
 
-The Docker runner composes real qualified Executor/kind/Cilium/Witness/PG/OpenBao
-UBI with one marker-backed v2 signature and an independent consumer. Extra valid
-outer signatures over malicious fixtures are explicitly operator KMS re-signs,
-not production marker issuance. Current tests use distinct primary floor/head
-credentials, real lost COMMIT and explicit recovery/rollback/deny cases. All
-services then stop before the public-only network-none offline matrix. Mandatory
-cleanup and source pins cannot be waived. Named source controls use complete
-GREEN → named semantic RED → complete restored GREEN, not a coverage claim.
+Производственный корень custody/distribution, активный refresh/new-key регистрация, полное восстановление floor/head-authority и целостность стеновых часов остаются отдельными воротами. Публикация V2 SecurityOperator-to-снимок здесь не добавлена; корневой статус v2 provisioning/delivery является независимым обязательством. Текущая проверка использует известное свежее утверждение снимок, а не утверждение OperationStore accepted/status. Факты Pod описывают ограниченный восьмичтовый интервал, а не измерение атома или времени выполнения. Общий аудит откладывается.
+
+Бегун Docker составляет настоящий квалифицированный Executor/kind/Cilium/Witness/PG/OpenBao UBI с одной подписью v2 и независимым потребителем. Дополнительные действительные внешние подписи над вредоносным тестовые данные явно являются повторными подписями оператора KMS, а не выпуском маркеров производства. В текущих тестах используются различные первичные учетные данные floor/head, реальные потерянные COMMIT и явные случаи recovery/rollback/deny. Затем все сервисы останавливаются перед общедоступной сетевой матрицей. Обязательная очистка и исходные булавки не могут быть отменены. Названные элементы управления источниками используют полный GREEN → названный семантический RED → полностью восстановленный GREEN, а не заявление о покрытии.
 
 ```sh
 python3 -I -B conformance/podoutcomeverify/check.py --output <new-directory> \
@@ -80,3 +76,62 @@ python3 -I -B conformance/podoutcomeverify/check.py --output <new-directory> \
   --oci-directory tmp/security-tools/oci
 python3 -I -B conformance/podoutcomeverify/mutate.py --output <new-directory>
 ```
+
+<a id="экспорт-квитанции-из-operationstore"></a>
+
+### Экспорт квитанции из OperationStore
+
+При подготовке нового публичного профиля владелец роли подписанта может прочитать ранее принятую аттестацию по идентификатору попытки. В отдельном новом каталоге профиля заранее размещают `config.json`, `expected.json` и публичные материалы. В команде ниже `$reader_profile` принадлежит держателю учётных данных БД, `$attempt_id` взят из ожидаемой работы. Переименование выполняется только при коде 0.
+
+```sh
+aprime-pod-attestation-read "$reader_profile" "$attempt_id" > "$profile/receipt.pending" &&
+    mv "$profile/receipt.pending" "$profile/receipt.json"
+```
+
+Регистратор проверяет весь JSON с `Historical=true` и `Attestation.Replayed=true`, сверяет подписанный конверт с ожидаемой работой и закрепляет SHA-256 всех байтов файла вместе с завершающим переводом строки. Для ранее сохранённой плоской квитанции подписания также поддерживается регистрация по её исходным байтам. Издатель получает публичный каталог, независимо сохранённый дайджест регистрации и собственный профиль Kubernetes API. [Команда чтения](../../cmd/aprime-pod-attestation-read/main.go) · [Проверка двух архивных чтений](test-registration.py)
+
+<a id="сохранение-и-восстановление-публикации"></a>
+
+### Сохранение и восстановление публикации
+
+Одна регистрация связывает исторический результат Pod v2 с одним поколением `SecureWorkload`. При подготовке оператор задаёт `Target` с полями `ClusterIdentity`, `Namespace`, `Name`, `UID` и целочисленным `Generation`, а также `EnvelopeDigest` по независимо сохранённой копии конверта. Первые три поля цели проверяются по ожидаемой операции. Принадлежность UID и поколения этой операции устанавливает оператор. В архивных опытах Kubernetes API выдаёт UID и поколение тестовому ресурсу.
+
+В каталоге публичного профиля должны находиться `config.json`, `expected.json` и `receipt.json`. Пути к публичным ключам и подписанным документам в конфигурации должны разрешаться при каждом запуске. Первая команда выполняется при регистрации в доверенной среде с ранее подготовленным файлом привязки и свободным выходным путём. Вторая выполняется при восстановлении. В примере команды запускаются внутри одноразового контейнера.
+
+```sh
+aprime-pod-outcome-verify --prepare-registration "$profile" --binding "$binding" > "$profile/registration.json"
+aprime-pod-outcome-verify --registered "$profile" --pin "$enrolled_pin"
+```
+
+После успешной подготовки оператор сохраняет точные байты `registration.json` и передаёт его SHA-256 вида `sha256:<64 строчных hex-символа>` издателю через независимо защищённую конфигурацию. При перезапуске `enrolled_pin` берётся из этой конфигурации. Pin покрывает в том числе перевод строки в конце манифеста. Замена абсолютных путей, времени `AsOf` или форматирования любого из трёх входных файлов требует отдельной регистрации. Подмена самого независимого pin выходит за границы опыта.
+
+| Шаг | Что проверяет потребитель | Наблюдаемый результат |
+|---|---|---|
+| Подготовка | Ожидаемая работа, независимые корни, DSSE, метаданные квитанции и время исторической оценки | stdout содержит манифест версии `aprime-secureworkload-publication/v1` со значениями `Binding`, `ConfigDigest`, `ExpectedDigest`, `ReceiptDigest` |
+| Новый процесс | Сначала pin манифеста, затем SHA-256 тех же байтов трёх файлов, которые он будет разбирать. Затем подписи и привязка отчёта к операции | Код 0 и JSON с `Target`, `StoredAt` и `Outcome`. У исторического результата `Outcome.CurrentTrust=false` |
+| Изменились квитанция, цель или оценочное время | Сравнение с независимо сохранёнными байтами | Код 1, диагностическое сообщение в stderr, пустой stdout |
+| Регистрация согласуется с файлами, но подпись испорчена | Криптографическая проверка сохранённого конверта | Код 1, пустой stdout |
+
+Для повторения из корня проекта запустите `sh conformance/gitopshealth/run-docker.sh`. Этап `pod-publication-registration` извлекает публичные данные из истории Git и запускает CLI отдельным процессом для каждой проверки. Этап `secureworkload-envtest` измеряет вызовы `PUT /status` на локальном API и повторно читает объект. Исходный режим `aprime-pod-outcome-verify CONFIG EXPECTED ENVELOPE` также входит в положительный контроль. [Тест CLI](test-registration.py) · [Опыт с Kubernetes API](../gitopshealth/README.md)
+
+<a id="регистрация-по-попытке-operationstore"></a>
+
+### Регистрация по попытке OperationStore
+
+Для регистрации версии `aprime-secureworkload-publication/v2` доверенная сторона собирает пять публичных входов. Каждый вход даёт отдельное основание для проверки.
+
+| Файл | Происхождение и проверка |
+|---|---|
+| `config.json` и `expected.json` | Предварительно зарегистрированные ключи, время исторической проверки и ожидаемая работа, включая кластер, цель, намерение, план, операцию, эффект и попытку. |
+| `attempt.json` | Один JSON из `pipeline_api.read_secureworkload_attempt(intent_id, revision, attempt_id)` под LOGIN приёмки. Содержит первый принятый UID и поколение, дайджест спецификации, разрешение выпуска и принадлежность попытки операции. |
+| `release-envelope.json` | Точные байты DSSE разрешения, подпись которого проверена при приёмке. Их SHA-256 сверяется с `Operation.ReleaseEnvelopeDigest` из экспорта 037. |
+| `receipt.json` | Полный stdout `aprime-pod-attestation-read` из отдельного доверенного канала подписанта. Обязательны `Historical=true` и `Attestation.Replayed=true`. Верификатор проверяет подписи результата Pod, его собственный дайджест, Attempt ID и времена. |
+
+Внутри среды со штатной командой укажите в `profile` подготовленный каталог. Путь `registration.next` предназначен для одного запуска в новом каталоге. После успешной проверки сохраните дайджест манифеста в защищённой конфигурации издателя. Для нового процесса `enrolled_pin` берётся из этой конфигурации.
+
+```sh
+aprime-pod-outcome-verify --prepare-store-registration "$profile" > "$profile/registration.next" && mv "$profile/registration.next" "$profile/registration.json"
+aprime-pod-outcome-verify --registered "$profile" --pin "$enrolled_pin"
+```
+
+После перезапуска верификатор повторно сверяет байты всех пяти входов, выводит привязку из экспорта приёмки и проверяет подписанный результат. Профиль v1 с операторской привязкой использует прежний формат. Материалы кластеров A и B позволяют проверить согласованные подписи и отказы при перекрёстной подаче. UID и поколение в этих архивных контролях задаёт локальный стенд. [Проверки CLI](test-registration.py) · [Опыт с новой БД](../releaseadmission/README.md#попытка-принятой-операции)

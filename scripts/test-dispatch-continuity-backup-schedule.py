@@ -16,6 +16,12 @@ MOSCOW = timer['MOSCOW']
 
 
 class BackupScheduleTests(unittest.TestCase):
+    """Check the backup scheduler's daily slot and retry behavior at explicit clock
+    boundaries.
+
+    A late or failed attempt must leave the next calendar slot calculable from the
+    configured schedule.
+    """
     def test_moscow_midnight_utc_is_the_new_slot(self):
         slot = dt.datetime(2026, 11, 12, 3, tzinfo=MOSCOW)
         self.assertEqual(due_slot(slot.astimezone(dt.timezone.utc)), slot)

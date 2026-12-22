@@ -31,6 +31,9 @@ func (s *PodSigningStore) Close(ctx context.Context) error {
 	return s.base.Close(ctx)
 }
 
+// podSigningWire captures the inputs to one Pod signing decision from storage. It keeps
+// the proof context, frozen bytes, any saved envelope and the count and limit of signing
+// rounds together for rechecking.
 type podSigningWire struct {
 	Context                 podOutcomeWire
 	Frozen                  freeze.FrozenPayload

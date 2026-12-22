@@ -54,8 +54,13 @@ type Retained struct {
 	Records []fence.Record
 }
 
+// codec combines the checkpoint file format with a bounded encoding of an operator
+// recovery plan. Preparation and application can reproduce and compare the exact plan
+// bytes before acting on a permit.
 type codec struct{ trustcheckpointfile.Codec }
 
+// EncodePlan serializes a recovery plan to JSON. Encoding failure or a result larger than
+// two mebibytes returns ErrRecovery and no bytes for hashing or installation.
 func (codec) EncodePlan(p recovery.Plan) ([]byte, error) {
 	b, err := json.Marshal(p)
 	if err != nil || len(b) > 2<<20 {
@@ -64,8 +69,13 @@ func (codec) EncodePlan(p recovery.Plan) ([]byte, error) {
 	return b, nil
 }
 
+// unavailableStore confines the verifier used during recovery preparation to its
+// evaluation capabilities. A path that tries to update the consumer floor will receive a
+// recovery error.
 type unavailableStore struct{}
 
+// Update rejects every attempted floor update without invoking the callback. The recovery
+// verifier cannot use its consumer service to change local state during this check.
 func (unavailableStore) Update(context.Context, func(context.Context, current.Head) (current.Head, error)) (current.Head, error) {
 	return current.Head{}, recovery.ErrRecovery
 }

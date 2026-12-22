@@ -21,6 +21,9 @@ import (
 	public "pipeline-tool/internal/aprime/bootstrap/outcomecurrent"
 )
 
+// recoveryCodec adds plan serialization to the real checkpoint codec for recovery tests.
+// This keeps head encoding compatible with the consumer while the test constructs and
+// checks recovery plans.
 type recoveryCodec struct{ trustcheckpointfile.Codec }
 
 func (recoveryCodec) EncodePlan(p recovery.Plan) ([]byte, error) { return json.Marshal(p) }

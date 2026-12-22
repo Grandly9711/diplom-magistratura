@@ -1,12 +1,50 @@
-# v2 SecurityOperator → signed state → fenced consumer
+# Публикация запретов для двух ролей
 
-This deny-only slice connects actual `027` v2 outcome authority events and
-Witness suspect/revoke events to separate `029` streams. It uses the existing
-root-signed `aprime-offline-trust-state/v1` data protocol and generic checkpoint
-format. It adds no active issuer, restoration, refresh, new signing profile or
-implicit v1/v2 interpretation. Existing migrations001–028 and packets stay intact.
+<details>
+<summary>На других языках</summary>
 
-Commands:
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+События полномочий подписанта результата и отзыва свидетеля попадают в раздельные потоки. Публикация сохраняет назначение, ревизию и криптографическую привязку ключа.
+
+**Что проверить**
+
+Потребитель принимает только свой поток. Прохождение срока обещанной свежести требует новой оценки доверия.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
+
+Реализация · [029_pod_trust_state_publication.sql · pipeline_admission.capture_pod_outcome_trust_state](../../sql/operationstore/029_pod_trust_state_publication.sql#L65)
+
+Проверка или материалы · [check.py · main](check.py#L258)
+
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -race -buildvcs=false -count=1 ./conformance/truststatepublish
+```
+
+<a id="record"></a>
+
+<a id="v2-securityoperator--signed-state--fenced-consumer"></a>
+
+## v2 SecurityOperator → подписанное государство → огороженный потребитель
+
+Этот срез только для отрицания соединяет фактические события `027` v2 и события Witness suspect/revoke для разделения потоков `029`. Он использует существующий протокол данных `aprime-offline-trust-state/v1` с корневой подписью и общий формат контрольная точка. Он не добавляет активного эмитента, восстановления, обновления, нового профиля подписи или неявной интерпретации v1/v2. Существующие миграции001-028 и пакеты остаются нетронутыми.
+
+Команды:
 
 ```sh
 aprime-pod-trust-state-publish <publisher-config>
@@ -16,78 +54,33 @@ aprime-pod-trust-state-fetch <fetch-config> observation_witness
 aprime-pod-outcome-current verify <consumer-config> <expected> <envelope>
 ```
 
-Publication/fetch exit0 confirms one administrative operation; it never grants
-CI success. Error exits1 with empty stdout; usage exits2. The independent current
-v2 verifier alone can return `CISuccess=true, CurrentTrust=true`, after original
-CI/Pod/Witness/qualification checks, current head, signed state and floor checks.
-Unknown/missing/expired state or ambiguous persistence gives no fallback/retry.
+Publication/fetch exit0 подтверждает одну административную операцию; она никогда не дает CI успеха. Ошибка выхода 1 с пустым стадом; выход использования 2. Независимый текущий верификатор v2 может вернуть `CISuccess=true, CurrentTrust=true` после первоначальных проверок CI/Pod/Witness/qualification, текущих проверок головы, состояния подписи и пола. Состояние Unknown/missing/expired или неоднозначная настойчивость не дают fallback/retry.
 
-## Provisioning and authority
+<a id="provisioning-and-authority"></a>
 
-Use an owned, quiescent database migration installation through029. The operator
-enrolls an immutable original active state, exact v2 authority/Witness delegation,
-root/scope/key/bundle pins in `pod_trust_state_streams`; an initial revision in
-`pod_trust_state_heads`; actual publisher LOGIN/OID/stream rows in
-`pod_trust_state_publishers`. Grant only `pipeline_pod_trust_state_publisher`.
-Witness SecurityOperator additionally needs actual LOGIN/OID/key enrollment in
-`pod_witness_state_operators` and existing `pipeline_incident_responder`.
-The scoped outcome operator uses027's existing LOGIN/OID/scope protocol. Runtime
-publishers cannot enroll, revoke sources, reset heads, mutate raw tables, call
-legacy publisher APIs, sign outcomes or contact Kubernetes.
+### Предоставление и полномочия
 
-`bootstrap/truststatepublish.PodConfig` has exact Version
-`aprime-pod-trust-state-publish/v2` and `Publisher`, using the existing explicit
-publisher config fields (Anchor, AuthorityID, root public/private file paths,
-BaselineFile, DelegationFile, OutputDirectory, Database mTLS). The root private
-PKCS8 file is process-owned, regular0600, no leaf symlink/hard link, with matching
-public root/digest. This remains an explicit operator file capability; production
-root custody/KMS/HSM, issuer identity lifecycle and backups remain separate work.
+Используйте принадлежащую, неподвижную установку миграции базы данных до 029. Оператор регистрирует неизменяемое исходное активное состояние, точную делегацию v2 authority/Witness, контакты root/scope/key/bundle в `pod_trust_state_streams`; первоначальную правку в `pod_trust_state_heads`; фактические строки издателя LOGIN/OID/stream в `pod_trust_state_publishers`. Допустим только `pipeline_pod_trust_state_publisher`. Witness SecurityOperator также нуждается в фактическом LOGIN/OID/key регистрация в `pod_witness_state_operators` и существующем `pipeline_incident_responder`. Оператор обработки результатов использует существующий протокол LOGIN/OID/scope 027. Издатели Runtime не могут регистрировать, отзывать источники, сбрасывать головы, мутировать сырые таблицы, вызывать устаревшие API-интерфейсы издателей, подписывать результаты или связываться с Kubernetes.
 
-The public output is a provisioned0700 stream directory, regular0600 head/lock.
-Source provenance is captured in the source transaction using actual LOGIN/OID;
-caller actor_ref cannot select it. Only KeyState is root-signed. Unsigned
-State/Anchor/Source display fields are not offline signed event proof or trust.
+`bootstrap/truststatepublish.PodConfig` имеет точную версию `aprime-pod-trust-state-publish/v2` и `Publisher`, используя существующие явные поля конфигурации издателя (Anchor, AuthorityID, root public/private, BaselineFile, DelegationFile, OutputDirectory, База данных mTLS). Корневой приватный файл PKCS8 является процессно-принадлежащим, regular0600, без листовой ссылки symlink/hard, с соответствующим публичным root/digest. Это остается явной возможностью оператора файла; корень производства custody/KMS/HSM, жизненный цикл идентификации эмитента и резервная копия остаются отдельной работой.
 
-The feed reuses `truststatedelivery.ServeConfig`: public head/lock read-only and
-separate feed server/client-CA/SPKI credentials, with no root or database keys.
-`truststatedelivery.PodFetchConfig` contains Version
-`aprime-pod-trust-state-fetch/v2`, Consumer (explicit
-`podoutcomecurrent.Config`, Version `aprime-pod-outcome-current/v2`) and Feed
-(explicit IP/port/server-name/CA/client-cert/key/server-SPKI). The argument selects
-the original trusted purpose/stream. No response field, redirect or URL selects
-roots/profiles/credentials. The fetch process needs public inputs, one local
-checkpoint, scoped independent floor writer and feed-reader credentials only;
-no head, publisher/producer, Kubernetes or outcome KMS credential is used.
+Публичный выход представляет собой каталог потоков, обеспеченный 0700, в исходной транзакции с использованием фактического LOGIN/OID фиксируется происхождение источника regular0600 head/lock.; абонент actor_ref не может его выбрать. Только KeyState имеет корневой знак. Неподписанные поля отображения State/Anchor/Source не являются офлайн-подписанными доказательствами событий или доверием.
 
-## Failure semantics
+Корм повторно использует `truststatedelivery.ServeConfig`: публичный head/lock только для чтения и отдельные учетные данные server/client-CA/SPKI, без ключей корня или базы данных. `truststatedelivery.PodFetchConfig` содержит версии `aprime-pod-trust-state-fetch/v2`, Consumer (явный `podoutcomecurrent.Config`, версия `aprime-pod-outcome-current/v2`) и Feed (явный IP/port/server-name/CA/client-cert/key/server-SPKI). Аргумент выбирает исходное доверенное поле ответа purpose/stream. No, перенаправление или URL выбирает roots/profiles/credentials. Процесс извлечения требует общедоступных входных данных, одного локального контрольная точка, ограниченного независимого напольного автора и учетных данных для чтения кормов; не используется никаких учетных данных головы, publisher/producer, Kubernetes или результата KMS.
 
-Source-before-stream locks and READ COMMITTED serialize capture/load/freeze/
-accept/delivery. Exact canonical payload commits before root signing; actual root
-verification and current source checks precede acceptance and local installation.
-The immutable outbox fixes a30-second event-time window; replay cannot renew it.
-Source target/root changes and unsupported rotations block the enrolled stream.
-Old distributed bytes can still be retained; global instantaneous revocation is
-not claimed. No active refresh, polling or restoration protocol is supplied.
+<a id="failure-semantics"></a>
 
-Fetch authenticates the root-signed deny and original enrollment, then confirms
-remote floor CAS and local fsync/rename/directory-fsync before a receipt. A lost
-COMMIT reply may leave the independent floor ahead. Normal calls refuse; explicit
-`aprime-pod-outcome-current recover` uses the separately enrolled read-only
-recovery identity. Recovery restores the exact signed deny. Old cache/config/feed
-active bytes cannot remove it. Known deny can be replayed after expiry using the
-same exact signed window; a first unseen expired deny refuses. Whole-world
-rollback, physical crash/HA, independent feed/floor administration and clock trust
-remain outside the qualified lab.
+### Неудачная семантика
 
-## Reproduction
+Замки источника перед потоком и READ COMMITTED сериализуют capture/load/freeze / accept/delivery. Точная каноническая полезная нагрузка перед подписанием корня; фактическая проверка корня и текущие проверки источника предшествуют приемке и локальной установке. Неизменяемый аутбокс фиксирует 30-секундное окно времени события; повторение не может его обновить. Источник target/root изменяется, а неподдерживаемые вращения блокируют зарегистрированный поток. Старые распределенные байты все еще могут быть сохранены; глобальный мгновенный отзыв не заявлен. Не предоставляется протокол активного обновления, опроса или восстановления.
 
-Use cached Debian Go/PostgreSQL/kind/UBI OpenBao only; these scripts never download
-images or dependencies. Go conformance tests are actual crypto plus explicitly
-labeled ledger models. The live profile uses one real Create201, eight independent
-Witness reads, one real KMS envelope, actual SecurityOperator source transactions,
-separate mTLS credentials, production publisher/feed/floor consumers, actual reply
-losses and SQL lock races. This does not qualify production deployment or a full
-architecture audit. Author/self-review are solo; general audit is deferred.
+Fetch аутентифицирует корневой знак отказа и оригинальный регистрация, затем подтверждает удаленный пол CAS и локальный fsync/rename/directory-fsync перед квитанция. Утерянный ответ COMMIT может оставить независимый пол впереди. Обычные звонки отклоняются; явный `aprime-pod-outcome-current recover` использует отдельно зарегистрированный идентификатор восстановления только для чтения. Восстановление восстанавливает точное подписанное отрицание. Старые активные байты cache/config/feed не могут удалить его. Известное отрицание может быть воспроизведено после истечения срока действия с использованием того же самого подписанного окна; первое невидимое просроченное отрицание отказывается. Целый мир откат, физический crash/HA, независимое управление feed/floor и доверие к часам остаются за пределами квалифицированной лаборатории.
+
+<a id="reproduction"></a>
+
+### Воспроизведение
+
+Используйте только кэшированный Debian Go/PostgreSQL/kind/UBI OpenBao; эти скрипты никогда не загружают изображения или зависимости. Тесты соответствия Go — это фактические крипто-модели с явным обозначением. В реальном профиле используется один реальный Create201, восемь считываний независимый свидетель, один реальный конверт KMS, фактические транзакции источника SecurityOperator, отдельные учетные данные mTLS, потребители publisher/feed/floor производства, фактические потери ответа и гонки блокировки SQL. Это не квалифицирует развертывание производства или полный аудит архитектуры. Author/self-review — одиночный аудит, общий аудит откладывается.
 
 ```sh
 go test -race -buildvcs=false -count=1 ./conformance/truststatepublish
@@ -99,7 +92,4 @@ python3 -I -B conformance/podtruststate/check.py --output <new-directory> \
   --oci-directory <cached-oci>
 ```
 
-The live harness composes `podoutcomeverify.Lab.enroll` after provisioning the
-producer and029. The original consumer `setup` still runs its original complete
-current/offline matrices; no inherited producer method is overridden. Failed
-setup/oracle drafts remain failed evidence, never semantic security detections.
+Живая упряжка составляет `podoutcomeverify.Lab.enroll` после обеспечения производителя и 029. Первоначальный потребитель `setup` по-прежнему использует свои оригинальные матрицы current/offline; ни один унаследованный метод производителя не переопределяется. Неудачные проекты setup/oracle остаются несостоявшимися доказательствами, а не семантической безопасностью.

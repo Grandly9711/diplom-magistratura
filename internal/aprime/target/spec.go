@@ -18,8 +18,11 @@ type Fields struct {
 	Container       string
 }
 
-// TargetSpec retains validated request fields privately. New constructs it before
-// planning; Fields returns a detached copy. Its zero value is invalid for plans.
+// TargetSpec identifies the exact Deployment and container requested in one registered
+// cluster and namespace. [New] checks the supported API version, kind and names before
+// planning. The zero value is unbound. [TargetSpec.Fields] returns a detached description
+// for storage or comparison. Live existence, ownership and cluster authentication require
+// separate observations.
 type TargetSpec struct {
 	fields Fields
 }
@@ -47,6 +50,9 @@ func New(fields Fields) (TargetSpec, error) {
 	}
 	return TargetSpec{fields: fields}, nil
 }
+
+// Valid reports whether New constructed this exact target. The zero value is unbound.
+func (s TargetSpec) Valid() bool { return s != (TargetSpec{}) }
 
 // Fields returns request data by value; editing it cannot broaden this TargetSpec.
 func (s TargetSpec) Fields() Fields { return s.fields }

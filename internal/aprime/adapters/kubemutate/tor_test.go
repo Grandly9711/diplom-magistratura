@@ -150,6 +150,9 @@ func TestTorCaptureRejectsForeignRouteAndCredentials(t *testing.T) {
 	}
 }
 
+// torLedger supplies the enrolled executor snapshot and clock to the Tor mutation
+// fixture. Its consume and recheck methods let the real transport exercise authorization
+// before a request reaches the HTTP server.
 type torLedger struct {
 	snapshot executor.Snapshot
 	now      time.Time
@@ -170,12 +173,17 @@ func (l *torLedger) Recheck(context.Context, executor.Expected) (executor.Snapsh
 	return l.snapshot, nil
 }
 
+// torChecks supplies the prerequisite executor check for a transport-focused test. The
+// fixture uses the real route and TLS handshake to observe the result after those
+// prerequisites.
 type torChecks struct{}
 
 func (torChecks) Check(context.Context, executor.Command, executor.Snapshot, executor.Clock) error {
 	return nil
 }
 
+// torGate counts dispatch-fence burns and can return a configured refusal. The test can
+// correlate consumption with the attempted send on the enrolled route.
 type torGate struct {
 	burns atomic.Int32
 	err   error
@@ -189,6 +197,8 @@ func (g *torGate) Burn(context.Context, executor.Expected) error {
 	return g.err
 }
 
+// torAuthority fulfills the Create authority check used by the local transport fixture.
+// The route test can then vary the transport and inspect what reaches its server.
 type torAuthority func(context.Context, executor.Wire) error
 
 func (a torAuthority) CheckCreate(ctx context.Context, w executor.Wire) error { return a(ctx, w) }
@@ -321,6 +331,9 @@ func TestTorExitTransportThroughPEP(t *testing.T) {
 			}
 			gate := &torGate{err: tc.burnErr}
 			var dials atomic.Int32
+			// peerResult reports what the local peer observed during this fixture
+			// exchange and any protocol error, allowing the test to compare it with
+			// the client result.
 			type peerResult struct {
 				write bool
 				err   error

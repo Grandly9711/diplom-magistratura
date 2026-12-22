@@ -195,6 +195,17 @@ class Stand:
     def script(self, database, text):
         return self.run(self.psql(database), text)
 
+    def prepare_native_fixture(self, table, database):
+        """Give the Go runner a marker for this disposable database. COPY carries its value on stdin."""
+        for name in (table, database):
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
+                raise SetupFailure("invalid fixture identifier")
+        marker = uuid.uuid4().hex
+        self.script("postgres", f"CREATE TABLE public.{table}(token text NOT NULL);\n"
+                    f"COPY public.{table}(token) FROM STDIN;\n{marker}\n\\.\n"
+                    f"CREATE DATABASE {database};\n")
+        return marker
+
     def up(self):
         self.image = json.loads(self.run(["docker", "image", "inspect", IMAGE]))[0]
         self.created = True

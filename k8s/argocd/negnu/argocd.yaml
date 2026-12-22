@@ -1,0 +1,37 @@
+# Replace the repository URL in both documents before installation.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: negnu
+  namespace: argocd
+spec:
+  sourceRepos: ['https://git.example.test/release.git']
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: negnu-demo
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: verify.negnu.io, kind: DeploymentVerification}
+  clusterResourceWhitelist: []
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: negnu-app
+  namespace: argocd
+spec:
+  project: negnu
+  source:
+    repoURL: https://git.example.test/release.git
+    targetRevision: main
+    path: k8s/argocd/negnu/application
+    directory:
+      include: '*.json'
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: negnu-demo
+  syncPolicy:
+    automated:
+      enabled: true
+      selfHeal: true
+      prune: false

@@ -44,7 +44,7 @@ type Server struct {
 // authority metadata. Merely listening is not evidence of a fresh publication.
 func OpenServer(o ServerOptions, reader Reader) (*Server, error) {
 	t := o.TLS
-	if reader == nil || !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || len(o.ServerName) > 253 || !dns.MatchString(o.ServerName) || t == nil || t.MinVersion < tls.VersionTLS13 || t.ClientAuth != tls.RequireAndVerifyClientCert || t.ClientCAs == nil || t.VerifyConnection == nil || len(t.Certificates) == 0 || t.GetConfigForClient != nil {
+	if reader == nil || !ValidEndpoint(o.Address, o.Port) || !uuid.MatchString(o.StreamID) || len(o.ServerName) > 253 || !dns.MatchString(o.ServerName) || t == nil || t.MinVersion < tls.VersionTLS13 || t.ClientAuth != tls.RequireAndVerifyClientCert || t.ClientCAs == nil || t.VerifyConnection == nil || len(t.Certificates) == 0 || t.GetConfigForClient != nil {
 		return nil, delivery.ErrDelivery
 	}
 	clock := t.Time

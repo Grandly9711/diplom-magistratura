@@ -1,0 +1,12 @@
+# The Argo CD administrator includes this component in an overlay containing
+# argocd/argocd-cm. Kustomize must find the existing settings before merging.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: argocd-cm
+    namespace: argocd
+    behavior: merge
+    options:
+      disableNameSuffixHash: true
+    files:
+      - resource.customizations.health.aprime.example.test_SecureWorkload=secureworkload-health.lua

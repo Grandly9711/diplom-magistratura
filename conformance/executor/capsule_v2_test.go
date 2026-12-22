@@ -53,6 +53,9 @@ func (h *memoryHead) change(fn func(*file.CurrentHead)) {
 	fn(&h.value)
 }
 
+// qualifiedCase assembles one executor capsule with its policy head, platform
+// qualification, expected command, retained files and test signing keys. Its helpers save
+// and reopen those inputs to exercise the same boundary across changes in authority.
 type qualifiedCase struct {
 	f                      *fixture
 	e                      executor.Expected

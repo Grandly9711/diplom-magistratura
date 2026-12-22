@@ -21,6 +21,9 @@ type modelDB struct {
 	clusters map[app.GateKey]*modelCluster
 }
 
+// modelCluster holds the dispatch-gate model's records, claims, closure history, trust
+// state and controlled faults. The conformance driver uses these facts to compare a
+// sequence of gate operations against the expected per-cluster behavior.
 type modelCluster struct {
 	records Records
 	work    []app.DispatchCommit
@@ -34,6 +37,9 @@ type modelCluster struct {
 	faults  map[FaultOperation]bool
 }
 
+// modelClaim records the enrolled attempt key and expiry flag of a model claim. The
+// simulated cluster uses both to decide whether the same worker still holds the recorded
+// work.
 type modelClaim struct {
 	key     app.AttemptKey
 	expired bool // Test assertion, never a trusted clock implementation.

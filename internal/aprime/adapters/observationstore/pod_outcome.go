@@ -31,6 +31,9 @@ func (s *PodOutcomeStore) Close(ctx context.Context) error {
 	return s.base.Close(ctx)
 }
 
+// podOutcomeWire combines a Pod outcome proof and its retained template with the
+// authority registry and recorded issue time. A transactional reader converts these
+// fields into the snapshot consumed by the outcome verifier.
 type podOutcomeWire struct {
 	Proof struct {
 		outcome.Proof

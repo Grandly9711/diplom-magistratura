@@ -17,7 +17,10 @@ import (
 const (
 	// Version and PayloadType define a new closed qualification protocol. They
 	// do not extend any release, executor-policy or outcome v1 signed document.
-	Version     = "aprime-platform-qualification/v1"
+	Version = "aprime-platform-qualification/v1"
+	// PayloadType identifies the signed platform qualification document in its DSSE
+	// envelope. The verifier supplies this type together with its independent payload
+	// digest and root key.
 	PayloadType = "application/vnd.aprime.platform-qualification.v1+json"
 	// MaxEnvelopeBytes bounds untrusted encoded input before the crypto port.
 	MaxEnvelopeBytes = 131072
@@ -201,7 +204,10 @@ func (v Verified) SeparateKeys() SeparateKeys { return v.separateKeys }
 // outcome consumer. Retaining them grants no future qualification or signing.
 func (v Verified) Envelope() []byte { return slices.Clone(v.envelope) }
 
-// Service combines independent pins, crypto and clock without I/O or mutation.
+// Service evaluates platform qualification against independently supplied expectations.
+// Its verifier authenticates the document and its clock fixes the assessment time. A
+// successful call returns the binding and validity of this qualification for use by the
+// calling service.
 type Service struct {
 	verifier Verifier
 	clock    Clock

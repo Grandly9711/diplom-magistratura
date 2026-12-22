@@ -119,6 +119,8 @@ func TestVerifierCLIFailures(t *testing.T) {
 	}
 }
 
+// brokenWriter makes output fail after a verification attempt. The command tests use it
+// to check how reporting errors affect the caller's result.
 type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("unavailable output") }

@@ -24,15 +24,21 @@ type Config struct {
 	Expected  q.Expected
 }
 
-// Result is public verification metadata, never a Guard grant or deployment status.
+// Result is the command's public account of a successful platform qualification. Binding
+// identifies the qualified evidence, Profile and SchemaDigest identify the admitted
+// platform contract, and CheckedAt and ValidUntil place the decision in time.
 type Result struct {
 	Binding               q.Binding
 	Profile, SchemaDigest string
 	CheckedAt, ValidUntil time.Time
 }
 
+// clock supplies UTC wall time to the platform qualification service. It also exposes
+// cancellation so callers can abandon a qualification check whose invocation has ended.
 type clock struct{}
 
+// Now returns a UTC sample and the context's current error. A caller must check the error
+// before treating that sample as the time of a completed verification.
 func (clock) Now(ctx context.Context) (time.Time, error) { return time.Now().UTC(), ctx.Err() }
 
 // Run checks bounded strict inputs with a local operator clock, then writes one

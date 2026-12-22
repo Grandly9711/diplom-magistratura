@@ -9,9 +9,20 @@ import ssl
 import threading
 
 class Responder:
+ """Own an isolated TLS fixture that serves a chosen response variant for one
+ trust-state stream.
+
+ Keep a log of requests and a shutdown signal so each case can compare a client result
+ with what the service observed.
+ """
  def __init__(self,private,group,body,mode):
   self.requests=[];self.stop=threading.Event();owner=self
   class Handler(http.server.BaseHTTPRequestHandler):
+   """Record the incoming path, HTTP method, host and TLS version.
+
+   Return the response variant chosen by the test, including controlled redirects or
+   encoded bodies, so delivery validation can be checked at the consumer.
+   """
    protocol_version='HTTP/1.1'
    def log_message(self,*args):pass
    def do_GET(self):

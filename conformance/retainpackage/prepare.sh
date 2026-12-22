@@ -18,11 +18,5 @@ for module in /tmp/frozen /tmp/frozen/internal/aprime/adapters/secureworkload /t
     go -C "$module" mod download
 done
 (cd /tmp && GOBIN=/tmp/bin go install github.com/opencontainers/umoci/cmd/umoci@v0.5.1)
-archive=/assets/envtest.tar.gz
-if [ ! -f "$archive" ]; then
-    archive=/tmp/envtest.tar.gz
-    curl --fail --silent --show-error --location --retry 2 --max-time 300 \
-        -o "$archive" https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.37.0/envtest-v1.37.0-linux-amd64.tar.gz
-fi
-printf '%s  %s\n' f03faedfc68d2a78cee5cb02618bb44e7f67044f4c5fc957f72d3307fda61a9c "$archive" | sha256sum -c -
-tar -xzf "$archive" -C /tmp/tools controller-tools/envtest/kubectl
+mkdir -p /tmp/tools/controller-tools/envtest
+sh /project/conformance/gitopshealth/prepare-tool.sh kubectl /tmp/tools/controller-tools/envtest/kubectl /assets/kubectl /assets/envtest.tar.gz

@@ -1,6 +1,14 @@
-# GitOps and scale contracts
+# GitOps and scale contracts for NeGNU SHUE
 
-Read `ADR-2026-09-29-GITOPS-SCALE.md` for accepted target and open design choices. The original ZIP is a legacy Jenkins CLI, not an Argo operator.
+## Primary profile — independent verification
+
+Follow [the operator guide](../../../../cmd/negnu/OPERATIONS.md). Argo CD manages the Deployment and the DeploymentVerification request. The observer reads the registered target, checks approval, rollout, controller ownership, runtime image and readiness, then writes only the named request status. An unauthenticated, expired, partial or stale observation cannot produce a verified result. The CLI verifies the signed report against independently supplied trust and the current request identity. Argo CD health is a projection. Keep release and witness keys separate.
+
+Test the observer with a scoped identity, real API and local Argo CD health evaluator. Distinguish fixture status from a live rollout. A real Git sync, Deployment controller and kubelet are needed for a complete cluster experiment. Check the [current priorities](../../../../ROADMAP.md).
+
+## Standalone profile — SecureWorkload
+
+The [September ADR](../../../../handoff/ADR-2026-09-29-GITOPS-SCALE.md) and the following ownership and scaling requirements apply to standalone execution. Keep its targets separate from the primary profile.
 
 ## Ownership and adapter
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read or export original A′ evidence from the pinned Git catalogue."""
+"""Read or export historical evidence published under the A′ project name from the pinned Git catalogue."""
 import argparse
 from functools import cache
 import json
@@ -19,7 +19,10 @@ ALIAS = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 
 
 class Entry(NamedTuple):
-    """A named original object found in the pinned handoff tree."""
+    """Identify one original Git object found at the pinned handoff revision. name is
+    its original tree entry, kind distinguishes a blob from a tree, and oid addresses
+    the exact content to read or export through the catalogue.
+    """
     name: str
     kind: str
     oid: str

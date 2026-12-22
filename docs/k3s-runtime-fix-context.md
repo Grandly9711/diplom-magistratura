@@ -1,8 +1,19 @@
 # K3s Runtime Fix Context
 
+<details>
+<summary>In other languages</summary>
+
+[Русский](k3s-runtime-fix-context.ru.md) · **English** · [简体中文](k3s-runtime-fix-context.zh-CN.md)
+
+</details>
+
+<a id="k3s-runtime-fix-context"></a>
+
 This file captures the next staged fixes for Kubernetes runtime support after adding `--kubernetes-runtime minikube|k3s|external`.
 
 No Go/Bash source changes should be made from this context without explicit approval for the specific batch.
+
+<a id="current-goal"></a>
 
 ## Current Goal
 
@@ -15,6 +26,8 @@ The intended behavior:
 - `external` uses an existing `kubectl` context for any non-minikube cluster.
 - Generated Jenkinsfiles for `k3s` should not contain `minikube docker-env`.
 - Image delivery for `k3s` must be explicit enough that generated pipelines do not fail with an accidental `docker push myapp:latest`.
+
+<a id="current-implementation-summary"></a>
 
 ## Current Implementation Summary
 
@@ -29,7 +42,11 @@ Added so far:
 - generator branch for `minikube` vs `k3s`/`external`
 - integration branch for `minikube` startup vs current `kubectl` context
 
+<a id="problems-found-during-review"></a>
+
 ## Problems Found During Review
+
+<a id="1-cli-default-blocks-kubernetes_runtime"></a>
 
 ### 1. CLI default blocks `KUBERNETES_RUNTIME`
 
@@ -57,6 +74,8 @@ Tests to add/update:
 - CLI flags default to empty runtime.
 - `KUBERNETES_RUNTIME=k3s` affects generated/integration behavior when the flag is omitted.
 
+<a id="2-runtime-validation-duplicates-string-literals"></a>
+
 ### 2. Runtime validation duplicates string literals
 
 Files:
@@ -82,6 +101,8 @@ Tests to add/update:
 
 - Unsupported runtime still fails in CLI and generator.
 - Existing runtime tests continue to pass.
+
+<a id="3-k3s-image-push-is-too-optimistic"></a>
 
 ### 3. K3s image push is too optimistic
 
@@ -120,6 +141,8 @@ Open design choice:
 - Whether to support a first-class `--image-delivery registry|skip-push|ctr-import` option now or defer it.
 - Recommended for this batch: defer it, keep a focused validation/error.
 
+<a id="4-required-tool-metadata-can-over-require-docker"></a>
+
 ### 4. Required tool metadata can over-require Docker
 
 File:
@@ -146,6 +169,8 @@ Tests to add/update:
 - Helm chart without Dockerfile on `k3s` requires `kubectl` and `helm`, not `docker`.
 - Docker strategy on `k3s` requires `kubectl` and `docker`.
 - Minikube Kubernetes deploy still requires `minikube`, `kubectl`, and `docker`.
+
+<a id="5-runtime-resolution-is-duplicated"></a>
 
 ### 5. Runtime resolution is duplicated
 
@@ -175,7 +200,11 @@ Tests to add/update:
 - Helper-package tests for supported, empty, env, and unknown runtime normalization.
 - Generator/integration tests continue to validate behavior, not duplicate normalization internals.
 
+<a id="proposed-staged-fix-plan"></a>
+
 ## Proposed Staged Fix Plan
+
+<a id="stage-1-runtime-fallback-and-constants"></a>
 
 ### Stage 1: Runtime fallback and constants
 
@@ -198,6 +227,8 @@ Validation:
 - `go test ./internal/cli ./internal/generator ./internal/integration`
 - `go test ./...`
 
+<a id="stage-2-k3s-image-validation"></a>
+
 ### Stage 2: K3s image validation
 
 Change:
@@ -219,6 +250,8 @@ Validation:
 - `go test ./internal/generator`
 - `go test ./...`
 
+<a id="stage-3-required-tools-cleanup"></a>
+
 ### Stage 3: Required tools cleanup
 
 Change:
@@ -237,6 +270,8 @@ Validation:
 - generator required-tools tests
 - integration metadata preference tests
 - `go test ./...`
+
+<a id="stage-4-runtime-resolver-dedup"></a>
 
 ### Stage 4: Runtime resolver dedup
 
@@ -259,6 +294,8 @@ Validation:
 - `internal/k8sruntime` tests
 - `go test ./...`
 
+<a id="recommended-first-batch"></a>
+
 ## Recommended First Batch
 
 Start with Stage 1 only.
@@ -270,6 +307,8 @@ Reason:
 - It does not change generated Jenkins commands yet.
 - It makes later stages easier to reason about.
 
+<a id="follow-up-materials"></a>
+
 ## Follow-up Materials
 
 Status:
@@ -278,6 +317,8 @@ Status:
 - Added `Jenkinsfile.k3s.example` as a separate k3s-oriented Jenkins pipeline example.
 - The k3s example uses `--kubernetes-runtime k3s`, a registry-qualified `APP_IMAGE`, live `test-pipeline` checks, optional workload selector checks, and service-level realtime snapshots.
 - The minikube example remains separate and unchanged in purpose.
+
+<a id="review-follow-up-fixes"></a>
 
 ## Review Follow-up Fixes
 

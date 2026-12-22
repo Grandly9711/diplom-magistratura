@@ -18,6 +18,9 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/observation"
 )
 
+// ledger wraps the real selection store and optionally pauses inside its transaction
+// after a successful locked-snapshot check. This gives the harness a reproducible
+// observation point before the binding is committed.
 type ledger struct {
 	*observationstore.Store
 	stage string
@@ -33,6 +36,10 @@ func pause(stage string) error {
 	}
 	return nil
 }
+
+// CommitSelection retains the real store's transaction and receipt. Its callback runs the
+// normal application check and optionally waits at the locked stage before returning
+// control to the store.
 func (l ledger) CommitSelection(ctx context.Context, e selection.Expected, b selection.Binding, check func(context.Context, selection.Snapshot) error) (selection.Receipt, error) {
 	return l.Store.CommitSelection(ctx, e, b, func(ctx context.Context, s selection.Snapshot) error {
 		if err := check(ctx, s); err != nil {

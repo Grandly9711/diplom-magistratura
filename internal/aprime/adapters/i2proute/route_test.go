@@ -46,6 +46,9 @@ func pinRoute(cfg Config) Config {
 	return cfg
 }
 
+// pki holds the captured route configuration and local TLS server settings for an I2P
+// transport case. The suite can exercise the SAM handshake with a fixed authenticated
+// endpoint.
 type pki struct {
 	cfg    Config
 	server *tls.Config
@@ -166,6 +169,9 @@ func TestCapturePinsExactDestinationAndIdentity(t *testing.T) {
 	}
 }
 
+// samFixture acts as the local SAM peer for a selected protocol case. It records dials
+// and session identity, owns the control connection and exposes completion or a stalled
+// handshake to the test.
 type samFixture struct {
 	cfg       Config
 	server    *tls.Config

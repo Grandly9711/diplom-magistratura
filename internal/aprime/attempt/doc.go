@@ -1,4 +1,4 @@
-// Package attempt evaluates lifecycle rules for one A′ EffectAttempt.
+// Package attempt evaluates lifecycle rules for one NeGNU SHUE EffectAttempt.
 //
 // The future Controller calls Transition after checking the authority and proof
 // behind an event. The result is a proposed state change: this package performs

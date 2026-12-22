@@ -9,6 +9,12 @@ import threading
 
 
 class SigningCommitLoss:
+    """Make the commit acknowledgement ambiguous in the owned Pod outcome signing
+    experiment.
+
+    The harness observes the client result and reads persistent state separately, since
+    a failed reply alone cannot establish whether the database committed.
+    """
     def __init__(self, private, address, statement):
         self.statement=statement.encode()
         self.private, self.address = private, address

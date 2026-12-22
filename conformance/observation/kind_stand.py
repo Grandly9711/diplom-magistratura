@@ -20,9 +20,21 @@ import uuid
 IMAGE='kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5'
 USER='aprime-observation-witness'
 
-class MissingPreparation(RuntimeError):pass
+class MissingPreparation(RuntimeError):
+    """Signal that the designated observation stand lacks a required prerequisite.
+
+    The runner can distinguish a case that could not start from a workload observation
+    produced during a completed test.
+    """
+    pass
 
 class Stand:
+    """Own the named, disposable kind cluster and network for an observation experiment.
+
+    It provisions the witness identity, applies controlled presence changes and collects
+    audit evidence. Command records retain status while keeping credential-bearing
+    command output out of the report.
+    """
     def __init__(self,path,kind,kubectl,subnet=None,internal_endpoint=False):
         self.path=path;self.kind=str(kind);self.kubectl=str(kubectl);self.name='aprime-observation-'+uuid.uuid4().hex[:12];self.created=False;self.network_created=False;self.commands=[]
         self.subnet=subnet

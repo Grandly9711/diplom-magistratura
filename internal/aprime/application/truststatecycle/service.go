@@ -60,7 +60,9 @@ type Events interface {
 	Record(context.Context, Event) error
 }
 
-// Environment owns time/wait/diagnostic capabilities, not source/floor/root keys.
+// Environment supplies the clock, cancellable waiter and diagnostic recorder for one
+// publication or follow cycle. These ports determine when scheduling may continue and how
+// attempts are recorded. Publisher, source and adopter are separate capabilities.
 type Environment struct {
 	Clock  Clock
 	Waiter Waiter
@@ -104,6 +106,9 @@ type AdoptionResult struct {
 	Receipt                             current.Receipt
 }
 
+// run tracks a single bounded publication or delivery cycle. Policy supplies the attempt
+// and duration limits. The environment supplies time, waiting and diagnostic output. The
+// previous sample and overall deadline constrain every subsequent attempt.
 type run struct {
 	e              Environment
 	p              Policy
@@ -276,7 +281,9 @@ func Follow(ctx context.Context, e Environment, p Policy, source Source, adopter
 		if purpose == current.Witness {
 			cursor = receipt.Witness
 		}
-		if err != nil || !now.Before(started.Add(budget)) || receipt.CheckedAt.IsZero() || receipt.CheckedAt.After(now) || receipt.Floor.Sequence < 1 || !hash.MatchString(receipt.Floor.Digest) || (cursor.Status != "revoked" && (purpose != current.Witness || cursor.Status != "suspected")) {
+		if err != nil || !now.Before(started.Add(budget)) || !receipt.CheckedDuring(started, now) ||
+			receipt.Floor.Sequence < 1 || !hash.MatchString(receipt.Floor.Digest) ||
+			(cursor.Status != "revoked" && (purpose != current.Witness || cursor.Status != "suspected")) {
 			return AdoptionResult{}, r.fail(ctx, "adoption-result-refused", attempt)
 		}
 		if r.emit(ctx, "adoption-confirmed", attempt) != nil {

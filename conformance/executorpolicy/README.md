@@ -1,60 +1,66 @@
-# Signed Executor policy and captured session
+# Политика исполнителя и сессия
 
-This author-owned slice implements the external policy source used by the
-single-use Create PEP. General/independent audit remains deferred. It adds no
-SQL migrations and changes neither the admission/Guard kernel nor outcome rules.
-The [implementation profile](../../handoff/ADR-2026-11-07-EXECUTOR-POLICY-SOURCE.md)
-states the trust and freshness limits.
+<details>
+<summary>На других языках</summary>
 
-`go build ./cmd/aprime-executor` builds the strict one-command entry point:
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Проверяющий заново сопоставляет подписанную политику и заранее зарегистрированную сессию. Идентичность конечной точки и доверенный ключ задаёт оператор.
+
+**Что проверить**
+
+Смена версии, маршрута или полномочий должна остановить использование старой команды до записи.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [checkpoint_linux.go · OpenCheckpoint](../../internal/aprime/adapters/executorpolicyfile/checkpoint_linux.go#L27)
+
+Проверка или материалы · [check.py · main](check.py#L126)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/executorpolicy/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="signed-executor-policy-and-captured-session"></a>
+
+## Подписано Политика Исполнителя и Захваченная сессия
+
+Этот принадлежащий автору срез реализует источник внешней политики, используемый одноразовым Create PEP. Аудит General/independent откладывается. Он не добавляет миграций SQL и не изменяет ни ядро admission/Guard, ни правила результата. В [профиль реализации](../../docs/wiki/records/handoff/ADR-2026-11-07-EXECUTOR-POLICY-SOURCE.ru.md) указаны лимиты доверия и свежести.
+
+`go build ./cmd/aprime-executor` создает строгую однокомандную точку входа:
 
 ```sh
 aprime-executor /explicit/bootstrap.json /explicit/retained-request.json
 ```
 
-Bootstrap and request are separate closed JSON schemas defined in
-`internal/aprime/bootstrap/executor/run.go`. Bootstrap pins the policy authority,
-policy path, independent checkpoint directory, session reference, Kubernetes
-endpoint and explicit Kubernetes/PostgreSQL mTLS material. Request holds only
-Expected, base64 Template and MarkerVersion. Endpoint, keys and credential paths
-never come from request or PostgreSQL. Unknown, duplicate, aliased, null or
-malformed fields refuse before capabilities. JSON acceptance is not authorization.
+Bootstrap и запрос представляют собой отдельные замкнутые схемы JSON, определенные в `internal/aprime/bootstrap/executor/run.go`. Bootstrap определяет политический авторитет, путь политики, независимый каталог контрольная точка, ссылку на сессию, Kubernetes конечная точка и явный материал Kubernetes/PostgreSQL mTLS. Запрос имеет только ожидаемый, базовый 64 шаблон и MarkerVersion. конечная точка, ключи и пути учетных данных никогда не поступают из запроса или PostgreSQL. Неизвестные, дублирующиеся, псевдонимные, нулевые или неправильно сформированные поля отказываются от возможностей. Прием JSON не является разрешением.
 
-The dedicated policy root signs a DSSE envelope with payload type
-`application/vnd.aprime.executor-policy.v1+json`. Its closed Document schema is in
-`internal/aprime/adapters/executorpolicyfile/source.go`: exact Command, body hash,
-policy grants and actual public keys, captured session/CA/name, revision and a
-validity window no longer than 120 seconds. The root is distinct from release
-and artifact keys; DSSE keyid is only a hint. The production source verifies
-the actual signature and reloads at every check, including after TLS. Mandatory
-release/artifact validation, joined SQL consume and the opaque single-use send
-capability remain in the path.
+Выделенный корень политики обозначает конверт DSSE с полезной нагрузкой типа `application/vnd.aprime.executor-policy.v1+json`. Схема закрытого документа находится в `internal/aprime/adapters/executorpolicyfile/source.go`: точная команда, хэш тела, политические гранты и фактические открытый ключ Захваченный session/CA/name, пересмотр и окно валидности не более чем 120 секунды. Корень отличается от ключей релиза и артефакта; DSSE Keyid - это всего лишь намек. Источник производства проверяет фактическую подпись и перезагружает при каждой проверке, в том числе после TLS. Обязательная валидация release/artifact, присоединенная к потреблению SQL, и непрозрачная возможность отправки одноразовых сообщений остаются на пути.
 
-Provision the checkpoint explicitly as the runtime UID: a 0700 directory with
-0600 regular `lock` and `head.json` files. Head is the separately trusted initial
-`{"PolicyID":"…","Revision":1,"Digest":"sha256:…"}`; its digest hashes the
-exact decoded signed payload bytes. Deployment supplies this initial trusted
-floor. Runtime never creates missing state, selects its own initial revision or
-resets the floor. Keep this directory outside the request/policy publisher's
-writable mounts and retain it across process restarts. Authenticated, timely
-higher revisions advance it before granting policy, even on revocation or a
-command mismatch. Same revision with different bytes and lower revisions refuse.
-Linux flock, file/directory fsync and atomic replacement serialize acceptance;
-non-Linux checkpoint construction fails closed.
+Положение контрольная точка явно как время выполнения UID: a 0700 каталог с 0600 регулярно `lock` и `head.json` Файлы. Голова - это отдельно доверенный начальный `{"PolicyID":"…","Revision":1,"Digest":"sha256:…"}`; его дайджест хеши - точные расшифрованные подписанные байты полезной нагрузки. Deployment предоставляет этот начальный доверенный этаж. Runtime никогда не создает отсутствующее состояние, выбирает свою первоначальную правку или сбрасывает пол. Держите этот каталог за пределами написанных монтировок издателя request/policy и сохраняйте его при перезапуске процесса. Аутентичные, своевременные более высокие пересмотры продвигают его до предоставления политики, даже на отзыв или командном несоответствии. Одинаковая доработка с разными байтами и более низкими доработками отказывают. Linux flock, file/directory fsync и атомная замена серийно принимаются; конструкция без Linux контрольная точка не закрывается.
 
-TLS material is loaded once into a sealed handle. Source metadata and transport
-use those same captured bytes even if a path rotates. Each returned transport
-config is detached; chain/name/time/SPKI checking still occurs at real TLS.
-Session IDs, cluster identity, qualification and initial floor remain upstream
-trusted assertions; this is not an enrollment/qualification service.
+Материал TLS загружается один раз в герметичную ручку. Источник метаданные и транспорт используют те же захваченные байты, даже если путь вращается. Каждая возвращенная транспортная конфигурация отсоединена; Проверка chain/name/time/SPKI все еще происходит на реальном TLS. Идентификаторы сеансов, кластерная идентификация, квалификация и начальный этаж остаются доверенными утверждениями; это не услуга enrollment/qualification.
 
-The program emits Result on stdout even on error. Exit 0 means transport
-metadata is available, including HTTP 403/409. UseCommitted=false means consume
-was not confirmed; it never proves unused state. Nothing here retries a request,
-adopts an existing Deployment or produces an outcome verdict.
+Программа выдает результат на стад даже при ошибке. Выход 0 означает, что транспорт метаданные доступен, включая HTTP 403/409. UseCommitted = ложное означает, что потребление не подтверждено; оно никогда не доказывает неиспользованное состояние. Ничто здесь не повторяет запрос, не принимает существующий Deployment и не выносит окончательный вердикт.
 
-Run the owned ordinary Debian Docker profiles with cached `golang:latest` and
-`postgres:latest` images (actual image IDs are recorded). No Alpine is used:
+Run — обычные профили Debian Docker с кэшированными изображениями `golang:latest` и `postgres:latest` (записываются фактические идентификаторы изображений). Альпийский не используется:
 
 ```sh
 python3 -I -B conformance/executorpolicy/check.py --output /new/evidence/loopback
@@ -63,16 +69,6 @@ python3 -I -B conformance/executorpolicy/check.py --output /new/evidence/kind \
 python3 -I -B conformance/executorpolicy/mutate.py --output /new/evidence/mutations
 ```
 
-Each output must be absent. The check runner provisions owned internal networks
-and disposable PG/kind, separates authority private keys from runtime mounts,
-mounts bootstrap/request read-only and checkpoint writable, and verifies cleanup.
-It preserves public capsules, checkpoints, process results and SQL transcripts.
-The loopback profile proves post-TLS revocation and a separate-process rollback
-refusal. The kind profile repeats actual Create 201/409/RBAC 403 with replicas=0
-and no Pods. The mutation runner changes isolated copies without network and
-requires the intended Go test's assertion to fail; build/setup errors do not count.
+Каждый выход должен отсутствовать. Положениям чек-раннера принадлежат внутренние сети и одноразовый PG/kind, отделяет авторитет закрытый ключ от монтировок времени выполнения, монтирует bootstrap/request только для чтения и контрольная точка для записи и проверяет очистку. Он сохраняет общественные капсулы, контрольно-пропускные пункты, результаты процесса и транскрипты SQL. Профиль обратной связи подтверждает отказ после TLS отзыв и отдельный процесс откат. Профиль типа повторяет фактическое Создание 201/409/RBAC 403 с репликами = 0 и без Подов. Мутационный бегун меняет изолированные копии без сети и требует, чтобы предполагаемое утверждение теста Go потерпело неудачу. Ошибки build/setup не учитываются.
 
-The source is an offline short lease: withholding an unseen new revision can
-preserve an older signed policy until expiry. It offers no instant online
-revocation, trusted-owner filesystem restore fence, authority enrollment/root
-rotation, OCI/JCS provenance, Witness matching or FW03/FW04 outcome completion.
+Источником является офлайн-короткий аренда: удержание невидимого нового пересмотра может сохранить старую подписанную политику до истечения срока действия. Он не предлагает мгновенного онлайн-забора отзыв, забора восстановления файловой системы доверенного владельца, ротации enrollment/root, происхождения OCI/JCS, соответствия Witness или завершения результата FW03/FW04.

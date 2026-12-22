@@ -32,10 +32,26 @@ type script struct {
 	afterWrite, afterCommit            func()
 }
 
+// scriptConnector supplies the scripted database connection for a initial attempt write.
+// Sharing the script lets the test inspect the sequence and parameters of operations.
 type scriptConnector struct{ s *script }
+
+// scriptDriver satisfies the database driver interface while refusing unconfigured Open
+// calls. The test connects through the explicitly supplied scriptConnector.
 type scriptDriver struct{}
+
+// scriptConn checks the transaction and execution requests made by the initial attempt
+// writer and returns the outcomes selected by the test. Unsupported operations fail to
+// expose unexpected database access.
 type scriptConn struct{ s *script }
+
+// scriptTx supplies the scripted commit and rollback outcomes. This gives the test a
+// controllable boundary between a successful write call and a confirmed initial attempt
+// transaction.
 type scriptTx struct{ s *script }
+
+// scriptResult supplies the affected-row result for the initial attempt write. The writer
+// must handle its reported count or error before treating the operation as successful.
 type scriptResult struct{ s *script }
 
 func (scriptDriver) Open(string) (driver.Conn, error) { return nil, errors.New("connector only") }

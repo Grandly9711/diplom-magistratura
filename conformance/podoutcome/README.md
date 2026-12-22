@@ -1,41 +1,56 @@
-# Present-Pod v2 unsigned outcome and pre-KMS freeze
+# Результат наблюдения Pod для конкретного образа
 
-This opt-in Create-only profile derives `succeeded / fields_match / unknown /
-unbound` from026 qualified completion and actually reverified exact Pod proof,
-physical platform qualification, fresh independent head and retained CI/plan.
-It grants no ResourceBinding, owned Update, effect retry, hold/budget release,
-KMS signature, publication or external CI success.
+<details>
+<summary>На других языках</summary>
 
-The v1 observed-absence payload/policy/SQL001–026 stay closed. New027 owns separate
-policy/event/head/payload tables, an explicit outcome capability and a terminal
-reader. A root-signed `aprime-outcome-authority/v2` DSSE policy authorizes only
-`https://example.invalid/aprime/verified-outcome/present-pod/v2`. Actual Ed25519
-root verification pins a P-256 SPKI/immutable future provider version. Outcome
-root is independently enrolled in qualification's separate-key configuration;
-DB policy mirrors cannot supply a trusted root. No private outcome key is read.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Prepare builds a detached opaque candidate without writes. Freeze reloads primary
-RC parent/terminal/selected/latest-round/Witness trust and outcome-head locks and
-repeats actual verification. Exact byte pair, final journal/original receipt,
-Create-only body, artifact/target/physical cluster, full CI/plan and caller terminal
-versions must match. The original selected deadline remains an upper bound; no
-new send lease is granted. The exact authenticated qualification envelope is
-retained for the future external verifier without changing its signed format.
+</details>
 
-One unsigned Statement and DSSE PAE digest are immutable per Attempt, atomically
-with a mandatory audit event. First proposal fixes informational issuedAt; replay
-uses the stored time and canonical first command. A different candidate refuses.
-An uncertain COMMIT prints no receipt. A separate stable-Attempt historical reader
-recovers exact bytes after revocation, with no current approval or auto-resubmit.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-SQL is metadata, not Ed25519. A DB-only false succeeded/wrong-key proof must fail
-actual preparation/freeze. An authorized SQL writer can still store semantically
-equal noncanonical bytes with correct new hashes; such a row remains untrusted.
-`VerifyFrozen` rebuilds expected bytes from fresh actual proof/policy/retained CI
-and refuses any poisoned byte/hash/context before a future KMS invocation.
-Stored digests alone never authorize signing; no Sign port exists in this slice.
-The upcoming KMS composition must call that guard and sign only stored exact PAE.
-Primary/head authorities have no distributed atomic transaction or restore fence.
+Проверка принимает завершение Create, повторно проверяет Pod-доказательство и квалификацию платформы. Результат связывает точную цель, образ и наблюдение с ожидаемым выпуском.
+
+**Что проверить**
+
+Совпадение полей ограничено наблюдением. Издатель образа проверяется собственным правилом допуска Kubernetes.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/podoutcome/service.go#L113)
+
+Проверка или материалы · [check.py · main](check.py#L219)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/podoutcome
+```
+
+<a id="record"></a>
+
+<a id="present-pod-v2-unsigned-outcome-and-pre-kms-freeze"></a>
+
+## Текущий результат Pod v2 без подписи и замораживание до KMS
+
+Этот профиль только для создания получает `succeeded / fields_match / unknown / unbound` от 026 квалифицированного завершения и фактически проверенного точного доказательства Pod, квалификации физической платформы, нового независимого руководителя и сохраненного CI/plan. Он не предоставляет ResourceBinding, принадлежащего Обновления, повторное выполнение действия, выпуска hold/budget, подписи KMS, публикации или внешнего успеха CI.
+
+Наблюдаемое отсутствие v1 payload/policy/SQL001 - 026 остается закрытым. New027 владеет отдельными таблицами policy/event/head/payload, возможностью явного результата и считывателем терминала. Корневая политика `aprime-outcome-authority/v2` DSSE разрешает только `https://example.invalid/aprime/verified-outcome/present-pod/v2`. Фактический верификатор корня Ed25519 определяет P-256 SPKI/immutable будущей версии провайдера. Корень результата независимо зарегистрирован в конфигурации отдельного ключа квалификации; Зеркала политики DB не могут обеспечить надежный корень. Ни один закрытый ключ не читается.
+
+Prepare строит отдельного непрозрачного кандидата без записи. Замораживание перезагружает основные блокировки доверия RC и parent/terminal/selected/latest-round/Witness и повторяет фактическую проверку. Точная пара байтов, окончательный journal/original квитанция, корпус только для создания, кластер artifact/target/physical, полная версия CI/plan и терминал абонента должны совпадать. Первоначальный выбранный срок остается верхним пределом; новая отправка аренда не предоставляется. Точный аутентифицированный квалификационный конверт сохраняется для будущего внешнего верификатора без изменения его подписанного формата.
+
+Одно неподписанное Заявление и DSSE PAE дайджест являются неизменными на Attempt, атомарно с обязательным событием аудита. Первое предложение фиксирует информационный issuedAt; повторение использует сохраненное время и каноническую первую команду. Другой кандидат отказывается. Неопределенный COMMIT не печатает квитанция. Отдельный считыватель истории Attempt восстанавливает точные байты после отзыв, без текущего одобрения или автоматической отправки.
+
+SQL — это метаданные, а не Ed25519. DB-only ложное доказательство succeeded/wrong-key должно выйти из строя фактический preparation/freeze. Авторизованный автор SQL все еще может хранить семантически равные неканонические байты с правильным новым хеши. `VerifyFrozen` восстанавливает ожидаемые байты из свежего фактического proof/policy/retained CI и отказывается от любого отравленного byte/hash/context перед будущим вызовом KMS. Только дайджест никогда не разрешает подпись; в этом срезе нет порта Sign. Предстоящая композиция KMS должна вызывать этот страж и подписывать только сохраненный точный PAE. Власти Primary/head не имеют распределенной атомной сделки или восстановления забора.
 
 ```sh
 aprime-pod-outcome-prepare <freeze-config.json> <retained.json> <request.json>
@@ -49,23 +64,8 @@ python3 -I -B conformance/podoutcome/check.py --output <new-evidence> \
 python3 -I -B conformance/podoutcome/mutate.py --output <new-controls>
 ```
 
-Unit tests compose real signatures over explicit memory ledgers; no live property
-follows. Owned live tests compose real Executor/kind/Cilium/Pod Witness/terminal
-and distinct outcome/head LOGINs. Only cached pinned Debian Docker assets are
-used. Cleanup/source inventories are mandatory. Eight copied-source controls
-require full GREEN → named semantic RED → restored full GREEN. Those detections
-and the author packet do not constitute independent acceptance or coverage proof.
+Единичные тесты составляют реальные сигнатуры по явным регистрам памяти; не следует никакого живого свойства. Собственные живые тесты составляют реальные Executor/kind/Cilium/Pod Witness /terminal и различные outcome/head LOGIN. Используются только кэшированные активы Debian Docker. Запасы Cleanup/source обязательны. Восемь элементов управления скопированными исходными кодами требуют полного GREEN → названного семантического RED → восстановленного полного GREEN. Эти обнаружения и пакет автора не являются независимым подтверждением принятия или покрытия.
 
-The closed statement schema and exact payload/PAE golden vector are published in
-this directory. The codec document comes from saved live-03 public lab data;
-re-encoding checks serialization only, never current qualification or acceptance.
-Proof windows remain bounded: an expired selected deadline refuses new freeze
-or future signing verification. No automatic refresh of a terminal observation,
-payload replacement, authority rotation rewrite or late KMS retry is enabled.
+Закрытая схема выражений и точный золотой вектор payload/PAE опубликованы в этом каталоге. Документ кодека исходит из сохраненных открытых лабораторных данных 03; повторное кодирование проверяет только сериализацию, никогда не текущую квалификацию или принятие. Доказательные окна остаются ограниченными: просроченный выбранный срок отказывает в новой заморозке или будущей проверке подписи. Автоматическое обновление наблюдения терминала, замена полезной нагрузки, перезапись ротации полномочий или поздняя повторная запись KMS не включены.
 
-The closed v2 schema includes `i2p_destination_tls`. The encoder and
-independent decoder require the same recognized profile in the request and
-terminal contexts. In `conformance/podobservation`, the offline I2P fixture
-freezes the qualified route and passes the signer's exact envelope to the
-public-key-only consumer. The refusal cases cover mismatched profile,
-qualified target and signed Witness route.
+Закрытая схема v2 включает в себя `i2p_destination_tls`. Кодер и независимый декодер требуют одинакового распознаваемого профиля в контексте запроса и терминала. В `conformance/podobservation` офлайновый I2P тестовые данные замораживает квалифицированный маршрут и передает точный конверт подписывающего лица потребителю с открытым ключом. Случаи отказа охватывают несоответствующий профиль, квалифицированную цель и подписанный маршрут Witness.

@@ -1003,7 +1003,7 @@ func deniedBy(r response, policy string) bool {
 }
 
 // webhookCallFailed is the failurePolicy Fail answer to a failed webhook call.
-// It is server-generated and, for A′, not a B09 NO_EFFECT proof (plan §3).
+// It is server-generated and, for NeGNU SHUE, not a B09 NO_EFFECT proof (plan §3).
 func webhookCallFailed(r response, hook string) bool {
 	return r.code == http.StatusInternalServerError && strings.Contains(message(r.object), `failed calling webhook "`+hook+`"`)
 }
@@ -1074,7 +1074,7 @@ func ownEntry(t *testing.T, object map[string]any) (int, map[string]any) {
 
 // k13Migration is contract §1 step 2 for the observed object: test UID, RV and
 // the whole own entry, switch it to Apply and drop replicas ownership only when
-// it is still held (ред. 5.1). It selects the own entry by manager because
+// it is still held (revision 5.1). It selects the own entry by manager because
 // controller entries may precede it on a cluster with controllers.
 func k13Migration(t *testing.T, observed map[string]any) []map[string]any {
 	t.Helper()
@@ -1098,7 +1098,7 @@ func k13Migration(t *testing.T, observed map[string]any) []map[string]any {
 	return patch
 }
 
-// checkMigration is the K13 success criterion (contract §1 п.2) on the answer
+// checkMigration is the K13 success criterion (contract §1 step 2) on the answer
 // to a migration: the own entry differs from its value before only by
 // operation Apply and by the released f:spec/f:replicas when it was held;
 // entries of other managers, the UID, spec and protected metadata are
@@ -1171,7 +1171,7 @@ func statusCauses(object map[string]any) []map[string]any {
 // precondition produces and must name the request where the server does so
 // (the stale UID). BadRequest, an unrelated validation error, a policy
 // denial, RBAC and 5xx never qualify (review AL-01). It is not a B09
-// classifier: no answer here gives A′ a right to resend.
+// classifier: no answer here gives NeGNU SHUE a right to resend.
 // A webhook's allowed:false may copy the code, reason, causes and text of
 // any of these refusals; only the server's prefix gives it away (A-12), so a
 // webhook decision never qualifies either.
@@ -1530,7 +1530,7 @@ func TestAdmissionA02ValidatingDeny(t *testing.T) {
 
 // TestAdmissionA03WebhookCallFailure checks that a validating webhook with
 // failurePolicy Fail, whose call fails at the transport, stops the K13 Update
-// without a write. The answer is a server-generated 500 and, for A′, stays
+// without a write. The answer is a server-generated 500 and, for NeGNU SHUE, stays
 // UNKNOWN rather than NO_EFFECT; the oracle is the fresh read. The control
 // switches the same webhook to Ignore and the same Update passes.
 func TestAdmissionA03WebhookCallFailure(t *testing.T) {
@@ -1861,6 +1861,8 @@ func TestAdmissionA07PreconditionStripping(t *testing.T) {
 	withMAP, control := api.namespace(t, nil), api.namespace(t, nil)
 	const key, value = "b08.aprime.test/a07", "stripped"
 	allowed := image("b")
+	// fixture associates a case's named Deployment with the request and observed state
+	// used to evaluate API preconditions.
 	type fixture struct {
 		name                string
 		tmpl, sent, current map[string]any
@@ -2017,6 +2019,8 @@ func TestAdmissionA13WebhookPreconditionStripping(t *testing.T) {
 	withHook, control := api.namespace(t, nil), api.namespace(t, nil)
 	const key, value = "b08.aprime.test/a13", "stripped"
 	allowed := image("b")
+	// fixture groups one Deployment's inputs for the webhook admission comparison so
+	// the observer can match the submitted request to the same object.
 	type fixture struct {
 		name                string
 		tmpl, sent, current map[string]any
@@ -2190,6 +2194,9 @@ func TestAdmissionA14MutatorChainReinvocation(t *testing.T) {
 	safe, unsafe, control := api.namespace(t, nil), api.namespace(t, nil), api.namespace(t, nil)
 	const mapKey, hookKey = "b08.aprime.test/a14-map", "b08.aprime.test/a14-webhook"
 	allowed := image("b")
+	// fixture retains the template, submitted object and current object for one
+	// mutator-chain case. Keeping those inputs together makes the comparison
+	// attributable to that case.
 	type fixture struct {
 		name                string
 		tmpl, sent, current map[string]any
@@ -2575,6 +2582,8 @@ func TestAdmissionA15AuditTraces(t *testing.T) {
 	withMAP, withHook, control := api.namespace(t, nil), api.namespace(t, nil), api.namespace(t, nil)
 	const mapKey, hookKey, value = "b08.aprime.test/a15-map", "b08.aprime.test/a15-webhook", "stripped"
 	allowed := image("b")
+	// fixture binds the template and observed object to the request being compared
+	// with its audit trace.
 	type fixture struct {
 		name                string
 		tmpl, sent, current map[string]any
@@ -3075,6 +3084,8 @@ func TestAdmissionA09PreconditionsUnderProfile(t *testing.T) {
 		func(r response) bool { return r.code == http.StatusOK && warnedBy(r, warn) })
 	before := api.inventory(t, "before")
 
+	// outcome records the API status, reason and reported causes used to compare the
+	// admission controls across cases.
 	type outcome struct {
 		code   int
 		reason string
@@ -3204,7 +3215,7 @@ func TestAdmissionA09PreconditionsUnderProfile(t *testing.T) {
 // UPDATE adds an annotation, fires on the migration's JSON Patch as well, and
 // the server answers 200. The K13 criterion (migrationError) must reject that
 // answer, so the migration is unsupported under such a profile and contract
-// §1 п.2 plans no Update after it. The probe passes when it observes exactly
+// §1 step 2 plans no Update after it. The probe passes when it observes exactly
 // that rejection and fails when the mutation is not observed (NOT EXERCISED)
 // or the criterion accepts it (NOT REFUTED). The control namespace migrates
 // without the policy and meets the criterion.
@@ -3270,7 +3281,7 @@ func TestAdmissionA10MutatingMigration(t *testing.T) {
 
 // TestAdmissionA11MigrationDenied checks that a VAP with a Deny binding on
 // Deployment UPDATE refuses the K13 migration: the own managedFields entry
-// stays Update and protected fields stay unchanged, so contract §1 п.2 plans
+// stays Update and protected fields stay unchanged, so contract §1 step 2 plans
 // no Update after it. The same migration passes in a control namespace.
 func TestAdmissionA11MigrationDenied(t *testing.T) {
 	api := controllersAPI(t)
@@ -3537,6 +3548,9 @@ func TestPreconditionRefusalPredicate(t *testing.T) {
 // alone would let them pass. It needs no endpoint and says nothing about a
 // live server.
 func TestInventoryCompleteness(t *testing.T) {
+	// answer supplies the controlled HTTP status and body for one inventory read. The
+	// test can independently vary response completeness and the presence of expected
+	// objects.
 	type answer struct {
 		code int
 		body string

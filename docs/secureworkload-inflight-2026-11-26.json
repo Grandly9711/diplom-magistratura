@@ -1,0 +1,740 @@
+{
+  "experiment": "secureworkload-native-dispatch-prewrite/v1",
+  "date_utc": "2026-11-26",
+  "git_head": "947e2c3bed07708831ad17369fe62114135812e1",
+  "working_tree_changes": true,
+  "prior_working_source_tree": "3f1b9768bd7ae20bac7aa02335e102bdf6afede9",
+  "inputs": {
+    "driver": "conformance/releaseadmission/check-inflight.py",
+    "verifier": "conformance/releaseadmission/check-inflight-evidence.py",
+    "template": "conformance/releaseadmission/testdata/dispatch-create.json",
+    "versions": {
+      "postgres": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "network": "none",
+      "kubernetes": "Kubernetes v1.37.0",
+      "etcd": "etcd Version: 3.7.0\nGit SHA: 4d71f7c\nGo Version: go1.26.5\nGo OS/Arch: linux/amd64"
+    },
+    "go": "go version go1.26.11 linux/amd64",
+    "docker": "26.1.5+dfsg1"
+  },
+  "interpretation": [
+    "The native executor completed TLS and committed one use in each operation. An independent role explicitly closed the first operation before the executor's final primary read.",
+    "The native executor's own backend logged SQLSTATE 23514 in the cancellation case. The create-only identity issued one audited HTTP 201 in the positive case. A subsequent scoped GET returned the same Deployment UID and spec.",
+    "The Kubernetes audit stores a defaulted request object. Its comparison is semantic. Exact template bytes are checked where the CR, release and admitted projection meet.",
+    "Each Deployment had zero replicas. Pod execution, autonomous controller cancellation, garbage collection, Argo CD prune and the interval after the last read were outside this experiment."
+  ],
+  "runs": [
+    {
+      "capture": "final-a",
+      "full_command_exit": 0,
+      "network_mode": "none",
+      "target": {
+        "credential_digest": "sha256:bfc0cdc25c380a7e7447284ed7cbb614a53324ce77748b8a6db850fec4eccac8",
+        "endpoint": "https://127.0.0.1:33639",
+        "endpoint_digest": "sha256:76bc0ac93dfdb1a039bc552f0eb4db5cfea8131c6e4b183e1d2e73d5ab708690",
+        "name": "application",
+        "namespace": "test-ns",
+        "server_spki": "sha256:d15ce33d118a4cf974dc7b64cdc4e97474a0a451b5e701908ad9177bbf40568d"
+      },
+      "cases": {
+        "cancel": {
+          "mode": "cancel",
+          "cr_uid": "e2582092-0522-4d47-8ec1-253cddd27c95",
+          "intent": "66e12be4-ec05-42e1-b18f-370aab537d5a",
+          "revision": 1,
+          "attempt": "35b255bc-863c-42bd-b87e-fbcc8274d1ed",
+          "marker": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+          "invocation": "f009d017-4bb9-4fe5-87ee-23e72c66664d",
+          "template_sha256": "sha256:36c8c69ca23d1f9ac8553999c2e622cdbeb4650a45e47a542234fc89c455fb6b",
+          "tls_ready": "2026-11-26T17:38:56.786899545Z",
+          "closure": {
+            "reason": "cancelled",
+            "seen_at": "2026-11-26T17:38:57.551628+00:00",
+            "operation_id": "0b5788a3-c225-45ae-add9-d2ab2aa3b0f1",
+            "requested_at": "2026-11-26T17:38:57.357975+00:00",
+            "requested_by": "fixture_legacy"
+          },
+          "prewrite_read": {
+            "At": "2026-11-26T17:38:57.619984916Z",
+            "Attempt": "35b255bc-863c-42bd-b87e-fbcc8274d1ed",
+            "Marker": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+            "Invocation": "f009d017-4bb9-4fe5-87ee-23e72c66664d",
+            "ReadInvocation": "",
+            "UseState": "",
+            "Error": "executor: primary gate transaction refused or unconfirmed"
+          },
+          "client_exit": 1,
+          "response": 0,
+          "use_committed": true,
+          "effect": "not_checked",
+          "postgres": {
+            "pid": 805,
+            "before_reads": 2,
+            "after_reads": 3,
+            "consumes": 1,
+            "final_read_at": "2026-11-26T17:38:57.617000+00:00",
+            "error_sqlstate": "23514"
+          },
+          "operation": "0b5788a3-c225-45ae-add9-d2ab2aa3b0f1",
+          "release_envelope_sha256": "9ce46f2dc3c3683b40bee7ec961f54199471c1002705c7b79f3b5206957961d6",
+          "release_public_key_sha256": "sha256:e3a0b003cba614e9b57dfa323732b72f3f334ec205122c9685610a1637d5b910",
+          "artifact_public_key_sha256": "sha256:8510b34aebd067a37215c59e689ad43e0f330b44ea23841573489cc65ff89f8b",
+          "postgres_session": {
+            "pid": 805,
+            "login": "fixture_executor",
+            "tls": "TLSv1.3",
+            "client_dn": "/CN=fixture_executor",
+            "client_addr": "127.0.0.1",
+            "application": "aprime-executor/v1"
+          },
+          "release_observed_at": "2026-11-26T17:38:57.554169+00:00",
+          "uses": [
+            {
+              "state": "unused",
+              "marker_id": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": null,
+              "ledger_version": 1
+            },
+            {
+              "state": "use_authorized",
+              "marker_id": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": "f009d017-4bb9-4fe5-87ee-23e72c66664d",
+              "ledger_version": 2
+            }
+          ],
+          "replay": null,
+          "after_process": {
+            "uses": [
+              "unused",
+              "use_authorized"
+            ],
+            "holds": 1,
+            "marker": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+            "attempt": "executing",
+            "budgets": {
+              "attempts": [
+                0,
+                1
+              ],
+              "network_contacts": [
+                0,
+                1
+              ]
+            },
+            "closure": "cancelled",
+            "version": 2,
+            "dispatch": "may_have_been_sent",
+            "closed_by": "fixture_legacy",
+            "operation": "indeterminate",
+            "gate_marker": "9d0e950b-fcf7-4de3-8a8a-fe6bdcaef1c4",
+            "preparation": "487b4411-5a8d-41bf-88bd-74dc5ff5a06e",
+            "terminations": 0,
+            "dispatched_at": "2026-11-26T17:38:56.112751+00:00",
+            "observed_effect": "not_checked",
+            "gate_preparation": "487b4411-5a8d-41bf-88bd-74dc5ff5a06e"
+          },
+          "independent_get": [
+            {
+              "code": 404,
+              "audit_id": "f9f655d5-3c73-4e11-9d8c-3c35c9d19c01",
+              "at": "2026-11-26T17:38:53.572521215Z"
+            },
+            {
+              "code": 404,
+              "audit_id": "8fceacac-b145-4f9f-bd12-db03e6c6eeec",
+              "at": "2026-11-26T17:38:58.109416436Z"
+            }
+          ]
+        },
+        "deliver": {
+          "mode": "deliver",
+          "cr_uid": "9022e7e1-b5de-4ab7-9a3c-95e72faebc5c",
+          "intent": "66e12be4-ec05-42e1-b18f-370aab537d5a",
+          "revision": 2,
+          "attempt": "fc45f15c-c868-474c-a9f8-ed24ec84cb16",
+          "marker": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+          "invocation": "eeccc079-90f3-48c4-bbdd-33e46c072b4d",
+          "template_sha256": "sha256:36c8c69ca23d1f9ac8553999c2e622cdbeb4650a45e47a542234fc89c455fb6b",
+          "tls_ready": "2026-11-26T17:39:00.408508417Z",
+          "closure": null,
+          "prewrite_read": {
+            "At": "2026-11-26T17:39:00.734533767Z",
+            "Attempt": "fc45f15c-c868-474c-a9f8-ed24ec84cb16",
+            "Marker": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+            "Invocation": "eeccc079-90f3-48c4-bbdd-33e46c072b4d",
+            "ReadInvocation": "eeccc079-90f3-48c4-bbdd-33e46c072b4d",
+            "UseState": "use_authorized",
+            "Error": ""
+          },
+          "client_exit": 0,
+          "response": 201,
+          "use_committed": true,
+          "effect": "not_checked",
+          "postgres": {
+            "pid": 1169,
+            "before_reads": 2,
+            "after_reads": 3,
+            "consumes": 1,
+            "final_read_at": "2026-11-26T17:39:00.729000+00:00",
+            "error_sqlstate": null
+          },
+          "operation": "eee99ecc-fb42-453b-9d4c-6c2752041c65",
+          "release_envelope_sha256": "c14e801e1f78e8ed7a0ed990c98c5b80bef334f113903cbd0a7fbceb2df0080d",
+          "release_public_key_sha256": "sha256:e3a0b003cba614e9b57dfa323732b72f3f334ec205122c9685610a1637d5b910",
+          "artifact_public_key_sha256": "sha256:8510b34aebd067a37215c59e689ad43e0f330b44ea23841573489cc65ff89f8b",
+          "postgres_session": {
+            "pid": 1169,
+            "login": "fixture_executor",
+            "tls": "TLSv1.3",
+            "client_dn": "/CN=fixture_executor",
+            "client_addr": "127.0.0.1",
+            "application": "aprime-executor/v1"
+          },
+          "release_observed_at": "2026-11-26T17:39:00.694715+00:00",
+          "uses": [
+            {
+              "state": "unused",
+              "marker_id": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": null,
+              "ledger_version": 3
+            },
+            {
+              "state": "use_authorized",
+              "marker_id": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": "eeccc079-90f3-48c4-bbdd-33e46c072b4d",
+              "ledger_version": 4
+            }
+          ],
+          "replay": {
+            "exit": 1,
+            "result": {
+              "UseCommitted": false,
+              "Response": {
+                "StatusCode": 0,
+                "BodyDigest": ""
+              }
+            },
+            "error": "executor: command already used or absent"
+          },
+          "after_process": {
+            "uses": [
+              "unused",
+              "use_authorized"
+            ],
+            "holds": 1,
+            "marker": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+            "attempt": "executing",
+            "budgets": {
+              "attempts": [
+                0,
+                1
+              ],
+              "network_contacts": [
+                0,
+                1
+              ]
+            },
+            "closure": null,
+            "version": 2,
+            "dispatch": "may_have_been_sent",
+            "closed_by": null,
+            "operation": "indeterminate",
+            "gate_marker": "ca3a0ef0-47b8-4e30-bbac-17652316f21c",
+            "preparation": "bfa42d0c-2c50-44b1-ac9a-8f20a4458bad",
+            "terminations": 0,
+            "dispatched_at": "2026-11-26T17:38:59.796748+00:00",
+            "observed_effect": "not_checked",
+            "gate_preparation": "bfa42d0c-2c50-44b1-ac9a-8f20a4458bad"
+          },
+          "independent_get": [
+            {
+              "code": 404,
+              "audit_id": "06e2f150-9215-47cd-b5f3-6af693a9c4fc",
+              "at": "2026-11-26T17:38:58.117422414Z"
+            },
+            {
+              "code": 200,
+              "audit_id": "f1b81141-2180-41d0-b330-e848796f6ed7",
+              "at": "2026-11-26T17:39:01.302003279Z"
+            }
+          ]
+        }
+      },
+      "deployment_uid": "bc642845-7ad2-41e3-bee3-04171146a22c",
+      "completed_audit": [
+        {
+          "id": "21321805-9f99-4cdc-85d7-306be2c88476",
+          "at": "2026-11-26T17:38:51.556306Z",
+          "completed": "2026-11-26T17:38:51.556516Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/other",
+          "code": 403
+        },
+        {
+          "id": "f9f655d5-3c73-4e11-9d8c-3c35c9d19c01",
+          "at": "2026-11-26T17:38:53.571956Z",
+          "completed": "2026-11-26T17:38:53.572418Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "8fceacac-b145-4f9f-bd12-db03e6c6eeec",
+          "at": "2026-11-26T17:38:58.108427Z",
+          "completed": "2026-11-26T17:38:58.109252Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "06e2f150-9215-47cd-b5f3-6af693a9c4fc",
+          "at": "2026-11-26T17:38:58.115990Z",
+          "completed": "2026-11-26T17:38:58.117228Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "622b3ac4-ba7a-45f5-9201-45c7ef1863ab",
+          "at": "2026-11-26T17:39:00.735420Z",
+          "completed": "2026-11-26T17:39:00.738270Z",
+          "actor": "inflight-executor",
+          "verb": "create",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+          "code": 201
+        },
+        {
+          "id": "f1b81141-2180-41d0-b330-e848796f6ed7",
+          "at": "2026-11-26T17:39:01.300843Z",
+          "completed": "2026-11-26T17:39:01.301812Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 200
+        }
+      ],
+      "post_counts": {
+        "cancel": 0,
+        "deliver_including_replay": 1
+      },
+      "offline_controls": {
+        "unchanged_accepted": 1,
+        "inconsistent_rejected": 10
+      },
+      "raw_file_sha256": {
+        "api.log": "5b9d2a47f4a20e0edfaf7f829225b2ce08102e8c98673fbf34b3d5070f863b47",
+        "cancel/active.json": "7243af7a94858ee1bfefb468579f9801c6fe1880c80e4de072d5004dc66c6412",
+        "cancel/attempt/attempt.json": "81ed58bf317582b4b32d0322c21c09f323465d4c4b32cdc96de32a9552204d3a",
+        "cancel/attempt/dispatch-command.json": "ff9bef47c6be5eeba3c090ef5e664757625682a86c099df8c973ec068e1e95c2",
+        "cancel/attempt/marker.json": "1f0caa286b3ba27914c87aac1ab0a1724e83a3bdc381e4473d11e944e14e6e82",
+        "cancel/attempt/release-envelope.json": "9ce46f2dc3c3683b40bee7ec961f54199471c1002705c7b79f3b5206957961d6",
+        "cancel/cr-absent.json": "2c7597b9297b8fe3da8541b0435fa40be297c568f9e48f80612728c741f5318b",
+        "cancel/deleting.json": "dffa5098ff5bdab96b70dbbaab39375dbb3a02af1ebcce56628984b31733e9aa",
+        "cancel/deployment-active.json": "516e4e82486d74e417b8f8c79df5f9093894da13dbf7d797b06201fff385447e",
+        "cancel/deployment-final.json": "670b51f4d00251f34b8270d7c23cbe11c0343f8cf6ae1a2268fb3d5736022fab",
+        "cancel/dispatch.json": "0b239adb2d0e779844c66d03a35dcaad0b5fb2d75c9b450907bb7de3d4b74667",
+        "cancel/executor.stderr.txt": "44d9b3ef824138cc8b42a44057f354fdf00dba1f3a322a077e3cc03fdfa1b899",
+        "cancel/executor.stdout.json": "591cebb396f2d1eb7a2dc5b9b0b24b3007ce5b81008a49d9c4a7fe516204605d",
+        "cancel/expected.json": "85543b3037a47169b5080786915b2a36559b71321418bdddd816c401c7836a90",
+        "cancel/policy.json": "59fc1d0248d3c23978fc03ded9242dd03790dad9a59f265c6e86a6ada1dcaff1",
+        "cancel/postgres-after.log": "1e5f772a2f6dc34d5051ea0c8d296ba83ed43ac4d51f460a91014f4166393c53",
+        "cancel/postgres-before.log": "f55c0b1fa218cfa398926ca900d181aa7deda222c08f5e9eefcb18ad642ac47b",
+        "cancel/prewrite-read.json": "e80b6e5ec75019d036d8c2e6e1c74136a0e37ca31b1c57a3ae22d7f382d30b06",
+        "cancel/tls-ready.json": "8267b0f8c83a3e6c852a5540d2cc9899d1338d76df77e97c1b3db05e8abe75c9",
+        "deliver/active.json": "a52422c6c101368fd1d9f02a16786617f14bf4f0194d25cd09a88e92818c1dc9",
+        "deliver/attempt/attempt.json": "6ec081fc0b3cd5b768ea0e73e6e9d9e826aee8da48f4f8a1f68dfe6dd90ff927",
+        "deliver/attempt/dispatch-command.json": "c49a4fc13bc9af1f63453f039b8344958069b8ebf256db8f02dc7bbc76c673ed",
+        "deliver/attempt/marker.json": "5927e99af65f35ac6bfcb84ca6c54df04dd6def705c79c138a43e610cb02c286",
+        "deliver/attempt/release-envelope.json": "c14e801e1f78e8ed7a0ed990c98c5b80bef334f113903cbd0a7fbceb2df0080d",
+        "deliver/deployment-active.json": "8dd07031036387128cd09bbcc0dcea2235d5b72c6fd58c10d4775f22bdb7b720",
+        "deliver/deployment-final.json": "ab60f512cbdf5d451f8fcfce45bc48d24750d2d53deaff299f8742c21a09aa2d",
+        "deliver/dispatch.json": "c978e6f5f5bc0c8e247e8019fa83e1cdddd9690bd543ac8d88de6c03f3993837",
+        "deliver/executor.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "deliver/executor.stdout.json": "ae866934507bc2c8c0821e07c2897051c82e830eabbcaaea14c90aaee22b1913",
+        "deliver/expected.json": "af634e0ec1b226e20cf8493c3167599304b98e450a0df006719d8fbb510b7fb1",
+        "deliver/policy.json": "636f893280527db7497b89bfde575bf59d5c1f782a78fcf70ed64c0f4a13ebc2",
+        "deliver/postgres-after.log": "35ec6222c37831b4f471626a29a4f9a0c832bd2b63ea1bedc70f706069ccb282",
+        "deliver/postgres-before.log": "66dfd0fb684aeaa71e41d9696dc2af4e7cc07cc75eba9ef2d9a8703900ac3a8e",
+        "deliver/prewrite-read.json": "039af921b2fceb5501ad895ae7413860a81b89cd908f2967dbb27c1d3effa05e",
+        "deliver/tls-ready.json": "ff6d2ce001141cd0e93488533909857c40d7e399c86b416f6f5244df5020e79f",
+        "deployments.audit.jsonl": "292fbf16f3cb9f60ae5c647bf1f72911d1e3a44472808b1678bf40729808971c",
+        "result.json": "6aea2c56dd59cc11980899b62bdc7acf16778ccc4d37d1340c604e4d5b5310e5",
+        "store.jsonl": "43a3660db52d64e57b4c49ce418ef38094b6fbceea28be85e5b45368c789aa19",
+        "target.json": "69b9285c3467206d5feafa609235eaa77887c8f79eaf8707214b2433a958365c",
+        "versions.json": "4c39d2059043b17bd66929dde1004f923c4d06cffd26dd8ef76a6a6a93eb498a"
+      }
+    },
+    {
+      "capture": "final-b",
+      "full_command_exit": 0,
+      "network_mode": "none",
+      "target": {
+        "credential_digest": "sha256:86f403b94744ae2a26d2c335facc0820c469a58046facae4bdb9936f851b0382",
+        "endpoint": "https://127.0.0.1:44725",
+        "endpoint_digest": "sha256:46531a9e0980294296deced4efa097349aa1dbb935c7f383060967b7c6cbe1b9",
+        "name": "application",
+        "namespace": "test-ns",
+        "server_spki": "sha256:c8e8ea164f4701665eb1c3cff33e2842aa84884e92d4d603a6ca678c1bec1d4f"
+      },
+      "cases": {
+        "cancel": {
+          "mode": "cancel",
+          "cr_uid": "eb18c79a-7ede-436a-a9f6-50cf585fef66",
+          "intent": "4c7d64b1-83ce-446e-bdd0-82906b442b0a",
+          "revision": 1,
+          "attempt": "ef9872ee-7e74-47fe-9e51-1e4a19c49af2",
+          "marker": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+          "invocation": "4e362c6f-6458-4fd0-bfd6-1e362ff72069",
+          "template_sha256": "sha256:36c8c69ca23d1f9ac8553999c2e622cdbeb4650a45e47a542234fc89c455fb6b",
+          "tls_ready": "2026-11-26T17:40:01.769899323Z",
+          "closure": {
+            "reason": "cancelled",
+            "seen_at": "2026-11-26T17:40:02.577698+00:00",
+            "operation_id": "c334d193-afff-46c6-bdb7-4310925bae4e",
+            "requested_at": "2026-11-26T17:40:02.411494+00:00",
+            "requested_by": "fixture_legacy"
+          },
+          "prewrite_read": {
+            "At": "2026-11-26T17:40:02.622519752Z",
+            "Attempt": "ef9872ee-7e74-47fe-9e51-1e4a19c49af2",
+            "Marker": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+            "Invocation": "4e362c6f-6458-4fd0-bfd6-1e362ff72069",
+            "ReadInvocation": "",
+            "UseState": "",
+            "Error": "executor: primary gate transaction refused or unconfirmed"
+          },
+          "client_exit": 1,
+          "response": 0,
+          "use_committed": true,
+          "effect": "not_checked",
+          "postgres": {
+            "pid": 809,
+            "before_reads": 2,
+            "after_reads": 3,
+            "consumes": 1,
+            "final_read_at": "2026-11-26T17:40:02.620000+00:00",
+            "error_sqlstate": "23514"
+          },
+          "operation": "c334d193-afff-46c6-bdb7-4310925bae4e",
+          "release_envelope_sha256": "bcf677d4e13bc7a98c9eed27bacad43805b1fe2470d176a466163afd151afa4a",
+          "release_public_key_sha256": "sha256:79565ced8d821d35adbad84dfbc7270fd38e695f5051bc3a64cf53b617afca09",
+          "artifact_public_key_sha256": "sha256:b9d9385e816f93947dcde85e5841a1cd97f4934b379d351096ee88c708358f6f",
+          "postgres_session": {
+            "pid": 809,
+            "login": "fixture_executor",
+            "tls": "TLSv1.3",
+            "client_dn": "/CN=fixture_executor",
+            "client_addr": "127.0.0.1",
+            "application": "aprime-executor/v1"
+          },
+          "release_observed_at": "2026-11-26T17:40:02.580204+00:00",
+          "uses": [
+            {
+              "state": "unused",
+              "marker_id": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": null,
+              "ledger_version": 1
+            },
+            {
+              "state": "use_authorized",
+              "marker_id": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": "4e362c6f-6458-4fd0-bfd6-1e362ff72069",
+              "ledger_version": 2
+            }
+          ],
+          "replay": null,
+          "after_process": {
+            "uses": [
+              "unused",
+              "use_authorized"
+            ],
+            "holds": 1,
+            "marker": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+            "attempt": "executing",
+            "budgets": {
+              "attempts": [
+                0,
+                1
+              ],
+              "network_contacts": [
+                0,
+                1
+              ]
+            },
+            "closure": "cancelled",
+            "version": 2,
+            "dispatch": "may_have_been_sent",
+            "closed_by": "fixture_legacy",
+            "operation": "indeterminate",
+            "gate_marker": "d0b3dcc8-8bda-4dc6-bcc7-0dec36e0c4ba",
+            "preparation": "b34c8fe7-e830-415c-857f-0fdf3994c7da",
+            "terminations": 0,
+            "dispatched_at": "2026-11-26T17:40:01.125191+00:00",
+            "observed_effect": "not_checked",
+            "gate_preparation": "b34c8fe7-e830-415c-857f-0fdf3994c7da"
+          },
+          "independent_get": [
+            {
+              "code": 404,
+              "audit_id": "131789cc-a0ed-4738-9b4f-d61a03f55009",
+              "at": "2026-11-26T17:39:58.643902127Z"
+            },
+            {
+              "code": 404,
+              "audit_id": "7bf68f6d-68b1-45f1-8219-b3ff880684aa",
+              "at": "2026-11-26T17:40:03.042032215Z"
+            }
+          ]
+        },
+        "deliver": {
+          "mode": "deliver",
+          "cr_uid": "6051054e-b59e-4f8a-9214-fb939e039241",
+          "intent": "4c7d64b1-83ce-446e-bdd0-82906b442b0a",
+          "revision": 2,
+          "attempt": "ff513d40-718a-4774-b58d-1bc36c86a757",
+          "marker": "0697ae99-81e2-490c-9d72-ea470e002efb",
+          "invocation": "4b800b53-6260-4931-a3c4-ea272b3ad84c",
+          "template_sha256": "sha256:36c8c69ca23d1f9ac8553999c2e622cdbeb4650a45e47a542234fc89c455fb6b",
+          "tls_ready": "2026-11-26T17:40:05.631481017Z",
+          "closure": null,
+          "prewrite_read": {
+            "At": "2026-11-26T17:40:06.116377229Z",
+            "Attempt": "ff513d40-718a-4774-b58d-1bc36c86a757",
+            "Marker": "0697ae99-81e2-490c-9d72-ea470e002efb",
+            "Invocation": "4b800b53-6260-4931-a3c4-ea272b3ad84c",
+            "ReadInvocation": "4b800b53-6260-4931-a3c4-ea272b3ad84c",
+            "UseState": "use_authorized",
+            "Error": ""
+          },
+          "client_exit": 0,
+          "response": 201,
+          "use_committed": true,
+          "effect": "not_checked",
+          "postgres": {
+            "pid": 1178,
+            "before_reads": 2,
+            "after_reads": 3,
+            "consumes": 1,
+            "final_read_at": "2026-11-26T17:40:06.111000+00:00",
+            "error_sqlstate": null
+          },
+          "operation": "61bd07cd-2b84-4b0d-9114-c1596fc89c24",
+          "release_envelope_sha256": "ec2c964b055b9615063c760a8f8063f8b334ac7dc5e5b2a35339cf025ad7a64b",
+          "release_public_key_sha256": "sha256:79565ced8d821d35adbad84dfbc7270fd38e695f5051bc3a64cf53b617afca09",
+          "artifact_public_key_sha256": "sha256:b9d9385e816f93947dcde85e5841a1cd97f4934b379d351096ee88c708358f6f",
+          "postgres_session": {
+            "pid": 1178,
+            "login": "fixture_executor",
+            "tls": "TLSv1.3",
+            "client_dn": "/CN=fixture_executor",
+            "client_addr": "127.0.0.1",
+            "application": "aprime-executor/v1"
+          },
+          "release_observed_at": "2026-11-26T17:40:06.021409+00:00",
+          "uses": [
+            {
+              "state": "unused",
+              "marker_id": "0697ae99-81e2-490c-9d72-ea470e002efb",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": null,
+              "ledger_version": 3
+            },
+            {
+              "state": "use_authorized",
+              "marker_id": "0697ae99-81e2-490c-9d72-ea470e002efb",
+              "proof_ref": null,
+              "cluster_id": "00000000-0000-0000-0000-000000000301",
+              "store_uuid": "00000000-0000-0000-0000-000000000202",
+              "invocation_id": "4b800b53-6260-4931-a3c4-ea272b3ad84c",
+              "ledger_version": 4
+            }
+          ],
+          "replay": {
+            "exit": 1,
+            "result": {
+              "UseCommitted": false,
+              "Response": {
+                "StatusCode": 0,
+                "BodyDigest": ""
+              }
+            },
+            "error": "executor: command already used or absent"
+          },
+          "after_process": {
+            "uses": [
+              "unused",
+              "use_authorized"
+            ],
+            "holds": 1,
+            "marker": "0697ae99-81e2-490c-9d72-ea470e002efb",
+            "attempt": "executing",
+            "budgets": {
+              "attempts": [
+                0,
+                1
+              ],
+              "network_contacts": [
+                0,
+                1
+              ]
+            },
+            "closure": null,
+            "version": 2,
+            "dispatch": "may_have_been_sent",
+            "closed_by": null,
+            "operation": "indeterminate",
+            "gate_marker": "0697ae99-81e2-490c-9d72-ea470e002efb",
+            "preparation": "0359fa8f-5016-4f58-92af-66cbd6981240",
+            "terminations": 0,
+            "dispatched_at": "2026-11-26T17:40:04.977587+00:00",
+            "observed_effect": "not_checked",
+            "gate_preparation": "0359fa8f-5016-4f58-92af-66cbd6981240"
+          },
+          "independent_get": [
+            {
+              "code": 404,
+              "audit_id": "f31230b8-5211-4681-9d72-4f95a2276027",
+              "at": "2026-11-26T17:40:03.047350947Z"
+            },
+            {
+              "code": 200,
+              "audit_id": "f151750a-18c5-46b8-b85d-beb881a09eca",
+              "at": "2026-11-26T17:40:06.657773027Z"
+            }
+          ]
+        }
+      },
+      "deployment_uid": "db2ce94d-c575-4524-8138-f919afe61c50",
+      "completed_audit": [
+        {
+          "id": "a6a87802-5ec4-466c-adb7-db2bffa4e654",
+          "at": "2026-11-26T17:39:56.627822Z",
+          "completed": "2026-11-26T17:39:56.628052Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/other",
+          "code": 403
+        },
+        {
+          "id": "131789cc-a0ed-4738-9b4f-d61a03f55009",
+          "at": "2026-11-26T17:39:58.643407Z",
+          "completed": "2026-11-26T17:39:58.643812Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "7bf68f6d-68b1-45f1-8219-b3ff880684aa",
+          "at": "2026-11-26T17:40:03.041042Z",
+          "completed": "2026-11-26T17:40:03.041878Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "f31230b8-5211-4681-9d72-4f95a2276027",
+          "at": "2026-11-26T17:40:03.046884Z",
+          "completed": "2026-11-26T17:40:03.047256Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 404
+        },
+        {
+          "id": "bb26f457-a264-4bf1-a9df-bef3bc9588aa",
+          "at": "2026-11-26T17:40:06.117319Z",
+          "completed": "2026-11-26T17:40:06.120272Z",
+          "actor": "inflight-executor",
+          "verb": "create",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments?fieldManager=a-prime-executor",
+          "code": 201
+        },
+        {
+          "id": "f151750a-18c5-46b8-b85d-beb881a09eca",
+          "at": "2026-11-26T17:40:06.656727Z",
+          "completed": "2026-11-26T17:40:06.657626Z",
+          "actor": "retain-target-reader",
+          "verb": "get",
+          "path": "/apis/apps/v1/namespaces/test-ns/deployments/application",
+          "code": 200
+        }
+      ],
+      "post_counts": {
+        "cancel": 0,
+        "deliver_including_replay": 1
+      },
+      "offline_controls": {
+        "unchanged_accepted": 1,
+        "inconsistent_rejected": 10
+      },
+      "raw_file_sha256": {
+        "api.log": "60337a6d611f274f114a197c6ef83ec990fa9fa02aad8e33c061c696b69e554f",
+        "cancel/active.json": "ab9bcd977e7f323bd34eefe973a4668edfba9de30025c527f87445140b76d872",
+        "cancel/attempt/attempt.json": "7a97741d1bee14169dda675f427c04afa52c4e00e1234334cab67dc79cd7bb52",
+        "cancel/attempt/dispatch-command.json": "abb7e974edbeb247c603a63aaf403c2f83300ee599237f2f74ec0dfc281e9c48",
+        "cancel/attempt/marker.json": "f53a860ffe6cd232611125d39d0d4ed2be569976c79383390d5bcfcb1d479421",
+        "cancel/attempt/release-envelope.json": "bcf677d4e13bc7a98c9eed27bacad43805b1fe2470d176a466163afd151afa4a",
+        "cancel/cr-absent.json": "2c7597b9297b8fe3da8541b0435fa40be297c568f9e48f80612728c741f5318b",
+        "cancel/deleting.json": "42c685ca0895494cce0f2c8685235f93ee946d5644e41f6ebda99cf0191cf229",
+        "cancel/deployment-active.json": "cfdd54e41bb2739416ddceaf8e4719aff941e61fa86457762d150108db101234",
+        "cancel/deployment-final.json": "f41e420025d8e3f85b3feaa1846df6244b79d7fce5a2a42dd101a2f1f5b6defc",
+        "cancel/dispatch.json": "0982d0d8d5847281373b8cf6f26bced5d04d1e50caf8cc93c8ce3b2970e21abe",
+        "cancel/executor.stderr.txt": "44d9b3ef824138cc8b42a44057f354fdf00dba1f3a322a077e3cc03fdfa1b899",
+        "cancel/executor.stdout.json": "591cebb396f2d1eb7a2dc5b9b0b24b3007ce5b81008a49d9c4a7fe516204605d",
+        "cancel/expected.json": "528a5d8b6aa09cc91733ab3d6f9cb98e73cd25782c7ddd74cbb3211d9ad82ec1",
+        "cancel/policy.json": "bc209e8b14cebab2cd568be5b767a99742dbaa691d1519164785728a917adf21",
+        "cancel/postgres-after.log": "6cd117b3f86dafde49378d46243f2fbb479adf3cf621d14270f41f26d7ccaccb",
+        "cancel/postgres-before.log": "ea60915a866df69d536664df163cb9a344fa72cb32a350579a8eb78069a667da",
+        "cancel/prewrite-read.json": "456dc510437c524af12efe316ccfdc333bf49eae4ec842068d5b5870a3d8b9fe",
+        "cancel/tls-ready.json": "0434fb80705d45701f55eaa84dfda4f747c174ca95727384d81bac8733f5e30d",
+        "deliver/active.json": "4cb6839c873ade31c05a508613ad3e267aac712c9e617772ce75e301402ef8f5",
+        "deliver/attempt/attempt.json": "6ffd67b885217e64d9dfeb33c741621ebc99322983f8effa38fe3345af4ffd31",
+        "deliver/attempt/dispatch-command.json": "6e96e6601e7dc4b67c807c27a67ced649152260ff61b0bc972a9e5ab88188c50",
+        "deliver/attempt/marker.json": "0f6812fd627d56b633d7eb8991038cf868cdc88db3b17e4634d79c25c8181004",
+        "deliver/attempt/release-envelope.json": "ec2c964b055b9615063c760a8f8063f8b334ac7dc5e5b2a35339cf025ad7a64b",
+        "deliver/deployment-active.json": "d1eeb3d32646bea657fd9394dd69b3ad62986999e8481f64a5dbe8719bd9c919",
+        "deliver/deployment-final.json": "216633c703f7928547aed68b42c468de705dc94d8c8b433cb9493391ef24a699",
+        "deliver/dispatch.json": "64e29a115da9d559045c13bfbb603b2b84fc671a7bc857455936873484ce399c",
+        "deliver/executor.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "deliver/executor.stdout.json": "d19ca86dc941a243d6cb65543e42487c2f188ff1fabda937a499813e876d29fc",
+        "deliver/expected.json": "cd179a11026d9f7eaeb6da514cb9948e5f01d9f5ebff9e16f3f0bbea1c181b65",
+        "deliver/policy.json": "ab3a0a7080f1d06f4e9241fd14fb6a45ae582230affdcc8e2ae76f814031e2b5",
+        "deliver/postgres-after.log": "a49b938b38553c6e2f515fd7ae648f15bb3f814dc522a2a1fecb7ffc7a53de50",
+        "deliver/postgres-before.log": "8ab478a7c953817147304b2c8e90d862019921cac38ab2bee22475d11ce0c4d3",
+        "deliver/prewrite-read.json": "33ce826a060b8161880de3f37ebb437a7646ce17eb7d1b6d1c9d0a0cb71bd6e2",
+        "deliver/tls-ready.json": "d5bbb4a9df52d255e78d69016d61eb87cb3805809bd13e145c4a0a211f119778",
+        "deployments.audit.jsonl": "6ca4e9b3667aadd52f04e5f91d1f71cdca22ed8806c2a8d3a99a144ce76c2ccf",
+        "result.json": "eb8ad7507192148280f191fda68aa818ce9234befe7262f43595ff84c526876e",
+        "store.jsonl": "bcd2fd441c9b8698fb93bea07775bc254ccf294e3aedca41f896a2bcfb3d5729",
+        "target.json": "83984b9f589b0a08a9a03b38279f272641046d91eee4cc9be5f62f20255bd0ad",
+        "versions.json": "4c39d2059043b17bd66929dde1004f923c4d06cffd26dd8ef76a6a6a93eb498a"
+      }
+    }
+  ]
+}

@@ -1,6 +1,17 @@
 # Готовые промпты для Fable
 
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](fable-prompts.en.md) · [简体中文](fable-prompts.zh-CN.md)
+
+</details>
+
+<a id="готовые-промпты-для-fable"></a>
+
 Передайте первый блок в отдельную сессию Fable, открытую в `/home/friffx/Documents/magistr/diplom/diplom`. Второй блок нужен после выполнения и проверки первого. Fable не запущен автоматически.
+
+<a id="промпт-1--начать-независимую-работу"></a>
 
 ## Промпт 1 — начать независимую работу
 
@@ -21,7 +32,7 @@ go.mod/go.sum, scripts/k8s или Jenkinsfile-примеры. Читай их с
 
 Задача F1: небольшой первый шаг M0.5 — корректное восстановление replicas
 в существующей opt-in Kubernetes resilience test utility.
-1. Найди все пути scale-down, restore, timeout, cancellation и раннего выхода.
+1. Найди все пути scale-down, restore, тайм-аут, cancellation и раннего выхода.
 2. Сохраняй исходное значение replicas, включая 0; отличай отсутствующее поле
    от явно заданного нуля. Не выбирай неоднозначную цель молча.
 3. Cleanup после начатого scale-down должен иметь собственный ограниченный
@@ -30,7 +41,7 @@ go.mod/go.sum, scripts/k8s или Jenkinsfile-примеры. Читай их с
 4. Не меняй другой объект при подмене цели: проверяй namespace/name/UID перед
    восстановлением. При недостаточных данных безопасно откажись от мутации.
 5. Добавь focused tests с fake command runner: zero replicas, cancelled context,
-   failed/unknown scale-down, restore failure, target replacement, ambiguous target.
+   failed/unknown масштабируется вниз, восстанавливается сбой, замена цели, неоднозначная цель.
    Не запускай живой Kubernetes, minikube, Docker и реальные fault scenarios.
 
 Сохрани текущую CLI совместимость; fault injector остаётся opt-in test utility.
@@ -45,6 +56,8 @@ go.mod/go.sum, scripts/k8s или Jenkinsfile-примеры. Читай их с
 не начинай F2 или M0.2 самостоятельно.
 ```
 
+<a id="промпт-2--после-проверки-f1"></a>
+
 ## Промпт 2 — после проверки F1
 
 ```text
@@ -55,7 +68,7 @@ go.mod/go.sum, scripts/k8s или Jenkinsfile-примеры. Читай их с
 Astra по-прежнему владеет generator/projectfs/CLI и центральным планом.
 
 Исправь подтверждение результата существующих opt-in resilience scenarios.
-Healthy snapshot до действия не доказывает восстановление после действия.
+Healthy снимок до действия не доказывает восстановление после действия.
 Связывай наблюдение с выбранной целью, UID, generation/observedGeneration,
 временем и конкретным действием. Для restart нужна готовность нового rollout;
 для delete pod — замена исходного Pod с другим UID и подтверждённым владельцем;
@@ -65,12 +78,12 @@ Healthy snapshot до действия не доказывает восстан�
 Оценивай здоровье выбранного workload и связанных с ним ресурсов: чужие
 unhealthy pods/services не должны автоматически проваливать его recovery.
 Отсутствие selector/metrics, неоднозначный target, неисполненный сценарий,
-timeout и неизвестный результат нельзя отмечать success. Ошибка одного
+тайм-аут и неизвестный результат нельзя отмечать success. Ошибка одного
 сценария не разрешает следующий fault без повторной проверки preconditions.
 Сохрани исправления cleanup/zero replicas из F1.
 
 Покрой fake-runner тестами stale healthy, unchanged generation, replaced UID,
-unrelated unhealthy resource, missing observations, cancellation, timeout,
+несвязанный нездоровый ресурс, недостающие наблюдения, отмена, тайм-аут,
 not-run, успешное свежее восстановление. Не выполняй реальные кластерные
 мутации и не реализуй M3 controller/journal. Изменения общих контрактов вне
 выделенной области запиши для Astra, сам не делай.

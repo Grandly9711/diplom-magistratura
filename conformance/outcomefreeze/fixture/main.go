@@ -22,6 +22,9 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/observation"
 )
 
+// ledger exposes the locked stage of the real absence-outcome freeze transaction. The
+// fixture can hold the verified candidate while the surrounding experiment observes
+// another operation.
 type ledger struct {
 	*observationstore.Store
 	stage string
@@ -40,6 +43,10 @@ func pause(stage string, candidate freeze.Candidate) error {
 	}
 	return nil
 }
+
+// CommitOutcomeFreeze delegates to the real store and pauses only after the supplied
+// application verifier has returned a candidate. A failed check or failed continuation
+// yields no candidate to commit.
 func (l ledger) CommitOutcomeFreeze(ctx context.Context, e freeze.Expected, authority string, check func(context.Context, freeze.Snapshot) (freeze.Candidate, error)) (freeze.Receipt, error) {
 	return l.Store.CommitOutcomeFreeze(ctx, e, authority, func(ctx context.Context, snapshot freeze.Snapshot) (freeze.Candidate, error) {
 		candidate, err := check(ctx, snapshot)

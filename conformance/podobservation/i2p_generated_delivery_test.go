@@ -61,6 +61,9 @@ const (
 	generatedReaderCABeforeValidity = "generated reader CA before NotBefore"
 )
 
+// generatedFeed serves the fixture publication through an injected read callback and
+// counts invocations. A read count identifies requests that reached the feed handler
+// after the overlay and TLS stages.
 type generatedFeed struct {
 	read  func(context.Context) ([]byte, error)
 	calls atomic.Int32
@@ -121,8 +124,8 @@ func generatedRouteDigest(route i2proute.Config) string {
 }
 
 // editGeneratedRoute reloads the edited follow.json through the runtime.
-// Only the test's synthetic mount roots are copied from the original.
-func editGeneratedRoute(t *testing.T, path string, original bootstrap.FollowConfig, edit func(*i2proute.Config)) bootstrap.FollowConfig {
+// A rejected route is also passed directly to Open to check both entry points.
+func editGeneratedRoute(t *testing.T, path string, original bootstrap.FollowConfig, wantRefused bool, edit func(*i2proute.Config)) bootstrap.FollowConfig {
 	t.Helper()
 	follow, err := bootstrap.ReadFollowConfig(path)
 	if err != nil {
@@ -130,9 +133,12 @@ func editGeneratedRoute(t *testing.T, path string, original bootstrap.FollowConf
 	}
 	edit(&follow.Fetch.Feed.I2P)
 	writeGeneratedJSON(t, path, follow)
-	follow, err = bootstrap.ReadFollowConfig(path)
-	if err != nil {
-		t.Fatal(err)
+	reloaded, err := bootstrap.ReadFollowConfig(path)
+	if (err != nil) != wantRefused {
+		t.Fatalf("reading modified follow config: error=%v, want refusal=%t", err, wantRefused)
+	}
+	if err == nil {
+		follow = reloaded
 	}
 	tls := &follow.Fetch.Feed.I2P.TLS
 	mounted := original.Fetch.Feed.I2P.TLS
@@ -247,7 +253,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		if destination == foreignDestination {
 			t.Fatal("route substitution requires a distinct public Destination")
 		}
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, !rebind, func(route *i2proute.Config) {
 			if mode != generatedWrongServerName {
 				route.Destination = foreignDestination
 			}
@@ -261,15 +267,15 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		// Keep both numeric endpoints available. The generated digest still
 		// pins the original peer, so neither socket should receive a dial.
 		substitutePeer = listenSAM().Addr().String()
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, true, func(route *i2proute.Config) {
 			route.SAMAddress = substitutePeer
 		})
 	case generatedWrongRouteDigest:
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, true, func(route *i2proute.Config) {
 			route.RouteDigest = outcomecrypto.Digest([]byte("foreign I2P route fixture"))
 		})
 	case generatedWrongCADigest, generatedWrongCredentialDigest:
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, false, func(route *i2proute.Config) {
 			if mode == generatedWrongCADigest {
 				route.CADigest = outcomecrypto.Digest([]byte("foreign I2P CA digest fixture"))
 			} else {
@@ -303,7 +309,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		if len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageServerAuth {
 			t.Fatal("reader EKU case requires a serverAuth-only certificate")
 		}
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, false, func(route *i2proute.Config) {
 			route.CredentialDigest = outcomecrypto.Digest(leaf.Raw)
 		})
 	case generatedExpiredFeedCert:
@@ -357,7 +363,7 @@ func generatedI2PTransport(t *testing.T, ctx context.Context, fixture string, sc
 		if outcomecrypto.Digest(leaf.RawSubjectPublicKeyInfo) != follower.Fetch.Feed.I2P.TLS.LeafSPKIDigest {
 			t.Fatal("CA validity case requires the enrolled feed SPKI")
 		}
-		follower = editGeneratedRoute(t, followPath, follower, func(route *i2proute.Config) {
+		follower = editGeneratedRoute(t, followPath, follower, false, func(route *i2proute.Config) {
 			route.CADigest = outcomecrypto.Digest(caPEM)
 		})
 		follower.Fetch.Feed.I2P.TLS.CAFile = caPath

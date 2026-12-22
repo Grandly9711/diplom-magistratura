@@ -109,7 +109,14 @@ class LocalStand:
 
 def postgres(out,images,kind=None):
     m=imports();base=m.base
-    class Stand(LocalStand,m.hygiene.Stand):pass
+    class Stand(LocalStand,m.hygiene.Stand):
+        """Combine the observation fixture's local database setup with the imported
+        PostgreSQL harness.
+
+        The enclosing helper owns the resulting disposable instance for the selected
+        test profile.
+        """
+        pass
     stand=Stand(out);stand.image=images['postgres'];report={'accepted':False,'images':images}
     try:
         stand.up();report['postgres']=stand.version;report['image']=stand.image['Id']

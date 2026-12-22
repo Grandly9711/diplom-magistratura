@@ -1,82 +1,78 @@
-# Standalone offline outcome consumer
+# Проверка подписанного отсутствия
+
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Читатель задаёт собственные корни, ожидаемый запрос и момент оценки. Проверка связывает внешний конверт, вложенное свидетельство и область действия.
+
+**Что проверить**
+
+Для подлинного результата reconciled_absent возможны JSON и код 3. Читайте CISuccess и тип результата отдельно от наличия подписи.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
+
+Реализация · [service.go · New](../../internal/aprime/application/outcomeverify/service.go#L57)
+
+Проверка или материалы · [check.py · main](check.py#L178)
+
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/outcomeverify/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="standalone-offline-outcome-consumer"></a>
+
+## автономный оффлайновый конечный потребитель
 
 ```sh
 aprime-outcome-verify trust-config.json expected.json envelope.json
 ```
 
-This read-only CLI checks the existing signed observed-absence profile and its
-nested ObservationWitness proof against independently retained CI/plan/work.
-It reads only bounded public files. No DB/KMS/Kubernetes credential, HTTP client,
-private-root signing capability or automatic root/key lookup is wired.
+Этот только для чтения CLI проверяет существующий подписанный профиль наблюдаемого отсутствия и его вложенное доказательство ObservationWitness против независимо сохраненного CI/plan/work.. Не подключены учетные данные DB/KMS/Kubernetes, клиент HTTP, возможность подписи на частном языке или автоматический поиск root/key.
 
-Exit **3** plus JSON is a valid `reconciled_absent` claim with `CISuccess=false`.
-Exit **1** means rejected/unavailable input and empty stdout; **2** is usage.
-There is no CI success exit 0 for this verdict. Use result semantics; observed
-absence never becomes successful deployment, historical NO_EFFECT or effect retry.
+Выход **3** плюс JSON является действительным требованием `reconciled_absent` с `CISuccess=false`. Выход **1** означает ввод rejected/unavailable и пустой стад; **2** – это использование. Для этого приговора не существует выхода CI из 0. Используйте семантику результата; наблюдаемое отсутствие никогда не становится успешным развертыванием, исторический NO_EFFECT или повторное выполнение действия.
 
-The public `bootstrap/outcomeverify.Config` has:
+Общественный `bootstrap/outcomeverify.Config` имеет:
 
-- `AsOf`: explicit trusted assessment time, supplied independently of the candidate;
-- `Scope`: expected store/cluster/namespace/Deployment/container and endpoint/SPKI pins;
+- `AsOf`: явное время доверенной оценки, предоставляемое независимо от кандидата;
+- `Scope`: ожидаемые контакты store/cluster/namespace/Deployment/container и endpoint/SPKI;
 - `MaxSnapshotAgeMilliseconds` (1..86400000), `MaxEvidenceAgeMilliseconds` (1..600000);
-- `Outcome`: `AuthorityFile`, `StateFile`, `RootPublicKey`, existing rooted authority
-  `Anchor` in the `Authority` field, and `State` anchor;
-- `Witness`: `TrustFile`, `TrustDigest`, `StateFile`, `RootPublicKey`, `State` anchor.
+- `Outcome`: `AuthorityFile`, `StateFile`, `RootPublicKey`, существующий укорененный авторитет `Anchor` в поле `Authority` и якорь `State`;
+- `Witness`: `TrustFile`, `TrustDigest`, `StateFile`, `RootPublicKey`, `State` якорь.
 
-Each `State` anchor fixes `SnapshotID`, `ScopeID`, `ControlDomainID`, `Purpose`,
-exact `EnvelopeDigest`, `RootKeyDigest`, positive `MinimumEpoch`/`MinimumRevision`,
-and external `RootNotBefore`/`RootNotAfter`. Root bytes are read from the explicit
-PUBLIC KEY PEM file; inline root-byte fields, unknown configuration, nulls and
-aliases refuse. The outcome state uses its authority root; Witness uses its
-independent trust root. Outcome and Witness roots must differ.
+Каждый якорь `State` фиксирует `SnapshotID`, `ScopeID`, `ControlDomainID`, `Purpose`, точные `EnvelopeDigest`, `RootKeyDigest`, положительные `MinimumEpoch`/`MinimumRevision` и внешние `RootNotBefore`/`RootNotAfter`. Корневые байты считываются из явного файла PUBLIC KEY PEM; встроенные корневые байтовые поля, неизвестная конфигурация, нули и псевдонимы отказываются. Государство исхода использует свой корень власти; Witness использует свой независимый корень доверия. Корни Witness и результат должны быть разными.
 
-[`state.schema.json`](state.schema.json) describes the public one-key state DTO.
-Its exact Go field-order JSON bytes are root-signed in DSSE with payloadType
-`application/vnd.aprime.offline-trust-state.v1+json`. The version is
-`aprime-offline-trust-state/v1`. `epoch` belongs to that purpose's trust domain;
-`revision` belongs to its snapshot stream. Status must be active at use time.
-Each state must name the exact external authority/Witness bundle and key digest.
-No key material or delegated authority is selected by an envelope hint.
+[`state.schema.json`](state.schema.json) описывает публичное одноключевое состояние DTO. Его точные байты Go полевого порядка JSON имеют корневой знак в DSSE с payloadType `application/vnd.aprime.offline-trust-state.v1+json`. Версия `aprime-offline-trust-state/v1`. `epoch` относится к домену доверия этой цели; `revision` относится к потоку снимок. Статус должен быть активным во время использования. Каждое государство должно назвать точный внешний пакет authority/Witness и ключ дайджест. Ни один ключевой материал или делегированный орган не подбирается с помощью подсказки конверта.
 
-Root/status publication is an independent operator responsibility. The CLI
-does not manufacture snapshots from DB valid/accepted rows and cannot discover
-unseen revocations or maintain newer floors in this read-only profile. Externally
-pinned hashes/floors and separate root signatures prevent a candidate from
-choosing its own older snapshot. Downgrading that external configuration itself
-is outside the consumer's guarantee. Scope/key rotation and threshold restoration
-require separate protocols.
+Публикация Root/status является самостоятельной ответственностью оператора. CLI не производит снимок из рядов DB valid/accepted и не может обнаружить невидимые отмены или поддерживать новые полы в этом профиле только для чтения. Внешне прикрепленный hashes/floors и отдельные корневые подписи не позволяют кандидату выбрать свой собственный более старый снимок. Понижение этой внешней конфигурации само по себе не гарантируется потребителем. Вращение Scope/key и восстановление порога требуют отдельных протоколов.
 
-`expected.json` is `outcomepreparation.Expected`: full independent CI context,
-work/template and confirmed terminal/plan version pins. Retain it before looking
-at a candidate. Bootstrap restores the JSON-omitted Intent.Template from the
-independent Work.Template. It never copies expected principal/client/revision/
-artifact/target/transport from the outcome. The exact context, single immutable
-OCI subject, target, desired template/artifact, plan/Attempt identity, authority
-and terminal binding must all match.
+`expected.json` - это `outcomepreparation.Expected`: полный независимый контекст CI, work/template и подтвержденные значки версии terminal/plan. Retain, прежде чем искать кандидата. Bootstrap восстанавливает JSON-omitted Intent.Template из независимого Work.Template. Он никогда не копирует ожидаемые principal/client/revision / artifact/target/transport от результата. Точный контекст, один неизменяемый объект OCI, цель, желаемый template/artifact, личность plan/Attempt, полномочия и терминальная привязка должны совпадать.
 
-The consumer authenticates raw ECDSA/DSSE bytes BEFORE parsing the Statement,
-then accepts only the exact current version's canonical profile. It re-verifies
-actual nested Witness Ed25519 under the externally rooted public trust, including
-the same authenticated payload, signature digest, challenge/Attempt/exact target,
-retained response-body digest and 404 Status semantics. The KMS-authenticated
-received_at and challenge window are checked at external AsOf. Informational
-Controller issuedAt and Witness observedAt cannot renew evidence.
+Потребитель аутентифицирует необработанный ECDSA/DSSE байт BEFORE, анализируя Заявление, а затем принимает только канонический профиль текущей версии. Он повторно проверяет фактически вложенный Witness Ed25519 под внешним общественным доверием, включая ту же аутентифицированную полезную нагрузку, подпись дайджест, цель challenge/Attempt/exact, сохраненную семантику тела ответа дайджест и 404 Status. KMS-authenticated received_at и окно вызова проверяются на внешнем AsOf. Информационные Controller issuedAt и Witness observedAt не могут возобновить доказательства.
 
-The declared issuer evidence-age policy must fit the consumer's independent
-limit. The owned PG baseline uses 300000 ms; its one-minute challenge and the
-30-second status snapshots further cap this suite's actual interval. A consumer
-configured with 60000 ms intentionally rejects that broader issuer policy even
-when the challenge is short. Choose the external policy explicitly.
+Заявленная политика доказывания возраста эмитента должна соответствовать независимому пределу потребителя. Базовый уровень PG использует 300000 ms; его одноминутная задача и статус 30-second снимок дополнительно ограничивают фактический интервал этого набора. Потребитель, настроенный с помощью 60000 ms, намеренно отвергает эту более широкую политику эмитента, даже если проблема непродолжительна. Выберите внешнюю политику в явном виде.
 
-Result includes `AsOf`, `EvidenceReceivedAt`, exclusive `ValidUntil`, verdict,
-unknown effect history, identity, payload/envelope digests and both snapshot
-IDs/revisions/digests/epochs. It describes trust at that named time. Replaying
-the same historical public inputs at the same AsOf is deterministic; this does
-not establish current wall-clock trust, live absence, a current latest DB round,
-global accepted-envelope uniqueness or Kubernetes causality. Publication and
-other verdicts remain separate gates.
+Результат включает в себя `AsOf`, `EvidenceReceivedAt`, эксклюзивный `ValidUntil`, вердикт, неизвестную историю эффектов, личность, payload/envelope дайджест и оба снимок IDs/revisions/digests/epochs.. Воспроизведение одних и тех же исторических публичных входов в одном и том же AsOf является детерминированным; это не устанавливает текущее доверие к настенным часам, отсутствие в реальном времени, текущий последний раунд DB, глобальную признанную уникальность конверта или причинность Kubernetes. Публикация и другие приговоры остаются отдельными воротами.
 
-Run in ordinary Docker without Alpine, using explicit cached tools:
+Run в обычном Docker без альпийского, с использованием явно кэшированных инструментов:
 
 ```sh
 python3 -I -B conformance/outcomeverify/check.py --output /new/evidence/live \
@@ -87,14 +83,6 @@ python3 -I -B conformance/outcomeverify/mutate_cli.py \
   --output /new/evidence/cli-mutant --public /new/evidence/live/consumer
 ```
 
-The lab composes the existing producer without subclassing its fixture helpers.
-One actual authorized Executor Create, Witness GET 404 and marker-backed KMS
-outcome prepare a genuine input. Its root operator then creates public snapshots
-and deliberately malformed **real KMS signed** vectors. These extra signatures
-are adversarial fixture contacts outside the production marker protocol, explicitly
-reported separately. No private keys or tokens enter the evidence or consumer.
-The first consumer run uses only public mounts and `--network none`. All producer
-PG/kind/OpenBao services then close before the final positive/negative consumer
-matrix runs. Successful verification still returns code 3, never CI success.
+Лаборатория составляет существующий производитель без подкласса его помощников тестовые данные. Один фактический авторизованный исполнитель Create, Witness GET 404 и результат KMS с маркерной поддержкой подготавливают подлинный вход. Его корневой оператор затем создает публичные векторы снимок и намеренно деформированные векторы **Реальный KMS подписан**. Эти дополнительные подписи являются состязательными контактами тестовые данные вне протокола производственного маркера. закрытый ключ или токены не вводятся в доказательство или потребителя. В первом потребительском пробеге используются только общественные крепления и `--network none`. Все сервисы производителя PG/kind/OpenBao затем закрываются до финальной матрицы потребителей positive/negative. Успешная проверка возвращает код 3, а не CI.
 
-[Decision and boundaries](../../handoff/ADR-2026-11-08-OFFLINE-OUTCOME-VERIFY.md).
+[Решения и границы](../../docs/wiki/records/handoff/ADR-2026-11-08-OFFLINE-OUTCOME-VERIFY.ru.md).

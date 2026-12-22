@@ -23,7 +23,7 @@ const (
 	I2PDestinationTLS TransportProfile = "i2p_destination_tls"
 )
 
-// Valid reports whether the route is a recognized A′ transport profile.
+// Valid reports whether the route is a recognized NeGNU SHUE transport profile.
 // Dispatch eligibility is checked separately by the enrolled capability.
 func (p TransportProfile) Valid() bool {
 	switch p {
@@ -116,17 +116,29 @@ const (
 // Update requires UID/RV in the server request, not just a client preflight.
 // ObservationRef and BindingRef name records to reverify; they are not evidence.
 type Precondition struct {
-	Presence        Presence
-	ObservationRef  string
-	BindingRef      string
-	UID             string
+	// Presence selects the absence check for a Create or the existing owned object
+	// required for an Update.
+	Presence Presence
+	// ObservationRef identifies the exact read on which planning relied. The caller
+	// checks its scope and freshness before using the plan.
+	ObservationRef string
+	// BindingRef identifies the separately established ownership record required by
+	// an Update. It is absent from a Create precondition.
+	BindingRef string
+	// UID identifies the observed Kubernetes object incarnation so a new object with
+	// the same name cannot satisfy the original update assumption.
+	UID string
+	// ResourceVersion is the opaque API value retained with the UID for the
+	// conditional update. The server must evaluate the precondition at write time.
 	ResourceVersion string
 	OwnerRef        string
 }
 
-// ActionPlan is detached metadata created only through NewCreate/NewUpdate.
-// It has no setters or authority; references require immutable store records.
-// The zero value is invalid, and cannot pass MatchesEffect.
+// ActionPlan is the immutable proposal that connects one operation and effect to an exact
+// workload change. [NewCreate] records an absence precondition. [NewUpdate] records the
+// observed UID, resource version and prior ownership binding. Callers can compare the
+// plan with an effect using [ActionPlan.MatchesEffect]. Dispatch requires a separately
+// authorized command.
 type ActionPlan struct {
 	metadata     Metadata
 	kind         Kind
@@ -208,18 +220,10 @@ func (p ActionPlan) MatchesEffect(e effect.Effect) error {
 }
 
 func (m Metadata) valid() bool {
-	if _, err := effect.New(m.Identity); err != nil {
-		return false
-	}
-	if _, err := target.New(m.Target.Fields()); err != nil {
-		return false
-	}
-	if m.IntentRevision < 0 || !reference(m.IntentRef) || !reference(m.PrincipalRef) ||
-		!reference(m.ClientRequestID) || !reference(m.OwnerRef) ||
-		!reference(m.ArtifactAuthorizationRef) || !reference(m.DesiredStateRef) {
-		return false
-	}
-	return m.Transport.Valid()
+	return m.Identity.Valid() && m.Target.Valid() && m.Transport.Valid() &&
+		m.IntentRevision >= 0 && reference(m.IntentRef) && reference(m.PrincipalRef) &&
+		reference(m.ClientRequestID) && reference(m.OwnerRef) &&
+		reference(m.ArtifactAuthorizationRef) && reference(m.DesiredStateRef)
 }
 
 func reference(value string) bool {

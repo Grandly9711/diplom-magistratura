@@ -7,7 +7,9 @@ import (
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 )
 
-// File is unavailable outside the qualified Linux durability profile.
+// File represents the checkpoint store on systems outside the supported Linux durability
+// profile. Open, Update and Restore return ErrCurrent so the consumer cannot acknowledge
+// a checkpoint that this implementation cannot persist.
 type File struct{}
 
 // Restore never weakens the unsupported-platform persistence refusal.

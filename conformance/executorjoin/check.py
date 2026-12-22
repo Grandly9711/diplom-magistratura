@@ -92,6 +92,11 @@ class Suite(admission.Suite):
   self.openssl(['x509','-in','/sign/mutate.pem','-outform','DER','-out','/sign/mutate.der']);self.credential=common.digest((self.private/'mutate.der').read_bytes())
   suite=self
   class API(http.server.BaseHTTPRequestHandler):
+   """Handle the fixture's Create request and return the synthetic Deployment response.
+
+   The suite records the POST separately from the TLS accept so a connection alone
+   cannot count as a dispatched operation.
+   """
    protocol_version='HTTP/1.1'
    def do_POST(self):
     body=self.rfile.read(int(self.headers['Content-Length']))
@@ -99,6 +104,12 @@ class Suite(admission.Suite):
     data=b'{"kind":"Deployment"}';self.send_response(201);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
    def log_message(self,*args):pass
   class Server(http.server.ThreadingHTTPServer):
+   """Record the negotiated TLS version and authenticated peer subject when a fixture
+   connection is accepted.
+
+   The HTTP handler separately records whether that connection delivered a Create
+   request.
+   """
    def get_request(self):
     conn,address=super().get_request();suite.tls_accepts.append(dict(version=conn.version(),peer=conn.getpeercert()['subject']));return conn,address
   self.server=Server(('127.0.0.1',0),API)

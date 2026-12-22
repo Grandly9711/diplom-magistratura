@@ -1,8 +1,19 @@
 # Code Quality Review Context
 
+<details>
+<summary>In other languages</summary>
+
+[Русский](code-quality-review-context.ru.md) · **English** · [简体中文](code-quality-review-context.zh-CN.md)
+
+</details>
+
+<a id="code-quality-review-context"></a>
+
 This file captures a review of the current implementation after adding Kubernetes integration checks, observability assets, DORA reporting, resilience tests, smoke checks, and demo scripts.
 
 No source-code changes should be made from this plan without explicit user approval.
+
+<a id="review-goals"></a>
 
 ## Review Goals
 
@@ -12,7 +23,11 @@ No source-code changes should be made from this plan without explicit user appro
 - Propose compact, concrete refactors.
 - Keep the working behavior intact unless a bug fix requires a behavior change.
 
+<a id="highest-priority-findings"></a>
+
 ## Highest Priority Findings
+
+<a id="1-cli-parsing-is-too-broad-and-duplicated"></a>
 
 ### 1. CLI parsing is too broad and duplicated
 
@@ -64,6 +79,8 @@ Status:
 - `report-dora` and `serve-dora` no longer parse unrelated pipeline/Kubernetes flags.
 - Existing path validation and Jenkins-only platform validation are kept for project pipeline commands.
 
+<a id="2-scale-downup-recovery-check-can-pass-too-loosely"></a>
+
 ### 2. Scale down/up recovery check can pass too loosely
 
 Files:
@@ -93,6 +110,8 @@ Suggested order:
 1. Keep current public flag behavior.
 2. Add helper that reads one deployment by name.
 3. Update tests to include unrelated degraded objects and prove the selected deployment drives the result.
+
+<a id="3-generated-jenkins-json-reports-are-fragile-shell-strings"></a>
 
 ### 3. Generated Jenkins JSON reports are fragile shell strings
 
@@ -136,6 +155,8 @@ Status:
 - The generated pipeline no longer builds those JSON files with shell `printf`.
 - Tests now check for `JsonOutput`/`writeFile` and guard against the old shell `printf` JSON pattern.
 
+<a id="4-scriptscheck-pipeline-on-projectsh-is-now-too-large"></a>
+
 ### 4. `scripts/check-pipeline-on-project.sh` is now too large
 
 Files:
@@ -170,7 +191,11 @@ Proposed change:
 
 Do not split into multiple scripts yet unless the file keeps growing.
 
+<a id="medium-priority-findings"></a>
+
 ## Medium Priority Findings
+
+<a id="41-kubernetes-runtime-was-minikube-only"></a>
 
 ### 4.1 Kubernetes runtime was minikube-only
 
@@ -190,7 +215,7 @@ Status:
 
 - Done for `k3s` and generic external clusters.
 - CLI and scripts now accept `--kubernetes-runtime minikube|k3s|external`.
-- `minikube` keeps the existing start/update-context behavior. (заменено 29.09.2026: M0.2 использует --keep-context и явный --context; update-context удалён)
+- `minikube` keeps the existing start/update-context behavior. (replaced with 29.09.2026: M0.2 uses --keep-context and explicit --context; update-context removed)
 - `k3s` and `external` use the current `kubectl` context and do not try to start cluster services.
 - Generated Jenkinsfiles for `k3s` avoid `minikube docker-env` and use `docker build` plus opt-in/controlled `docker push` behavior through `KUBERNETES_IMAGE_PUSH`.
 
@@ -204,7 +229,7 @@ Implementation details:
   - `external`
 - `internal/cli/run.go` validates `--kubernetes-runtime` for `generate` and `test-pipeline`.
 - `internal/integration/integration.go` resolves runtime from options first, then `KUBERNETES_RUNTIME`, then defaults to `minikube`.
-- For `minikube`, integration checks still require `minikube` and `kubectl`, then run `minikube status/start/update-context`. (заменено 29.09.2026: M0.2 использует --keep-context и явный --context; update-context удалён)
+- For `minikube`, integration checks still require `minikube` and `kubectl`, then run `minikube status/start/update-context`. (replaced with 29.09.2026: M0.2 uses --keep-context and explicit --context; update-context removed)
 - For `k3s` and `external`, integration checks require only `kubectl`, then verify `kubectl config current-context` and `kubectl cluster-info`.
 - `internal/generator/generator.go` keeps `Ensure Minikube Cluster` for minikube and generates `Ensure Kubernetes Cluster` for `k3s`/`external`.
 - For `k3s`/`external`, generated Docker deployment commands use:
@@ -219,6 +244,8 @@ Known limitation:
 - The program does not install or start `k3s`; this is intentional for IoT/edge devices because starting system services would require host privileges.
 - The `k3s` path assumes the current `kubectl` context can reach the cluster, usually via `KUBECONFIG=/etc/rancher/k3s/k3s.yaml` or a copied kubeconfig.
 - Image delivery for `k3s` currently assumes a registry reachable by the cluster. A future improvement could add explicit strategies such as `registry`, `ctr-import`, or `skip-build`.
+
+<a id="5-integration-live-check-has-hard-coded-minikube-resources"></a>
 
 ### 5. Integration live check has hard-coded minikube resources
 
@@ -256,8 +283,10 @@ Status:
 - Done using environment variables.
 - `internal/integration/integration.go` now reads `MINIKUBE_PROFILE`, `MINIKUBE_DRIVER`, `MINIKUBE_CPUS`, `MINIKUBE_MEMORY`, and `MINIKUBE_DISK_SIZE`.
 - Defaults remain `minikube`, `docker`, `2`, `4096`, and `10g`.
-- Live checks now use the selected profile for `minikube status`, `minikube start`, and `minikube update-context`. (заменено 29.09.2026: M0.2 использует --keep-context и явный --context; update-context удалён)
+- Live checks now use the selected profile for `minikube status`, `minikube start`, and `minikube update-context`. (replaced with 29.09.2026: M0.2 uses --keep-context and explicit --context; update-context removed)
 - Follow-up drift is also fixed: generated Jenkinsfiles and root `minikube.sh` now use `MINIKUBE_PROFILE` instead of assuming the `minikube` profile.
+
+<a id="6-tool-availability-detection-is-substring-based"></a>
 
 ### 6. Tool availability detection is substring-based
 
@@ -289,6 +318,8 @@ Status:
 - `internal/generator/generator.go` fills `required_tools` for generated Jenkins pipelines.
 - `internal/integration/integration.go` now prefers generator metadata and keeps content detection only as a fallback.
 
+<a id="7-observability-assets-are-raw-jsonyaml-strings"></a>
+
 ### 7. Observability assets are raw JSON/YAML strings
 
 Files:
@@ -316,6 +347,8 @@ Status:
 - Done for Grafana dashboards.
 - `kubernetes-overview.json` and `pipeline-observability.json` are now generated from Go structs with `json.MarshalIndent`.
 - Prometheus YAML and Markdown notes remain static strings for now because they are short and mostly prose/config snippets.
+
+<a id="8-dora-aggregation-has-simple-but-debatable-semantics"></a>
 
 ### 8. DORA aggregation has simple but debatable semantics
 
@@ -350,7 +383,11 @@ Status:
 - CLI summary prints approximation/source/window metadata.
 - Generated DORA notes now state that current aggregation is an approximation.
 
+<a id="low-priority--cleanup-findings"></a>
+
 ## Low Priority / Cleanup Findings
+
+<a id="9-repeated-stage-append-pattern-in-jenkins-generator"></a>
 
 ### 9. Repeated "stage append" pattern in Jenkins generator
 
@@ -372,6 +409,8 @@ Benefit:
 
 - Less visual noise.
 - Easier to add new stages without copy-paste.
+
+<a id="10-domain-types-are-becoming-a-catch-all"></a>
 
 ### 10. Domain types are becoming a catch-all
 
@@ -404,6 +443,8 @@ Status:
 - The former catch-all `internal/domain/types.go` was split into focused files inside the same `domain` package.
 - Type names, JSON tags, and package-level API were intentionally left unchanged.
 
+<a id="11-script-and-cli-use-different-names-for-similar-concepts"></a>
+
 ### 11. Script and CLI use different names for similar concepts
 
 Examples:
@@ -425,7 +466,11 @@ Status:
 - `scripts/check-pipeline-on-project.sh` now accepts `--run-kubernetes-checks` as an alias for `--run-kubernetes`.
 - `scripts/check-pipeline-on-project.sh` now accepts `--prometheus-output` as an alias for `--dora-prometheus`.
 
+<a id="suggested-refactor-plan"></a>
+
 ## Suggested Refactor Plan
+
+<a id="step-1-safety-fixes-only"></a>
 
 ### Step 1: Safety fixes only
 
@@ -434,6 +479,8 @@ Before broad cleanup, fix behavior that can mislead or surprise:
 1. Tighten scale down/up verification to selected deployment.
 2. Add guardrails in `check-pipeline-on-project.sh` for destructive flags.
 3. Add tests for Jenkins JSON report escaping.
+
+<a id="step-2-reduce-duplication"></a>
 
 ### Step 2: Reduce duplication
 
@@ -455,6 +502,8 @@ Status:
 - Command printing now goes through one `print_command` helper.
 - Script behavior and flag names were intentionally left unchanged.
 
+<a id="step-3-improve-generated-assets"></a>
+
 ### Step 3: Improve generated assets
 
 1. Move Grafana dashboard generation from raw strings to structs.
@@ -467,6 +516,8 @@ Status:
 - Grafana dashboard generation now uses structs and `json.MarshalIndent`.
 - DORA approximation fields/docs are included in JSON, CLI, Prometheus metadata, and generated notes.
 - `observability/prometheus/dora-exporter-scrape.yml` is generated when Prometheus and DORA observability are enabled, including the `pipeline-tool serve-dora` scrape target example.
+
+<a id="proposed-first-change-batch"></a>
 
 ## Proposed First Change Batch
 
@@ -501,6 +552,8 @@ Validation:
 - Run `bash -n scripts/check-pipeline-on-project.sh`.
 - Run `go test ./...`.
 - Check error paths for dangerous flag combinations before any build or cluster action starts.
+
+<a id="approval-rule"></a>
 
 ## Approval Rule
 

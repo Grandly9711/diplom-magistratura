@@ -74,7 +74,9 @@ type Command struct {
 // Expected binds a marker to one caller-retained exact command. InvocationID
 // distinguishes one call, not a key for replaying a grant after a lost reply.
 type Expected struct {
-	Marker       app.DispatchMarkerRef
+	Marker app.DispatchMarkerRef
+	// InvocationID distinguishes this execution of the retained command. Reusing its
+	// identifier cannot recreate a consumed dispatch right.
 	InvocationID string
 	Command      Command
 }
@@ -93,12 +95,20 @@ type Snapshot struct {
 	CurrentEpoch                                   int64
 	ProfileRef, QualificationRef, IncidentRef      string
 	UseState                                       app.DispatchUseState
-	InvocationID                                   string
-	LeaseUntil, GuardNotAfter, SessionNotAfter     time.Time
-	Release                                        releaseauth.Material
+	// InvocationID attributes the recorded use to a particular invocation. A later
+	// read can check which invocation consumed the marker when the original caller
+	// is uncertain.
+	InvocationID string
+	// LeaseUntil, GuardNotAfter and SessionNotAfter are distinct bounds on the
+	// worker lease, the guard decision and the enrolled session. The executor checks
+	// all applicable windows before relying on the snapshot.
+	LeaseUntil, GuardNotAfter, SessionNotAfter time.Time
+	Release                                    releaseauth.Material
 }
 
-// Clock supplies current trusted checking time, never time.Now from the core.
+// Clock supplies a cancellable time sample to the executor's authorization checks. A
+// failed sample prevents the service from relying on a lease or validity window whose
+// status it cannot determine.
 type Clock interface {
 	Now(context.Context) (time.Time, error)
 }

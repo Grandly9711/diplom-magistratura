@@ -11,6 +11,9 @@ import (
 	preparation "pipeline-tool/internal/aprime/application/outcomepreparation"
 )
 
+// attestationPredicate extends the prepared absence predicate with the outcome signing
+// authority, its authorization envelope and a fixed issue time. These fields become part
+// of the exact payload frozen for later signing.
 type attestationPredicate struct {
 	predicate
 	OutcomeAuthority  freeze.Authority `json:"outcomeAuthority"`

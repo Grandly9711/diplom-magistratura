@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+// portFunc exposes a test function as the signature verification backend. Each case can
+// observe the exact envelope and expected trust inputs reaching the adapter boundary.
 type portFunc func(context.Context, []byte, Expected) (Verified, error)
 
 func (f portFunc) Verify(ctx context.Context, data []byte, e Expected) (Verified, error) {

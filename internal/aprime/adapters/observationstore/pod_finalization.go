@@ -35,6 +35,9 @@ func (s *PodFinalizationStore) Close(ctx context.Context) error {
 	return s.base.Close(ctx)
 }
 
+// podFinalizationWire carries the database finalization snapshot and its separately
+// encoded deployment template. The adapter reconstructs the template in the domain
+// snapshot before the application checks the proof.
 type podFinalizationWire struct {
 	final.Snapshot
 	Template []byte

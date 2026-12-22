@@ -1,90 +1,84 @@
-# Persistent public consumer checkpoint
+# Текущее доверие после отзыва
 
-This slice adopts the existing signed deny publications and prevents a normal
-process restart/old caller config from discarding already accepted revocation.
-It uses only public files, a writable checkpoint and process wall clock. There
-are no DB/KMS/Kubernetes credentials, root private keys or network fetches.
+<details>
+<summary>На других языках</summary>
 
-`aprime-trust-state-adopt <config.json> <purpose> <publication.json>` selects
-`outcome_attestation` or `observation_witness` explicitly. Root/scope/key/bundle
-come from independent enrollment. The publication's unsigned State/Anchor/Source
-never select trust. Only a fresh actually signed deny may advance a stream;
-active refresh/restoration and new-key/root enrollment are separate protocols.
-Equal revision requires the same exact envelope; epoch/revision cannot decrease
-and revoked cannot weaken to suspected. Known deny replay after expiry confirms
-durability, preserving the SAME signed IssuedAt/NotAfter/envelope. It never
-restores active trust. Success exits 0 for administrative adoption only.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-`aprime-outcome-verify-current <config.json> <expected.json> <envelope.json>`
-uses wall-clock samples under the checkpoint lock, actual root/outcome/Witness
-crypto and the existing full independent CI/subject/target/proof validation.
-It persists sequence/time and reconfirms the exact prepared head before output.
-Time is checked again after durable I/O. Valid absence gives JSON containing
-`Outcome.CISuccess=false`, `Outcome.AsOf`, `Outcome.ValidUntil`, plus `Checkpoint`,
-and exits **3**. Error exits 1 with empty stdout; usage exits 2. No supported
-verification input gives CI success exit 0. This is knowledge at the recorded
-time/checkpoint, not a globally latest trust or Kubernetes assertion.
+</details>
 
-## Provisioning and restore boundary
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-The operator first provisions two independent roots, original signed active
-states and authority/Witness bundles outside candidate data. Use the strict
-`bootstrap/outcomecurrent.Config` schema:
+Потребитель проверяет публикацию отзыва и сохраняет принятую контрольную точку. При последующем запросе возраст свидетельства и состояние ключа оцениваются на текущий момент.
 
-- `CheckpointDirectory`, `Floor`, exact `Scope`, independent maximum snapshot
-  age (1..30000 ms) and evidence age policy;
-- `Outcome`: `AuthorityFile`, `BaselineFile`, `RootPublicKey` path, independent
-  `Authority` and `State` anchors;
-- `Witness`: `TrustFile`, `TrustDigest`, `BaselineFile`, `RootPublicKey` path,
-  independent `State` anchor.
+**Что проверить**
 
-There is **no AsOf field** or credential/endpoint discovery. Unknown fields,
-aliases/nulls and inline public-root bytes refuse. The explicit historical
-`aprime-outcome-verify` command retains its separate point-in-time contract.
+После перезапуска сопоставьте сохранённую ревизию и решение. Для защиты от восстановления старого файла требуется независимо сохранённый минимум.
 
-Preprovision a trusted 0700 directory with 0600 regular `lock` and `head.json`,
-owned by the process UID, without leaf symlinks/hard links. The v1 head has fields
-`Version="aprime-consumer-checkpoint/v1"`, UUID `CheckpointID`, UUID `EnrollmentID`,
-positive `Sequence`, UTC `CheckedAt`, and standard-base64 `OutcomeEnvelope` /
-`WitnessEnvelope`. Initial envelopes are the independently pinned active baselines.
-Missing/corrupt state never initializes or repairs itself. Initial provisioning,
-path ancestors, filesystem and owner are trusted; only Linux is qualified.
+**Объекты и поля**
 
-`Floor` contains the same checkpoint/enrollment IDs, minimum `Sequence` and exact
-canonical `Digest` at that sequence. Use `trustcheckpointfile.Codec.HeadDigest`:
-Go v1 typed struct JSON with CheckedAt normalized to UTC, not JCS or raw formatted
-file hashing. The actual provisioning example is in `check.py`.
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
 
-Retain a returned adoption `Floor` or verification `Checkpoint.Floor` independently
-of the checkpoint directory, then put it in trusted bootstrap for subsequent
-invocations. A restored head below that minimum or an equal-sequence different
-digest refuses. Every confirmed assessment advances the local sequence; this
-counter is separate from signed snapshot revision and domain epoch. Old bootstrap
-floors remain lower bounds and cannot clear a deny in the current directory.
+Реализация · [service.go · InspectCheckpoint](../../internal/aprime/application/outcomecurrent/service.go#L27)
 
-Restoring BOTH the directory and its external floor cannot be detected by local
-files. Restoring an unseen revision above an older retained floor is also outside
-the guarantee. The live profile explicitly demonstrates the both-restored boundary
-while old active snapshots remain fresh. Keep the floor in a different rollback
-domain; this slice supplies a receipt, not a remote/TPM monotonic service. New
-enrollment/root rotation, external floor distribution and recurring refresh need
-their own protocol. Root-holder compromise is outside this protection.
+Проверка или материалы · [check.py · main](check.py#L128)
 
-## Persistence and failures
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
 
-Actual `flock` serializes processes through crypto and fsync/rename/directory-fsync.
-The prepared next head must match the store reply's digest. No result is issued
-after stale replies, uncertainty, backward clock or expiry during persistence.
-Already persisted deny is never undone because output or later verification
-failed. Adoption is independent of outcome validity and companion-state freshness;
-cryptographically invalid stored checkpoint data refuses implicit repair.
+**Воспроизведение из корня проекта**
 
-The signed state window is unchanged by replay or checkpoint CheckedAt. Every use
-actually authenticates stored envelopes; cached flags are not crypto assurance.
-An expired known deny remains denied, while an unknown expired candidate cannot
-be adopted. Clock integrity beyond the saved high-water mark is an assumption.
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
 
-## Qualification
+```sh
+go test -buildvcs=false -count=1 -run '^TestCurrent' ./conformance/observationmatch
+```
+
+<a id="record"></a>
+
+<a id="persistent-public-consumer-checkpoint"></a>
+
+## Постоянный общественный потребитель контрольная точка
+
+Этот срез принимает существующие подписанные публикации отказов и предотвращает нормальный процесс restart/old конфигурация абонента от отбрасывания уже принятый отзыв. Он использует только общедоступные файлы, записываемый контрольная точка и настенные часы. Не существует учетных данных DB/KMS/Kubernetes, root закрытый ключ или сетевых файлов.
+
+`aprime-trust-state-adopt <config.json> <purpose> <publication.json>` явно выбирает `outcome_attestation` или `observation_witness`. Root/scope/key/bundle происходит от независимого регистрация. Неподписанный State/Anchor/Source никогда не выбирает доверие. Только свежий фактически подписанный отказ может продвинуть поток; активные refresh/restoration и new-key/root регистрация являются отдельными протоколами. Для равного пересмотра требуется один и тот же точный конверт; epoch/revision не может уменьшиться, а отмененный не может ослабнуть до подозрения. Известно, что отказ от повторного воспроизведения после истечения срока действия подтверждает долговечность, сохраняя подписанный SAME IssuedAt/NotAfter/envelope., он никогда не восстанавливает активное доверие. Успех выходит из 0 только для административного принятия.
+
+`aprime-outcome-verify-current <config.json> <expected.json> <envelope.json>` использует настенные часы под замком контрольная точка, фактическую криптовалюту root/outcome/Witness и существующую полную независимую валидацию CI/subject/target/proof. Он сохраняет sequence/time и подтверждает точную подготовленную головку перед выходом. Время снова проверяется после длительного отсутствия I/O. Valid, которое дает JSON, содержащий `Outcome.CISuccess=false`, `Outcome.AsOf`, `Outcome.ValidUntil`, плюс `Checkpoint` и выходы **3**. Ошибка выходит из 1 с пустым стадом; использование выходит из 2. Ни один поддерживаемый ввод проверки не дает выходу CI из 0. Это знание в записанном time/checkpoint, а не новейшее глобальное доверие или утверждение Kubernetes.
+
+<a id="provisioning-and-restore-boundary"></a>
+
+### Проведение и восстановление границ
+
+Оператор сначала предоставляет два независимых корня, оригинальные подписанные активные состояния и пакеты authority/Witness за пределами данных кандидатов. Используйте строгую схему `bootstrap/outcomecurrent.Config`:
+
+- `CheckpointDirectory`, `Floor`, точный `Scope`, независимый максимальный возраст снимок (1.. 30000 ms) и возрастная политика;
+- `Outcome`: `AuthorityFile`, `BaselineFile`, `RootPublicKey` путь, независимые якоря `Authority` и `State`;
+- `Witness`: `TrustFile`, `TrustDigest`, `BaselineFile`, `RootPublicKey` путь, независимый якорь `State`.
+
+Существует открытие **Нет поля AsOf** или credential/endpoint. Неизвестные поля, aliases/nulls и встроенные байты с публичными корнями отказывают. Эксплицитная историческая команда `aprime-outcome-verify` сохраняет свой отдельный контракт.
+
+Предоставить доверенный каталог 0700 с 0600 обычными `lock` и `head.json`, принадлежащими процессу UID, без листовых ссылок symlinks/hard. Головка v1 имеет поля `Version="aprime-consumer-checkpoint/v1"`, UUID `CheckpointID`, UUID `EnrollmentID`, положительные `Sequence`, UTC `CheckedAt` и стандартно-базовые 64 `OutcomeEnvelope`/`WitnessEnvelope`. Первоначальные оболочки представляют собой независимо прикрепленные активные исходные линии. Состояние Missing/corrupt никогда не инициализирует и не ремонтирует себя. Первоначальная поддержка, предки пути, файловая система и владелец являются надежными; только Linux имеет квалификацию.
+
+`Floor` содержит те же идентификаторы checkpoint/enrollment, минимальный `Sequence` и точный канонический `Digest` в этой последовательности. Используйте `trustcheckpointfile.Codec.HeadDigest`: Go v1 типизированную структуру JSON с CheckedAt, нормализованной до UTC, а не JCS или хеширование файлов в сыром формате. Фактический пример предоставления находится в `check.py`.
+
+Retain - возвращенное принятие `Floor` или проверка `Checkpoint.Floor` независимо от каталога контрольная точка, затем поместите его в доверенный бутстрап для последующих вызовов. Восстановленная головка ниже этого минимума или равной последовательности, отличающейся от дайджест, отказывается. Каждая подтвержденная оценка продвигает локальную последовательность; этот счетчик отделен от подписанной версии снимок и эпохи домена. Старые полы бутстрапа остаются нижними границами и не могут очистить от отрицания в текущем каталоге.
+
+Восстановление BOTH каталога и его внешнего пола не может быть обнаружено локальными файлами. Восстановление невидимого пересмотра над старым сохраненным этажом также выходит за рамки гарантии. Живой профиль явно демонстрирует восстановленную границу, а старый активный снимок остается свежим. Держите пол в другом домене откат; этот срез обеспечивает квитанция, а не монотонную услугу remote/TPM. Новый поворот enrollment/root, внешнее распределение пола и постоянное обновление требуют своего протокола. Компромисс корневого держателя находится вне этой защиты.
+
+<a id="persistence-and-failures"></a>
+
+### Настойчивость и неудачи
+
+Фактический `flock` сериализует процессы с помощью крипто и fsync/rename/directory-fsync. Подготовленный следующий руководитель должен соответствовать дайджест ответа магазина. Никакой результат не выдается после устаревших ответов, неопределенности, обратных часов или истечения срока действия во время настойчивости. Отрицание никогда не прекращается, потому что выход или более поздняя проверка не удались. Принятие не зависит от достоверности результатов и свежести состояния компаньона; криптографически недействительные хранящиеся данные контрольная точка отказываются от неявного восстановления.
+
+Подписанное государственное окно не изменяется при воспроизведении или контрольная точка CheckedAt. Каждое использование на самом деле аутентифицирует хранимые конверты; кэшированные флаги не являются криптографическим обеспечением. Истекшее известное отрицание остается отрицаемым, в то время как неизвестный просроченный кандидат не может быть принят. Целостность часов за пределами сохраненного знака высокой воды является предположением.
+
+<a id="qualification"></a>
+
+### Квалификация
 
 ```sh
 go test -buildvcs=false -count=1 -run '^TestCurrent' ./conformance/observationmatch
@@ -94,21 +88,8 @@ python3 -I -B conformance/outcomecurrent/check.py --output <new-directory> \
   --build-cache /tmp/diplom-go-cache
 ```
 
-Unit tests reuse actual root/Witness/ECDSA signatures and the real file adapter.
-Clock/reply-loss wrappers are labeled models. Self-review's stale reply regression
-has an actual semantic RED before correction and GREEN afterward. Ten disposable
-rule controls require named semantic failures, baseline PASS and restored PASS.
+Тесты блоков повторно используют фактические подписи root/Witness/ECDSA и реальный адаптер файлов. Обертки Clock/reply-loss имеют маркировку моделей. Регрессия самоанализа имеет семантический RED перед коррекцией и GREEN после. Десять одноразовых элементов управления правилами требуют именованных семантических отказов, базового PASS и восстановленного PASS.
 
-The owned Docker profile produces one actual PG/kind/OpenBao outcome, drives
-actual SecurityOperator events and existing purpose-specific publisher processes,
-then runs public-only current consumers with `--network none`. It tests actual
-process restarts, OS flock between two consumer processes, SIGKILL **after confirmed
-file+directory fsync**, independent retained restore floor, strict config, actual
-30-second expiry, known expired deny replay, and a compiled CLI exit-policy mutant.
-Producer services stop before final consumer checks. Source operator calls are
-owned psql LOGIN fixtures; external operator identity issuance is not qualified.
-Replicas=0 and no workload Pods: image execution/rollout are not qualified.
+Принадлежащий профиль Docker дает один фактический результат PG/kind/OpenBao, управляет реальными событиями SecurityOperator и существующими процессами издателя, а затем запускает только публичных текущих потребителей с `--network none`. Он тестирует фактический перезапуск процесса, стаю OS между двумя потребительскими процессами, SIGKILL **После подтверждения File+directory fsync**, независимый сохраненный пол восстановления, строгую конфигурацию, фактическое истечение срока действия 30-second, известное просроченное повторение отрицания и компилируемый мутант выходной политики CLI. Производители останавливаются перед финальной проверкой потребителей. Звонки оператора-источника принадлежат psql LOGIN тестовые данные; выдача внешнего идентификатора оператора не квалифицирована. Replicas = 0 и без рабочих нагрузок Pods: изображение execution/rollout не квалифицировано.
 
-No claim covers crash/power loss during rename or fsync, actual injected disk
-failure, network distribution, current unseen revocations, host clock compromise
-or whole-state/floor rollback. The general/independent audit remains deferred.
+Никакие претензии не покрывают потерю crash/power во время переименования или fsync, фактический отказ вводимого диска, распространение сети, текущие невидимые отзывы, компромисс с часами хоста или whole-state/floor откат. Аудит general/independent откладывается.

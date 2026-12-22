@@ -59,6 +59,9 @@ func badSignature(t *testing.T, envelope []byte) []byte {
 	return data
 }
 
+// ledger models the executor's consume and recheck ports and supplies the test clock. It
+// can return an uncertain commit or alter state after consumption so the suite can count
+// what reached the transport.
 type ledger struct {
 	s         executor.Snapshot
 	now       time.Time
@@ -90,6 +93,8 @@ func (l *ledger) Recheck(context.Context, executor.Expected) (executor.Snapshot,
 	return l.s, nil
 }
 
+// source supplies the test's current executor policy, tracks reads and can simulate
+// revocation. This lets successive authorization checks observe a policy change.
 type source struct {
 	policy  executorpolicy.Policy
 	revoked atomic.Bool
@@ -104,6 +109,9 @@ func (s *source) Current(context.Context, executor.Command) (executorpolicy.Poli
 	return s.policy, nil
 }
 
+// fixture owns the local TLS server, runtime session and counters for HTTP requests and
+// handshakes. A test hook can change state during TLS so the suite can distinguish a
+// completed handshake from a dispatched request.
 type fixture struct {
 	server     *httptest.Server
 	options    securetls.Options

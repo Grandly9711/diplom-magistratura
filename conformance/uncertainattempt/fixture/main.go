@@ -19,8 +19,13 @@ import (
 	"pipeline-tool/internal/aprime/effect"
 )
 
+// metadata exposes an attempt snapshot derived from the real aggregate to the fixture's
+// application query. It lets the experiment check an uncertain attempt's historical
+// metadata without opening a database.
 type metadata struct{ work app.AttemptSnapshot }
 
+// LoadAttempt supplies the already reconstructed attempt snapshot for the query under
+// test. Creating or dispatching a new attempt is outside this reader's capabilities.
 func (m metadata) LoadAttempt(context.Context, app.AttemptKey) (app.AttemptSnapshot, error) {
 	return m.work, nil
 }

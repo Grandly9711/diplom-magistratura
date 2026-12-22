@@ -41,8 +41,12 @@ type Config struct {
 	}
 }
 
+// wallClock supplies the verification instant to the current-outcome consumer. Signed
+// validity intervals and the retained checkpoint govern the result at this independently
+// sampled time.
 type wallClock struct{}
 
+// Now returns local process time in UTC for the consumer's freshness check.
 func (wallClock) Now() time.Time { return time.Now().UTC() }
 
 // Service reads bounded public config/roots/baselines and opens a preprovisioned

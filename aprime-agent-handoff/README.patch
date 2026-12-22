@@ -1,0 +1,36 @@
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@
+ | Consumer | `aprime-pod-outcome-verify` для офлайн-проверки и `aprime-pod-outcome-current` с независимым floor |
+ | Trust state | `aprime-pod-trust-state-job`, `aprime-trust-state-serve`, `aprime-pod-trust-state-delivery-relay` и `aprime-pod-trust-state-delivery-job run-next`. [Автоматическая доставка v2](handoff/APRIME-V2-DELIVERY-DISPATCH.md) и [расписание в Docker Compose](scripts/docker-delivery/README.md) |
+ 
+-Миграции OperationStore доходят до `031`. Сценарии release admission,
++В дереве OperationStore последняя миграция — [035](sql/operationstore/035_i2p_pod_observation.sql). Сценарии release admission,
+ Executor v2, независимого Witness, KMS и consumer проверялись на одноразовых
+ стендах. Точный охват указан в отчётах. Интеграция с Argo CD через CRD,
+ проверка HA и эксперимент Recovery Advisor остаются проектными этапами.
+@@ -56,6 +56,24 @@
+ KMS и consumer с независимым floor. Для него нужны подготовленные кешированные
+ образы и инструменты. [Запуск и ожидаемые результаты](conformance/truststatejob/README.md)
+ 
++## Локальные проверки безопасности
++
++Стенд mTLS показывает, сколько байтов HTTP получил сервер при совпадении и несовпадении закреплённого открытого ключа. Сравнение консенсусов Tor работает с двумя сохранёнными файлами. Для первого знакомства запустите синтетический пример.
++
++```sh
++python3 -I -B scripts/security/testdata/spki-lab/run.py
++python3 -I -B scripts/security/tor_consensus_diff.py --demo
++```
++
++Проверьте, какие модули и манифесты выбраны для сканирования. Для самого прогона укажите новый каталог отчётов.
++
++```sh
++python3 -I -B scripts/security/scan_local.py all --plan
++python3 -I -B scripts/security/scan_local.py all --output tmp/security-scan-01
++```
++
++Требования к инструментам, режим со штатным клиентом A′ и расшифровка отчётов приведены в [руководстве по локальным проверкам](docs/security-local.md).
++
+ ## Структура и документация
+ 
+ | Путь | Содержимое |

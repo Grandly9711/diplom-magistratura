@@ -18,6 +18,9 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/podselection"
 )
 
+// ledger wraps the Pod selection store so a test can pause a verified snapshot under
+// lock. Selection is rechecked on continuation before the underlying store may record the
+// proposed binding.
 type ledger struct {
 	*observationstore.PodSelectionStore
 	stage string
@@ -33,6 +36,10 @@ func pause(stage string) error {
 	}
 	return nil
 }
+
+// CommitPodSelection forwards the candidate binding and runs the real check in the
+// transaction. In the locked-stage case the second check observes any validity change
+// during the pause.
 func (l ledger) CommitPodSelection(ctx context.Context, e selection.Expected, b selection.Binding, check func(context.Context, selection.Snapshot) error) (selection.Receipt, error) {
 	return l.PodSelectionStore.CommitPodSelection(ctx, e, b, func(ctx context.Context, s selection.Snapshot) error {
 		if err := check(ctx, s); err != nil {

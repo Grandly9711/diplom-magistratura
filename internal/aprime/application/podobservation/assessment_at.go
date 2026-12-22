@@ -21,6 +21,12 @@ func AssessAt(ctx context.Context, e Expected, stored Stored, scope obs.Scope, t
 	return s.Assess(ctx, e, stored)
 }
 
+// assessmentAuthority presents the policy head and verified platform qualification
+// selected for a point-in-time assessment. Its value is fixed for that invocation so
+// rechecking the witness uses the same assessment inputs.
 type assessmentAuthority struct{ value Authority }
 
+// Current returns the authority captured for this assessment. Verification of the
+// supplied qualification and selection of the expected head precede construction of this
+// value.
 func (a assessmentAuthority) Current(context.Context) (Authority, error) { return a.value, nil }

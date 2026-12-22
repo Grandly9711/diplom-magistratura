@@ -27,6 +27,9 @@ import (
 	app "pipeline-tool/internal/aprime/application"
 )
 
+// scenario identifies a generated database history by its lookup key, selected attempt ID
+// and optional predecessor. The reader suite uses these identifiers to relate the
+// returned snapshot to a particular fixture.
 type scenario struct {
 	Name, AttemptID, PriorID string
 	Key                      app.AttemptKey
@@ -43,14 +46,25 @@ type observations struct {
 	failCommit bool
 	pid        atomic.Uint32
 }
+
+// connector wraps the real PostgreSQL driver connector so the harness can observe
+// statements on connections opened by database/sql during an attempt read.
 type connector struct {
 	driver.Connector
 	o *observations
 }
+
+// conn forwards the reader's real database operations and exposes transaction start and
+// the scoped SELECT to the test observer. This allows the test to count the business
+// reads independently of connection setup.
 type conn struct {
 	*stdlib.Conn
 	o *observations
 }
+
+// transaction forwards the read transaction's commit and exposes its result to the
+// observer. The harness can distinguish a confirmed snapshot from a read that could not
+// confirm commit.
 type transaction struct {
 	driver.Tx
 	o *observations
@@ -310,6 +324,8 @@ func snapshotRace(t *testing.T, ctx context.Context, admin, pool *sql.DB, q *app
 	_, err = lock.ExecContext(ctx, "SELECT pg_advisory_lock(97311,1)")
 	must(t, err)
 	must(t, pool.PingContext(ctx))
+	// result carries the snapshot or error returned by the asynchronous database read
+	// while the harness controls the lock that can delay it.
 	type result struct {
 		value app.AttemptReadResult
 		err   error

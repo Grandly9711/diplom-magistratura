@@ -18,6 +18,11 @@ def require(ok, message):
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Expose the first response to a scoped Kubernetes API probe by disabling redirect
+    following.
+
+    This keeps its credential and measured status tied to the intended API call.
+    """
     def redirect_request(self, *args, **kwargs):
         return None
 

@@ -18,6 +18,8 @@ import (
 	app "pipeline-tool/internal/aprime/application/releaseauth"
 )
 
+// testClock supplies a fixed assessment time to the release-check command so signature
+// validity cases are independent of the machine's wall clock.
 type testClock struct{ now time.Time }
 
 func (c testClock) Now(context.Context) (time.Time, error) { return c.now, nil }

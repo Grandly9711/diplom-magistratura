@@ -14,6 +14,9 @@ import (
 	selection "pipeline-tool/internal/aprime/application/observationselection"
 )
 
+// finalLedger supplies an absence-finalization snapshot and counts attempted writes. A
+// configured error lets the test check which decision and receipt, if any, the caller can
+// observe.
 type finalLedger struct {
 	snapshot absence.Snapshot
 	writes   int

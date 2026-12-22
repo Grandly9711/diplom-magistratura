@@ -71,7 +71,12 @@ def delivery_snapshot():
 
 
 class Bootstrap(restore['Suite']):
-    """Enroll the explicit local scope using the actual v2 release and Guard paths."""
+    """Enroll the explicit local dispatch scope through release admission and Guard.
+
+    The fixture owns the Kubernetes target and distinct store, policy-head and fence
+    connections used to exercise a registered Create. The selected identities are
+    supplied to the working commands.
+    """
 
     authority_validity = dt.timedelta(days=DAYS)
 

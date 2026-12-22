@@ -23,10 +23,15 @@ const (
 	// PredicateType is explicitly separate from the unchanged absence v1 profile.
 	PredicateType = "https://example.invalid/aprime/verified-outcome/present-pod/v2"
 	// AuthorityVersion and AuthorityPayloadType require a separately signed policy.
-	AuthorityVersion     = "aprime-outcome-authority/v2"
+	AuthorityVersion = "aprime-outcome-authority/v2"
+	// AuthorityPayloadType identifies the authorization document for the Pod outcome
+	// signer. Verifiers authenticate it with the enrolled root before using the
+	// outcome authority.
 	AuthorityPayloadType = "application/vnd.aprime.outcome-authority.v2+json"
 	// PayloadType is the in-toto DSSE media type; no signature is produced here.
-	PayloadType     = freeze.PayloadType
+	PayloadType = freeze.PayloadType
+	// MaxPayloadBytes bounds the frozen Pod outcome payload using the same limit as
+	// the shared freeze protocol. The encoded envelope has separate framing overhead.
 	MaxPayloadBytes = freeze.MaxPayloadBytes
 )
 

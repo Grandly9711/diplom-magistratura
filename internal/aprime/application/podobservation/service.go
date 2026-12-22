@@ -19,12 +19,25 @@ import (
 const (
 	// Version and PayloadType separate this bounded present-Pod protocol from
 	// the unchanged Deployment-only observation v1 and every terminal profile.
-	Version          = "aprime-pod-observation/v1"
-	PayloadType      = "application/vnd.aprime.pod-observation.v1+json"
-	Profile          = "aprime/deployment-pod-owned-fields/v1"
-	Contacts         = 8
+	Version = "aprime-pod-observation/v1"
+	// PayloadType identifies the Pod witness protocol in the signed DSSE input.
+	// Consumers use it when authenticating the original evidence bytes.
+	PayloadType = "application/vnd.aprime.pod-observation.v1+json"
+	// Profile identifies the Pod observation profile expected by this service. It
+	// selects the contract under which the protected workload fields are assessed.
+	Profile = "aprime/deployment-pod-owned-fields/v1"
+	// Contacts fixes the number of scoped Kubernetes reads in a complete Pod
+	// observation. Each read is charged before it is issued.
+	Contacts = 8
+	// MaxResponseBytes bounds each captured Kubernetes response before projection of
+	// the protected fields. The limit applies separately to each response in the
+	// observation bundle.
 	MaxResponseBytes = 64 << 10
-	MaxPayloadBytes  = 1 << 20
+	// MaxPayloadBytes bounds the serialized Pod witness message accepted by the signer
+	// and verifier, including its recorded evidence.
+	MaxPayloadBytes = 1 << 20
+	// MaxEnvelopeBytes bounds the outer DSSE envelope before its signature and payload
+	// can be used by a verifier.
 	MaxEnvelopeBytes = 2 << 20
 )
 
@@ -110,7 +123,10 @@ type Signed struct {
 	PayloadDigest     string
 }
 
-// Receipt acknowledges a confirmed evidence admission, not a terminal result.
+// Receipt acknowledges that the witness evidence was admitted by the store.
+// VerificationID selects that admission and ReceivedAt is its database timestamp.
+// Selection and finalization still need to evaluate the signed evidence for their own
+// purposes.
 type Receipt struct {
 	VerificationID string
 	ReceivedAt     time.Time
@@ -165,12 +181,16 @@ type Selector interface {
 	Select(Challenge, Bundle) (Names, error)
 }
 
-// Signer belongs only to the separate Witness process, never the inspector.
+// Signer signs the collector's Pod observation message using the dedicated witness
+// identity. It returns the original payload and its envelope so later selection can
+// authenticate the same observation bytes.
 type Signer interface {
 	Sign(context.Context, Message) (Signed, error)
 }
 
-// Verifier authenticates the exact new DSSE bytes with an externally pinned key.
+// Verifier authenticates a stored Pod observation using externally supplied witness
+// trust. The returned message is the input to checks on the challenge, target linkage and
+// projection of protected fields.
 type Verifier interface {
 	Verify(context.Context, Signed, obs.Trust) (Message, error)
 }

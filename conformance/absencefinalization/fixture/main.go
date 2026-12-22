@@ -19,6 +19,9 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/observation"
 )
 
+// ledger wraps the actual observation store for the absence-finalization experiment. Its
+// stage can suspend the transaction after the application has checked the locked snapshot
+// so the harness can observe the commit boundary.
 type ledger struct {
 	*observationstore.Store
 	stage string
@@ -34,6 +37,10 @@ func pause(stage string) error {
 	}
 	return nil
 }
+
+// CommitAbsenceFinalization delegates to the real transaction and runs its verification
+// callback before the optional locked-stage pause. The receipt still comes from the
+// underlying store.
 func (l ledger) CommitAbsenceFinalization(ctx context.Context, e absence.Expected, b selection.Binding, verify func(context.Context, absence.Snapshot) error) (absence.Receipt, error) {
 	return l.Store.CommitAbsenceFinalization(ctx, e, b, func(ctx context.Context, s absence.Snapshot) error {
 		if err := verify(ctx, s); err != nil {

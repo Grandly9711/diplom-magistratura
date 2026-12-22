@@ -9,6 +9,12 @@ import threading
 
 
 class FreezeCommitLoss:
+    """Make the commit acknowledgement ambiguous in the owned Pod outcome freeze
+    experiment.
+
+    The harness observes the client result and reads persistent state separately, since
+    a failed reply alone cannot establish whether the database committed.
+    """
     def __init__(self, private, address):
         self.private, self.address = private, address
         self.connections, self.workers, self.errors = [], [], []

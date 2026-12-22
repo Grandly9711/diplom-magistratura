@@ -18,8 +18,9 @@ import (
 	"pipeline-tool/internal/aprime/plan"
 )
 
-// Connection fixes one management database's independent endpoint/LOGIN/TLS.
-// OperationStore and current-head credentials/storage are provisioned separately.
+// Connection identifies a single enrolled PostgreSQL address, port, database name, login
+// and TLS profile for executor bootstrap. Each participating authority receives its own
+// connection configuration and credential material.
 type Connection struct {
 	Address    string
 	Port       uint16

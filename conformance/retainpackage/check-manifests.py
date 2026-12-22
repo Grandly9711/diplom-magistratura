@@ -38,6 +38,9 @@ def replica(obj, slot, digest):
             and not container.get("envFrom") and not container.get("env"), name + " command or environment")
     require(container["securityContext"] == {"readOnlyRootFilesystem": True, "allowPrivilegeEscalation": False,
                                              "capabilities": {"drop": ["ALL"]}}, name + " container privileges")
+    require(container.get("resources") == {"requests": {"cpu": "100m", "memory": "64Mi"},
+                                           "limits": {"cpu": "500m", "memory": "128Mi"}},
+            name + " base resource budget")
     volumes = {v["name"]: v for v in pod["volumes"]}
     mounts = {m["name"]: m for m in container["volumeMounts"]}
     require(len(pod["volumes"]) == len(container["volumeMounts"]) == 2 and set(volumes) == set(mounts) == {"api", "database"},
@@ -60,11 +63,18 @@ def replica(obj, slot, digest):
 def check(objects, digest):
     require(re.fullmatch(r"sha256:[a-f0-9]{64}", digest), "invalid manifest digest")
     by_key = {(o["kind"], o["metadata"]["name"]): o for o in objects}
-    require(len(by_key) == len(objects) == 7, "unexpected object count")
+    require(len(by_key) == len(objects) == 8, "unexpected object count")
     for o in objects:
         cluster = o["kind"] in ("ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding")
         require(o["metadata"].get("namespace") == (None if cluster else NS), "unexpected namespace")
     rbac = "rbac.authorization.k8s.io"
+    network = by_key["NetworkPolicy", NAME]
+    network_spec = network["spec"]
+    require(network["apiVersion"] == "networking.k8s.io/v1"
+            and network_spec["podSelector"] == {"matchLabels": {"app.kubernetes.io/name": NAME}}
+            and set(network_spec["policyTypes"]) == {"Ingress", "Egress"}
+            and network_spec.get("ingress", []) == [] and network_spec.get("egress", []) == [],
+            "Retain default network policy")
     require(by_key["ServiceAccount", NAME]["automountServiceAccountToken"] is False, "automatic service token")
     rules = by_key["Role", NAME]["rules"]
     require(rules == [{"apiGroups": [GROUP], "resources": ["secureworkloads"], "resourceNames": ["release"],

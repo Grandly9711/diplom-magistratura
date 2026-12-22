@@ -1,46 +1,58 @@
-# Signed platform assertion verifier
+# Квалификация платформы
 
-`aprime-platform-verify <trusted-config.json> <envelope.json>` is a public-only
-operator diagnostic for the new closed `aprime-platform-qualification/v1` DSSE
-profile. Exit0 means that one assertion matched independent pins at the local
-operator clock. It is not a Guard grant, admission, deployment success or a
-replacement for a current platform publisher. The command has no Kubernetes,
-DB, network, signing or dispatch port. Production v2 dispatch remains closed.
+<details>
+<summary>На других языках</summary>
 
-The application verifier takes an explicit clock and real crypto port. Exact
-document ID/revision/payload hash and full enrollment come from separate trusted
-policy, never the checked assertion. The separate platform root must differ
-from the five configured release/artifact/executor-policy/Witness/outcome roots.
-The crypto adapter authenticates exact bytes and the new fixed payload type
-before strict DTO decoding; keyid never chooses the root. Active=false, bad
-purpose/epoch/scope, stale/future/overlong lease, clock regression, missing pins,
-unknown/null/duplicate fields and cross-protocol bytes return no verified value.
-Every check repeats verification and samples time again after crypto.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-The new document's schema is [`protocol.schema.json`](protocol.schema.json).
-Every object is closed; all fields are required. The bound body profile remains
-`aprime/deployment-template-bytes/v2` with its unchanged frozen schema hash.
-The verifier compares the entire comparable enrollment, including exact image
-repository AND digest, namespace/ServiceAccount UID, endpoint/CA/SPKI, both
-admission bundles, network/RBAC/quota/runtime projections and evidence digest.
-Changing an admission, binding or parameter requires a new qualification pin.
+</details>
 
-The reference floor here is the **exact independently retained revision/hash**.
-The verifier never lowers or auto-discovers it. This is not an independently
-stored dynamic high-water mark: restoring/replaying the entire trusted config
-and clock is outside this slice. A future current publisher/capsule provider
-must authenticate/fence that state and persist versioned qualification bindings
-in the Plan/Guard/capsule. A checked result may not be cached as permission.
-An unseen revocation can be withheld until signed lease expiry (at most120s).
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-The issuer in `fixture/` is test-only: ephemeral Ed25519 keys in memory, separate
-public trust fixtures, no private key files or production enrollment authority.
-Each semantic negative has an independently verified real signature. Native
-Go tests cover every signed enrollment scalar and exact old/forked pins. Mutation
-controls require named semantic RED and restored full GREEN in isolated copies.
+Оператор сопоставляет подписанное утверждение платформы с заранее заданными идентификаторами и сроком. Проверенная привязка становится входом квалифицированного исполнения.
 
-With cached tools/images/modules prepared as in the existing Jenkins/Pod-v2
-packets, use fresh output directories and an unused owned subnet:
+**Что проверить**
+
+Успешная проверка утверждения не выдаёт разрешения Guard. Для действий в кластере также требуется действующий план.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [service.go · Valid](../../internal/aprime/application/platformqualification/service.go#L179)
+
+Проверка или материалы · [check.py · main](check.py#L113)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/platformqualification
+```
+
+<a id="record"></a>
+
+<a id="signed-platform-assertion-verifier"></a>
+
+## Подписанный платформенный верификатор
+
+`aprime-platform-verify <trusted-config.json> <envelope.json>` является общедоступной диагностикой оператора для нового закрытого профиля `aprime-platform-qualification/v1` DSSE. Exit0 означает, что одно утверждение совпадало с независимыми точками на часах местного оператора. Это не грант, прием, успех развертывания или замена для текущего издателя платформы. Командование не имеет Kubernetes, DB, сетевого, подписного или диспетчерского порта. Производство v2 остается закрытым.
+
+Верификатор приложений использует явные часы и реальный криптопорт. Точный документ ID/revision/payload хэш и полный регистрация исходят из отдельной доверенной политики, а не проверенного утверждения. Отдельный корень платформы должен отличаться от пяти сконфигурированных корней release/artifact/executor-policy/Witness/outcome. Криптоадаптер аутентифицирует точные байты и новый фиксированный тип полезной нагрузки перед строгим декодированием DTO; Keyid никогда не выбирает корень. Active=false, bad purpose/epoch/scope, stale/future/overlong аренда, тактовая регрессия, отсутствующие штифты, поля unknown/null/duplicate и кросс-протокольные байты не возвращают проверенного значения. Каждая проверка повторяет проверку и образцы снова после криптографии.
+
+Схема нового документа — [`protocol.schema.json`](protocol.schema.json). Каждый объект закрыт, требуются все поля. Связанный профиль тела остается `aprime/deployment-template-bytes/v2` с неизмененным хэшом замороженной схемы. Проверяющий сравнивает весь сопоставимый регистрация, включая точный репозиторий изображений AND дайджест, namespace/ServiceAccount UID, endpoint/CA/SPKI, как приемные пучки, прогнозы network/RBAC/quota/runtime, так и доказательства дайджест. Изменение допуска, привязки или параметра требует нового квалификационного штифта.
+
+Справочный этаж здесь - **независимо сохраненный revision/hash**. Проверяющий никогда не понижает и не открывает его. Это не независимо сохраненная динамическая отметка высокой воды: restoring/replaying весь надежный конфигуратор и часы находятся за пределами этого среза. Будущий текущий поставщик publisher/capsule должен authenticate/fence, который заявляет и сохраняет версии квалификационных привязок в Plan /Guard/capsule. A проверенный результат не может быть кэширован как разрешение. Невидимый отзыв может быть удержан до истечения срока действия аренда (в большинстве 120-х годов).
+
+Эмитент в `fixture/` тестируется только: эфемерные ключи Ed25519 в памяти, отдельный публичный траст тестовые данные, отсутствие файлов закрытый ключ или производственный авторитет регистрация. Каждый семантический негатив имеет независимо проверенную реальную подпись. коренной Go Тесты охватывают все подписанные регистрация скалярный и точный old/forked Пинки. Для управления мутацией требуется название семантического RED и восстановление полного GREEN в изолированных копиях.
+
+С кэшированными tools/images/modules, подготовленными как в существующих пакетах Jenkins/Pod-v2, используйте свежие каталоги вывода и неиспользуемую собственную подсеть:
 
 ```sh
 python3 -I -B conformance/platformqualification/mutate.py \
@@ -54,22 +66,6 @@ python3 -I -B conformance/platformqualification/check.py \
   --oci-directory tmp/security-tools/oci
 ```
 
-The live runner reuses the frozen candidate stand under distinct credentials,
-records public effective policy projections and actual namespace/SA UIDs, and
-checks the real API TLS certificate before pinning SPKI. Cluster test identity is
-SHA256 of compact sorted JSON `[endpoint, ca-PEM-digest, kube-system-UID]`; no
-existing production cluster identity is changed or automatically enrolled.
-Admission digest includes policy+binding+parameter+namespace projection; network
-digest commits the namespace policies; SA policy digest commits SA+RBAC snapshot;
-runtime digest commits nodeInfo+actual containerd/kubelet configs. Volatile
-resourceVersion/status/creation metadata is excluded. These are explicit fixture
-projection rules, not a generic Kubernetes canonicalizer or full admission proof.
+Живой бегун повторно использует замороженный кандидат под различными учетными данными, записывает общественные эффективные политические прогнозы и фактические UID namespace/SA, а также проверяет реальный сертификат API TLS перед прикреплением SPKI. Идентификатор кластерного тестирования SHA256 представляет собой компактный отсортированный JSON `[endpoint, ca-PEM-digest, kube-system-UID]`; ни один существующий идентификатор производственного кластера не изменяется или не регистрируется автоматически. Прием дайджест включает в себя политику + связывание + параметр + проекция пространство имён; сеть дайджест осуществляет политику пространство имён; Политика SA дайджест фиксирует SA + RBAC снимок; время выполнения дайджест фиксирует nodeInfo + фактические конфигурации containerd/kubelet. Нестабильный resourceVersion/status/creation метаданные исключен. Это явные правила проекции тестовые данные, а не общий канонизатор Kubernetes или полное доказательство допуска.
 
-CLI processes then run network-none with public read-only mounts. Each correctly
-signed foreign enrollment must fail for its named semantic reason and empty
-stdout. Finally the operator actually deletes/recreates the SA; fresh independent
-UID pins must reject the old signed assertion without re-enrollment. Candidate
-Running Pod/API checks qualify only their observed tuple. This experiment does
-not implement a production issuer, instant revocation, physical isolation,
-dynamic rollback-fenced publication or default-aware v2 Witness/outcome contracts.
-Cleanup/source drift is mandatory; no Alpine image or user cluster is used.
+Процессы CLI затем запускаются без сети с общедоступными креплениями только для чтения. Каждый правильно подписанный иностранный регистрация должен потерпеть неудачу из-за своего названного семантического основания и пустого стада. Наконец, оператор фактически deletes/recreates SA; новые независимые значки UID должны отклонить старое подписанное утверждение без повторного регистрация. Кандидаты, выполняющие проверки Pod /API, квалифицируются только по наблюдаемому набору. Этот эксперимент не реализует производственный эмитент, мгновенную отзыв, физическую изоляцию, динамическую публикацию откат или контракты v2 Witness /outcome по умолчанию. Дрифт Cleanup/source является обязательным; не используется альпийское изображение или кластер пользователей.

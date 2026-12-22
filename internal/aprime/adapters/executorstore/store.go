@@ -24,7 +24,9 @@ var ErrStore = errors.New("executor: primary gate transaction refused or unconfi
 
 const bootstrap = "host=127.0.0.1 port=1 user=unused dbname=unused password=unused servicefile=/dev/null passfile=/dev/null sslmode=disable sslcert='' sslkey='' sslrootcert='' sslpassword='' connect_timeout=5 target_session_attrs=any options='' application_name=aprime-executor timezone=UTC min_protocol_version=3.0 max_protocol_version=3.0 channel_binding=disable require_auth=none sslnegotiation=postgres krbsrvname='' krbspn=''"
 
-// Options is trusted composition data: one IP/port/LOGIN and explicit mTLS.
+// Options binds the executor to an explicitly provisioned PostgreSQL address, port,
+// database, login and mTLS configuration. [Connect] requires a numeric host and checks
+// the trust settings before opening the connection.
 type Options struct {
 	Address        string
 	Port           uint16
@@ -32,7 +34,10 @@ type Options struct {
 	TLS            *tls.Config
 }
 
-// Store owns one non-concurrent connection, with no pool/reconnect/write retry.
+// Store implements the executor ledger over one PostgreSQL connection owned by this
+// adapter. Calls must be serialized. Reconnecting or replaying an uncertain consume would
+// change the meaning of a dispatch decision, so the caller receives the transaction
+// error.
 type Store struct{ conn *pgx.Conn }
 
 var _ executor.Ledger = (*Store)(nil)
@@ -75,11 +80,20 @@ func (s *Store) Close(ctx context.Context) error {
 	return s.conn.Close(ctx)
 }
 
+// queryer is the single-row SQL capability needed to sample the database clock. A
+// connection or transaction can provide it, keeping clock reads in the database context
+// chosen for this operation.
 type queryer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
+
+// clock obtains executor time from PostgreSQL through the supplied queryer. This ties
+// lease comparisons to a database clock and lets a failed read stop a time-dependent
+// decision.
 type clock struct{ q queryer }
 
+// Now reads PostgreSQL clock_timestamp and normalizes the successful result to UTC. A
+// query or scan failure yields a zero time and ErrStore.
 func (c clock) Now(ctx context.Context) (time.Time, error) {
 	var now time.Time
 	if c.q.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now) != nil {

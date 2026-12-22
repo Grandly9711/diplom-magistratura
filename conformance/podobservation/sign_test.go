@@ -12,7 +12,6 @@ import (
 	"pipeline-tool/internal/aprime/adapters/outcomecrypto"
 	freeze "pipeline-tool/internal/aprime/application/outcomefreeze"
 	signing "pipeline-tool/internal/aprime/application/outcomesign"
-	"pipeline-tool/internal/aprime/plan"
 	"slices"
 	"testing"
 	"time"
@@ -125,9 +124,9 @@ func (k *podKMS) Sign(ctx context.Context, command signing.AuthorizedSigning) ([
 	}
 	return signature, nil
 }
-func podSignFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *podSignLedger, *podKMS, *signing.PodService, signing.PodExpected) {
+func podSignFixture(t *testing.T, inputs ...podFixtureInput) (*fixture, *podSignLedger, *podKMS, *signing.PodService, signing.PodExpected) {
 	t.Helper()
-	f, proof, checks, e, anchor, _, policy := podOutcomeFixture(t, profiles...)
+	f, proof, checks, e, anchor, _, policy := podOutcomeFixture(t, inputs...)
 	p, err := checks.Prepare(context.Background(), e)
 	if err != nil {
 		t.Fatal(err)

@@ -20,6 +20,8 @@ import (
 	offline "pipeline-tool/internal/aprime/application/outcomeverify"
 )
 
+// checkpointClock supplies the controlled time at which the consumer evaluates checkpoint
+// freshness and the admitted evidence in current-mode tests.
 type checkpointClock struct{ now time.Time }
 
 func (c *checkpointClock) Now() time.Time { return c.now }
@@ -287,6 +289,9 @@ func TestCurrentExternalRestoreFloor(t *testing.T) {
 	}
 }
 
+// checkpointReplyLoss wraps the checkpoint store to exercise an error visible to the
+// caller around an update. The harness can inspect the persisted checkpoint separately
+// from the reported outcome.
 type checkpointReplyLoss struct {
 	current.Store
 	after func()

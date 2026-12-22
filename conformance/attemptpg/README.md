@@ -1,107 +1,102 @@
-# PostgreSQL AttemptReader: чтение истории без GateKey
+# Чтение истории попытки из PostgreSQL
 
-**TESTED prototype**, 17.10.2026, база **3564c7b**. Новый
-[`attemptreader`](../../internal/adapters/postgresql/attemptreader/reader.go)
-реализует consumer-owned `application.AttemptReader`. `AttemptQueryService`
-может восстановить metadata после неподтверждённой записи, передавая только
-AttemptKey. Runtime composition root и полный AttemptStore ещё не реализованы.
+<details>
+<summary>На других языках</summary>
 
-Root использует стандартный database/sql без новых зависимостей. Этот отдельный
-Go module закрепляет прежний pgx **5.11.0**. Проверено на **Go1.27.1 / PG18.6**
-с race binary. Авторская проверка Implementation; независимой приёмки Reviewer нет.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-## Read contract
+</details>
 
-`attemptreader.New(pool, expectedStore)` выполняется без I/O. Pool, LOGIN, TLS,
-primary endpoint, deadlines и lifecycle принадлежат composition root.
-`LoadAttempt(ctx,key)` открывает собственную read-only READ COMMITTED transaction,
-выполняет один fixed parameterized SELECT, проверяет документ и COMMIT. Любая
-ошибка, включая COMMIT/cancellation, возвращает zero snapshot без retry.
-database/sql может повторить acquisition/Begin до business query.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-Новый SQL API `read_api.load_attempt_document` принимает **11 аргументов** и
-разрешает физического родителя из полного domain/placement/scope tuple. Затем
-существующий read kernel проверяет actual SESSION_USER OID, scoped grant,
-store/schema/canonicalization pin, весь key и текущий worker/epoch. Expired lease,
-closed Operation/gate и retired registration не стирают историческое чтение.
-Заменённый claim отвергает старый key; новый holder читает сохранённую историю.
+Читатель получает идентификатор работы и воспроизводит сохранённые события. Сервис запроса возвращает версию эффекта и состояние выбранной попытки.
 
-SQL wrapper и прежние вложенные функции — STABLE. Parent lookup и projection
-используют один statement snapshot. Принцип описан в
-[документации PostgreSQL18](https://www.postgresql.org/docs/18/xfunc-volatility.html);
-локальная гонка ниже проверяет именно этот путь.
+**Что проверить**
 
-Транспорт переиспользует strict `aprime.witness-finalization-read/v1` envelope:
-в нём реальные Work/Gate/journal, а **record всегда null**. Внутренний zero-UUID
-selector прежней projection не резервирует ID и не отбирает историю; selected
-completion очищается даже тогда, когда zero UUID — настоящий AttemptID.
-Существующий codec восстанавливает Effect через Replay и сравнивает projection.
-Существующий AttemptQueryService проверяет key/Plan/intent/placement локально,
-без второй DB query. Adapter возвращает только Work.
+Сверяйте последовательность журнала и идентичность хранилища. Знание ID попытки даёт читателю возможность запросить историю в пределах выданной роли.
 
-Это чтение metadata. `succeeded` в истории — сохранённое состояние, не проверка
-подписи, содержимого proof или результата Deployment. Новая функция по-прежнему
-зависит от прежней finalization projection, включая её внутренний SELECT
-completion; семантическая проверка completion в этом API не выполняется.
+**Объекты и поля**
 
-## Профиль идентификаторов
+| Элемент | Как его читать |
+|---|---|
+| Идентичность и версия | Идентификатор операции объединяет работу, идентификатор попытки выделяет один запуск. Версия помогает отличить повторное чтение от нового перехода. |
+| Журнал эффекта | Запись перехода показывает, что сохранила БД. Неопределённый внешний эффект требует сверки состояния перед следующим решением. |
 
-SQL prototype использует native UUID. Store и все ID в AttemptKey должны быть
-canonical lowercase UUID; versions — положительные PostgreSQL integer.
-Opaque key, uppercase alias или UUID mapping перед DB не вводятся. Core сохраняет
-прежний общий контракт opaque references. Это ограничение adapter profile,
-а не изменение production identity policy.
+Реализация · [reader.go · New](../../internal/adapters/postgresql/attemptreader/reader.go#L36)
 
-AttemptID для `AttemptQueryService.ReadAttempt` не передаётся в SQL: он выбирается
-из уже проверенной полной истории. Поэтому отсутствующий opaque selector тоже
-даёт NotRecorded. Это только наблюдение одного scoped read, не proof отсутствия
-внешнего эффекта и не разрешение повторить write.
+Проверка или материалы · [run.py · main](run.py#L69)
 
-## Проверка
+[Определения](../../docs/wiki/entities.ru.md#attempt) · [Алгоритм](../../docs/wiki/workflows.ru.md#states)
 
-**Run2: 21 live case / 22 PASS receipts**, 19.464s, без SKIP/suspend. Семь
-принятых PG runs сохранили **147 function receipts**: exact server body, owner,
-SECURITY DEFINER, search_path, execute ACL и volatility. Все свои контейнеры
-удалены с volumes. Runner не принимает чужой endpoint, не скачивает image,
-не публикует ports и не монтирует host paths.
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/attemptpg/run.py --help
+```
+
+<a id="record"></a>
+
+<a id="postgresql-attemptreader-чтение-истории-без-gatekey"></a>
+
+## Чтение истории попыток в PostgreSQL без GateKey
+
+**Испытанный прототип**, база **3564c7b**, 17.10.2026. Адаптер [`attemptreader`](../../internal/adapters/postgresql/attemptreader/reader.go) реализует интерфейс `application.AttemptReader`, определённый потребителем. После записи без подтверждения `AttemptQueryService` может получить метаданные по одному AttemptKey. На этой ревизии точка сборки для рабочего процесса и полный AttemptStore ещё не реализованы.
+
+Корневой модуль использует стандартный database/sql. Дополнительная зависимость в нём не нужна. Отдельный модуль Go сохраняет закреплённую версию pgx **5.11.0**. На **Go 1.27.1 и PostgreSQL 18.6** автор выполнил проверку со включённым детектором гонок. Независимая приёмка в отчёте отсутствует.
+
+<a id="read-contract"></a>
+
+### Контракт чтения
+
+`attemptreader.New(pool, expectedStore)` создаёт адаптер без ввода-вывода. Настройки пула, LOGIN, TLS и основного узла, сроки ожидания и жизненный цикл задаёт точка сборки. `LoadAttempt(ctx,key)` открывает отдельную транзакцию READ COMMITTED только для чтения, выполняет один параметризованный SELECT, проверяет документ и фиксирует транзакцию. Любая ошибка, включая отмену или ошибку COMMIT, возвращает нулевой снимок без повтора со стороны адаптера. До выполнения прикладного запроса database/sql может повторить получение соединения или начало транзакции.
+
+Функция SQL `read_api.load_attempt_document` принимает **11 аргументов**. Она находит физическую родительскую запись по полной комбинации домена, размещения и области действия. Существующая функция чтения проверяет фактический OID SESSION_USER, полномочия в этой области, закреплённые параметры хранилища, схемы и канонизации, полный ключ и текущую пару работник/эпоха. Читать историю можно после истечения аренды, закрытия Operation или gate и снятия регистрации. Если задание забрал другой работник, старый ключ отклоняется. Новый держатель видит прежнюю историю.
+
+SQL-обёртка и вложенные функции объявлены STABLE. Поиск родительской записи и построение проекции используют общий снимок одного SQL-оператора. Это свойство описано в [документации PostgreSQL 18](https://www.postgresql.org/docs/18/xfunc-volatility.html). Приведённый ниже параллельный тест проверяет именно этот путь.
+
+В конверте `aprime.witness-finalization-read/v1` передаются реальные Work, Gate и журнал. Поле **record всегда равно null**. Внутренний селектор с нулевым UUID не резервирует идентификатор и не ограничивает выборку истории. Выбранная запись о завершении очищается даже при существующем AttemptID с нулевым UUID. Кодек восстанавливает Effect через Replay и сверяет проекцию. AttemptQueryService локально проверяет ключ, Plan, намерение и размещение. Второго запроса к БД нет. Адаптер возвращает только Work.
+
+Интерфейс читает метаданные. Сохранённое состояние `succeeded` само по себе не подтверждает подпись, содержимое доказательства или результат Deployment. Функция по-прежнему использует прежнюю проекцию завершения с внутренним SELECT. Смысл записи о завершении через этот интерфейс не проверяется.
+
+<a id="профиль-идентификаторов"></a>
+
+### Формат идентификаторов
+
+SQL-прототип использует встроенный тип UUID. Идентификатор хранилища и все ID в AttemptKey должны быть UUID в канонической записи строчными буквами. Версии — положительные целые PostgreSQL. Преобразование непрозрачных ключей, псевдонимов в верхнем регистре и сопоставление UUID перед обращением к БД отсутствуют. В ядре сохраняется общий контракт непрозрачных ссылок. Эти ограничения относятся к адаптеру.
+
+`AttemptQueryService.ReadAttempt` выбирает AttemptID из уже проверенной полной истории и не передаёт его в SQL. Отсутствующий непрозрачный селектор даёт NotRecorded. Такой ответ описывает одну выборку в указанной области. По нему нельзя устанавливать отсутствие внешнего эффекта или разрешать повторную запись.
+
+<a id="проверка"></a>
+
+### Проверки
+
+**Второй запуск дал 21 сценарий и 22 записи PASS** за 19,464 с. Пропусков и приостановок не было. В семи принятых прогонах PostgreSQL сохранили **147 записей о функциях** с фактическим телом, владельцем, SECURITY DEFINER, search_path, ACL выполнения и категорией изменчивости. Созданные контейнеры и тома удалили. Средство запуска использует локальный образ, не принимает сторонний адрес, не публикует порты и не подключает каталоги хоста.
 
 | Сценарии | Наблюдение |
 |---|---|
-| Empty / Proposed / Update | Exact typed context/history, включая MaxInt64 revision и opaque UID/RV |
-| MultiUnknown | Cancelled predecessor + новый UNKNOWN сохранены; доступны оба Attempt |
-| Succeeded | Metadata читаются без finalization receipt; это не Verified verdict |
-| ZeroCompletion | Реальный zero-UUID Attempt и malformed completion не ломают metadata read |
-| Expired / Closed / Completed / Retired | История доступна; lease/state/grants не меняются |
-| ReplacedClaim | Старый key PRA03, новый holder видит прежнюю историю |
-| ForeignLOGIN / WrongScope / WrongPlan / MissingEffect | PRA03 и zero result; missing Effect не становится NotRecorded |
-| ForeignDomain | Другой logical store с такими же local IDs читается только своим actual LOGIN |
-| CorruptHistory | Projection без genesis отвергается codec/Replay, не ремонтируется |
-| CommitError | Ошибка драйвера после настоящего read-only COMMIT даёт zero result |
-| PrivateTables | Direct SELECT/UPDATE и SET ROLE owner получают 42501 |
-| AmbiguousWrite | Настоящий initialwriter COMMIT + driver error; новый read-port восстанавливает Proposed |
-| Snapshot | Parent/context меняются оператором после server-confirmed barrier; текущий read видит старый целый снимок, следующий — новый |
+| Empty / Proposed / Update | Точный тип контекста и истории, включая ревизию MaxInt64 и непрозрачные UID/RV. |
+| MultiUnknown | Сохранены отменённая предшествующая попытка и новая UNKNOWN. Обе Attempt доступны. |
+| Succeeded | Метаданные доступны без квитанции о завершении. Вердикт Verified при этом не выносится. |
+| ZeroCompletion | Настоящая Attempt с нулевым UUID и повреждённая запись о завершении не помешали чтению метаданных. |
+| Expired / Closed / Completed / Retired | История доступна. Аренда, состояние и полномочия сохранили прежние значения. |
+| ReplacedClaim | Старый ключ дал PRA03. Новый держатель увидел прежнюю историю. |
+| ForeignLOGIN / WrongScope / WrongPlan / MissingEffect | PRA03 и нулевой результат. Отсутствующий Effect не превращается в NotRecorded. |
+| ForeignDomain | Другое логическое хранилище с такими же локальными ID доступно для чтения только через его собственный фактический LOGIN. |
+| CorruptHistory | Кодек отклонил при Replay проекцию без начальной записи. История не исправлялась. |
+| CommitError | Ошибка драйвера после фактического COMMIT транзакции только для чтения дала нулевой результат. |
+| PrivateTables | Прямые SELECT/UPDATE и SET ROLE в роль владельца дали 42501. |
+| AmbiguousWrite | initialwriter выполнил COMMIT, драйвер вернул ошибку. Новый порт чтения восстановил Proposed. |
+| Snapshot | После подтверждённого сервером барьера оператор изменил родительскую запись и контекст. Текущее чтение увидело целый старый снимок, следующее — новый. |
 
-Для обычных cases сверяются все **16 raw tables**, включая соседние записи.
-Pool с MaxOpenConns=1 пригоден после каждого outcome; исходные serializable/
-READ WRITE defaults восстановлены. Snapshot case отдельно проверяет состояние
-после operator change и отсутствие последующих изменений от fresh read.
+В обычных сценариях сверяли все **16 таблиц**, включая соседние записи. После каждого исхода пул с MaxOpenConns=1 оставался рабочим, а исходные настройки SERIALIZABLE и READ WRITE восстанавливались. В тесте снимка отдельно проверили изменение, внесённое оператором, и отсутствие новых изменений после следующего чтения.
 
-**6/6 live controls:** READ WRITE и Repeatable Read → PRA02; игнорирование
-COMMIT error → ошибочный usable result; неверный parent → PRA03 в ForeignDomain;
-неочищенный completion → codec refusal в ZeroCompletion; VOLATILE wrapper →
-PRA03 после подтверждённой parent race. Последние controls ловят отказ валидному
-чтению, не успешную несанкционированную запись. Два server barriers подтверждены
-pg_blocking_pids: baseline и VOLATILE control.
+**Прошли 6 из 6 контрольных случаев.** READ WRITE и Repeatable Read дали PRA02. Игнорирование ошибки COMMIT ошибочно вернуло пригодный результат. Неверный родитель дал PRA03 в ForeignDomain, неочищенная запись завершения вызвала отказ кодека в ZeroCompletion, а VOLATILE-обёртка дала PRA03 после подтверждённой гонки при смене родителя. Последние случаи выявили отказ при допустимом чтении. Два барьера на сервере подтверждены функцией pg_blocking_pids в базовом случае и в контроле VOLATILE.
 
-Root reader suite: **21 test receipts** (3 top-level + subtests), включая
-Rows/Close/cardinality, malformed document/context, ErrBadConn, COMMIT и
-cancellation. Общие build/vet/gofmt/race, nested vet и 9 прежних auditors:
-**14/14**. 19 тестируемых root packages, один прежний optional legacy Groovy
-SKIP; packages без тестов не считаются проверенными. Live SKIP отсутствуют.
+Проверки чтения корневого модуля дали **21 запись о тестах** с учётом трёх верхнеуровневых тестов и их подтестов. Проверены Rows, Close, количество строк, повреждённые документ и контекст, ErrBadConn, COMMIT и отмена. Сборка, vet, gofmt, race, vet вложенного модуля и девять прежних проверок дали **14 из 14**. Проверены 19 корневых пакетов. Сохранился один предусмотренный пропуск старого теста Groovy. Пакеты без тестов в число проверенных не включены. В испытаниях с БД пропусков не было.
 
-**AR-01 | P3 | fixed fixture:** run1 повторно использовал Guard/reservation refs
-при построении второй Attempt. Доменное ядро отказало до БД. Rejected run сохранён;
-у каждой Attempt теперь свои refs. Это ошибка фикстуры, не дефект runtime reader.
+**AR-01 | P3 | Исправление фикстуры.** В первом запуске для второй Attempt повторно использовались ссылки на Guard и резервирование. Доменное ядро отклонило её до обращения к БД. Отчёт о неудачном прогоне сохранён. Теперь у каждой Attempt собственные ссылки. Ошибка была в построении данных теста.
 
 ```sh
 python3 -I -B conformance/attemptpg/run.py --output /tmp/aprime-attempt-read-new
@@ -110,13 +105,6 @@ python3 -I -B conformance/attemptpg/verify.py --output /tmp/aprime-attempt-read-
 python3 -I -B scripts/check-historical-evidence.py --original-audit GO-ATTEMPT-READER
 ```
 
-Другие variants: read_write, repeatable_read, ignore_commit_error, wrong_parent,
-selected_completion. Нужны новый output, Docker/Go и заранее установленный pinned
-PostgreSQL image. Setup/build/crash/timeout/SKIP не считаются mutant kill.
+Другие варианты — read_write, repeatable_read, ignore_commit_error, wrong_parent и selected_completion. Требуются новый каталог вывода, Docker, Go и локально доступный закреплённый образ PostgreSQL. Ошибки подготовки, сборки, аварийное завершение, тайм-аут и SKIP не засчитываются как обнаружение внесённой ошибки.
 
-Operator fixtures не реализуют immutable acceptance/enrollment. Parent swap —
-fault injection для MVCC, не production membership protocol. Completion errors
-инъецируются в driver после actual COMMIT; реальный TCP loss, crash/WAL/HA,
-TLS/password не проверялись. Подписи/Guard/C5, процессы и Argo не добавлены.
-Unchanged `conformance/attemptstore.Run/RunQueryRecovery` на SQL **NOT RUN**:
-полный writer/retry/Advance и общий opaque-key profile остаются TARGET.
+Фикстуры оператора не реализуют неизменяемые записи о допуске и регистрации. Смена родительской записи служила инъекцией сбоя для MVCC. Ошибку завершения вводили на уровне драйвера после реального COMMIT. Потерю TCP-соединения, аварийное восстановление, WAL, HA, TLS и пароли в этом опыте не проверяли. Он не добавляет проверки подписей, Guard или C5, отдельных процессов и Argo. `conformance/attemptstore.Run/RunQueryRecovery` на SQL **не запускали**. Полный путь записи, повторов и Advance, а также общий профиль непрозрачных ключей остаются целевыми требованиями.

@@ -29,6 +29,23 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: test
         run: go test -race -count=1 ./...
+      - name: NeGNU SHUE Argo CD observer
+        working-directory: cmd/negnu
+        run: |
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race -count=1 ./...
+      - name: SecureWorkload status publisher
+        working-directory: internal/aprime/adapters/secureworkload
+        run: go test -mod=readonly -race -count=1 ./...
+      - name: SecureWorkload publication command
+        working-directory: cmd/aprime-secureworkload-status
+        run: go test -mod=readonly -race -count=1 ./...
+      - name: SecureWorkload Retain command
+        working-directory: cmd/aprime-secureworkload-retain
+        run: go test -mod=readonly -race -count=1 ./...
+      - name: SecureWorkload intake command
+        working-directory: cmd/aprime-secureworkload-intake
+        run: go test -mod=readonly -race -count=1 ./...
       - name: historical verifier tests
         run: python3 -I -B scripts/test-historical-evidence.py
       - name: historical protocol evidence
@@ -36,6 +53,15 @@ jobs:
       - name: install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
       - name: vulnerabilities
+        run: govulncheck ./...
+      - name: status publisher vulnerabilities
+        working-directory: internal/aprime/adapters/secureworkload
+        run: govulncheck -test ./...
+      - name: status command vulnerabilities
+        working-directory: cmd/aprime-secureworkload-status
+        run: govulncheck ./...
+      - name: Retain command vulnerabilities
+        working-directory: cmd/aprime-secureworkload-retain
         run: govulncheck ./...
 
   postgres:

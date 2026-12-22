@@ -5,18 +5,26 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"os"
 	"time"
 
+	"pipeline-tool/internal/aprime/adapters/executorstore"
 	"pipeline-tool/internal/aprime/adapters/releasecrypto"
 	"pipeline-tool/internal/aprime/adapters/releasestore"
 	"pipeline-tool/internal/aprime/adapters/securetls"
+	"pipeline-tool/internal/aprime/application"
+	"pipeline-tool/internal/aprime/application/executor"
 	app "pipeline-tool/internal/aprime/application/releaseadmission"
 	"pipeline-tool/internal/aprime/application/releaseauth"
 )
 
+// config carries the release-admission experiment's retained intent, signed release,
+// public verification key, template and database enrollment. Stage selects the
+// application entry point, and optional signal paths allow the test to pause after
+// verification.
 type config struct {
 	Stage                           string
 	Policy                          app.Policy
@@ -24,6 +32,8 @@ type config struct {
 	Material                        releaseauth.Material
 	Template, PublicKey             []byte
 	Guard                           app.GuardRequest
+	Marker                          application.DispatchMarkerRef
+	Origin                          app.WorkloadOrigin
 	Head                            int64
 	AfterVerifySignal, ContinueFile string
 	Database                        struct {
@@ -33,8 +43,33 @@ type config struct {
 		TLS                 securetls.Options
 	}
 }
+
+// readUse opens a fresh mTLS connection and reads the live executor snapshot.
+// The caller records the database refusal separately from a connection failure.
+func readUse(ctx context.Context, cfg config, dbTLS *tls.Config) error {
+	db, err := executorstore.Connect(ctx, executorstore.Options{
+		Address: cfg.Database.Address, Port: cfg.Database.Port, Database: cfg.Database.Name, User: cfg.Database.User, TLS: dbTLS,
+	})
+	if err != nil {
+		return fmt.Errorf("connect: %w", err)
+	}
+	defer db.Close(context.Background())
+	snapshot, err := db.Recheck(ctx, executor.Expected{Marker: cfg.Marker})
+	if err != nil {
+		return fmt.Errorf("recheck: %w", err)
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]string{
+		"useState": string(snapshot.UseState), "invocationID": snapshot.InvocationID,
+		"attempt": snapshot.Command.AttemptID, "command": snapshot.Command.CommandRef, "guard": snapshot.Command.GuardRef,
+	})
+}
+
+// policy gives the fixture a single selected release policy. Each application check reads
+// this value through the current-policy port.
 type policy struct{ current app.Policy }
 
+// Current supplies the test policy selected when the harness configured this invocation,
+// allowing the real admission service to compare the retained material to it.
 func (p policy) Current(context.Context, string) (app.Policy, error) { return p.current, nil }
 
 // barrier wraps the real verifier only in this fixture, allowing an operator
@@ -42,6 +77,9 @@ func (p policy) Current(context.Context, string) (app.Policy, error) { return p.
 // Decoded or skips signature verification; cancellation/timeout returns zero.
 type barrier struct{ signal, proceed string }
 
+// Verify performs the actual release signature check. When a pause is requested it
+// signals the harness after success and waits for a continuation or cancellation before
+// returning the decoded material.
 func (b barrier) Verify(ctx context.Context, m releaseauth.Material, a releaseauth.Authority) (releaseauth.Decoded, error) {
 	decoded, err := (releasecrypto.Verifier{}).Verify(ctx, m, a)
 	if err != nil || b.signal == "" {
@@ -85,6 +123,13 @@ func run() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	if cfg.Stage == "recheck-use" {
+		if err := readUse(ctx, cfg, tls); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
 	db, err := releasestore.Connect(ctx, releasestore.Options{Address: cfg.Database.Address, Port: cfg.Database.Port, Database: cfg.Database.Name, User: cfg.Database.User, Purpose: cfg.Database.Purpose, TLS: tls})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -102,6 +147,8 @@ func run() int {
 		receipt, err = service.Authorize(ctx, cfg.Context, cfg.Material)
 	case "admit":
 		receipt, err = service.Admit(ctx, cfg.Context, cfg.Head)
+	case "admit-workload":
+		receipt, err = service.AdmitWorkload(ctx, cfg.Context, cfg.Head, cfg.Origin)
 	case "guard":
 		receipt, err = service.Allow(ctx, cfg.Context, cfg.Guard)
 	default:

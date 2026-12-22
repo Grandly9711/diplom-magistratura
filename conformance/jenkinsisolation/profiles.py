@@ -1,4 +1,4 @@
-"""Concrete legacy CI fixture bodies, separate from every signed A′ profile.
+"""Concrete legacy CI fixture bodies, separate from every signed NeGNU SHUE profile.
 
 Only the external launcher/deployer receives mutation capability. Jobs inherit
 no Kubernetes/control/deploy credential. Public images must be enrolled by exact

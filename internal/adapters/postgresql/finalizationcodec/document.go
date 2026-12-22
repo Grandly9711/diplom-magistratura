@@ -36,6 +36,9 @@ type document struct {
 	Record    *app.WitnessFinalizationRecord `json:"record"`
 }
 
+// intentDocument records the original caller, request, target, intended state and release
+// authorization references alongside a stored finalization. The codec uses those values
+// to reconstruct the domain intent and check it against its operation and plan.
 type intentDocument struct {
 	Target                   target.Fields
 	IntentRef                string
@@ -48,6 +51,9 @@ type intentDocument struct {
 	DesiredStateRef          string
 }
 
+// operationDocument carries the operation identity, version, state and cancellation or
+// supersession flags together with its intent. These are persisted facts used when
+// rebuilding the finalization snapshot.
 type operationDocument struct {
 	ID              string
 	Version         int64
@@ -57,6 +63,9 @@ type operationDocument struct {
 	Intent          intentDocument
 }
 
+// planDocument binds the stored effect identity and intent to a plan kind and
+// precondition. Decoding this part restores the planned work against which the attempt
+// history can be checked.
 type planDocument struct {
 	Identity     effect.Identity
 	Intent       intentDocument
@@ -64,6 +73,9 @@ type planDocument struct {
 	Precondition plan.Precondition
 }
 
+// effectDocument records the identity, version and ordered attempt snapshots of the
+// external effect. The codec reconstructs the effect from this history so inconsistent
+// persisted transitions can be rejected during decoding.
 type effectDocument struct {
 	Identity effect.Identity
 	Version  int64

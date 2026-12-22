@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// clock supplies a chosen evaluation time or error to the release-authority service. It
+// lets the suite test the signed validity interval without depending on the machine
+// clock.
 type clock struct {
 	now time.Time
 	err error
@@ -16,6 +19,8 @@ type clock struct {
 
 func (c *clock) Now(context.Context) (time.Time, error) { return c.now, c.err }
 
+// verifier returns configured release material or an error and records invocations. Its
+// hook allows tests to change conditions during cryptographic verification.
 type verifier struct {
 	decoded Decoded
 	calls   int

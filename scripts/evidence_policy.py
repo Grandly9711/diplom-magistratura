@@ -9,7 +9,12 @@ import json
 from pathlib import Path
 
 class EvidenceError(ValueError):
-    """Reject inconsistent/incomplete saved evidence without a success receipt."""
+    """Mark a recorded run as unsuitable for an acceptance receipt.
+
+    Validators raise this when the saved process status, package or test events, or
+    required evidence contradict the expected run. Callers retain the reason in their
+    gate result.
+    """
 
 def require(condition, message):
     if not condition:

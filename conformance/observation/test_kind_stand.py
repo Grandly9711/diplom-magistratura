@@ -17,6 +17,11 @@ spec.loader.exec_module(kind)
 
 
 class StandNetwork(unittest.TestCase):
+    """Check which network a local kind run may create and under which profile a known
+    endpoint-export failure is accepted.
+
+    An invalid subnet must be rejected before any command is issued.
+    """
     def test_only_explicit_profile_accepts_known_export_failure(self):
         known='failed to get api server port: 6443/tcp template parsing error: nil'
         with tempfile.TemporaryDirectory() as directory:
@@ -44,6 +49,9 @@ class StandNetwork(unittest.TestCase):
 
     def test_subnet_applies_only_to_owned_internal_network(self):
         class StopAfterNetwork(Exception):
+            """Stop the fixture at its observed network-creation boundary so this test
+            can inspect the requested subnet without starting a Kubernetes cluster.
+            """
             pass
 
         with tempfile.TemporaryDirectory() as directory:

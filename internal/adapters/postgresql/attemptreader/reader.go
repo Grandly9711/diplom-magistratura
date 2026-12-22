@@ -126,10 +126,16 @@ func (r *Reader) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.Attem
 	return checked.Snapshot, nil
 }
 
+// materialized holds the decoded historical Attempt while Reader applies the same
+// application-level checks used for other persistence backends. Its snapshot belongs to
+// the one lookup already performed by the surrounding transaction.
 type materialized struct {
 	snapshot app.AttemptSnapshot
 }
 
+// LoadAttempt supplies the already selected snapshot to the application validator. The
+// outer Reader has scoped the database query and will decide whether the read transaction
+// can commit.
 func (m materialized) LoadAttempt(context.Context, app.AttemptKey) (app.AttemptSnapshot, error) {
 	return m.snapshot, nil
 }

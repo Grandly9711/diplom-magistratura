@@ -77,7 +77,9 @@ func digest(data []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// ConnectionOptions pins one operator-controlled PostgreSQL endpoint and LOGIN.
+// ConnectionOptions selects one numeric PostgreSQL endpoint, database, login and TLS
+// identity. The fence, journal anchor and continuity registry each receive their own
+// enrolled connection settings at the composition boundary.
 type ConnectionOptions struct {
 	Address        string
 	Port           uint16
@@ -85,7 +87,9 @@ type ConnectionOptions struct {
 	TLS            *tls.Config
 }
 
-// AnchorOptions pins the independently administered journal anchor.
+// AnchorOptions binds a dispatch scope to the independently administered journal anchor
+// identified by ID. A restore-enabled enrollment adds Continuity so the proxy can check
+// the registry and the anchor database incarnation.
 type AnchorOptions struct {
 	ConnectionOptions
 	ID         string

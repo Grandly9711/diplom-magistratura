@@ -299,6 +299,8 @@ func TestOfflineSignedStateRefusals(t *testing.T) {
 	}
 }
 
+// decodeSpy counts attempts to decode an outcome document. It makes the order of
+// authentication and interpretation observable when the input is rejected.
 type decodeSpy struct{ calls int }
 
 func (s *decodeSpy) DecodeOutcome(b []byte) (offline.Document, error) {

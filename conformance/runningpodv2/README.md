@@ -1,33 +1,54 @@
-# Native running-Pod v2 body conformance
+# Допустимый шаблон работающего Pod v2
 
-This is a bounded prerequisite, not an enabled v2 Executor or platform authority.
-The product has a separate, byte-preserving Go body validator for
-`aprime/deployment-template-bytes/v2`. Bootstrap, policy and the current transport
-still refuse v2 dispatch. No production signed document version is extended.
+<details>
+<summary>На других языках</summary>
 
-`fixture/main.go` independently verifies the real proposal-only Ed25519 DSSE
-requests and exact body/profile/schema digests before calling the product codec.
-It has only a public key and public fixtures, no private key, DB or Kubernetes
-capability. A bad signature or setup error cannot satisfy a body-policy negative.
-The separate `conformance/executor/profile_v2_test.go` uses the existing real
-release-authorization signer/verifier and PEP to prove that valid release
-signatures and matching `QualificationRef` labels still cannot permit consume.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-`check.py` builds that fixture and reuses the frozen proposal's owned Docker/kind
-stand, separate candidate admission policies and public image. Native verification
-must pass before the candidate Mutate token is issued. The same16 prohibited
-bodies must receive real API403 when bypassing the client. Removing/restoring one
-candidate admission binding is a distinct server control. The restored positive
-creates a Running Pod and compares the protected Pod/container fields and runtime
-UID/GID/capabilities/token/socket absence. This direct-API candidate experiment is
-not production PEP dispatch, independent Witness observation or outcome success.
+</details>
 
-Only cached, digest-pinned public Docker images/tools are used. No Alpine image
-or user cluster is used. Prepare the public Go module/cache, kind/kubectl,
-Cilium OCI directory and the sealed `aprime-running-pod-candidate:20261109-v2`
-probe image as recorded in the proposal bundle and Jenkins preparation lock.
-Do not replace a missing prerequisite with a skipped negative or broader rights.
-Use a fresh output path and an unused owned Docker subnet:
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Проверка декодирует профиль тела Create и сверяет поля контейнера, ServiceAccount и образ с ограничениями версии. Полученный шаблон нужен для последующего сравнения наблюдений.
+
+**Что проверить**
+
+Добавление неподдерживаемого поля требует явной новой версии. Для фактического запуска нужны отдельные права и доступный кластер.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [check.py · main](check.py#L51)
+
+Проверка или материалы · [mutate.py · main](mutate.py#L32)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/runningpodv2/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="native-running-pod-v2-body-conformance"></a>
+
+## Родной бег - Pod v2 соответствие тела
+
+Это ограниченное условие, а не активированный исполнитель v2 или авторитет платформы. Продукт имеет отдельный байт-сохраняющий валидатор Go для `aprime/deployment-template-bytes/v2`. Bootstrap, policy и текущий транспорт по-прежнему отказываются от отправки v2. Ни одна версия подписанного документа не продлевается.
+
+`fixture/main.go` самостоятельно проверяет реальные запросы только на предложение Ed25519 DSSE и точный body/profile/schema дайджест, прежде чем звонить в кодек продукта. Он имеет только открытый ключ и общедоступный тестовые данные, без закрытый ключ, DB или Kubernetes. Плохая подпись или ошибка установки не могут удовлетворить негативную политику тела. Отдельный `conformance/executor/profile_v2_test.go` использует существующие реальные разрешения на выпуск signer/verifier и PEP, чтобы доказать, что действительные подписи на выпуск и соответствующие этикетки `QualificationRef` по-прежнему не могут разрешать потребление.
+
+`check.py` создает тестовые данные и повторно использует собственный стенд Docker/kind замороженного предложения, отдельные политики приема кандидатов и общественный имидж. Нативная проверка должна пройти до того, как будет выпущен токен кандидата Мутате. Те же 16 запрещенных органов должны получить реальный API403 при обходе клиента. Removing/restoring один кандидат приёма является отдельным сервером управления. Восстановленный позитив создает Running Pod и сравнивает защищенные поля Pod /container и отсутствие UID/GID/capabilities/token/socket во время выполнения. Этот эксперимент с прямыми кандидатами в API не является производственным диспетчерством PEP, наблюдением независимый свидетель или успехом результата.
+
+Используются только кэшированные, дайджест -pinned public Docker images/tools. Альпийское изображение или кластер пользователей не используются. Prepare - общедоступный каталог Go module/cache, kind/kubectl, Cilium OCI и запечатанное изображение зонда `aprime-running-pod-candidate:20261109-v2`, записанное в пакете предложений и блокировке подготовки Jenkins. Не заменяйте недостающее условие пропущенными негативными или более широкими правами. Используйте свежий выходной путь и неиспользуемую собственную подсеть Docker:
 
 ```sh
 python3 -I -B conformance/runningpodv2/check.py \
@@ -41,15 +62,6 @@ python3 -I -B conformance/runningpodv2/mutate.py \
   --output handoff/native-v2-new-mutations
 ```
 
-The mutation runner changes isolated current-source copies, never the working
-tree. It requires a complete GREEN, a named behavioral RED, and a complete
-restored GREEN for each of four defects: token opt-out removed, bootstrap profile
-guard removed, unqualified v2 permitted to consume, and transport falling back
-to the v1 body parser. Setup/compile/timeout/unrelated failures are rejected.
-Cleanup and source drift are mandatory conditions in both runners.
+Бегун мутации меняет изолированные копии с текущим источником, а не рабочее дерево. Для этого требуется полный GREEN, названный поведенческий RED и полностью восстановленный GREEN для каждого из четырех дефектов: удаленный отказ от токена, удаленный защитный профиль бутстрапа, неквалифицированный v2, разрешенный к потреблению, и транспортировка, падающая обратно в парсер кузова v1. Неудачи Setup/compile/timeout/unrelated отвергаются. Очистка и дрейф источников являются обязательными условиями для обоих бегунов.
 
-Still required before v2 dispatch: separately authenticated current platform
-qualification, exact image/SA-UID/admission/CNI/runtime enrollment, versioned
-retained qualification commitment and downstream default-aware observation/
-outcome contracts. The body codec binds the retained artifact digest; it does
-not enroll a registry/repository, inspect the platform or issue a send capability.
+По-прежнему требуется до отправки v2: отдельно аутентифицированная текущая квалификация платформы, точная image/SA-UID/admission/CNI/runtime регистрация, версия с сохраненным квалификационным обязательством и нижестоящими соглашениями о наблюдении / результатах по умолчанию. Кодек тела связывает сохраненный артефакт дайджест; он не регистрирует registry/repository, не проверяет платформу и не выдает возможность отправки.

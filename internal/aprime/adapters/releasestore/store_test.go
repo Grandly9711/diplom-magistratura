@@ -92,3 +92,24 @@ func TestZeroStoreCannotInvokeWork(t *testing.T) {
 		t.Fatal("zero store invoked work")
 	}
 }
+
+// TestPlannerProfileIsolation keeps the distinct connection purposes separate
+// before a SQL session can be opened. Server grants are tested on the stand.
+func TestPlannerProfileIsolation(t *testing.T) {
+	o := options()
+	o.Purpose = "intake"
+	if _, err := NewWorkloadPlanner(o); err == nil {
+		t.Fatal("intake accepted as planner")
+	}
+	o.Purpose = "workload-planner"
+	if _, err := NewRetainer(o); err == nil {
+		t.Fatal("planner accepted as retainer")
+	}
+	if _, err := Connect(t.Context(), o); err == nil {
+		t.Fatal("planner accepted as admission store")
+	}
+	p, err := NewWorkloadPlanner(o)
+	if err != nil || p.config.RuntimeParams["synchronous_commit"] != "on" {
+		t.Fatal("missing durable profile")
+	}
+}

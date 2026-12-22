@@ -64,7 +64,12 @@ def source_sql(database, sql):
 
 
 class Installed(ops['Bootstrap']):
-    """Prepare a signed work item with the existing scoped operator custody."""
+    """Prepare an anchored dispatch against the existing local installation.
+
+    Reuse the enrolled database and policy-head endpoints and pins, select this
+    fixture's target and scope, and supply the independent anchor when constructing its
+    command profile.
+    """
 
     target, scope = TARGET_NAME, SCOPE
     client_directory = 'client'

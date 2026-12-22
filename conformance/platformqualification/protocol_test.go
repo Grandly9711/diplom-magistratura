@@ -20,6 +20,9 @@ import (
 	sig "pipeline-tool/internal/aprime/application/signature"
 )
 
+// clock makes qualification time and clock failure controllable and records how many
+// samples were requested. A later sample can be changed to exercise expiry during
+// verification.
 type clock struct {
 	now   time.Time
 	after time.Time
@@ -35,6 +38,9 @@ func (c *clock) Now(context.Context) (time.Time, error) {
 	return c.now, c.err
 }
 
+// fixture keeps one qualification document together with its expectations, authority
+// anchor, private fixture key and clock. Test cases can sign altered claims under the
+// same key and observe semantic rejection separately from cryptographic rejection.
 type fixture struct {
 	d   q.Document
 	e   q.Expected

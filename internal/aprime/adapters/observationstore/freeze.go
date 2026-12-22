@@ -10,6 +10,9 @@ import (
 	preparation "pipeline-tool/internal/aprime/application/outcomepreparation"
 )
 
+// freezeProofWire is the SQL representation of the evidence to freeze an absence outcome.
+// It carries the preparation snapshot, the current witness round and the retained
+// template bytes that must agree with the expected work.
 type freezeProofWire struct {
 	preparation.Snapshot
 	Current  currentWire

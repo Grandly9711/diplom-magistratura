@@ -14,7 +14,10 @@ import (
 	sig "pipeline-tool/internal/aprime/application/signature"
 )
 
-// Verifier is the concrete bounded crypto/codec port; a SQL flag cannot replace it.
+// Verifier authenticates the platform qualification envelope with the independently
+// pinned Ed25519 root. It checks the DSSE payload type and digest, then decodes the
+// closed document schema. The qualification service evaluates that authenticated
+// document's target and validity.
 type Verifier struct{}
 
 // Verify authenticates the exact independently pinned payload before parsing its

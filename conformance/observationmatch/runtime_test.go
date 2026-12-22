@@ -25,6 +25,8 @@ import (
 const template = `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"test-app","namespace":"test-ns","annotations":{"example.invalid/owner":"owned"}},"spec":{"replicas":0,"selector":{"matchLabels":{"app":"sample"}},"template":{"metadata":{"labels":{"app":"sample"}},"spec":{"containers":[{"name":"app","image":"registry.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}}}}`
 const object = `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"test-app","namespace":"test-ns","uid":"uid-current","resourceVersion":"opaque-rv","generation":1,"creationTimestamp":"2026-11-08T00:00:00Z","annotations":{"example.invalid/owner":"owned","deployment.kubernetes.io/revision":"1"},"managedFields":[{"manager":"a-prime-executor"}]},"spec":{"replicas":0,"revisionHistoryLimit":10,"selector":{"matchLabels":{"app":"sample"}},"template":{"metadata":{"creationTimestamp":null,"labels":{"app":"sample"}},"spec":{"containers":[{"name":"app","image":"registry.test/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","imagePullPolicy":"IfNotPresent"}],"restartPolicy":"Always"}}},"status":{}}`
 
+// store supplies a configured current observation or error to the matching service. Each
+// case controls which stored round is visible to the application.
 type store struct {
 	current match.Current
 	err     error
@@ -32,6 +34,9 @@ type store struct {
 
 func (s *store) Current(context.Context, string) (match.Current, error) { return s.current, s.err }
 
+// fixture binds the matching service, store, expected scope and witness trust to a test
+// signer. Helpers can change a response and sign the resulting message to distinguish
+// signature validity from a matching observation.
 type fixture struct {
 	service  *match.Service
 	store    *store

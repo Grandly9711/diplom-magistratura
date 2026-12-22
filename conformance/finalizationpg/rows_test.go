@@ -17,8 +17,16 @@ import (
 	"pipeline-tool/internal/aprime/target"
 )
 
+// object represents one decoded database row as JSON fields. Test comparisons retain
+// number representations while inspecting the complete row across a reader operation.
 type object = map[string]any
+
+// facts groups every row by fixture table. The suite compares sorted snapshots before and
+// after a read to detect a mutation even in rows outside the runtime reader's projection.
 type facts map[string][]object
+
+// effectEntry is the test's alias for the product journal entry. Expected table history
+// can use the same transition representation as the effect aggregate.
 type effectEntry = effect.JournalEntry
 
 func decodeObject(data []byte) object {

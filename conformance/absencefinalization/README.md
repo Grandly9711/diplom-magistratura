@@ -1,57 +1,67 @@
-# Qualified observed-absence finalization
+# Финализация наблюдаемого отсутствия
 
-Author implementation/self-review; general/independent audit remains deferred.
-The [profile](../../handoff/ADR-2026-11-08-OBSERVED-ABSENCE-FINALIZATION.md)
-consumes a current `observed_current_absence/v1` selection and derives only
-`reconciled_absent` after actual signature/body verification inside terminal locks.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Контроллер повторно проверяет выбранное свидетельство об отсутствии по текущему запросу, цели и сроку. Терминальная запись связывает попытку с этим проверенным выбором.
+
+**Что проверить**
+
+`reconciled_absent` описывает состояние в момент чтения. Доказательство отсутствия эффекта за всю историю попытки требуется отдельно перед решением о повторе.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Идентичность и версия | Идентификатор операции объединяет работу, идентификатор попытки выделяет один запуск. Версия помогает отличить повторное чтение от нового перехода. |
+| Журнал эффекта | Запись перехода показывает, что сохранила БД. Неопределённый внешний эффект требует сверки состояния перед следующим решением. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/absencefinalization/service.go#L51)
+
+Проверка или материалы · [check.py · main](check.py#L135)
+
+[Определения](../../docs/wiki/entities.ru.md#attempt) · [Алгоритм](../../docs/wiki/workflows.ru.md#states)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/absencefinalization/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="qualified-observed-absence-finalization"></a>
+
+## Квалифицированное наблюдаемое отсутствие финализация
+
+Автор implementation/self-review; Аудит general/independent откладывается. [профиль](../../docs/wiki/records/handoff/ADR-2026-11-08-OBSERVED-ABSENCE-FINALIZATION.ru.md) потребляет текущий выбор `observed_current_absence/v1` и получает только `reconciled_absent` после фактической проверки signature/body внутри замков терминала.
 
 ```sh
 go build ./cmd/aprime-observation-finalize
 aprime-observation-finalize /explicit/controller-config.json /explicit/request.json
 ```
 
-Bootstrap is the existing strict Controller observation schema, with its own DB
-mTLS identity and externally pinned Witness trust. No Kube credential, Witness
-key or outcome signer is loaded. The closed Expected request contains CommandID,
-SelectionID, independently retained Work and current CAS Conditions. No caller
-chooses a terminal verdict.
+Bootstrap - это существующая строгая схема наблюдения Controller с собственной идентичностью DB mTLS и внешним доверием Witness. Не загружается учетный файл Kube, ключ Witness или подписчик результата. Закрытый запрос содержит CommandID, SelectionID, независимо сохраненные Work и текущие условия CAS. Ни один абонент не выбирает окончательный вердикт.
 
-Authorize re-verifies the selected exact signed response and work bindings. Its
-opaque Authorization owns retained template bytes. Finalize begins a new READ
-COMMITTED transaction, reloads and locks parents/Attempt/evidence/trust/current
-fence, repeats actual verification and compares the frozen binding. The recorded
-selection must still be the latest head, tied to the same round and original
-Attempt/Operation versions. Current coordinator epoch may differ from the
-historical Attempt epoch, but the caller must pin the current epoch.
+Авторизуйтесь, чтобы повторно проверить выбранный точный подписанный ответ и рабочие обязательства. Его непрозрачная Авторизация владеет сохраненными байтами шаблонов. Завершение начинается с новой транзакции READ COMMITTED, перезагружает и блокирует забор parents/Attempt/evidence/trust/current, повторяет фактическую проверку и сравнивает замороженное связывание. Записанный отбор должен по-прежнему быть последним головным, привязанным к тому же раунду и оригинальным версиям Attempt /Operation. Текущая эпоха координатора может отличаться от исторической эпохи Attempt, но абонент должен определить текущую эпоху.
 
-Install `018_observed_absence_finalization.sql` after 017 only on an owned,
-quiescent store. It retains NO KEY UPDATE on Attempt throughout. Upgrading that
-lock after a queued issuer acquired FK KEY SHARE would recreate a deadlock.
-READ COMMITTED is required even for direct SQL calls. A current exact valid
-signature check is reused after application re-verification; otherwise the
-Controller assertion is recorded atomically. SQL labels are not cryptography.
+Установите `018_observed_absence_finalization.sql` после 017 только в собственном магазине. Он сохраняет NO KEY UPDATE на Attempt. Модернизация этого замка после того, как очерченный эмитент приобрел FK KEY SHARE, приведет к застою. READ COMMITTED требуется даже для прямых звонков SQL. Текущая точная валидная проверка подписи повторно используется после повторной проверки заявки; в противном случае утверждение Controller регистрируется атомарно. Ярлыки SQL не являются криптографией.
 
-The terminal transaction writes Attempt state/version, the existing transition
-journal, Operation projection, an immutable qualified absence record and the
-selected legacy proof together. A late proof failure rolls everything back,
-including a new signature check. Operation uses its existing projection; a
-one-effect observation of absence yields failed/ReconciledAbsent.
+Терминальная транзакция записывает Attempt state/version, существующий переходный журнал, проекцию Operation, неизменную квалифицированную запись отсутствия и выбранное доказательство наследия вместе. Поздний отказ в доказательстве отбрасывает все назад, включая новую проверку подписи. Operation использует существующую проекцию; одноэффектное наблюдение отсутствия дает failed/ReconciledAbsent.
 
-The 013 trigger permits only the exact new qualified reconciled_absent proof.
-Old raw collection finalize still refuses even with selection + real valid.
-Present fields_match, unknown incarnation, stale/newer evidence and altered CAS
-cannot produce this terminal authorization. No ResourceBinding/UID adoption,
-budget refund, hold release, same-Effect retry, Kube mutation or signed outcome
-follows. Current absence does not prove that no historical effect occurred.
+Триггер 013 допускает только новое квалифицированное доказательство reconciled_absent. Старая сырая сборка доработка все равно отказывается даже при отборе + действительная. Существующие fields_match, неизвестное воплощение, доказательства stale/newer и измененный CAS не могут произвести это разрешение терминала. Не следует принимать ResourceBinding/UID, возвращать бюджет, удерживать выпуск, повторять Effect, мутировать Kube или подписывать результат. Нынешнее отсутствие не доказывает, что никакого исторического эффекта не произошло.
 
-Success prints a confirmed database receipt, not a trusted external attestation.
-Failed/lost COMMIT acknowledgement prints no receipt. Scoped stable-command
-lookup through `read_observed_absence_finalization` recovers historical proof
-metadata; missing does not prove an in-flight transaction failed. No automatic
-COMMIT or Effect retry is added. Future attestation consumers must re-verify the
-exact verdict-specific evidence; a Controller DB credential alone is not trust.
+Успех печатает подтвержденную базу данных квитанция, а не доверенную внешнюю аттестацию. Признание Failed/lost COMMIT не печатает квитанция. Обнаруженная система поиска с помощью `read_observed_absence_finalization` восстанавливает историческое доказательство метаданные; пропажа не доказывает, что транзакция в полете не состоялась. Автоматические COMMIT или Effect не добавлялись. Потребители будущих аттестаций должны повторно проверить точные доказательства, относящиеся к конкретным вердиктам; один только учетный документ Controller DB не является доверительным.
 
-Run the owned cached ordinary Debian Docker profile without Alpine/downloads:
+Run - обычный профиль Debian Docker без Alpine/downloads:
 
 ```sh
 python3 -I -B conformance/absencefinalization/check.py --output /new/evidence/live \
@@ -59,15 +69,6 @@ python3 -I -B conformance/absencefinalization/check.py --output /new/evidence/li
 python3 -I -B conformance/absencefinalization/mutate.py --output /new/evidence/mutations
 ```
 
-Separate production processes and a conformance-only opaque-authorization driver
-exercise real Create/GET/signatures, old API refusal, forged valid/selection,
-pending/valid round changes, epoch/CAS/invalid-check changes, late proof rollback,
-queued issuer serialization, actual lost COMMIT completion and stable-ID recovery.
-The same SQL CAS oracle is executed with one guard removed, then the terminal
-transaction is rolled back and the function restored. Setup/build errors do not
-count as semantic RED. Actual audit and retained spend/hold are checked.
+Отдельные производственные процессы и драйвер непрозрачной авторизации с соблюдением требований выполняют реальные Create/GET/signatures, старый отказ API, поддельные изменения раунда valid/selection, изменения раунда pending/valid, изменения epoch/CAS/invalid-check, поздние доказательства откат, серийность в очереди эмитента, фактическое завершение COMMIT и стабильное восстановление ID. Тот же оракул SQL CAS выполняется с одним снятым предохранителем, затем терминальная транзакция откатывается назад и функция восстанавливается. Ошибки Setup/build не считаются семантическими RED. Проверяется фактический аудит и сохраненный spend/hold.
 
-Create success/causality, owned Update/adoption, full FW-03/FW-04, external outcome
-attestation, observation budgets, current root distribution, clock health, scoped
-HA and database restore fencing remain open. This profile adds one qualified
-observed-absence verdict, not a general finalization or production acceptance.
+Создайте success/causality, принадлежащий Update/adoption, полный FW-03/FW-04, внешние результаты аттестации, бюджеты наблюдений, текущее распределение корней, здоровье часов, охват HA и восстановление базы данных остаются открытыми. Этот профиль добавляет один квалифицированный вердикт об отсутствии наблюдения, а не общий финализация или принятие производства.

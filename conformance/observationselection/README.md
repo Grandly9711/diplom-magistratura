@@ -1,58 +1,67 @@
-# Typed observed-absence selection and CAS
+# Выбор свидетельства
 
-Author implementation/self-review; general/independent audit remains deferred.
-The [implementation profile](../../handoff/ADR-2026-11-08-OBSERVATION-SELECTION.md)
-extends inspection with a durable nonterminal proposal record. The existing
-collection finalization prohibition is preserved.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Сервис выбирает пригодное наблюдение из уже проверенных кандидатов и сохраняет предложение для одной попытки. Последующие читатели могут сослаться на выбранную запись.
+
+**Что проверить**
+
+При чтении учитывайте версию выбора. Окончательное решение о состоянии принимает финализатор с собственной проверкой.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/observationselection/service.go#L71)
+
+Проверка или материалы · [check.py · main](check.py#L207)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/observationselection/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="typed-observed-absence-selection-and-cas"></a>
+
+## Типичный выбор наблюдаемого отсутствия и CAS
+
+Автор implementation/self-review; Аудит general/independent откладывается. [профиль реализации](../../docs/wiki/records/handoff/ADR-2026-11-08-OBSERVATION-SELECTION.ru.md) продлевает проверку с помощью длительного нетерминального отчета о предложениях. Существующая коллекция финализация запрещена.
 
 ```sh
 go build ./cmd/aprime-observation-select
 aprime-observation-select /explicit/controller-config.json /explicit/selection.json
 ```
 
-Controller bootstrap is the existing strict observation schema: its own DB mTLS
-credential and externally pinned Witness trust, without a Witness signing key or
-Kube credential. The separate closed selection request schema is
-`application/observationselection.Expected`: stable SelectionID, independently
-retained Work from observationmatch, and Conditions (Attempt state/version,
-Operation version, current FenceEpoch and previous SelectionVersion).
+Controller Bootstrap - это существующая строгая схема наблюдения: собственный учетный данные DB mTLS и внешний траст Witness без учетных данных Witness закрытый ключ или Kube. Отдельной схемой закрытого запроса выбора является `application/observationselection.Expected`: стабильный SelectionID, независимо удерживаемый Work от матча наблюдения, и Условия (Attempt state/version, версия Operation, текущий FenceEpoch и предыдущий SelectionVersion).
 
-Prepare authenticates actual signature/body/context/freshness and returns an
-opaque in-memory proposal only for `observed_current_absence/v1`. Present facts,
-including fields_match/unbound, cannot mint it. Caller mutation cannot change the
-retained template, and a public Details value is not a recording capability.
+Prepare аутентифицирует фактический signature/body/context/freshness и возвращает непрозрачное предложение в памяти только для `observed_current_absence/v1`. Существующие факты, в том числе fields_match/unbound, не могут его отчеканить. Мутация вызывающего абонента не может изменить сохраненный шаблон, а значение общедоступных деталей не является возможностью записи.
 
-Record begins a fresh READ COMMITTED transaction, loads locked current evidence
-and repeats the same signature/body assessment. Its exact binding must equal
-the frozen proposal; even a newer valid absence cannot silently replace it.
-SQL repeats metadata CAS, exact latest IDs/digests, freshness and active key,
-trust/fence/lease checks immediately before writing. A DB valid label never
-substitutes for actual application verification; an invalid check refuses.
-The SQL gateway also rejects REPEATABLE READ/SERIALIZABLE instead of selecting
-an older transaction snapshot; READ COMMITTED is an explicit protocol requirement.
+Запись начинается с новой транзакции READ COMMITTED, загружает заблокированные текущие доказательства и повторяет ту же оценку signature/body. Его точная привязка должна равняться замороженному предложению; даже более новое действительное отсутствие не может молча заменить его. SQL повторяет метаданные CAS, точную последнюю IDs/digests, свежесть и активный ключ, trust/fence/lease проверяет непосредственно перед написанием. Действительная этикетка DB никогда не заменяет фактическую проверку заявки; недействительная проверка отказывает. Шлюз SQL также отклоняет REPEATABLE READ/SERIALIZABLE вместо выбора более старой транзакции снимок. READ COMMITTED является стандартным протоколом.
 
-Install `017_observation_selection.sql` after 016 on an explicitly owned,
-quiescent store. Parent locks use the existing admitted head → Operation → plan
-order, then Attempt NO KEY UPDATE → evidence UPDATE → key/trust/store/fence/epoch
-SHARE. New challenge issuance waits on the same Attempt lock; it is compatible
-with the INSERT's FK KEY SHARE. The transaction records an immutable selection
-event and advances one per-Attempt head atomically. Two proposals prepared at
-the same selection version cannot both record. Current FenceEpoch is distinct
-from the historical Attempt epoch in the signed challenge.
+Установите `017_observation_selection.sql` после 016 в специально принадлежащем магазине. Родительские замки используют существующую допущенную головку → Operation → план-заказ, затем Attempt NO KEY UPDATE → доказательства UPDATE → key/trust/store/fence/epoch SHARE. Новая эмиссия вызова ждет на том же блокировке Attempt; она совместима с FK KEY SHARE INSERT. Транзакция записывает неизменяемое событие выбора и продвигается по одному на голову Attempt атомарно. Два предложения, подготовленные в одном и том же отборочном варианте, не могут быть оба записаны. Текущая FenceEpoch отличается от исторической эпохи Attempt в подписанном вызове.
 
-No Attempt/Operation verdict, ResourceBinding, hold release, budget debit, Kube
-mutation, retry or attestation is produced. This is selection metadata: future
-terminal consumers must re-verify the bytes and repeat selection/currentness/CAS.
-The 013 collection-only finalization barrier remains intact even when selection
-metadata and a real valid signature check both exist.
+Не выносится вердикт Attempt /Operation, ResourceBinding, релиз, дебет бюджета, мутация Kube, повторная проверка или аттестация. Это выбор метаданные: будущие потребители терминалов должны повторно проверить байты и повторить selection/currentness/CAS. Барьер финализация, предназначенный только для сбора 013, остается неповрежденным даже при выборе метаданные и реальной проверке подлинности подписи.
 
-Failed/lost COMMIT acknowledgements return an error without a receipt; the
-adapter never retries. `pipeline_api.read_observation_selection(stable_id)` and
-Store.ReadSelection provide scoped historical metadata recovery. A missing read
-does not prove an in-flight commit failed. Successful recovery does not make an
-old selection currently usable; later rounds/epochs/trust changes may supersede it.
+Признаки Failed/lost COMMIT возвращают ошибку без квитанция; адаптер никогда не повторяется. `pipeline_api.read_observation_selection(stable_id)` и Store. ReadSelection обеспечивают масштабированное историческое восстановление метаданные. Пропавшее прочтение не доказывает, что в полете обязательство потерпело неудачу. Успешное восстановление не делает старый выбор пригодным для использования в настоящее время; более поздние изменения rounds/epochs/trust могут заменить его.
 
-Run cached ordinary Debian Docker profiles, without Alpine/downloads:
+Run кэширует обычные профили Debian Docker без Alpine/downloads:
 
 ```sh
 python3 -I -B conformance/observationselection/check.py --output /new/evidence/live \
@@ -60,15 +69,6 @@ python3 -I -B conformance/observationselection/check.py --output /new/evidence/l
 python3 -I -B conformance/observationselection/mutate.py --output /new/evidence/mutations
 ```
 
-The live profile uses real signed Executor Create and Witness GET, separate
-Controller production processes, and explicit stdin pauses in a conformance-only
-driver retaining opaque proposals. It checks newer pending/invalid/valid rounds,
-forged valid, concurrent CAS, epoch/state changes, late write rollback, queued
-issuance, actual lost COMMIT completion and scoped metadata recovery. It also
-calls the same SQL CAS refusal oracle with one clause removed, then rolls that
-transaction back and restores the function. Build/setup errors never count as RED.
+В реальном профиле используются реальные подписанные Executor Create и Witness GET, отдельные производственные процессы Controller и явные паузы в драйвере, сохраняющем непрозрачные предложения. Он проверяет новые раунды pending/invalid/valid, поддельные действительные, одновременные изменения CAS, epoch/state, позднюю запись откат, выдачу в очереди, фактическое завершение COMMIT и масштабируемое восстановление метаданные. Он также называет тот же оракул отказа SQL CAS с одним удаленным пунктом, затем переворачивает эту транзакцию обратно и восстанавливает функцию. Ошибки Build/setup никогда не считаются RED.
 
-Global fence/lease remains the existing historical profile, not scoped HA or
-database restore protection. Clock health/current root distribution, observation
-budget scheduling and the terminal proof consumer remain open. Current absence
-still means unknown historical effect; no Create causality follows from a match.
+Глобальный fence/lease остается существующим историческим профилем, не охваченным HA или защитой восстановления базы данных. Распределение корней health/current, планирование бюджета наблюдений и клиент терминала остаются открытыми. Нынешнее отсутствие все еще означает неизвестный исторический эффект; никакая причинность не следует из совпадения.

@@ -1,0 +1,26 @@
+# An independently enrolled TLS user. The API reader cannot update spec,
+# status, finalizers or the Deployment. The namespace must already exist.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aprime-intake
+  namespace: aprime-pod-v2
+rules:
+  - apiGroups: [aprime.example.test]
+    resources: [secureworkloads]
+    resourceNames: [release]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: aprime-intake
+  namespace: aprime-pod-v2
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: aprime-intake
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: aprime-intake

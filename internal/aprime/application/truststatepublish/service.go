@@ -55,7 +55,9 @@ type Store interface {
 	DeliverTrustState(context.Context, string, func(context.Context, Snapshot) error) (Snapshot, error)
 }
 
-// Codec encodes canonical state and hashes exact bytes; crypto is still required.
+// Codec encodes the versioned public key state and calculates digests for the exact bytes
+// presented to storage and signing. The publisher's separately enrolled signer supplies
+// the signature.
 type Codec interface {
 	EncodeState(offline.KeyState) ([]byte, error)
 	Digest([]byte) string

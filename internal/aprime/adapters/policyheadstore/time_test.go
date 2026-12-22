@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+// testClock supplies either a chosen time or a clock error for head-store certificate
+// checks. Cases can exercise validity boundaries without depending on wall time.
 type testClock struct {
 	now time.Time
 	err error

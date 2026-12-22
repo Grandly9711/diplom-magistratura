@@ -23,6 +23,9 @@ import (
 	obs "pipeline-tool/internal/aprime/application/observation"
 )
 
+// ErrRead signals that the scoped Kubernetes observation could not be obtained in the
+// required form. Callers must distinguish a failed read from an authenticated
+// observation of absence.
 var ErrRead = errors.New("exact Kubernetes observation unavailable")
 var targetName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
 

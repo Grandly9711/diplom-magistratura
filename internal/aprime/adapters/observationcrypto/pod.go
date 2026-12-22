@@ -59,6 +59,9 @@ func (PodVerifier) PodEnvelopeDigest(s pod.Signed) (string, error) {
 	return Digest(s.Envelope), nil
 }
 
+// Verify authenticates a bounded Pod observation envelope using the independently
+// supplied witness key and purpose. It checks the stored payload digest, exact canonical
+// JSON, protocol version and key ID before returning the decoded message.
 func (PodVerifier) Verify(ctx context.Context, s pod.Signed, t obs.Trust) (pod.Message, error) {
 	if len(s.Payload) == 0 || len(s.Payload) > pod.MaxPayloadBytes || len(s.Envelope) == 0 || len(s.Envelope) > pod.MaxEnvelopeBytes || t.Purpose != "observation_witness" || len(t.PublicKey) != 32 || Digest(t.PublicKey) != t.KeyDigest || Digest(s.Payload) != s.PayloadDigest {
 		return pod.Message{}, pod.ErrProof

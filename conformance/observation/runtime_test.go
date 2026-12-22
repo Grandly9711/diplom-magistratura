@@ -35,6 +35,9 @@ const id = "00000000-0000-0000-0000-000000000001"
 const deployment = `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"app","namespace":"scope-a","uid":"incarnation-2","resourceVersion":"000123opaque","generation":2,"creationTimestamp":"2026-10-01T00:00:00Z","managedFields":[{"manager":"fixture"}]}}`
 const absent = `{"apiVersion":"v1","kind":"Status","reason":"NotFound","code":404,"details":{"name":"app","group":"apps","kind":"deployments"}}`
 
+// fixture owns the local observation server and its trust configuration. It records hit
+// counts and request URIs so a test can relate the signed snapshot to the exact
+// Kubernetes read.
 type fixture struct {
 	server  *httptest.Server
 	options securetls.Options

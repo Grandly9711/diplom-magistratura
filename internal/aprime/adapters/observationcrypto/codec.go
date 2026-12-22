@@ -40,6 +40,11 @@ func NewSigner(id string, key ed25519.PrivateKey) (*Signer, error) {
 	}
 	return &Signer{append(ed25519.PrivateKey(nil), key...), id}, nil
 }
+
+// Sign binds the witness key ID to the observation and signs its JSON as a DSSE payload.
+// Manager names are sorted on a copy. An optional response body is bounded, checked
+// against its digest and returned separately so the signed message contains its
+// commitment.
 func (s *Signer) Sign(ctx context.Context, message obs.Message) (obs.Signed, error) {
 	if s == nil || message.KeyID != s.id {
 		return obs.Signed{}, obs.ErrInvalid
@@ -79,6 +84,9 @@ func (s *Signer) Sign(ctx context.Context, message obs.Message) (obs.Signed, err
 // Canonical v1 is this versioned struct encoding, not a JCS desired-spec digest.
 type Verifier struct{}
 
+// Verify authenticates the exact stored payload with the separately supplied witness key,
+// checks the single signature's digest and reconstructs canonical JSON. A key, profile or
+// byte mismatch returns ErrInvalid and an empty message.
 func (Verifier) Verify(ctx context.Context, saved obs.Signed, trust obs.Trust) (obs.Message, error) {
 	if len(saved.Payload) == 0 || len(saved.Payload) > obs.MaxPayloadBytes || len(saved.Envelope) > obs.MaxEnvelopeBytes || trust.Purpose != "observation_witness" || Digest(trust.PublicKey) != trust.KeyDigest || Digest(saved.Payload) != saved.PayloadDigest {
 		return obs.Message{}, obs.ErrInvalid

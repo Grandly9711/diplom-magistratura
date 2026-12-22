@@ -55,6 +55,9 @@ type RecoverableAnchor struct {
 	Database, Continuity      Connection
 }
 
+// selectedAnchor holds the independent journal enrollment chosen while decoding the
+// trusted proxy configuration. Restore-enabled configurations additionally carry the
+// registry and anchor incarnation used to qualify a recoverable fence.
 type selectedAnchor struct {
 	JournalAnchor
 	recoverable *RecoverableAnchor

@@ -46,6 +46,9 @@ var _ app.Store = (*Store)(nil)
 // Connect rejects libpq environment authority and opens exactly one pinned TLS
 // endpoint, with no DSN, fallback host, password/service file or reconnect loop.
 func Connect(ctx context.Context, o Options) (*Store, error) {
+	if o.Purpose == "retain" || o.Purpose == "workload-planner" {
+		return nil, ErrStore
+	}
 	cfg, err := configuration(o)
 	if err != nil {
 		return nil, err
@@ -64,7 +67,7 @@ func configuration(o Options) (*pgx.ConnConfig, error) {
 		}
 	}
 	if net.ParseIP(o.Address) == nil || o.Port == 0 || o.User == "" || o.Database == "" || strings.ContainsAny(o.User+o.Database, "\x00\r\n") ||
-		(o.Purpose != "authorizer" && o.Purpose != "intake" && o.Purpose != "guard") || o.TLS == nil || o.TLS.InsecureSkipVerify || o.TLS.VerifyConnection == nil || o.TLS.RootCAs == nil || o.TLS.ServerName == "" || len(o.TLS.Certificates) == 0 {
+		(o.Purpose != "authorizer" && o.Purpose != "intake" && o.Purpose != "guard" && o.Purpose != "retain" && o.Purpose != "workload-planner") || o.TLS == nil || o.TLS.InsecureSkipVerify || o.TLS.VerifyConnection == nil || o.TLS.RootCAs == nil || o.TLS.ServerName == "" || len(o.TLS.Certificates) == 0 {
 		return nil, ErrStore
 	}
 	cfg, err := pgx.ParseConfig(bootstrapDSN)
@@ -117,6 +120,9 @@ func (s *Store) Transact(ctx context.Context, work func(app.Transaction) error) 
 	return nil
 }
 
+// transaction implements the release admission ports on one PostgreSQL transaction. Its
+// purpose selects the enrolled policy for the operation. Commit and rollback stay with
+// the caller wrapping the complete admission or guard decision.
 type transaction struct {
 	tx      pgx.Tx
 	purpose string
@@ -139,6 +145,10 @@ func (t *transaction) query(ctx context.Context, sql string, dst any, args ...an
 	}
 	return nil
 }
+
+// Policy loads the release admission policy for this transaction's enrolled purpose.
+// Query or decoding failure returns an empty policy so the caller cannot proceed using
+// partial pins.
 func (t *transaction) Policy(ctx context.Context) (app.Policy, error) {
 	var policy app.Policy
 	if err := t.query(ctx, "SELECT pipeline_api.release_admission_policy($1::text)", &policy, t.purpose); err != nil {
@@ -182,12 +192,22 @@ func (t *transaction) read(ctx context.Context, sql, id string) (app.Stored, err
 	wire.Document.Template = template
 	return app.Stored{Context: app.Context{Expected: wire.Expected, Intent: wire.Document.Intent}, Material: releaseauth.Material{Payload: wire.Payload, Envelope: wire.Envelope, PayloadDigest: wire.PayloadDigest}}, nil
 }
+
+// Read loads an authorization by its ID through the intake procedure. It returns the
+// persisted release context for rechecking within this transaction.
 func (t *transaction) Read(ctx context.Context, id string) (app.Stored, error) {
 	return t.read(ctx, "SELECT pipeline_api.read_release_for_intake($1::uuid)", id)
 }
+
+// ReadGuard loads the stored release through the guard-specific database procedure. Guard
+// decisions use this projection when binding the reviewed authorization to an attempt.
 func (t *transaction) ReadGuard(ctx context.Context, id string) (app.Stored, error) {
 	return t.read(ctx, "SELECT pipeline_api.read_release_for_guard($1::uuid)", id)
 }
+
+// Save records the contextual release, expected claims, original signed bytes and
+// verification policy. It requires a verified proof and checks that the identifier
+// returned by PostgreSQL matches the requested authorization.
 func (t *transaction) Save(ctx context.Context, c app.Context, proof releaseauth.Verified, pin app.Policy) error {
 	if !proof.Valid() {
 		return ErrStore
@@ -212,6 +232,10 @@ func (t *transaction) Save(ctx context.Context, c app.Context, proof releaseauth
 	}
 	return nil
 }
+
+// Admit asks the intake procedure to admit the stored release at the expected head with
+// the supplied policy. The returned identifier belongs to the database decision within
+// the current transaction.
 func (t *transaction) Admit(ctx context.Context, id string, head int64, pin app.Policy) (string, error) {
 	policy, err := encodePolicy(pin)
 	if err != nil {
@@ -224,6 +248,30 @@ func (t *transaction) Admit(ctx context.Context, id string, head int64, pin app.
 	}
 	return result, nil
 }
+
+// AdmitWorkload invokes the CR-specific gateway inside the verification transaction.
+// The caller emits a receipt only after Transact confirms the commit.
+func (t *transaction) AdmitWorkload(ctx context.Context, id string, head int64, pin app.Policy, origin app.WorkloadOrigin) (string, error) {
+	policy, err := encodePolicy(pin)
+	if err != nil {
+		return "", ErrStore
+	}
+	observation, err := json.Marshal(origin)
+	if err != nil {
+		return "", ErrStore
+	}
+	var result string
+	err = t.tx.QueryRow(ctx, "SELECT pipeline_api.admit_secureworkload($1::uuid,$2::bigint,$3::jsonb,$4::jsonb)",
+		id, head, string(policy), string(observation)).Scan(&result)
+	if err != nil {
+		return "", ErrStore
+	}
+	return result, nil
+}
+
+// Allow records a guard decision for a particular attempt, observation and decision ID
+// with the supplied reason, lifetime and policy. SQL errors return no decision
+// identifier.
 func (t *transaction) Allow(ctx context.Context, g app.GuardRequest, pin app.Policy) (string, error) {
 	policy, err := encodePolicy(pin)
 	if err != nil {
@@ -235,4 +283,23 @@ func (t *transaction) Allow(ctx context.Context, g app.GuardRequest, pin app.Pol
 		return "", ErrStore
 	}
 	return result, nil
+}
+
+// callPrimary consumes one autocommit response on a fresh pinned connection.
+// A lost response is never resent on behalf of a role.
+func callPrimary(ctx context.Context, base *pgx.ConnConfig, dst any, application, sql string, args ...any) error {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	config := base.Copy()
+	config.RuntimeParams["application_name"] = application
+	conn, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		return ErrStore
+	}
+	defer conn.Close(ctx)
+	var result []byte
+	if conn.QueryRow(ctx, sql, args...).Scan(&result) != nil || json.Unmarshal(result, dst) != nil {
+		return ErrStore
+	}
+	return nil
 }

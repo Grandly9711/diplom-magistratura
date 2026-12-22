@@ -16,7 +16,6 @@ import itertools
 import subprocess
 import tempfile
 import time
-import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "conformance/finalizationpg"
@@ -100,17 +99,16 @@ def main():
             (out / "modules.jsonl").write_text(mods.stdout)
             stand.up()
             report["postgres_version"], report["container"] = stand.version, stand.name
-            token = uuid.uuid4().hex
-            stand.script("postgres", "CREATE TABLE public.aprime_finalization_stand(token text NOT NULL); INSERT INTO public.aprime_finalization_stand VALUES('" + token + "'); CREATE DATABASE a_prime_test_finalization_template;")
+            token = stand.prepare_native_fixture("aprime_finalization_stand", "a_prime_test_finalization_template")
             for path in [ROOT / "conformance/finalizationstore/postgresql/authority.sql", ROOT / "conformance/finalizationstore/postgresql/projection.sql", MODULE / "schema.sql"]:
                 stand.script("a_prime_test_finalization_template", path.read_text())
             stand.run(["docker", "cp", str(binary), stand.name + ":/tmp/finalizationpg.test"])
             cmd = ["go", "tool", "test2json", "-t", "-p", "pipeline-tool/conformance/finalizationpg", "docker", "exec",
-                   "-e", "APRIME_FZ_DISPOSABLE=true", "-e", "APRIME_FZ_TOKEN=" + token, "-e", "GORACE=atexit_sleep_ms=0",
+                   "-e", "APRIME_FZ_DISPOSABLE=true", "-e", "APRIME_FZ_TOKEN", "-e", "GORACE=atexit_sleep_ms=0",
                    stand.name, "/tmp/finalizationpg.test", "-test.v=test2json", "-test.count=1", "-test.timeout=120s"]
             if args.variant != "baseline":
                 cmd.append("-test.run=^TestPostgreSQLFinalizationReadContract$/^ReopenOutcomes$")
-            run = subprocess.run(cmd, cwd=MODULE, env=env, text=True, capture_output=True, timeout=150)
+            run = subprocess.run(cmd, cwd=MODULE, env={**env, "APRIME_FZ_TOKEN": token}, text=True, capture_output=True, timeout=150)
             (out / "tests.jsonl").write_text(run.stdout)
             (out / "tests-stderr.txt").write_text(run.stderr)
             events = [json.loads(line) for line in run.stdout.splitlines()]

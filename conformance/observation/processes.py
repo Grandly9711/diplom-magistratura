@@ -68,6 +68,11 @@ def run(c,stand,m,out,root,image,kind=None):
         trust=json.dumps({'payloadType':trust_type,'payload':base64.b64encode(payload).decode(),'signatures':[{'keyid':'operator','sig':base64.b64encode(signature).decode()}]},separators=(',',':')).encode()
         (pki.path/'trust.json').write_bytes(trust)
         class API(http.server.BaseHTTPRequestHandler):
+            """Supply the local Kubernetes GET response used by the witness processes.
+
+            The fixture records incoming requests so transport observations can be
+            compared with what the witness submitted.
+            """
             def do_GET(self):
                 if self.path!='/apis/apps/v1/namespaces/test-ns/deployments/test-app':self.send_error(400);return
                 record['uris'].append(self.path)

@@ -48,12 +48,18 @@ type Config struct {
 	}
 }
 
+// wallClock supplies local UTC time to the current Pod outcome service. The consumer uses
+// this clock when evaluating whether its state and evidence are still current.
 type wallClock struct{}
 
+// Now samples the UTC time for a current Pod outcome decision.
 func (wallClock) Now() time.Time { return time.Now().UTC() }
 
+// headClock supplies the independent head client with a cancellable time source. It is
+// wired at connection setup separately from the clock used for the consumer's checkpoint.
 type headClock struct{}
 
+// Now rejects a cancelled context before sampling local UTC time for a head read.
 func (headClock) Now(ctx context.Context) (time.Time, error) {
 	if err := ctx.Err(); err != nil {
 		return time.Time{}, err
@@ -61,11 +67,17 @@ func (headClock) Now(ctx context.Context) (time.Time, error) {
 	return time.Now().UTC(), nil
 }
 
+// activeHead reads the enrolled policy-head store for current Pod verification. Its pin
+// fixes the service, incarnation, enrollment and policy and sets a minimum revision with
+// the digest expected at that revision.
 type activeHead struct {
 	store *policyheadstore.Store
 	pin   policy.HeadPin
 }
 
+// CurrentPodHead requires an active head matching every pinned identity. A head below the
+// minimum revision, a different digest at that revision or a read failure yields
+// ErrCurrent. The returned Pod head contains the revision and digest actually read.
 func (a activeHead) CurrentPodHead(ctx context.Context) (pod.Head, error) {
 	h, err := a.store.Current(ctx)
 	p := a.pin

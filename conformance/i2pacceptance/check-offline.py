@@ -40,6 +40,12 @@ CASES = {
         'TestI2PPodReaderChargedReads/expired_client',
     ),
     'conformance/podobservation': (
+        'TestI2PReaderValidityBeforeSAM',
+        'TestDirectAndI2PWorkerBeforeClaim',
+        'TestDirectAndI2PWorkerBeforeClaim/i2p_empty_sam',
+        'TestDirectAndI2PWorkerBeforeClaim/i2p_wrong_route_digest',
+        'TestDirectAndI2PWorkerBeforeClaim/i2p_malformed_spki',
+        'TestDirectAndI2PWorkerBeforeClaim/i2p_control',
         'TestI2POutcomeIssuedEnvelopeAtIndependentConsumer',
         'TestI2POutcomeRejectsSignedTransportAndRouteSubstitution',
         'TestI2POutcomeRejectsSignedTransportAndRouteSubstitution/unknown_profile',
@@ -131,7 +137,8 @@ def main():
             parser.error(f'cache directory unavailable: {path}')
     out = args.output.resolve()
     out.mkdir()
-    env = dict(PATH=os.environ.get('PATH', os.defpath), GOENV='off', GOWORK='off', GOTOOLCHAIN='local',
+    env = dict(PATH=os.environ.get('PATH', os.defpath), TMPDIR=tempfile.gettempdir(),
+               GOENV='off', GOWORK='off', GOTOOLCHAIN='local',
                GOPROXY='off', GOSUMDB='off', GOMAXPROCS='4', CGO_ENABLED='1',
                GOMODCACHE=str(args.module_cache.resolve()), GOCACHE=str(args.build_cache.resolve()))
     cases = sorted({name.partition('/')[0] for tests in CASES.values() for name in tests})

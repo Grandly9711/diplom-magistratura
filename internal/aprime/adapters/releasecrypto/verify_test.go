@@ -15,6 +15,8 @@ import (
 	app "pipeline-tool/internal/aprime/application/releaseauth"
 )
 
+// clock supplies the fixed verification instant when testing release signature and
+// authority validity. The test changes the envelope or timing inputs independently.
 type clock struct{ now time.Time }
 
 func (c clock) Now(context.Context) (time.Time, error) { return c.now, nil }

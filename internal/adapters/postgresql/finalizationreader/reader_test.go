@@ -30,15 +30,22 @@ type script struct {
 	opts                                            driver.TxOptions
 	args                                            []driver.NamedValue
 }
+
+// connector binds database/sql to the finalization reader's scripted driver and shares
+// its state across transactions so the suite can inspect each requested operation.
 type connector struct{ s *script }
 
 func (c connector) Connect(context.Context) (driver.Conn, error) { return &conn{c.s}, nil }
 func (c connector) Driver() driver.Driver                        { return fakeDriver{c.s} }
 
+// fakeDriver implements the test driver interface for finalization reads. The configured
+// connector controls how connections obtain the scripted state.
 type fakeDriver struct{ s *script }
 
 func (d fakeDriver) Open(string) (driver.Conn, error) { return &conn{d.s}, nil }
 
+// conn records the transaction and query used by the finalization reader. Its scripted
+// behavior lets cases exercise errors or malformed responses at the database boundary.
 type conn struct{ s *script }
 
 func (c *conn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unexpected prepare") }
@@ -64,6 +71,8 @@ func (c *conn) QueryContext(_ context.Context, q string, args []driver.NamedValu
 	return &rows{s: c.s}, nil
 }
 
+// transaction records commit and rollback on the scripted finalization read. The suite
+// can observe whether the adapter exposed a snapshot after an unconfirmed transaction.
 type transaction struct{ s *script }
 
 func (t *transaction) Commit() error {
@@ -75,6 +84,9 @@ func (t *transaction) Commit() error {
 }
 func (t *transaction) Rollback() error { t.s.rollbacks.Add(1); return nil }
 
+// rows serves the scripted result of the finalization query and tracks the current row.
+// The reader must handle the supplied row and its completion before it can report
+// success.
 type rows struct {
 	s        *script
 	position int

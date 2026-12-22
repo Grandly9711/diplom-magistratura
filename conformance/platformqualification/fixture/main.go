@@ -24,6 +24,9 @@ import (
 	boot "pipeline-tool/internal/aprime/bootstrap/platformqualification"
 )
 
+// record describes one platform qualification test input and its expected verification
+// outcome. The config and envelope identify the material to pass to the command, while
+// ExpectedError and SignatureVerified state the fixture's expected observations.
 type record struct {
 	Name, Config, Envelope, ExpectedError string
 	SignatureVerified                     bool

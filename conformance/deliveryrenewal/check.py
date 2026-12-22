@@ -93,6 +93,12 @@ class Stand:
                 producer = module.delivery.base.consumer.producer
 
                 class LocalSuite(producer.Suite):
+                    """Run the existing publication fixture against the subnet and floor
+                    address owned by this delivery-renewal stand.
+
+                    Its constructor checks the fixture's expected default before
+                    substituting the disposable stand's addresses.
+                    """
                     def __init__(suite, out, go, pg, tmp, source_subnet, **options):
                         assert source_subnet == '172.30.225.0/24'
                         super().__init__(out, go, pg, tmp, str(self.args.source_subnet), **options)

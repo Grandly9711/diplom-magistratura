@@ -15,7 +15,6 @@ import re
 import subprocess
 import tempfile
 import time
-import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = Path(__file__).resolve().parent
@@ -114,8 +113,7 @@ def main():
             (out / "modules.jsonl").write_text(modules.stdout)
             stand.up()
             report["postgres_version"], report["container"] = stand.version, stand.name
-            token = uuid.uuid4().hex
-            stand.script("postgres", "CREATE TABLE public.aprime_uncertainty_stand(token text NOT NULL); INSERT INTO public.aprime_uncertainty_stand VALUES('" + token + "'); CREATE DATABASE a_prime_test_uncertainty_go_template;")
+            token = stand.prepare_native_fixture("aprime_uncertainty_stand", "a_prime_test_uncertainty_go_template")
             for path in [projection.AUTHORITY, ROOT / "conformance/finalizationstore/postgresql/projection.sql", ROOT / "conformance/writecontext/kernel.sql", ROOT / "conformance/initialattempt/writer.sql", ROOT / "conformance/uncertainattempt/writer.sql", ROOT / "conformance/attemptpg/reader.sql"]:
                 stand.script("a_prime_test_uncertainty_go_template", path.read_text())
             descriptors = {d["Name"]: d for d in json.loads((out / "fixtures/descriptors.json").read_text())}
@@ -160,11 +158,11 @@ def main():
             stand.run(["docker", "cp", str(binary), stand.name + ":/tmp/uncertainpg.test"])
             stand.run(["docker", "cp", str(out / "fixtures"), stand.name + ":/tmp/uncertainty-fixtures"])
             command = ["go", "tool", "test2json", "-t", "-p", "pipeline-tool/conformance/uncertainpg", "docker", "exec",
-                       "-e", "APRIME_UNCERTAINTY_DISPOSABLE=true", "-e", "APRIME_UNCERTAINTY_TOKEN=" + token, "-e", "GORACE=atexit_sleep_ms=0",
+                       "-e", "APRIME_UNCERTAINTY_DISPOSABLE=true", "-e", "APRIME_UNCERTAINTY_TOKEN", "-e", "GORACE=atexit_sleep_ms=0",
                        stand.name, "/tmp/uncertainpg.test", "-test.v=test2json", "-test.count=1", "-test.timeout=90s"]
             if args.variant != "baseline":
                 command.append("-test.run=^TestUncertaintyWriterPostgreSQL$/^" + VARIANTS[args.variant][2] + "$")
-            run = subprocess.run(command, cwd=MODULE, env=env, capture_output=True, text=True, timeout=120)
+            run = subprocess.run(command, cwd=MODULE, env={**env, "APRIME_UNCERTAINTY_TOKEN": token}, capture_output=True, text=True, timeout=120)
             (out / "tests.jsonl").write_text(run.stdout)
             (out / "tests-stderr.txt").write_text(run.stderr)
             events = [json.loads(line) for line in run.stdout.splitlines()]

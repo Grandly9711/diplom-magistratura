@@ -9,10 +9,16 @@ import (
 	"time"
 )
 
+// tlsDialer establishes an authenticated connection for an observation request using the
+// enrolled overlay route. Returning an error prevents the HTTP transport from treating a
+// failed handshake as a usable stream.
 type tlsDialer interface {
 	DialTLSContext(context.Context, string, string) (net.Conn, error)
 }
 
+// overlayClient combines the selected TLS dialer with the observation request timeout.
+// The resulting HTTP client sends Kubernetes reads over that route with the original
+// HTTPS authority.
 type overlayClient struct {
 	dialer  tlsDialer
 	timeout time.Duration

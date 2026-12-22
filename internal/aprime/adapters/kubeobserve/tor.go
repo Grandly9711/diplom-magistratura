@@ -45,12 +45,18 @@ func NewTorPodReader(endpoint, proxyAddress string, options securetls.Options, s
 	return nil, ErrRead
 }
 
+// torClient opens the enrolled Kubernetes observation route through the configured SOCKS
+// peer and applies the captured TLS settings to the resulting stream. The caller supplies
+// the numeric dial function used by the route.
 type torClient struct {
 	route torroute.Route
 	tls   *tls.Config
 	dial  func(context.Context, string, string) (net.Conn, error)
 }
 
+// DialTLSContext bounds the SOCKS negotiation and TLS handshake with a five-second child
+// context. It clones the TLS settings for each stream, closes a failed handshake and
+// returns ErrRead if the route or authentication cannot complete.
 func (c *torClient) DialTLSContext(ctx context.Context, _ string, address string) (net.Conn, error) {
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

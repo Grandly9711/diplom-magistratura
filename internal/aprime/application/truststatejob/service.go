@@ -67,7 +67,9 @@ type Publisher interface {
 	Publish(context.Context, pub.Event) (pub.Publication, error)
 }
 
-// Clock supplies the worker wall time for exclusive event expiry checks.
+// Clock supplies the publication worker's time for checking a claimed event against its
+// applicable window. Injecting the clock lets tests exercise the boundary while the
+// source store retains its own job metadata.
 type Clock interface{ Now() time.Time }
 
 // Run starts one exact job after confirmed claim and records at most one report.

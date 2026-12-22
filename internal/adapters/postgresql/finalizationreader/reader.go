@@ -122,10 +122,16 @@ func (r *Reader) LoadWitnessFinalization(ctx context.Context, key app.AttemptKey
 	return checked.Snapshot, nil
 }
 
+// materialized gives the application validator access to the finalization snapshot just
+// decoded from the database. The outer Reader retains ownership of the scoped lookup,
+// transaction and error handling.
 type materialized struct {
 	snapshot app.WitnessFinalizationSnapshot
 }
 
+// LoadWitnessFinalization returns the captured metadata for in-memory validation. Calling
+// it performs no further SQL query, signature verification or update to the stored
+// finalization.
 func (m materialized) LoadWitnessFinalization(context.Context, app.AttemptKey, app.GateKey, string) (app.WitnessFinalizationSnapshot, error) {
 	return m.snapshot, nil
 }

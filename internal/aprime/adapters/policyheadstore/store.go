@@ -16,7 +16,9 @@ import (
 	"pipeline-tool/internal/aprime/application/executor"
 )
 
-// Options contains fixed operator endpoint/LOGIN/TLS; libpq ambient inputs refuse.
+// Options selects the numeric endpoint, database login and TLS identity used to read a
+// policy head. Clock supplies time for credential checks. The expected policy identity
+// and minimum revision are supplied independently when connecting.
 type Options struct {
 	Address        string
 	Port           uint16

@@ -1,0 +1,368 @@
+{
+  "experiment": "secureworkload-registered-status-manager-retain/v1",
+  "measured_date_utc": "2026-11-26",
+  "git_head": "947e2c3bed07708831ad17369fe62114135812e1",
+  "prior_working_source_tree": "3b859cb35ca52f96de52dd6f355b6b2bd6c38237",
+  "inputs": {
+    "driver": "conformance/releaseadmission/check-watched-retain.py",
+    "reader": "conformance/releaseadmission/check-watched-retain-evidence.py",
+    "go": "go version go1.26.11 linux/amd64",
+    "docker": "26.1.5+dfsg1",
+    "host_driver": "Python 3.13.5",
+    "seconds_minimum_per_observation_window": 2
+  },
+  "conclusion_ru": "В обоих прогонах исходный и перезапущенный процессы получили удаляемую ревизию. Допуск оставался активным в обоих измеренных окнах. Явная отмена после окон видна на той же первичной БД.",
+  "scope_ru": "Проверен зарегистрированный издатель статуса в частном API с тестовым финализатором. Проекция построена из снимка допущенной операции. Полученные интервалы характеризуют этот стенд. Полный контроллер жизненного цикла, срок реакции в производстве и работа Argo CD в кластере в данном измерении не наблюдались.",
+  "runs": [
+    {
+      "capture": "final-a",
+      "result": {
+        "target": {
+          "ClusterIdentity": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "Namespace": "test-ns",
+          "Name": "release",
+          "UID": "5b32ea2c-6495-402f-a1f0-b01f25d81bd1",
+          "Generation": 1
+        },
+        "plan_id": "39200e70-bea0-470e-b87e-32d7adc992cb",
+        "operation_id": "5c5b9aa1-14ae-4485-b010-bf7f8c267ae4",
+        "attempt_id": "f49fd872-2931-4010-9e59-13ff054dcd92",
+        "versions": {
+          "network": "none",
+          "postgres": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "kubernetes": "Kubernetes v1.37.0",
+          "etcd": "etcd Version: 3.7.0"
+        },
+        "delete_audit_id": "3a618688-d7bd-4cc2-a511-6904bc512b58",
+        "delete_received_at": "2026-11-26T18:54:04.160429Z",
+        "held_resource_version": "227",
+        "held_generation": 2,
+        "observed_generation": 1,
+        "windows": {
+          "initial": {
+            "pid": 700,
+            "source_reads": 2,
+            "watch_audit_ids": [
+              "6119b8bf-18db-45bc-9ccc-316aae604def"
+            ],
+            "get_audit_id": "424db7a2-2f72-4e28-ab08-acadbeb380c3",
+            "get_served_at": "2026-11-26T18:54:04.168958Z",
+            "samples": 7,
+            "from_db": "2026-11-26T18:54:04.346931+00:00",
+            "until_db": "2026-11-26T18:54:06.408361+00:00",
+            "seconds": 2.06143,
+            "final_state": "active",
+            "closure": null
+          },
+          "restarted": {
+            "pid": 824,
+            "source_reads": 0,
+            "watch_audit_ids": [
+              "830c06fc-b09a-4bac-860e-229c887cf4ac"
+            ],
+            "get_audit_id": "5d327b5e-6012-4ca2-9c06-2a06b2ab391d",
+            "get_served_at": "2026-11-26T18:54:06.709242Z",
+            "samples": 7,
+            "from_db": "2026-11-26T18:54:06.884097+00:00",
+            "until_db": "2026-11-26T18:54:08.945916+00:00",
+            "seconds": 2.061819,
+            "final_state": "active",
+            "closure": null
+          }
+        },
+        "operator_control": {
+          "pid": 922,
+          "tls": "TLSv1.3",
+          "actor": "fixture_legacy",
+          "db_time": "2026-11-26T18:54:09.105064+00:00",
+          "plan_id": "39200e70-bea0-470e-b87e-32d7adc992cb",
+          "client_dn": "/CN=fixture_legacy"
+        },
+        "last_sample": {
+          "phase": "after_control",
+          "cr_uid": "5b32ea2c-6495-402f-a1f0-b01f25d81bd1",
+          "attempt": "proposed",
+          "closure": {
+            "reason": "cancelled",
+            "operation_id": "5c5b9aa1-14ae-4485-b010-bf7f8c267ae4",
+            "requested_at": "2026-11-26T18:54:09.107735+00:00",
+            "requested_by": "fixture_legacy"
+          },
+          "db_time": "2026-11-26T18:54:09.302903+00:00",
+          "plan_id": "39200e70-bea0-470e-b87e-32d7adc992cb",
+          "dispatch": "not_committed",
+          "operation": "cancelled",
+          "attempt_id": "f49fd872-2931-4010-9e59-13ff054dcd92",
+          "generation": 1,
+          "operation_id": "5c5b9aa1-14ae-4485-b010-bf7f8c267ae4",
+          "effect_status": "not_checked"
+        },
+        "closure_seen_before_restart": false
+      },
+      "audit": [
+        {
+          "audit_id": "8fb7e30b-4225-439b-b7ff-87889045d5eb",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:54:03.779221Z",
+          "completed": "2026-11-26T18:54:03.780351Z"
+        },
+        {
+          "audit_id": "b57f6458-41a8-4eaa-8989-6df23980bf62",
+          "actor": "retain-watch-status",
+          "verb": "update",
+          "code": 200,
+          "began": "2026-11-26T18:54:03.780908Z",
+          "completed": "2026-11-26T18:54:03.782548Z"
+        },
+        {
+          "audit_id": "5fe12742-cd62-462f-a886-2e34756fbc01",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:54:03.783164Z",
+          "completed": "2026-11-26T18:54:03.783973Z"
+        },
+        {
+          "audit_id": "3a618688-d7bd-4cc2-a511-6904bc512b58",
+          "actor": "retain-delete-fixture",
+          "verb": "delete",
+          "code": 200,
+          "began": "2026-11-26T18:54:04.160429Z",
+          "completed": "2026-11-26T18:54:04.162759Z"
+        },
+        {
+          "audit_id": "424db7a2-2f72-4e28-ab08-acadbeb380c3",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:54:04.164232Z",
+          "completed": "2026-11-26T18:54:04.168958Z"
+        },
+        {
+          "audit_id": "6119b8bf-18db-45bc-9ccc-316aae604def",
+          "actor": "retain-watch-status",
+          "verb": "watch",
+          "code": 200,
+          "began": "2026-11-26T18:54:03.678364Z",
+          "completed": "2026-11-26T18:54:06.493877Z"
+        },
+        {
+          "audit_id": "5d327b5e-6012-4ca2-9c06-2a06b2ab391d",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:54:06.708285Z",
+          "completed": "2026-11-26T18:54:06.709242Z"
+        },
+        {
+          "audit_id": "830c06fc-b09a-4bac-860e-229c887cf4ac",
+          "actor": "retain-watch-status",
+          "verb": "watch",
+          "code": 200,
+          "began": "2026-11-26T18:54:06.507746Z",
+          "completed": "2026-11-26T18:54:09.400448Z"
+        }
+      ],
+      "observation_exit": 0,
+      "readiness_exit": 1,
+      "refused_inconsistent_copies": 8,
+      "public_files_sha256": {
+        "accepted.json": "7046894ae5e48659a4ed8f7801c35ae681b6b7b3403bdce4920a3d10667103a5",
+        "active.json": "444e969a66a932d623746d378ceabc63ccfb171423da5a8c585380091924e718",
+        "api.log": "3c20eaeb081a49f5a2977390b00e0fb7a4799a86b71ed029b83123d3fa02a01f",
+        "attempt/attempt.json": "0852037f1fc1db359e54941a977dcd3e4153c5f5534a19c3d20ec2f3cdb07346",
+        "attempt/release-envelope.json": "72fe5f1093f565788090d8526c20e6497a3ad98b3d75f9f89f2201894dccd23c",
+        "controller.audit.jsonl": "84e4d81128dfc50a14c2af3b0cce2212bbb66679f4e1b484f2f21f4bdf99b6cd",
+        "deleting.json": "d72d1e5a5ad82a3b49d781aba2e38e1c6b79e901ebdff2fe1b7fba46d2c35c57",
+        "final.json": "d72d1e5a5ad82a3b49d781aba2e38e1c6b79e901ebdff2fe1b7fba46d2c35c57",
+        "initial-process.json": "e14d635779997e713d9365791162ef335071b8effce37027d4c0eb3cc7bdca4b",
+        "observation.json": "edb229e600391a0a0fa3597ea402d5dc67d8e9b922d6839d4191c606dc51f394",
+        "operator-control.json": "5e14328ffc4b2ecad38c8ffa8ebcb6a97384b2aca6ab8651894440227c7b6768",
+        "operator-postgres.log": "6c3b7a907e30f9c12d7030d5f1cfeb6d80efd3318a649c4f7fdb622db76ca66d",
+        "projection.json": "2f3e315642df7f6eb5db979386d3e71e16fd9023906a0738486151b4108013d3",
+        "restarted-process.json": "9c48b8783bfa13dd1509a9435c839221a4702a956975db2cd0d36cf19067a24c",
+        "store-samples.jsonl": "b524302a1afb63f4685c68121cb3d44ce6aa5fef7f86f5c5c7326b5b082051d4",
+        "store.jsonl": "2e2070cc45459c93df05c94d5c080658d30f3b86b839172f3db7cc6bef54d9a0",
+        "target.json": "a3512d01b88ebc410a190a482da81e087a6bf9d7468218ea4f4907d698b3963d",
+        "versions.json": "152ba7b747822cedacc8121a460e0d97bceaf7e19467ced059c7d1cbfcde2a02"
+      }
+    },
+    {
+      "capture": "final-b",
+      "result": {
+        "target": {
+          "ClusterIdentity": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "Namespace": "test-ns",
+          "Name": "release",
+          "UID": "182b022a-7638-4ae5-b816-8f54dcb20ff8",
+          "Generation": 1
+        },
+        "plan_id": "62226423-2bd4-40bc-adc2-de30d0cb06d8",
+        "operation_id": "b365c615-788f-4eb8-b1a4-b3a0508b827c",
+        "attempt_id": "f33e2ca9-ff0f-4257-a183-4bc17a19a742",
+        "versions": {
+          "network": "none",
+          "postgres": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "kubernetes": "Kubernetes v1.37.0",
+          "etcd": "etcd Version: 3.7.0"
+        },
+        "delete_audit_id": "c437e9d4-2b1b-4cc6-b657-267c3b44654d",
+        "delete_received_at": "2026-11-26T18:56:42.572345Z",
+        "held_resource_version": "227",
+        "held_generation": 2,
+        "observed_generation": 1,
+        "windows": {
+          "initial": {
+            "pid": 684,
+            "source_reads": 2,
+            "watch_audit_ids": [
+              "bbab576f-8071-461b-8012-51d9e3c539eb"
+            ],
+            "get_audit_id": "b6296531-4496-4331-a9d9-ce4c35201734",
+            "get_served_at": "2026-11-26T18:56:42.579593Z",
+            "samples": 6,
+            "from_db": "2026-11-26T18:56:42.778565+00:00",
+            "until_db": "2026-11-26T18:56:44.847594+00:00",
+            "seconds": 2.069029,
+            "final_state": "active",
+            "closure": null
+          },
+          "restarted": {
+            "pid": 801,
+            "source_reads": 0,
+            "watch_audit_ids": [
+              "871ca549-4622-48ac-a3fe-64754dd66803"
+            ],
+            "get_audit_id": "d9857326-cab8-4463-9a0d-5bd6e34967ad",
+            "get_served_at": "2026-11-26T18:56:45.296526Z",
+            "samples": 6,
+            "from_db": "2026-11-26T18:56:45.484241+00:00",
+            "until_db": "2026-11-26T18:56:47.499117+00:00",
+            "seconds": 2.014876,
+            "final_state": "active",
+            "closure": null
+          }
+        },
+        "operator_control": {
+          "pid": 877,
+          "tls": "TLSv1.3",
+          "actor": "fixture_legacy",
+          "db_time": "2026-11-26T18:56:47.744335+00:00",
+          "plan_id": "62226423-2bd4-40bc-adc2-de30d0cb06d8",
+          "client_dn": "/CN=fixture_legacy"
+        },
+        "last_sample": {
+          "phase": "after_control",
+          "cr_uid": "182b022a-7638-4ae5-b816-8f54dcb20ff8",
+          "attempt": "proposed",
+          "closure": {
+            "reason": "cancelled",
+            "operation_id": "b365c615-788f-4eb8-b1a4-b3a0508b827c",
+            "requested_at": "2026-11-26T18:56:47.747867+00:00",
+            "requested_by": "fixture_legacy"
+          },
+          "db_time": "2026-11-26T18:56:47.940558+00:00",
+          "plan_id": "62226423-2bd4-40bc-adc2-de30d0cb06d8",
+          "dispatch": "not_committed",
+          "operation": "cancelled",
+          "attempt_id": "f33e2ca9-ff0f-4257-a183-4bc17a19a742",
+          "generation": 1,
+          "operation_id": "b365c615-788f-4eb8-b1a4-b3a0508b827c",
+          "effect_status": "not_checked"
+        },
+        "closure_seen_before_restart": false
+      },
+      "audit": [
+        {
+          "audit_id": "8c603e9f-3124-4deb-b758-c13e7ffc8c07",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.276716Z",
+          "completed": "2026-11-26T18:56:42.277693Z"
+        },
+        {
+          "audit_id": "126d2f02-1f83-4eb8-9cd5-14c672be1e43",
+          "actor": "retain-watch-status",
+          "verb": "update",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.278882Z",
+          "completed": "2026-11-26T18:56:42.280630Z"
+        },
+        {
+          "audit_id": "9997adcb-eabb-4566-8482-340ba12e8eb6",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.281159Z",
+          "completed": "2026-11-26T18:56:42.282025Z"
+        },
+        {
+          "audit_id": "c437e9d4-2b1b-4cc6-b657-267c3b44654d",
+          "actor": "retain-delete-fixture",
+          "verb": "delete",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.572345Z",
+          "completed": "2026-11-26T18:56:42.576171Z"
+        },
+        {
+          "audit_id": "b6296531-4496-4331-a9d9-ce4c35201734",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.577399Z",
+          "completed": "2026-11-26T18:56:42.579593Z"
+        },
+        {
+          "audit_id": "bbab576f-8071-461b-8012-51d9e3c539eb",
+          "actor": "retain-watch-status",
+          "verb": "watch",
+          "code": 200,
+          "began": "2026-11-26T18:56:42.076149Z",
+          "completed": "2026-11-26T18:56:45.049436Z"
+        },
+        {
+          "audit_id": "d9857326-cab8-4463-9a0d-5bd6e34967ad",
+          "actor": "retain-watch-status",
+          "verb": "get",
+          "code": 200,
+          "began": "2026-11-26T18:56:45.294653Z",
+          "completed": "2026-11-26T18:56:45.296526Z"
+        },
+        {
+          "audit_id": "871ca549-4622-48ac-a3fe-64754dd66803",
+          "actor": "retain-watch-status",
+          "verb": "watch",
+          "code": 200,
+          "began": "2026-11-26T18:56:45.093943Z",
+          "completed": "2026-11-26T18:56:48.046008Z"
+        }
+      ],
+      "observation_exit": 0,
+      "readiness_exit": 1,
+      "refused_inconsistent_copies": 8,
+      "public_files_sha256": {
+        "accepted.json": "28eb9b1cd97c72654529b5b0a87eb50eda8e1f2a0ea2319879442f5ca9c5e2ff",
+        "active.json": "41ee5b04fffbea1dfaa3b01eb242c83e7553b4cca14317f09ef54d123fa07687",
+        "api.log": "b8488dfa8ffa2a5fd742a6d48024f2145e8d1239a6a4be5712c8f5de4010a424",
+        "attempt/attempt.json": "a9f5b2fd7f95738689807a3d90f03c36d3895c02b185211f3be82426d20a2787",
+        "attempt/release-envelope.json": "f508258b27ae2549ec148ef446cd9e08057a3502e9b1465bb76d6e2ea23351da",
+        "controller.audit.jsonl": "5cc355018ceacda116e3ec4ac7e16ed448b4487470b8c91393f636c1ca0fd905",
+        "deleting.json": "a614f435bd0d9e0168357c79b76684e84c9497dbfc1d4938882e40a2d2aae1fc",
+        "final.json": "a614f435bd0d9e0168357c79b76684e84c9497dbfc1d4938882e40a2d2aae1fc",
+        "initial-process.json": "e9be94a2e2e3ad6491c1676d9d5d8bb9f47922e0676036e4c1366dc1bd21eeb3",
+        "observation.json": "39d98e98db448923b136c4e169052b9402026b4773ce71a7ac34ff0ce7a2b17a",
+        "operator-control.json": "5f1cba34917df187858c9bd655570ecaf1b174e952c290a04cd245c4235878f6",
+        "operator-postgres.log": "bed945596411c094f816dc3afa930a4c12131fda6e7b56685b795ccaea2e794a",
+        "projection.json": "d31dcc7a57bb7f650c2346f38a6fb26dfd5f411fd1a5f4d5ba4aa61b557bf96c",
+        "restarted-process.json": "750bb6fecac29740a30a8eac821a033db2ff02ca7d6fa43574a95c1e9a9c9642",
+        "store-samples.jsonl": "52e828a62224a5b898be67974c983c5a6aedc10aafe50afb0c927ed43b285396",
+        "store.jsonl": "8acb076a47d9342409c6d989d2f064021c1cf4e9d55798c0e9f575500c78a9fa",
+        "target.json": "0b452c5e64dd8ffd5908a2adbc901b1c6750bbca35d32d1cf9e2f38107eac31b",
+        "versions.json": "152ba7b747822cedacc8121a460e0d97bceaf7e19467ced059c7d1cbfcde2a02"
+      }
+    }
+  ]
+}

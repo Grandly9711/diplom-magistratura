@@ -156,6 +156,9 @@ func fixtures(t *testing.T) map[string]app.WitnessFinalizationSnapshot {
 	return cases
 }
 
+// decodedReader passes a decoded finalization snapshot to the application query. Tests
+// exercise the metadata checks on the round-tripped document without acquiring a database
+// connection.
 type decodedReader struct {
 	snapshot app.WitnessFinalizationSnapshot
 }

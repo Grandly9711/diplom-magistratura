@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -57,7 +58,10 @@ func TestTorFollowConfigRejectsInvalidRouteBeforeClaim(t *testing.T) {
 		name   string
 		change func(*truststatedelivery.TorFeedConfig)
 	}{
-		{"missing SOCKS peer", func(c *truststatedelivery.TorFeedConfig) { c.SOCKSAddress = "" }},
+		{"missing SOCKS peer", func(c *truststatedelivery.TorFeedConfig) {
+			c.SOCKSAddress = ""
+			c.RouteDigest = torFeedRouteDigest(c.Endpoint, c.SOCKSAddress)
+		}},
 		{"wrong route digest", func(c *truststatedelivery.TorFeedConfig) { c.RouteDigest = torWorkloadFixtureDigest() }},
 		{"wrong server name", func(c *truststatedelivery.TorFeedConfig) { c.TLS.ServerName = "other.fixture.test" }},
 	} {
@@ -91,7 +95,7 @@ func TestTorReaderCertificateWindow(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = peer.Close() })
 	address := peer.Addr().String()
-	pin := outcomecrypto.Digest([]byte("aprime/tor-exit-route/v1\n" + endpoint + "\n" + address))
+	pin := torFeedRouteDigest(endpoint, address)
 	route, err := torroute.Parse(endpoint, address, name, pin)
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +170,7 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 		Endpoint: "https://" + name, SOCKSAddress: peer,
 		CADigest: outcomecrypto.Digest(ca), CredentialDigest: outcomecrypto.Digest(leaf.Bytes), TLS: pki.Client,
 	}
-	tor.RouteDigest = outcomecrypto.Digest([]byte("aprime/tor-exit-route/v1\n" + tor.Endpoint + "\n" + peer))
+	tor.RouteDigest = torFeedRouteDigest(tor.Endpoint, peer)
 	switch mode {
 	case torWrongSPKI:
 		tor.TLS.LeafSPKIDigest = outcomecrypto.Digest([]byte("foreign Tor feed SPKI"))
@@ -216,15 +220,26 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 	if executable := os.Getenv("APRIME_TOR_TEST_SOCKET_PROXY"); executable != "" && mode != torSOCKSRefused && mode != torWrongCredential {
 		backendPort = startTorFeedTCPProxy(t, executable, backendPort)
 	}
-	done := make(chan error, 1)
-	if mode != torWrongCredential {
-		if err := proxy.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
-			t.Fatal(err)
+	var accepted, connects atomic.Int32
+	serve := func(conn *net.TCPConn) {
+		accepted.Add(1)
+		if err := serveTorFeedSOCKS(conn, name, authorityPort, backendPort, mode == torSOCKSRefused, &connects); err != nil {
+			t.Errorf("local SOCKS exchange: %v", err)
 		}
-		go func() {
-			done <- serveTorFeedSOCKS(proxy, name, authorityPort, backendPort, mode == torSOCKSRefused)
-		}()
 	}
+
+	startObserving := func() func() {
+		finished, observed := make(chan struct{}), make(chan error, 1)
+		go func() { observed <- observeTorConnections(proxy, finished, serve) }()
+		return func() {
+			close(finished)
+			if err := <-observed; err != nil {
+				t.Errorf("local TCP observer: %v", err)
+			}
+		}
+	}
+	stopObserving := startObserving()
+	t.Cleanup(func() { stopObserving() })
 
 	var socksDials, directDials, lookups atomic.Int32
 	trace := &httptrace.ClientTrace{
@@ -237,38 +252,137 @@ func torDeliveryTransport(t *testing.T, ctx context.Context, scope job.Scope, po
 			}
 		},
 	}
-	var openErr error
+	var phase string
 	fetch := func(ctx context.Context) ([]byte, error) {
 		client, err := loaded.Fetch.Feed.Open(loaded.SnapshotID(scope.Purpose))
-		openErr = err
 		if err != nil {
+			phase = "open_refused"
 			return nil, err
 		}
-		return client.Fetch(ctx)
+		body, err := client.Fetch(ctx)
+		phase = "response"
+		if err != nil {
+			phase = "fetch_refused"
+		}
+		return body, err
 	}
 	return httptrace.WithClientTrace(ctx, trace), fetch, func(wantReads int32) {
 		t.Helper()
+		stopObserving()
+		defer func() { stopObserving = startObserving() }()
+		dials, tcp, requests, reads := socksDials.Load(), accepted.Load(), connects.Load(), feed.calls.Load()
+		t.Logf("client_phase=%s socks_address=%s client_socks_dials=%d client_direct_dials=%d client_dns_start=%d proxy_tcp_accepted=%d proxy_connect=%d server_get_reads=%d",
+			phase, peer, dials, directDials.Load(), lookups.Load(), tcp, requests, reads)
 		if lookups.Load() != 0 || directDials.Load() != 0 {
 			t.Fatalf("Tor feed attempted direct fallback: DNS=%d, non-SOCKS dials=%d", lookups.Load(), directDials.Load())
 		}
-		wantSOCKS := int32(0)
-		if mode != torWrongCredential {
-			wantSOCKS = 1
-			select {
-			case err := <-done:
-				if err != nil {
-					t.Fatalf("local SOCKS peer did not observe the exact CONNECT: %v", err)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatal("local SOCKS peer did not finish")
+		wantSOCKS, wantPhase := int32(1), "fetch_refused"
+		switch mode {
+		case torWrongCredential:
+			wantSOCKS, wantPhase = 0, "open_refused"
+		case torFeed, torExpiredFetch:
+			wantSOCKS, wantPhase = wantReads, "response"
+		}
+		if phase != wantPhase || dials != wantSOCKS || tcp != wantSOCKS || requests != wantSOCKS || reads != wantReads {
+			t.Fatalf("expected phase=%s, %d dials/accepts/CONNECTs and %d GET reads", wantPhase, wantSOCKS, wantReads)
+		}
+	}
+}
+
+// observeTorConnections owns accept until a snapshot is requested. Before
+// returning, it polls with zero timeout until the kernel backlog is empty.
+func observeTorConnections(listener *net.TCPListener, finished <-chan struct{}, serve func(*net.TCPConn)) error {
+	poller, err := syscall.EpollCreate1(syscall.EPOLL_CLOEXEC)
+	if err != nil {
+		return err
+	}
+	defer syscall.Close(poller)
+	raw, err := listener.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var registerErr error
+	if err := raw.Control(func(fd uintptr) {
+		registerErr = syscall.EpollCtl(poller, syscall.EPOLL_CTL_ADD, int(fd), &syscall.EpollEvent{Events: syscall.EPOLLIN})
+	}); err != nil {
+		return err
+	}
+	if registerErr != nil {
+		return registerErr
+	}
+	var events [1]syscall.EpollEvent
+	for {
+		timeoutMillis := 25
+		select {
+		case <-finished:
+			timeoutMillis = 0
+		default:
+		}
+		n, err := syscall.EpollWait(poller, events[:], timeoutMillis)
+		if errors.Is(err, syscall.EINTR) {
+			continue
+		}
+		if err != nil || (n == 0 && timeoutMillis == 0) {
+			return err
+		}
+		if n > 0 {
+			if err := listener.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
+				return err
 			}
+			conn, err := listener.AcceptTCP()
+			if err != nil {
+				return err
+			}
+			serve(conn)
 		}
-		if socksDials.Load() != wantSOCKS || (openErr != nil) != (mode == torWrongCredential) {
-			t.Fatalf("unexpected Tor route stage: SOCKS dials=%d, capture error=%v", socksDials.Load(), openErr)
+	}
+}
+
+// Both clients finish writing before the observer starts. Only the second
+// connection carries a complete SOCKS request, and neither reaches a backend.
+func TestTorObserverDrainsQueuedConnections(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	const name = "queued.fixture.test"
+	connect := binary.BigEndian.AppendUint16(append([]byte{5, 1, 0, 5, 1, 0, 3, byte(len(name))}, name...), 443)
+	for _, wire := range [][]byte{nil, connect} {
+		peer, err := net.DialTCP("tcp4", nil, listener.Addr().(*net.TCPAddr))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if feed.calls.Load() != wantReads {
-			t.Fatalf("local mTLS feed read count = %d, want %d", feed.calls.Load(), wantReads)
+		defer peer.Close()
+		if _, err := peer.Write(wire); err != nil {
+			t.Fatal(err)
 		}
+		if err := peer.CloseWrite(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finished := make(chan struct{})
+	close(finished)
+	var connects atomic.Int32
+	accepted, incomplete := 0, 0
+	serve := func(conn *net.TCPConn) {
+		accepted++
+		if err := serveTorFeedSOCKS(conn, name, 443, 0, true, &connects); err != nil {
+			incomplete++
+		}
+	}
+	if err := observeTorConnections(listener, finished, serve); err != nil {
+		t.Fatal(err)
+	}
+	if accepted != 2 || incomplete != 1 || connects.Load() != 1 {
+		t.Fatalf("accepted=%d incomplete=%d CONNECT=%d", accepted, incomplete, connects.Load())
+	}
+	t.Logf("queued_tcp=%d incomplete=%d parsed_connect=%d", accepted, incomplete, connects.Load())
+	if err := observeTorConnections(listener, finished, func(conn *net.TCPConn) {
+		_ = conn.Close()
+		t.Error("previous client connection leaked into the next observation")
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -302,13 +416,9 @@ func startTorFeedTCPProxy(t *testing.T, executable string, backendPort uint16) u
 	return uint16(front.Addr().(*net.TCPAddr).Port)
 }
 
-// serveTorFeedSOCKS accepts one exact domain CONNECT on the test's numeric
-// peer. A success relays opaque TLS to the loopback feed without resolving DNS.
-func serveTorFeedSOCKS(listener *net.TCPListener, name string, port, backendPort uint16, refuse bool) error {
-	peer, err := listener.AcceptTCP()
-	if err != nil {
-		return err
-	}
+// serveTorFeedSOCKS owns one accepted socket and counts a CONNECT only after
+// parsing its registered authority. A successful request relays opaque TLS.
+func serveTorFeedSOCKS(peer *net.TCPConn, name string, port, backendPort uint16, refuse bool, connects *atomic.Int32) error {
 	defer peer.Close()
 	deadline := time.Now().Add(4 * time.Second)
 	if err := peer.SetDeadline(deadline); err != nil {
@@ -326,8 +436,9 @@ func serveTorFeedSOCKS(listener *net.TCPListener, name string, port, backendPort
 	if _, err := io.ReadFull(peer, request); err != nil || !bytes.Equal(request, want) {
 		return errors.New("expected SOCKS5 CONNECT for the enrolled DNS authority")
 	}
+	connects.Add(1)
 	if refuse {
-		_, err = peer.Write([]byte{5, 2, 0, 1, 0, 0, 0, 0, 0, 0})
+		_, err := peer.Write([]byte{5, 2, 0, 1, 0, 0, 0, 0, 0, 0})
 		return err
 	}
 	backend, err := net.DialTCP("tcp4", nil, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(backendPort)})

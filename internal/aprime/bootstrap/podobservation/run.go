@@ -107,6 +107,9 @@ func newWitnessReader(c Config, clock executor.Clock) (*kubeobserve.PodReader, e
 	return nil, pod.ErrProof
 }
 
+// authority supplies the witness or inspector with the pinned policy head and platform
+// qualification. It reads the independent head around verification of the captured
+// qualification envelope and compares it with the configured head.
 type authority struct {
 	head          *policyheadstore.Store
 	qualification *q.Service

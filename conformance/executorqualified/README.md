@@ -1,55 +1,60 @@
-# Explicit dual-root Executor v2 reference path
+# Исполнитель с квалификацией платформы
 
-`aprime-executor-v2 <trusted-config-v2-or-proxy-v3.json> <retained-request.json>`
-selects the qualified Create path. The direct route uses the standalone
-`aprime-executor/v2` bootstrap. Tor exit and native I2P routes require the
-`aprime-dispatch-proxy/v3` bootstrap and its independent continuity gate in
-both CLIs. [I2P session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-и-dispatch-proxy-для-i2p).
-[Tor session enrollment](../../handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.md#executor-v2-dispatch-proxy-и-sql).
-HTTP 201 is transport receipt metadata.
+<details>
+<summary>На других языках</summary>
 
-New signed capsule content type: `application/vnd.aprime.executor-policy.v2+json`;
-document version `aprime-executor-policy/v2`. The closed native DTO is
-`executorpolicyfile.DocumentV2`: root identity/purpose epoch and short time window,
-one exact retained Command plus frozen BodyDigest, captured CA/server name,
-unchanged KeyedPolicy release/artifact material, exact qualification ID/revision/
-payload digest, separate qualification envelope and pinned platform key/epoch.
-Unknown/null/duplicate/aliased fields refuse. Original signed bytes are verified;
-no reserialization supplies a signature expectation.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-The separately configured platform root/key and full enrollment are not chosen
-from the capsule or PostgreSQL. Both signatures, distinct trust-domain keys,
-full command/body/owner/exact image/session bindings and primary-clock validity
-are checked repeatedly. The gate's qualification text is a versioned hash over
-`qualificationID NUL decimalRevision NUL payloadDigest`; equality grants nothing.
-The opaque qualified result retains its control domain/root/separation provenance.
+</details>
 
-`sql/policyhead/001_current_capsule.sql` belongs on an independent management
-primary, separate from OperationStore storage/CA/credentials. The trusted owner
-explicitly provisions identity, enrollment, initial history/head and LOGIN/OID
-scope. Runtime receives only `aprime_policy_head_reader`, exact `current_head`
-EXECUTE and no core-table/publish/enroll/reset capability. The server rechecks
-actual SESSION_USER/OID/purpose, scoped enrollment, primary and RC on each read.
-Owner-only publish locks the old head, checks revision AND digest, appends the
-next revision and changes current atomically. It also checks actual owner caller
-identity, so an accidental EXECUTE grant is insufficient.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-The runtime reader never writes/advances a head. It reads a fresh confirmed head
-before and after dual-root checks at every use. Changed/inactive/unavailable/
-unconfirmed state returns zero. Missing state never enrolls. Restoring local
-capsule/config cannot lower the independently retained current head. Restoring
-the independent authority itself requires an externally fenced incarnation and
-remains an explicit operational procedure, not a claimed new restore protocol.
+Исполнитель v2 использует независимо заданные корни политики и квалификации физической платформы. Он сверяет шаблон, сессию и актуальную политику для выбранного маршрута.
 
-The explicit qualified transport independently authenticates its frozen wire
-before TLS and after handshake, as well as the normal locked/recheck PEP path.
-All consumed use/budgets/holds remain after refusal or uncertain reply; no retry,
-redirect, SSA/adoption, refund or automatic re-plan occurs. Current-head client
-certificate/loaded chain and actual verified server chains are rechecked using
-the primary clock on each management read, including after COMMIT.
+**Что проверить**
 
-Prepared cached Debian Go1.27.3/PostgreSQL18.6 Docker images are required. There
-are no pulls, Alpine images, external DBs or user clusters. Use fresh outputs:
+Проверяйте отказ при верной подписи другого окружения. Одного совпадающего имени Deployment недостаточно для идентификации цели.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [main.go](../../cmd/aprime-executor-v2/main.go)
+
+Проверка или материалы · [check.py · main](check.py#L255)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/executorqualified/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="explicit-dual-root-executor-v2-reference-path"></a>
+
+## Явный двухкорневый Исполнитель v2 справочный путь
+
+`aprime-executor-v2 <trusted-config-v2-or-proxy-v3.json> <retained-request.json>` выбирает путь создания. Прямой маршрут использует автономный бутстрап `aprime-executor/v2`. Для выхода Tor и маршрутов I2P требуется загрузочный шлюз `aprime-dispatch-proxy/v3` и его независимые ворота непрерывности в обоих CLI. [I2P сессия регистрация](../../docs/wiki/records/handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.ru.md#executor-v2-и-dispatch-proxy-для-i2p). [Tor сессия регистрация](../../docs/wiki/records/handoff/TRANSPORT-LAB-2026-11-12/A-PRIME.ru.md#executor-v2-dispatch-proxy-и-sql). HTTP 201 — транспортный квитанция метаданные.
+
+Новый тип содержимого капсулы с подписью: `application/vnd.aprime.executor-policy.v2+json`; версия документа `aprime-executor-policy/v2`. Закрытая родная DTO - `executorpolicyfile.DocumentV2`: корневая эпоха identity/purpose и короткое временное окно, одно точное сохраненное Command плюс замороженный BodyDigest, захваченное имя CA/server, неизмененный материал KeyedPolicy release/artifact, точная квалификация ID/revision / полезная нагрузка дайджест, отдельный квалификационный конверт и прикрепленная платформа key/epoch. Unknown/null/duplicate/aliased поля отказываются. Оригинальные подписанные байты проверяются; никакая ресериализация не дает ожидаемой подписи.
+
+Отдельно сконфигурированная платформа root/key и полная регистрация не выбираются из капсулы или PostgreSQL. Обе подписи, различные ключи доверительного домена, полные привязки command/body/owner/exact и image/session проверяются неоднократно. Квалификационный текст ворот - это хеш-версия над `qualificationID NUL decimalRevision NUL payloadDigest`; равенство ничего не дает. Непрозрачный квалифицированный результат сохраняет свой контроль domain/root/separation.
+
+`sql/policyhead/001_current_capsule.sql` принадлежит независимому первичному управлению, отдельно от OperationStore storage/CA/credentials. Доверенный владелец явно указывает личность, регистрация, начальный объем history/head и LOGIN/OID. Время выполнения получает только `aprime_policy_head_reader`, точный `current_head` EXECUTE и отсутствие возможности core-table/publish/enroll/reset. Сервер перепроверяет фактический SESSION_USER/OID/purpose, объемный регистрация, первичный и RC на каждом считывании. Владелец только публикует замки старой головы, проверяет ревизию AND дайджест, добавляет следующую ревизию и меняет ток атомарно. Также проверяется фактическая личность абонента, поэтому случайного гранта EXECUTE недостаточно.
+
+Считыватель времени выполнения никогда не writes/advances голова. Он считывает свежую подтвержденную голову до и после проверки двойного корня при каждом использовании. Changed/inactive/unavailable/неподтвержденное состояние возвращается нулевым. Пропавший штат никогда не регистрируется. Восстановление локального capsule/config не может опустить самостоятельно удерживаемую текущую головку. Восстановление независимого органа само по себе требует внешнего воплощения и остается явной оперативной процедурой, а не заявленным новым протоколом восстановления.
+
+Явный квалифицированный транспорт самостоятельно проверяет подлинность замороженного провода до TLS и после рукопожатия, а также обычного пути locked/recheck PEP. Все потребляемые use/budgets/holds остаются после отказа или неопределенного ответа; повторного использования, перенаправления, SSA/adoption, возврата или автоматического перепланирования не происходит. Цепочка certificate/loaded текущего клиента и фактически проверенные серверные цепи перепроверяются с использованием основных часов на каждом считывании управления, в том числе после COMMIT.
+
+Необходимы кэшированные изображения Debian Go1.27.3/PostgreSQL18.6 Docker. Нет никаких тяг, альпийских изображений, внешних DB или пользовательских кластеров. Используйте свежие выходы:
 
 ```sh
 python3 -I -B conformance/executorqualified/check.py \
@@ -58,20 +63,6 @@ python3 -I -B conformance/executorqualified/mutate.py \
   --output handoff/new-qualified-v2-mutations
 ```
 
-The live runner uses actual unchanged OperationStore001–023 producer/Guard/
-marker/consume APIs, separate Go processes/credentials, two PostgreSQL instances,
-two PKIs and a real loopback mTLS server. It checks exact one-POST/no replay,
-head revocation after completed TLS, restored-file restart refusal, both root
-signatures, scope and read-only LOGIN/OID/CAS controls. SQL scope/CAS removal
-must expose named semantic violations and restoration must reject again.
-Go removal controls run only in copied sources with full restored GREEN.
+Живой бегун использует фактически неизмененные OperationStore001 - 023 producer/Guard / marker/consume API, отдельные Go processes/credentials, два экземпляра PostgreSQL, два PKI и реальный сервер mTLS с обратной связью. Он проверяет точное воспроизведение one-POST/no, заголовок отзыв после завершения TLS, отказ от перезапуска восстановленных файлов, как корневые подписи, так и элементы управления только для чтения LOGIN/OID/CAS. Удаление SQL scope/CAS должно выявить названные семантические нарушения, а восстановление должно быть отклонено снова. Контроль удаления Go выполняется только в скопированных источниках с полным восстановлением GREEN.
 
-Platform enrollment, qualification publisher and API response are **fixtures**:
-the HTTP endpoint is not Kubernetes and namespace/SA/runtime facts are synthetic.
-This qualifies this integration path, not an actual hardened Kubernetes release,
-physical trust-domain isolation, automated production publication or independent
-Pod/default-aware Witness/outcome consumers. Those remain separate acceptance
-gates. Production rollout and root-custody/OperationStore restore are not enabled.
-Unpublished changes can be withheld until signed lease expiry (at most120s);
-published independent head changes refuse at subsequent current checks. These
-checks do not atomically retract a request already written to Kubernetes.
+Платформа регистрация, квалификационный издатель и ответ API — это **тестовые данные**: HTTP конечная точка не является Kubernetes, а факты namespace/SA/runtime являются синтетическими. Это квалифицирует этот путь интеграции, а не фактический закаленный выпуск Kubernetes, физическую изоляцию доверительной области, автоматизированную публикацию продукции или независимых потребителей Pod /default-aware Witness /outcome. Они остаются отдельными приемными воротами. Развертывание производства и восстановление root-custody/OperationStore не допускаются. Неопубликованные изменения могут быть приостановлены до истечения срока действия аренда (в большинстве 120-х годов); опубликованные независимые изменения головы отказываются при последующих текущих проверках. Эти проверки не отменяют атомарно запрос, уже написанный на Kubernetes.

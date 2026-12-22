@@ -28,6 +28,8 @@ import (
 
 var counter atomic.Int64
 
+// fault synchronizes the next requested driver-side error across connections. Consuming
+// the configured fault lets the suite isolate one failure in a real finalization read.
 type fault struct {
 	sync.Mutex
 	next error
@@ -50,6 +52,9 @@ func (c faultConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	return &faultConn{Conn: x.(*stdlib.Conn), fault: c.fault}, nil
 }
 
+// faultConn wraps an actual PostgreSQL connection and inserts the configured
+// transaction-start behavior. Subsequent calls still run against the disposable test
+// database.
 type faultConn struct {
 	*stdlib.Conn
 	fault *fault
@@ -62,6 +67,9 @@ func (c *faultConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.
 	return c.Conn.BeginTx(ctx, opts)
 }
 
+// fixture owns the disposable database clients, role-specific readers, enrolled anchors
+// and baseline table contents. It can change a scoped fact, run the application reader
+// and compare the database afterwards for unexpected writes.
 type fixture struct {
 	t        *testing.T
 	admin    *sql.DB

@@ -9,13 +9,25 @@ import (
 	"pipeline-tool/internal/aprime/attempt"
 )
 
-// Identity binds an Effect to one Operation and immutable Plan. New copies these
-// opaque references without choosing UUID, digest, or canonicalization formats.
-// The future store must guarantee the Plan's immutable content and global IDs.
+// Identity binds one external effect to its accepted operation and immutable plan. [New]
+// checks that all three references are present. The store is responsible for their
+// uniqueness and for preserving the plan content to which PlanID refers.
 type Identity struct {
+	// OperationID identifies the accepted change request whose effect this aggregate
+	// tracks. Multiple lifecycle decisions can refer back to this same operation.
 	OperationID string
-	EffectID    string
-	PlanID      string
+	// EffectID is the stable identity of the external change across its permitted
+	// attempts. Each physical attempt receives its own identifier.
+	EffectID string
+	// PlanID fixes the immutable plan on which the effect's attempts are based. A
+	// matching identifier still requires the application to resolve and verify the
+	// plan.
+	PlanID string
+}
+
+// Valid reports whether all three references are present and have no surrounding whitespace.
+func (i Identity) Valid() bool {
+	return reference(i.OperationID) && reference(i.EffectID) && reference(i.PlanID)
 }
 
 // Binding identifies the exact attempt described by a Basis record. Advance
@@ -85,21 +97,31 @@ const (
 // references. Editing a returned view cannot alter the aggregate. Proof-bearing
 // fields remain assertions about records until independently verified.
 type AttemptSnapshot struct {
-	ID             string
-	Number         int
-	Version        int64
-	State          attempt.State
-	Dispatch       DispatchStatus
-	Guard          Basis
+	ID string
+	// Number is the attempt's position in this effect's history. Version tracks
+	// changes within the attempt and is distinct from the aggregate version.
+	Number  int
+	Version int64
+	State   attempt.State
+	// Dispatch records whether a request may already have been sent. Reconstructing
+	// an attempt from a receipt alone cannot establish that a retry is safe.
+	Dispatch DispatchStatus
+	Guard    Basis
+	// ReservationRef identifies the reservation retained for the attempt. The
+	// reference lets the caller locate the record whose validity it must check.
 	ReservationRef string
 	Command        Basis
 	Receipt        Basis
-	Outcome        Basis
+	// Outcome identifies the record used to justify the terminal classification. Its
+	// kind and binding must agree with the transition and this exact attempt.
+	Outcome Basis
 }
 
-// Effect is a value snapshot with immutable identity and a local attempt history.
-// BeginAttempt and Advance return copied proposals; receivers are never mutated.
-// Its version is only an expected-version token for a future transactional store.
+// Effect is the local history of one intended external change and its attempts.
+// [Effect.BeginAttempt] and [Effect.Advance] return updated values while preserving the
+// caller's previous snapshot. The application presents the expected previous version when
+// persisting the proposal. [Replay] rebuilds the aggregate from ordered entries using the
+// same lifecycle checks.
 type Effect struct {
 	identity Identity
 	version  int64
@@ -122,7 +144,7 @@ var (
 // New creates an empty Effect for the application's immutable Operation/Plan
 // relationship. Blank references return ErrReference and no usable aggregate.
 func New(identity Identity) (Effect, error) {
-	if !identity.valid() {
+	if !identity.Valid() {
 		return Effect{}, ErrReference
 	}
 	return Effect{identity: identity}, nil
@@ -149,7 +171,7 @@ func (e Effect) Attempts() []AttemptSnapshot {
 // CancellationRecord carries no reason here: the caller must distinguish local
 // recovery of a live Operation from cancellation that ends that Operation.
 func (e Effect) BeginAttempt(id string) (Effect, error) {
-	if !e.identity.valid() || !reference(id) {
+	if !e.identity.Valid() || !reference(id) {
 		return e, ErrReference
 	}
 	if e.version == math.MaxInt64 {
@@ -176,7 +198,7 @@ func (e Effect) BeginAttempt(id string) (Effect, error) {
 // exact binding, and unused references. Errors return the original aggregate.
 // Unknown/uncertain events carry no proof and cannot manufacture a terminal basis.
 func (e Effect) Advance(id string, input Input) (Effect, error) {
-	if !e.identity.valid() {
+	if !e.identity.Valid() {
 		return e, ErrReference
 	}
 	if len(e.attempts) == 0 || e.attempts[len(e.attempts)-1].ID != id {
@@ -305,10 +327,6 @@ func (e Effect) usedBasis(basis Basis) bool {
 func (e Effect) copy() Effect {
 	e.attempts = append([]AttemptSnapshot(nil), e.attempts...)
 	return e
-}
-
-func (i Identity) valid() bool {
-	return reference(i.OperationID) && reference(i.EffectID) && reference(i.PlanID)
 }
 
 func reference(value string) bool {

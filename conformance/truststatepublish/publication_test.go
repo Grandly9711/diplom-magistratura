@@ -77,6 +77,8 @@ func (l *ledger) DeliverTrustState(c context.Context, _ string, check func(conte
 	return l.v, nil
 }
 
+// signer counts signing calls while delegating to the configured trust-state signer. The
+// publication tests can observe whether a repeated operation asked for a new signature.
 type signer struct {
 	inner pub.Signer
 	calls int
@@ -87,6 +89,9 @@ func (s *signer) SignState(c context.Context, b []byte) ([]byte, error) {
 	return s.inner.SignState(c, b)
 }
 
+// sink retains the last publication, counts installation attempts and can return a
+// failure. The caller's receipt can then be compared with what the destination actually
+// saw.
 type sink struct {
 	calls int
 	last  pub.Publication

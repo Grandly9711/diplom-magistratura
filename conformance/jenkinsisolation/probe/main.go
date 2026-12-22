@@ -1,6 +1,6 @@
 // Command ci-probe supplies public HTTP fixtures and safe runtime metadata for
 // the disposable Jenkins isolation profile. It never prints credential values
-// or confers A-prime authority; failed/uncertain checks exit nonzero.
+// or confers NeGNU SHUE authority; failed/uncertain checks exit nonzero.
 package main
 
 import (

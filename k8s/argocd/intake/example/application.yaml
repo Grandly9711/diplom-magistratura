@@ -1,0 +1,35 @@
+# Example only. Enroll the repository and destination independently.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: negnu-standalone
+  namespace: argocd
+spec:
+  sourceRepos: ['https://git.example.test/config']
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: aprime-pod-v2
+  namespaceResourceWhitelist:
+    - group: aprime.example.test
+      kind: SecureWorkload
+  clusterResourceWhitelist: []
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: negnu-standalone-release
+  namespace: argocd
+spec:
+  project: negnu-standalone
+  source:
+    repoURL: https://git.example.test/config
+    targetRevision: main
+    path: k8s/argocd/intake/example/workload
+    directory:
+      include: release.json
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: aprime-pod-v2
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

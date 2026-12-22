@@ -13,6 +13,9 @@ import (
 // 003. It exposes no checkpoint mutation, recovery or publication authority.
 type DeliveryJobs struct{ *deliveryConnection }
 
+// deliveryConnection couples one PostgreSQL connection to an enrolled delivery scope. Its
+// queue operations use that binding when selecting, claiming or completing a job so the
+// worker cannot substitute another stream through a job identifier alone.
 type deliveryConnection struct {
 	conn  *pgx.Conn
 	scope job.Scope

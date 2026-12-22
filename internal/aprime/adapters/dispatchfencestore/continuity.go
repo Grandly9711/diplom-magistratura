@@ -13,6 +13,9 @@ var anchorInstance = regexp.MustCompile(`^[0-9]{1,20}:[0-9]{1,10}$`)
 
 var _ executor.DispatchRecoveryGate = (*Store)(nil)
 
+// heldFence owns the connection and transaction holding the scoped incarnation lock
+// across one dispatch. Its mutex protects use and release. Burn rechecks the held session
+// around durable state changes before the caller may send the request.
 type heldFence struct {
 	store *Store
 	conn  *pgx.Conn

@@ -20,6 +20,9 @@ import (
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
 )
 
+// config binds a relay invocation to one publication scope and bounded waiting policy.
+// Source and Floor describe separately provisioned database connections for reading a
+// confirmed publication and enqueuing it at the recipient.
 type config struct {
 	Version       string
 	Policy        truststatecycle.Policy

@@ -493,6 +493,9 @@ func Run(t *testing.T, factory Factory) {
 	t.Run("concurrent-attempt-id-across-effects", func(t *testing.T) {
 		first, second := seed(t, 1), seed(t, 2)
 		f, ctx := open(t, factory, first, second)
+		// answer associates a concurrent commit result with the original effect
+		// snapshot so the suite can inspect which effect accepted the contested
+		// identifier.
 		type answer struct {
 			before scenarioRecord
 			err    error
@@ -569,6 +572,8 @@ func Run(t *testing.T, factory Factory) {
 	t.Run("concurrent-proposals", func(t *testing.T) {
 		s := seed(t, 1)
 		f, ctx := open(t, factory, s)
+		// answer identifies the submitted proposal and its commit outcome so the suite
+		// can match a successful result with the durable attempt history.
 		type answer struct {
 			id  string
 			err error

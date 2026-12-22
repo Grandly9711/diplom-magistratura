@@ -1,6 +1,6 @@
 //go:build b08
 
-// Package kubernetes_test probes candidate A′ requests against an explicitly
+// Package kubernetes_test probes candidate NeGNU SHUE requests against an explicitly
 // selected disposable API server. It neither starts a cluster nor uses ambient
 // kubeconfig. A skipped probe is not evidence that gate B08 passed.
 package kubernetes_test

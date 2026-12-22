@@ -217,6 +217,8 @@ func TestDeliveryExpiryAfterBlockedRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer channel.conn.Close()
+			// reply transfers the observed HTTP response, body and error from the
+			// asynchronous request to the test that advances the fixture clock.
 			type reply struct {
 				response *http.Response
 				body     []byte

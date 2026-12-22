@@ -20,6 +20,9 @@ import (
 	base "pipeline-tool/internal/aprime/bootstrap/podobservation"
 )
 
+// ledger wraps the Pod finalization store to expose a reproducible locked-snapshot pause.
+// On continuation the fixture runs the callback again so the real transaction can reject
+// a proof whose validity has changed.
 type ledger struct {
 	*observationstore.PodFinalizationStore
 	stage string
@@ -35,6 +38,10 @@ func pause(stage string) error {
 	}
 	return nil
 }
+
+// CommitPodFinalization uses the store's normal transaction and verification callback.
+// When the locked stage is selected, verify before and after the pause and let either
+// rejection stop finalization.
 func (l ledger) CommitPodFinalization(ctx context.Context, e final.Expected, b selection.Binding, check func(context.Context, final.Snapshot) error) (final.Receipt, error) {
 	return l.PodFinalizationStore.CommitPodFinalization(ctx, e, b, func(ctx context.Context, s final.Snapshot) error {
 		if err := check(ctx, s); err != nil {

@@ -15,6 +15,9 @@ import (
 
 const id = "00000000-0000-0000-0000-000000000001"
 
+// store records fixture observations submitted by the witness and statuses recorded by
+// the verifier. It supplies the configured challenge and saved bytes so each application
+// port can be tested separately.
 type store struct {
 	info      obs.Context
 	saved     obs.Stored
@@ -34,6 +37,8 @@ func (s *store) Record(_ context.Context, _ obs.Stored, _ obs.Trust, status, rea
 	return nil
 }
 
+// reader returns one prepared witness snapshot or error. Collection tests can distinguish
+// failed acquisition from a later signature or persistence failure.
 type reader struct {
 	err      error
 	snapshot obs.Snapshot

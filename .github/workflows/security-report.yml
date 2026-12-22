@@ -1,0 +1,51 @@
+name: Dependency and infrastructure report
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOTELEMETRY: 'off'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: Prepare the ephemeral runner
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          cargo install --locked --version 0.23.0 cargo-audit
+          python3.12 -m venv "$RUNNER_TEMP/review-venv"
+          "$RUNNER_TEMP/review-venv/bin/pip" install --require-hashes --only-binary=:all: -r scripts/security/review-requirements.txt
+      - name: Get the public advisory catalog
+        continue-on-error: true
+        run: curl --fail --silent --show-error --location --retry 2 --max-time 90 --remove-on-error https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -o "$RUNNER_TEMP/kev.json"
+      - name: Check report classification
+        run: '"$RUNNER_TEMP/review-venv/bin/python" -I -B scripts/security/test_review_posture.py'
+      - name: Generate the report
+        run: |
+          "$RUNNER_TEMP/review-venv/bin/python" -I -B scripts/security/review_posture.py \
+            --kev "$RUNNER_TEMP/kev.json" --output "$RUNNER_TEMP/aprime-security-report" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save reports for this run
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aprime-security-report
+          path: ${{ runner.temp }}/aprime-security-report
+          if-no-files-found: error
+          retention-days: 30

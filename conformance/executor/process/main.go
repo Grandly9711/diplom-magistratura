@@ -17,14 +17,22 @@ import (
 	"pipeline-tool/internal/aprime/application/executor"
 )
 
+// trust is the process fixture's policy file shape. It keeps the release and artifact
+// public keys as separate byte fields and restores them to the corresponding policy
+// authorities when the executor reads the file.
 type trust struct {
 	Policy                              executorpolicy.Policy
 	ReleasePublicKey, ArtifactPublicKey []byte
 }
+
+// config describes one fixture executor invocation. Expected work and template bytes, the
+// policy path, Kubernetes TLS identity and the database login are supplied explicitly.
+// Optional prewrite and marker settings select observations made by the harness.
 type config struct {
 	Expected             executor.Expected
 	Template             []byte
 	PolicyFile, Endpoint string
+	PrewriteProbe        string
 	KubernetesTLS        securetls.Options
 	CommitMarkerVersion  *int64
 	Database             struct {
@@ -34,8 +42,15 @@ type config struct {
 		TLS        securetls.Options
 	}
 }
+
+// policies loads the fixture's current release and artifact policy from a bounded file.
+// The experiment can change this input between checks without putting a policy choice in
+// a dispatch command.
 type policies struct{ path string }
 
+// Current aborts on cancellation and reads the bounded JSON policy for this check. It
+// restores the two public keys into their respective authority fields and returns
+// ErrPolicy for an unreadable or malformed file.
 func (p policies) Current(ctx context.Context, _ executor.Command) (executorpolicy.Policy, error) {
 	if err := ctx.Err(); err != nil {
 		return executorpolicy.Policy{}, err
@@ -89,7 +104,13 @@ func run() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	service, err := executor.New(store, checks, transport)
+	var ledger executor.Ledger = store
+	var sender executor.Transport = transport
+	if cfg.PrewriteProbe != "" {
+		ledger = &prewriteLedger{Ledger: store, dir: cfg.PrewriteProbe}
+		sender = observedTransport{Transport: transport}
+	}
+	service, err := executor.New(ledger, checks, sender)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

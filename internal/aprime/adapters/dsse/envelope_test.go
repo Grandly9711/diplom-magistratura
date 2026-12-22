@@ -15,6 +15,9 @@ import (
 	app "pipeline-tool/internal/aprime/application/signature"
 )
 
+// vector records an independently specified DSSE example including its payload, digest,
+// public key, pre-authentication encoding, signature and envelope. Each representation
+// can be checked separately to locate an encoding or verification discrepancy.
 type vector struct {
 	Name          string          `json:"name"`
 	PayloadType   string          `json:"payload_type"`

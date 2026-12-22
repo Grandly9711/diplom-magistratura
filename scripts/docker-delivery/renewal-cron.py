@@ -50,7 +50,7 @@ def bounds(text):
     if not begins and not ends:
         return None
     if len(begins) != 1 or len(ends) != 1 or begins[0] >= ends[0]:
-        raise RuntimeError('invalid A-prime crontab markers')
+        raise RuntimeError('invalid NeGNU SHUE crontab markers')
     return offsets[begins[0]], offsets[ends[0] + 1]
 
 
@@ -85,7 +85,7 @@ def main():
     pos = bounds(before)
     if action == 'status':
         if pos is None:
-            print('A-prime TLS renewal schedule is absent')
+            print('NeGNU SHUE TLS renewal schedule is absent')
         else:
             print(before[pos[0]:pos[1]], end='')
         return
@@ -100,7 +100,7 @@ def main():
             raise RuntimeError(result.stderr.strip())
         if contents() != updated:
             raise RuntimeError('installed crontab does not match the requested change')
-    print('A-prime TLS renewal schedule ' + ('installed' if action == 'install' else 'removed'))
+    print('NeGNU SHUE TLS renewal schedule ' + ('installed' if action == 'install' else 'removed'))
 
 
 if __name__ == '__main__':

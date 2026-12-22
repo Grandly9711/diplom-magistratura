@@ -16,6 +16,9 @@ import (
 	"time"
 )
 
+// podWitness embeds the Pod witness payload and its DSSE envelope, together with the
+// receipt time, challenge expiry and maximum observation age. Consumers can reassess the
+// evidence at the time required by their verification mode.
 type podWitness struct {
 	PayloadType        string    `json:"payloadType"`
 	Payload            []byte    `json:"payload"`
@@ -24,6 +27,11 @@ type podWitness struct {
 	ChallengeExpiresAt time.Time `json:"challengeExpiresAt"`
 	MaxAgeMilliseconds int64     `json:"maxAgeMilliseconds"`
 }
+
+// podPredicate records the present-Pod verdict, observed state and ownership alongside
+// the target, template, terminal decision and witness proof. It also carries platform
+// qualification and outcome authority evidence so a verifier can bind those separate
+// claims to the same work.
 type podPredicate struct {
 	Verdict               string           `json:"verdict"`
 	ObservedState         string           `json:"observedState"`

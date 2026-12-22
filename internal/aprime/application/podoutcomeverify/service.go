@@ -133,16 +133,27 @@ func (s *Service) claims(e Expected, d Document, a freeze.Authority) bool {
 		!p.IssuedAt.IsZero() && !p.IssuedAt.Before(p.Terminal.FinalizedAt) && !p.IssuedAt.Before(a.Policy.IssuedAt) && !p.IssuedAt.Before(a.Policy.NotBefore) && p.IssuedAt.Before(a.Policy.NotAfter) && !p.IssuedAt.After(s.c.Trust.AsOf)
 }
 
+// atClock provides one fixed assessment instant to platform qualification. Rebuilding a
+// historical outcome can therefore apply the validity rules at its selected time instead
+// of sampling the workstation clock during verification.
 type atClock struct{ at time.Time }
 
+// Now returns the instant chosen by the calling verifier for this assessment. Every
+// qualification check using this clock sees the same time.
 func (c atClock) Now(context.Context) (time.Time, error) { return c.at, nil }
 
+// pointAssessor adapts the Pod witness verifier to selection replay. It carries the
+// enrolled witness trust, target scope and verified platform qualification for the
+// current evaluation of the saved observation.
 type pointAssessor struct {
 	service       *Service
 	trust         obs.Trust
 	qualification q.Verified
 }
 
+// Assess passes the expected Pod and stored observation to the point-in-time assessment
+// with the verifier's scope, witness key, projection and qualification. Selection can
+// then check the resulting binding against the saved one.
 func (a pointAssessor) Assess(ctx context.Context, e pod.Expected, stored pod.Stored) (pod.Assessment, error) {
 	return pod.AssessAt(ctx, e, stored, a.service.c.Trust.Scope, a.trust, a.service.p.Witness, a.service.p.Projection, a.qualification)
 }

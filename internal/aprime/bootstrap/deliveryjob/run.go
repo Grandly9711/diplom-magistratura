@@ -15,15 +15,26 @@ import (
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
 )
 
+// clock supplies UTC process time for checking a claimed delivery job's pinned
+// publication window. The worker passes the clock to the application service when running
+// an explicitly selected revision.
 type clock struct{}
 
+// Now samples the worker's UTC clock at the point the delivery service evaluates its time
+// bounds.
 func (clock) Now() time.Time { return time.Now().UTC() }
 
+// follower executes a claimed delivery using the route and consumer configuration loaded
+// before queue processing. Its event writer receives diagnostics from the bounded fetch
+// and adoption cycle.
 type follower struct {
 	config cycle.FollowConfig
 	events io.Writer
 }
 
+// Deliver follows the configured feed for the job's pinned publication and returns the
+// adoption receipt or the underlying failure. The enclosing worker owns reporting the
+// outcome against the claim.
 func (f follower) Deliver(ctx context.Context, pin current.DeliveryPin) (current.Receipt, error) {
 	return cycle.FollowDelivery(ctx, f.config, pin, f.events)
 }
@@ -36,7 +47,11 @@ func Run(ctx context.Context, action, path, purpose string, revision int64, out,
 		revision < 0 || action == "run" && revision == 0 || action == "run-next" && revision != 0 || ctx.Err() != nil {
 		return job.ErrJob
 	}
-	config, err := cycle.ReadFollowConfig(path)
+	readConfig := cycle.ReadFollowConfig
+	if action == "status" {
+		readConfig = cycle.ReadFollowStatusConfig
+	}
+	config, err := readConfig(path)
 	if err != nil {
 		return job.ErrJob
 	}

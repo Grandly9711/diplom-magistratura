@@ -1,3 +1,6 @@
+// Package fixture prepares and observes the local I2P feed acceptance case. It
+// loads the generated server and follower configuration through their production
+// loaders and connects the experiment to its own provisioned identities.
 package fixture
 
 import (

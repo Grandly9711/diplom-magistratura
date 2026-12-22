@@ -14,7 +14,7 @@ set -euo pipefail
 # `down` stops the proxy and deletes only that recorded cluster; `down --purge`
 # then removes the directory.
 #
-# Authority: a test fixture operator tool, not part of A′. It never reads or
+# Authority: a test fixture operator tool, not part of NeGNU SHUE. It never reads or
 # writes ambient kubeconfig (kind gets an explicit --kubeconfig inside the
 # state directory), never downloads tools itself (kind pulls the pinned node
 # image through Docker) and its proxy listens on 127.0.0.1 only.
@@ -30,7 +30,7 @@ set -euo pipefail
 # them by the Audit-Id response header. The policy records Deployment writes
 # of kubernetes-admin (the kind admin identity behind the proxy) and every
 # write of the six admissionregistration.k8s.io kinds by any user, both at
-# RequestResponse; it is a probe instrument, not an audit profile of A′. The
+# RequestResponse; it is a probe instrument, not an audit profile of NeGNU SHUE. The
 # stand does not check that events arrive: a probe that finds no event for its
 # request reports NOT EXERCISED. Any other value of B08_AUDIT is refused.
 

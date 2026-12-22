@@ -91,7 +91,7 @@ def release(label, tag, expected, acquired, before, out):
         raise RuntimeError("Docker cleanup differs from the initial inventory; see cleanup.json")
 
 
-def run(out, archive):
+def run(out, archive, kubectl_file=None):
     run_id = uuid4().hex
     name = "aprime-retain-build-" + run_id
     tag = "aprime-retain-" + run_id + ":local"
@@ -105,8 +105,12 @@ def run(out, archive):
     inputs = []
     if cache.is_dir():
         inputs += mount(local(cache), "/cache/download")
-    if archive:
-        inputs += mount(local(archive), "/assets/envtest.tar.gz")
+    for path, target in ((archive, "/assets/envtest.tar.gz"), (kubectl_file, "/assets/kubectl")):
+        if path:
+            source = local(path)
+            if not source.is_file():
+                raise ValueError(f"expected a tool input file at {source}")
+            inputs += mount(source, target)
     try:
         if builder_before is None:
             docker("pull", "--platform", "linux/amd64", GO, stdout=subprocess.DEVNULL)
@@ -143,7 +147,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="new directory under the project's tmp/")
     parser.add_argument("--envtest-archive", default=os.environ.get("APRIME_GITOPS_ENVTEST_ARCHIVE"),
-                        help="project-local copy of the pinned envtest archive containing kubectl")
+                        help="project-local envtest archive with a cached kubectl")
+    parser.add_argument("--kubectl-file", default=os.environ.get("APRIME_GITOPS_KUBECTL_FILE"),
+                        help="project-local copy of the pinned Linux/amd64 kubectl")
     args = parser.parse_args()
     scratch = ROOT / "tmp"
     scratch.mkdir(exist_ok=True)
@@ -164,7 +170,7 @@ if __name__ == "__main__":
     directory = os.open(scratch, os.O_DIRECTORY | os.O_RDONLY)
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
-        run(destination, args.envtest_archive)
+        run(destination, args.envtest_archive, args.kubectl_file)
     finally:
         os.close(directory)
     print((destination / "replicas.json").read_text(), end="")

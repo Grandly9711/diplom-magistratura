@@ -13,7 +13,9 @@ type Frame struct {
 	Signatures  []Signature
 }
 
-// Signature contains an unauthenticated keyid hint and exact decoded signature.
+// Signature holds the optional key ID and the decoded signature bytes of one DSSE frame
+// entry. The key ID is supplied by the envelope producer. The verifier must authenticate
+// the bytes against the independently enrolled key for the required algorithm.
 type Signature struct {
 	KeyID string
 	Bytes []byte

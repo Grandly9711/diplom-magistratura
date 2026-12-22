@@ -1,10 +1,50 @@
-# Scoped v2 delivery jobs
+# Очередь доставки отзыва
 
-Install floor migration [003](../../sql/checkpointfloor/003_v2_delivery_jobs.sql)
-after [002](../../sql/checkpointfloor/002_incarnation_cutover.sql) in the
-independent floor database. For each consumer purpose, the floor owner opts
-in the exact current incarnation, checkpoint and enrollment. Use its existing
-floor writer LOGIN and original consumer snapshot ID.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Ретранслятор ставит точную ревизию в очередь получателя. Работник выбирает ещё действующее задание и получает токен отчёта только после подтверждения Claim.
+
+Проверяйте маршрут через вход работника `run-next`. В отрицательном случае фиксируются ID и статус одного задания до и после вызова, число `Claim` и состояние получателя. Пустой SOCKS-адрес должен сохранить `queued` и дать ноль вызовов `Claim`. С заполненным адресом проверьте, что та же работа дошла до захвата. Для проверки сертификата отдельно наблюдайте `Open`, счётчики соединений и чтение сервиса.
+
+**Что проверить**
+
+Сравните состояние до и после работы, ID потока, ревизию и квитанцию контрольной точки. Потеря подтверждения оставляет историю доступной для сверки.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Поток и получатель | Назначение и идентификатор потока описывают ожидаемую публикацию. Профиль читателя отдельно задаёт, каким маршрутом и с какими полномочиями можно её читать. |
+| Точка измерения | Событие соединения видит клиент или прокси, HTTP-запрос — обработчик сервера, принятие состояния — потребитель. Указывайте участника и время каждого измерения. |
+
+Реализация · [next.go · RunNext](../../internal/aprime/application/deliveryjob/next.go#L22)
+
+Проверка или материалы · [check.py · main](check.py#L289)
+
+[Определения](../../docs/wiki/entities.ru.md#feed) · [Алгоритм](../../docs/wiki/workflows.ru.md#delivery) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/deliveryjob
+```
+
+<a id="record"></a>
+
+<a id="scoped-v2-delivery-jobs"></a>
+
+## Занятие по доставке v2
+
+Установите миграцию пола [003](../../sql/checkpointfloor/003_v2_delivery_jobs.sql) после [002](../../sql/checkpointfloor/002_incarnation_cutover.sql) в независимой базе данных пола. Для каждой потребительской цели владелец пола выбирает точное текущее воплощение, контрольная точка и регистрация. Используйте существующий напольный литератор LOGIN и оригинальный потребительский снимок ID.
 
 ~~~sql
 INSERT INTO floor_core.delivery_streams
@@ -16,10 +56,7 @@ FROM pg_roles WHERE rolname = 'consumer_login';
 GRANT aprime_floor_delivery_worker TO consumer_login;
 ~~~
 
-The floor owner queues a specific signed deny publication with its original
-scope and exclusive event window. The descriptor can come from the selected
-publication receipt and its public signed state. The consumer checks the
-actual signature, root enrollment and exact pin before advancing the floor.
+Владелец этажа стоит в очереди за конкретной подписанной публикацией с ее оригинальным охватом и эксклюзивным окном событий. Дескриптор может исходить из выбранной публикации квитанция и ее публично подписанного состояния. Потребитель проверяет фактическую подпись, корень регистрация и точный штифт перед продвижением пола.
 
 ~~~sql
 INSERT INTO floor_core.delivery_jobs
@@ -29,8 +66,7 @@ VALUES (:'service_id', :'incarnation_id', :'checkpoint_id', :'enrollment_id', :'
         :revision, :epoch, :'status', :'envelope_digest', :'issued_at', :'not_after');
 ~~~
 
-Use the existing bounded v2 follower config with the enrolled floor writer's
-mTLS connection. The command selects the configured stream for the purpose.
+Используйте существующую ограниченную конфигурацию последователя v2 с подключением mTLS зарегистрированного автора пола. Команда выбирает настроенный поток для этой цели.
 
 ~~~sh
 aprime-pod-trust-state-delivery-job status CONFIG outcome_attestation
@@ -38,32 +74,38 @@ aprime-pod-trust-state-delivery-job status CONFIG outcome_attestation 4
 aprime-pod-trust-state-delivery-job run CONFIG outcome_attestation 4
 ~~~
 
-Status uses only the scoped job connection. Run confirms the one durable claim,
-then opens pinned HTTPS transfer. The follower retries acquisition within the
-original signed window. A complete response reaches one adoption attempt. A
-different digest, authenticated revision or time window refuses before floor
-CAS. A known or superseded revision cannot be adopted again through this job.
+Статус использует только ограниченную связь с работой. Run подтверждает одно прочное требование, после чего открывает прикрепленную передачу HTTPS. Последователь повторно запрашивает приобретение в оригинальном подписанном окне. Полный ответ достигает одной попытки усыновления. Другой дайджест, аутентифицированный пересмотр или временное окно отказывается до этажа CAS. Известная или замененная ревизия не может быть принята снова через эту работу.
 
-Completion records a confirmed floor sequence and digest for the exact signed
-envelope, after independent floor COMMIT and local checkpoint persistence.
-It is an administrative result. CI trust comes from the separate current
-outcome verifier. Delivery enrollment is specific to the floor incarnation.
+Завершение записи подтверждает последовательность пола и дайджест для точного подписанного конверта, после независимого пола COMMIT и локальной устойчивости контрольная точка. Это административный результат. Доверие CI исходит из отдельного текущего проверяющего результата. Доставка регистрация специфична для напольного воплощения.
 
-After a lost claim reply, inspection can show a permanent claim. An expired
-claim projects attention with its original claim time. After an uncertain
-floor CAS, the worker stops and records attention when it can confirm that
-report. The operator can separately run the existing read-only recovery
-command to reconcile a lagging checkpoint. After a lost report reply, status
-can show the committed completion. A repeated run of a claimed job refuses.
-The [automatic delivery setup](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md)
-adds a scoped relay and `run-next` for confirmed future publications.
+После ответа на упущенную претензию проверка может показать постоянную претензию. Истекшая претензия привлекает внимание с ее первоначальным временем претензии. После неопределенного уровня CAS, работник останавливается и записывает внимание, когда он может подтвердить этот отчет. Оператор может отдельно запускать существующую команду восстановления только для чтения для согласования отстающего контрольная точка. После утерянного ответа на отчет, статус может показать завершение. Повторяющийся запуск заявленной работы отказывает. [Автоматическая настройка доставки](../../handoff/APRIME-V2-DELIVERY-DISPATCH.md) добавляет расширенное реле и `run-next` для подтвержденных будущих публикаций.
 
-## Checks
+<a id="checks"></a>
 
-Run the application and consumer tests with the cached Go Docker image. The
-live runner exercises the actual v2 producer, pinned feed and separately
-configured floor in owned Docker PostgreSQL, kind and OpenBao. It qualifies
-COMMIT and re-read on running primary/floor tmpfs volumes.
+### Проверки
+
+Для предварительной проверки маршрута Tor автономный бегун запускает частный первичный PostgreSQL на обратной связи и использует миграции пола 001 - 004. Нативная команда `status` подтверждает живую булавку над mTLS перед первым `run-next`. Подключение оператора к частному разъему Unix считывает вакансию, совершенные претензии и отчеты, историю контрольная точка и главу дайджест. Журналы PostgreSQL выполняют заявления для фактического входа работник с подавленными значениями связывания.
+
+```sh
+bash conformance/deliveryjob/run-tor-postgres.sh
+bash conformance/deliveryjob/run-tor-postgres.sh --review-baseline
+```
+
+Первая команда ожидает выстраивания очереди и нулевого выполнения Claim с пустым адресом SOCKS. С зарегистрированным адресом он ожидает одного совершенного Claim для той же работы. После этого одноранговый оператор отказывается от CONNECT, работник записывает `attention_required`, и новое обращение оставляет претензию и приемник нетронутыми. Оба вызова, возвращающие ошибку работник, оцениваются с помощью наблюдений SQL, состояния и прокси. Базовая команда выполняет тот же тест против CLI из `d15004d3c2e0077ca194351bf67e151c239f0911`; она возвращает выход 1, когда CLI претендует на работу с пустым адресом.
+
+Бегун печатает свежий каталог под `tmp/`, содержащий информацию о кассе и источнике работник, исполняемый SHA-256, коды вывода теста и выхода компонентов. Трубы Docker компилировали двоичные файлы в контейнер времени выполнения. Установите `APRIME_GO_DOWNLOAD_CACHE` в заполненный каталог загрузки модуля Go, чтобы также строить с отключенной сетью. С отключенным кэшем Go загружает зависимости внутри конструктора. Контейнер PostgreSQL всегда использует `--network none`. Бегун удаляет свои контейнеры и любые изображения, вновь извлеченные этим призывом. [Записанные замечания](../../docs/security-local.md#r1-на-postgresql)
+
+Команда по умолчанию также работает под управлением `TestTorWorkerPostgresSignedDelivery`. Два частных праймериз PostgreSQL начинаются с одинаковых байтов контрольная точка. Их стоящие в очереди рабочие места пин-кодируют тот же подписанный отзыв. Оба клиента используют одного и того же слушателя SOCKS и обработчика mTLS. Первый получатель получает предыдущую, все еще действительную подписанную активную доработку. Контроль точного пересмотра получает прикрепленный отзыв. Каждый приемник наблюдается через отдельный `run-next`, другой `run-next` после текущей версии и процесс только для чтения `status`.
+
+`test.log` содержит подписанные байты, обслуживаемые обработчиком, интервал журналов SQL для каждого процесса и байты контрольная точка, отдельно считываемые из PostgreSQL и локального файла после первого вызова. Завершение квитанция должно определить точную последовательность пола и дайджест. Исторический переключатель запускает только первоначальную проверку предварительного требования. [Подписанные замечания по доставке](../../docs/security-local.md#доставка-подписанного-отзыва-на-postgresql)
+
+`TestTorWorkerPostgresCheckpointRecovery` запускает собственный текущий верификатор и доставку работник. Свежий праймериз, приемный этаж и контрольный этаж имеют отдельный каталог данных и CA. Проверяющий сначала принимает подписанный результат. Один аутентифицированный GET обеспечивает прикрепленный отзыв. Тест перезагружает поэтажного почтмейстера с помощью существующего каталога данных, а затем заменяет только файл приемника с его оригинальными активными байтами.
+
+Отклоненный автором запрос на восстановление появляется в PostgreSQL как ошибка разрешения и неудавшееся заявление. Логин восстановления делает два успешных чтения `recover_head`, копирует точные сохраненные байты в файл и оставляет последовательность пола нетронутой. Новый верификатор отказывается от восстановленного отзыв. Отдельный приемник с соответствующим оригинальным полом все еще проверяет тот же подписанный отчет в окне его действия. Процесс записи журнала выходит, каждый первичный SQL, аутентифицированный GET, оба файла дайджест и идентификатор постмастера в перезагрузке. [Измеренные результаты](../../docs/security-local.md#отзыв-после-перезапуска-postgresql-и-восстановления-файла)
+
+Эта же команда работает под управлением `TestTorWorkerPostgresPolicyOutage`. Два независимых получателя начинают с одного и того же подписанного отчета, текущей политики и активного состояния. Эта позиция останавливает их общую политику. Он скрепляет команды с зондами `pg_ctl status` и TCP зарегистрированного адреса обратной связи. В течение этого интервала только один приемник запускает свою доставку работник против корма HTTPS. После перезапуска того же первичного, отдельные нативные проверяющие проверяют каждый приемник. В журналах указаны отложенная работа, принятый отзыв, источник каждого отказа и последнее положительное решение в первоначальном окне валидности отчета. [Наблюдения за сбоями в политике](../../docs/security-local.md#остановка-бд-политики-при-доступном-https)
+
+Run приложение и потребительские тесты с кэшированным изображением Go Docker. Живой бегун тренирует фактического производителя v2, прикрепленный корм и отдельно настроенный пол в принадлежащих Docker PostgreSQL, родном и OpenBao. Он квалифицируется как COMMIT и перечитывается при запуске томов TMPF primary/floor.
 
 ~~~sh
 python3 -I -B conformance/deliveryjob/check.py --output tmp/delivery-job-live-new \

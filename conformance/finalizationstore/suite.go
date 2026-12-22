@@ -100,11 +100,16 @@ func open(t *testing.T, ctx context.Context, f Fixture, worker string) app.Witne
 	return r
 }
 
+// countedReader wraps the configured finalization reader and counts invocations. The
+// suite can assert that a rejected input stopped before storage or that a valid request
+// performed the expected lookup.
 type countedReader struct {
 	app.WitnessFinalizationReader
 	calls int
 }
 
+// LoadWitnessFinalization increments the observation count and forwards the attempt, gate
+// and finalization ID unchanged to the real reader under test.
 func (r *countedReader) LoadWitnessFinalization(ctx context.Context, key app.AttemptKey, gate app.GateKey, id string) (app.WitnessFinalizationSnapshot, error) {
 	r.calls++
 	return r.WitnessFinalizationReader.LoadWitnessFinalization(ctx, key, gate, id)

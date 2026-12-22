@@ -1,75 +1,73 @@
-# Signed present-Pod observation
+# Что именно наблюдал свидетель Pod
 
-This opt-in reference slice joins the qualified Executor v2 Create with a
-separate Witness/inspector. It implements collection and factual inspection;
-it does not enable terminal v2 finalization, ResourceBinding, outcome or KMS.
-Old Deployment-only frames, v1 outcome codecs and SQL001–023 stay closed.
+<details>
+<summary>На других языках</summary>
 
-`aprime-pod-observation/v1` uses DSSE payload type
-`application/vnd.aprime.pod-observation.v1+json` and result profile
-`aprime/deployment-pod-owned-fields/v1`. `podobservation.Message` is the closed
-canonical JSON wire contract. Eight byte strings retain exact successful JSON
-API responses; canonical re-encoding of the signed frame must match its bytes.
-Duplicate, unknown, aliased or null fields cannot be silently normalized.
-No caller can supply a URL or selector.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-The Controller explicitly issues a new request through migration024. The
-existing nonce/round issuer supplies admitted post-dispatch identity, fence,
-trust epoch and time, then the new protocol registers that round. Older answers
-and old collectors cannot satisfy it. One Witness LOGIN/OID claims it once.
-Each of eight GETs requires a separately confirmed exact next ordinal charge:
+</details>
 
-1. enrolled Namespace;
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Свидетель прослеживает цепочку Deployment → ReplicaSet → Pod, читает контейнер и идентификатор образа. Проверяющий связывает эти данные с вызовом и запросом CI.
+
+**Что проверить**
+
+Отдельно проверяются маршрут доставки и TLS. GET закреплённого сервиса говорит о чтении этого сервиса; состояние независимых P2P-соседей требует других измерений.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Valid](../../internal/aprime/application/podobservation/service.go#L84)
+
+Проверка или материалы · [check.py · main](check.py#L295)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 -run '^TestTorOutcomePublicationRelayAndRunNext$' ./conformance/podobservation
+```
+
+<a id="record"></a>
+
+<a id="signed-present-pod-observation"></a>
+
+## Подписано настоящее - наблюдение Pod
+
+Этот срез присоединяется к квалифицированному исполнителю v2 Create с отдельным Witness /inspector. Он реализует сбор и фактический осмотр; он не позволяет терминалу v2 финализация, ResourceBinding, результат или KMS. Старые кадры Deployment, кодеки результатов v1 и SQL001 - 023 остаются закрытыми.
+
+`aprime-pod-observation/v1` использует DSSE-тип полезной нагрузки `application/vnd.aprime.pod-observation.v1+json` и профиль результата `aprime/deployment-pod-owned-fields/v1`. `podobservation.Message` — это закрытый канонический контракт JSON. Восемь байтовых строк сохраняют точные успешные ответы JSON API; каноническое перекодирование подписанного кадра должно соответствовать его байтам. Дублирующие, неизвестные, псевдонимные или нулевые поля не могут быть тихо нормализованы. Ни один абонент не может предоставить URL или селектор.
+
+Controller напрямую выдает новый запрос через Migration024. Существующие поставки эмитента nonce/round допускают после отправки идентификатор, забор, эпоха доверия и время, затем новый протокол регистрирует этот раунд. Старые ответы и старые коллекционеры не могут удовлетворить его. Один Witness LOGIN/OID утверждает это один раз. Каждый из восьми GET требует отдельно подтвержденного точного следующего порядкового заряда:
+
+1. Зарегистрированный пространство имён;
 2. `app-runtime` ServiceAccount;
-3. exact Deployment;
-4. namespace ReplicaSet List with `app=<deployment>`;
-5. namespace Pod List with the same fixed selector;
-6. the selected linked ReplicaSet;
-7. the selected linked Pod;
-8. the Deployment again.
+3. точный Deployment;
+4. пространство имён ReplicaSet Список с `app=<deployment>`;
+5. пространство имён Pod Список с тем же фиксированным селектором;
+6. выбранный связанный ReplicaSet;
+7. выбранный связанный Pod;
+8. Опять Deployment.
 
-The two lists are bounded and unpaginated. Exactly one active ReplicaSet and
-one Pod must link to their parents by controller owner UID. List items may omit
-both TypeMeta fields as actual Kubernetes typed lists do; only this pair is
-inherited from the checked list type. Explicit foreign/partial/null types refuse.
-The selected List/GET objects must agree including UID/resourceVersion and
-parsed content. Both Deployment reads must have the same UID/resourceVersion,
-generation and spec. These checks bound a read interval; they do not create an
-atomic Kubernetes snapshot or establish who caused the objects.
+Эти два списка ограничены и не очерчены. Один активный ReplicaSet и один Pod должны быть связаны с родителями владельцем контроллера UID. Элементы списка могут опускать оба поля TypeMeta, как это делают фактические списки типа Kubernetes; только эта пара унаследована от проверенного типа списка. Явные типы foreign/partial/null отказывают. Выбранные объекты List/GET должны быть согласованы, включая UID/resourceVersion и разобранное содержимое. Оба считывания Deployment должны иметь одинаковые UID/resourceVersion, генерацию и спецификацию. Эти проверки ограничивают интервал считывания; они не создают атомарный Kubernetes снимок или не устанавливают, кто вызвал объекты.
 
-Independent retained work pins the exact v2 body, node, current policy head,
-qualification and Witness roots. Every charge/admission/inspection renews
-primary scoped context, current trust, the exact active external head and the
-actual platform signature/time checks. Head reads bracket qualification
-verification. Read authorization does not renew the former send lease or
-re-verify its outer capsule; it uses a trusted retained exact head commitment.
-Changing that head requires new trusted configuration. There is no send port.
+Независимые сохранили работу штифтов точного тела v2, узла, текущей политики руководителя, квалификации и Witness корней. Каждый charge/admission/inspection обновляет основной контекст, текущее доверие, точную активную внешнюю головку и фактическую платформу signature/time. Головка считывает квалификационную проверку по скобкам. Разрешение на чтение не продлевает первую отправку аренда или повторно проверяет ее внешнюю капсулу; оно использует доверенное сохраненное точное обязательство головы. Изменение этой головки требует новой доверенной конфигурации. Порта для отправки нет.
 
-The projection checks the qualified Namespace/SA UIDs, PSA, token settings,
-closed security/resource/image fields, the specific observed API defaults,
-enrolled node and API-reported Running/Ready/container user/image status.
-Supported reference tuple: Kubernetes1.37.0, containerd, Cilium1.20.4,
-restricted-v1.37. Other platforms/default expansions require another profile.
-Reported status is not hardware/runtime measurement. A correctly signed unsafe
-configuration returns `differs`; foreign, stale, ambiguous or unauthenticated
-evidence yields no trusted result. Every result has `EffectHistory=unknown`.
+Проекция проверяет квалифицированные Namespace/SA UID, PSA, настройки токенов, закрытые поля security/resource/image, конкретные наблюдаемые по умолчанию API, зарегистрированный узел и статус API-reported Running/Ready/container user/image. Поддерживаемый справочный набор: Kubernetes1. 37.0, контейнерный, Cilium1. 20.4, ограниченный - v1.37. Другие расширения platforms/default требуют другого профиля. Статус не является показателем hardware/runtime. Правильно подписанная небезопасная конфигурация возвращает `differs`; иностранные, устаревшие, неоднозначные или неаутентифицированные доказательства не дают надежного результата. Каждый результат имеет `EffectHistory=unknown`.
 
-`aprime-pod-witness <config> <retained> <request-uuid>` has a separate scoped
-Kubernetes mTLS identity, signing key, primary LOGIN and head-reader LOGIN.
-`aprime-pod-inspect <config> <retained>` receives no Kube/signing credentials.
-Both use explicit files and separate read-only head credentials. Runtime roles
-have EXECUTE only, with no raw evidence table or owner privileges. Controller
-issuance additionally requires the existing Controller enrollment/capability.
-SQL admits byte/metadata pairs; only the process verifies cryptography. No SQL
-`valid` label or new terminal evidence is created. Expiry, uncertain COMMIT,
-revocation and unavailable prerequisites refuse. Failed collection never resumes
-or refunds a nonce; recovery uses an explicit new round.
+`aprime-pod-witness <config> <retained> <request-uuid>` имеет отдельный идентификатор Kubernetes mTLS, закрытый ключ, первичный LOGIN и головку-ридер LOGIN. `aprime-pod-inspect <config> <retained>` не получает сертификаты Kube/signing. Оба используют явные файлы и отдельные учетные данные только для чтения. Роли во время выполнения имеют только EXECUTE, без таблицы доказательств или привилегий владельца. Выпуск Controller также требует наличия существующих Controller enrollment/capability. SQL, допускающих пары byte/metadata; только процесс проверяет криптографию. Нет. SQL `valid` Создается ярлык или новые терминальные доказательства. Исчерпаемые, неопределенные COMMIT, отзыв и недоступные предпосылки отказываются. Неудачная коллекция никогда не возобновляет или не возвращает деньги; восстановление использует явно новый раунд.
 
-Unit fixtures in `testdata/bundle.json` combine public owned-lab objects with
-synthetic list wrappers/Namespace/SA metadata. Memory stores and real Ed25519
-exercise application/projection rules; they do not prove a live property.
+Установка тестовые данные в `testdata/bundle.json` объединяет объекты государственной лаборатории с синтетическим списком wrappers/Namespace/SA метаданные. Хранилища памяти и настоящие Ed25519 используют правила application/projection; они не доказывают, что являются собственностью.
 
-Run the live opt-in against cached, pinned, owned Docker/kind/Cilium assets:
+Run - живая опция против кэшированных, прикрепленных, принадлежащих активам Docker/kind/Cilium:
 
 ```sh
 python3 -I -B conformance/podobservation/check.py --output <new-evidence> \
@@ -80,11 +78,4 @@ python3 -I -B conformance/podobservation/check.py --output <new-evidence> \
 python3 -I -B conformance/podobservation/mutate.py --output <new-controls>
 ```
 
-The live runner installs all migrations on disposable PostgreSQL, creates its
-own PKI/cluster, runs real binaries with separate mounts, records actual API
-responses, and requires cleanup and unchanged source inventories. It probes
-SQL scope/OID/claim/CAS and removes two predicates in that owned DB with restored
-refusals. The copied-source runner requires full GREEN → named semantic RED →
-restored full GREEN for five specific faults. Neither count proves complete
-coverage or independent acceptance. There are no downloads or user-cluster
-credentials in this workflow.
+Живой бегун устанавливает все миграции на одноразовый PostgreSQL, создает свой собственный PKI/cluster, запускает реальные двоичные файлы с отдельными креплениями, записывает фактические ответы API и требует очистки и неизмененных запасов источников. Он исследует SQL scope/OID/claim/CAS и удаляет два предиката в принадлежащем ему DB с восстановленными отказами. Для запуска с скопированным исходным кодом требуется полный GREEN → названный семантический RED → восстановленный полный GREEN для пяти конкретных ошибок. Ни один подсчет не доказывает полного охвата или независимого принятия. В этом рабочем процессе нет загрузок или учетных данных пользовательских кластеров.

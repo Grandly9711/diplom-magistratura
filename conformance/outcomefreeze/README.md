@@ -1,74 +1,74 @@
-# Outcome authority and payload freeze before KMS
+# Фиксация байтов результата
 
-`aprime-outcome-freeze <config.json> <request.json>` authenticates a qualified
-observed-absence proof and a separately rooted `outcome_attestation` authority,
-then freezes exact Statement bytes and payload/DSSE-PAE digests in PostgreSQL.
-Successful stdout is a confirmed storage receipt. It is not a signature or a
-permission to invoke a KMS; this binary has no KMS capability.
+<details>
+<summary>На других языках</summary>
 
-Install new `020_outcome_authority_freeze.sql` only after 019 on an owned,
-quiescent store. Older migration sources/evidence are unchanged. Owner bootstrap
-creates a dedicated LOGIN, grants `pipeline_outcome_security`, and enrolls its
-actual OID and scope in owner-only `outcome_security_principals`. Controller,
-Witness, Executor and historical incident responder do not gain this capability.
-The metadata management API is:
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Контроллер сверяет доказательство наблюдаемого отсутствия и полномочия ключа, затем сохраняет точные байты Statement и хеш входа подписи. Подписант сможет прочитать их отдельно.
+
+**Что проверить**
+
+Квитанция подтверждает фиксацию в хранилище. Наличие подписи устанавливают по выпущенному конверту.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/outcomefreeze/service.go#L92)
+
+Проверка или материалы · [check.py · main](check.py#L171)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/outcomefreeze/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="outcome-authority-and-payload-freeze-before-kms"></a>
+
+## Регулирование результатов и замораживание полезной нагрузки до KMS
+
+`aprime-outcome-freeze <config.json> <request.json>` проверяет подлинность квалифицированного доказательства наблюдаемого отсутствия и отдельно укорененного авторитета `outcome_attestation`, а затем замораживает точные байты Заявления и payload/DSSE-PAE дайджест в PostgreSQL. Успешный стад – это подтвержденное хранилище квитанция. Это не подпись или разрешение на вызов KMS; этот двоичный код не имеет возможности KMS.
+
+Установите новый `020_outcome_authority_freeze.sql` только после 019 в собственном магазине. Пожилая миграция sources/evidence не изменилась. Владелец бутстрапа создает выделенный LOGIN, предоставляет `pipeline_outcome_security` и регистрирует его фактический OID и объем только для владельца `outcome_security_principals`. Controller, Witness, Исполнитель и респондент исторических инцидентов не получают эту возможность. Управление метаданные API:
 
 ```sql
 SELECT pipeline_api.set_outcome_authority(
   expected_revision, policy_json, exact_policy_dsse_envelope, root_public_key_digest);
 ```
 
-It requires exact registered LOGIN/OID/scope and next revision CAS, enforces
-outcome-only epoch advance for rotation/scope change/revocation, and never
-restores revoked key material. The DB structurally binds policy to envelope;
-it does **not** verify the root signature. Runtime separately checks real DSSE
-under its external root. Provisioning a fake active mirror cannot waive crypto.
+Для этого требуется точная регистрация LOGIN/OID/scope и следующая ревизия CAS, обеспечивается переход на rotation/scope change/revocation только к исходной эпохе и никогда не восстанавливается отозванный ключевой материал. DB структурно связывает политику с оболочкой; **не** проверяет корневую подпись. Время выполнения отдельно проверяет реальный DSSE под внешним корнем. Предоставление поддельного активного зеркала не может отказаться от криптовалюты.
 
-`observation.FreezeConfig` contains `Observation` (the existing Controller-only
-config, no Kube/Witness credentials) and `Authority`:
+`observation.FreezeConfig` содержит `Observation` (существующий конфигуратор только Controller, без учетных данных Kube/Witness) и `Authority`:
 
-- `File`, `RootPublicKey`: exact public signed-policy and Ed25519 public-root files;
-- `Anchor`: AuthorityID, ScopeID, ControlDomainID, BundleDigest, RootKeyDigest,
-  MinimumEpoch, MinimumRevision, RootNotBefore, RootNotAfter. Root public bytes
-  are loaded only from the pinned public-root file; database rows do not select it.
+- `File`, `RootPublicKey`: точная публичная подписная политика и файлы с открытым исходным кодом Ed25519;
+- `Anchor`: AuthorityID, ScopeID, ControlDomainID, BundleDigest, RootKeyDigest, MinimumEpoch, MinimumRevision, RootNotBefore, RootNotAfter. Корневые публичные байты загружаются только из прикрепленного файла с открытым корнем; строки базы данных не выбирают его.
 
-The production root must differ from the Witness root and signing key. Policy
-v1 contains exact target scope, purpose/status, separate epoch/revision, immutable
-provider key/version reference and P-256 public SPKI/digest. Supported suite is
-`ecdsa-p256-sha256-asn1-der`. Public SPKI is parsed and checked independently of
-its label. Future provider GetPublicKey/signature correspondence is not tested
-or implemented here. Root/envelope pins and floors are externally supplied,
-with no automatic fetch/rotation fallback.
+Корень производства должен отличаться от корня Witness и закрытый ключ. Политика v1 содержит точную целевую область, purpose/status, отдельный epoch/revision, неизменяемый поставщик key/version эталон и P-256 общедоступный SPKI/digest. Поддерживаемый пакет `ecdsa-p256-sha256-asn1-der`. Публичный SPKI анализируется и проверяется независимо от его маркировки. Будущий поставщик корреспонденции GetPublicKey/signature не тестируется и не реализуется здесь. Штифты и полы Root/envelope поставляются извне, без автоматического резервного копирования fetch/rotation.
 
-The request is `outcomefreeze.Expected`: stable CommandID plus `Outcome`, the
-independently retained `outcomepreparation.Expected`. Retain CI/plan/work before
-examining a DB proof. Bootstrap restores its JSON-omitted Intent.Template from
-Outcome.Work.Template, not from a candidate row. Exact strict parsing rejects
-ambiguous/unknown/null input before creating connections.
+Запрос `outcomefreeze.Expected`: стабильный CommandID плюс `Outcome`, независимо удерживаемый `outcomepreparation.Expected`. Retain CI/plan/work перед исследованием доказательства DB. Bootstrap восстанавливает JSON-omitted Intent.Template из Outcome. Work.Template, а не из ряда кандидатов. Точный строгий разбор отвергает ввод ambiguous/unknown/null перед созданием соединений.
 
-Preflight creates a private opaque proposal. Commit reacquires RC parent/proof/
-Witness/authority locks and repeats actual root/Witness/body/CI verification.
-It must derive identical bytes. First informational issuedAt is retained through
-commit; later processes reuse the saved time. Concurrent preflights may choose
-different times: one payload wins and conflicting bytes refuse. Re-read/recheck
-is explicit, with no automatic retry. Equality replay returns the canonical first
-CommandID without a new payload/audit event.
+Предполет создает частное непрозрачное предложение. Commit повторно получает блокировку RC parent/proof / Witness /authority и повторяет фактическую проверку root/Witness/body/CI. Он должен выводить идентичные байты. Первый информационный issuedAt сохраняется посредством фиксации; последующие процессы повторно используют сэкономленное время. Параллельные предполеты могут выбирать разное время: одна полезная нагрузка выигрывает, а противоречивые байты отказываются. Re-read/recheck является эксплицитным, без автоматического повтора. Повторное воспроизведение равноправия возвращает канонический первый CommandID без нового события payload/audit.
 
-`read_frozen_outcome(attempt_id)` recovers exact historical bytes after a lost
-COMMIT reply, including after expiry/revocation. It gives no current verification
-or signing permission; missing does not disprove an in-flight commit. Payload,
-raw-payload SHA-256 and SHA-256 of exact DSSE PAE are independently constrained by
-SQL. The first payload and audit event are atomic and immutable per Attempt.
-The 1 MiB signing-profile bound is explicit; preparation-only allows larger input.
+`read_frozen_outcome(attempt_id)` восстанавливает точные исторические байты после потерянного ответа COMMIT, в том числе после expiry/revocation. Он не дает текущей проверки или разрешения на подписание; пропажа не опровергает обязательство в полете. Полезная нагрузка, необработанная полезная нагрузка SHA-256 и SHA-256 точного DSSE PAE независимо ограничены SQL. Первая полезная нагрузка и аудит являются атомными и неизменными на Attempt. Связь подписного профиля 1 MiB ясна; только подготовка позволяет увеличить ввод.
 
-[`statement.schema.json`](statement.schema.json) defines the bounded full
-observed-absence predicate. Golden payload and separate payload/PAE digests are
-in [`../observationmatch/testdata/`](../observationmatch/testdata/). Structural
-schema tests use the existing local keyword checker, not a full third-party
-JSON Schema engine. All cross-field/crypto/time/currentness rules need the actual
-application and PostgreSQL checks. Preparation-only golden bytes stay unchanged.
+[`statement.schema.json`](statement.schema.json) определяет ограниченный полный предикат наблюдаемого отсутствия. Золотая полезная нагрузка и отдельные payload/PAE дайджест находятся в [`../observationmatch/testdata/`](../observationmatch/testdata). Тесты структурной схемы используют существующую локальную проверку ключевых слов, а не полноценный движок JSON Schema. Все правила cross-field/crypto/time/currentness требуют фактического применения и проверки PostgreSQL. Золотые байты остаются неизменными.
 
-Run with cached ordinary Debian Docker, no Alpine:
+Run с кэшируемым обычным Debian Docker, без альпийского:
 
 ```sh
 python3 -I -B conformance/outcomefreeze/check.py --output /new/evidence/live \
@@ -76,22 +76,8 @@ python3 -I -B conformance/outcomefreeze/check.py --output /new/evidence/live \
 python3 -I -B conformance/outcomefreeze/mutate.py --output /new/evidence/mutations
 ```
 
-The live runner owns disposable PG/kind, distinct roles, actual signed Executor
-Create/Witness 404 and terminal proof. It checks fake-root active metadata,
-SecurityOperator scope/OID/CAS/epoch, preflight rotation, late audit rollback,
-genuinely blocked concurrent commits, exact replay/time, queued authority change,
-no regeneration, SQL semantic conflict mutant, outcome revoke/restore refusal,
-normal production first write and real backend COMMIT-loss recovery. Runtime
-table ACLs/isolation, unchanged terminal proof/use/hold/budgets and exact Kube
-audit are checked. Workloads use replicas=0, no Pod/image pull/rollout evidence.
-Only public protocol bytes/roots/logs are retained; no private key or kubeconfig.
+Живой бегун владеет одноразовым PG/kind, отдельными ролями, фактическим подписанным исполнителем Create/Witness 404 и терминальным доказательством. Он проверяет поддельные активные метаданные, SecurityOperator scope/OID/CAS/epoch, ротацию перед полетом, поздний аудит откат, подлинно заблокированные одновременные обязательства, точный replay/time, изменение в очереди, отсутствие регенерации, семантический конфликтный мутант SQL, отказ от исхода revoke/restore, нормальное производство первой записи и реальное бэкэндное восстановление COMMIT-loss. Проверяется таблица времени выполнения ACLs/isolation, неизмененный терминал proof/use/hold/budgets и точный аудит Kube. Рабочие нагрузки используют реплики = 0, без доказательств Pod /image pull/rollout. Сохраняется только публичный протокол bytes/roots/logs; нет закрытый ключ или kubeconfig.
 
-No KMS call, signed outcome, accepted-envelope table, publication or external CI
-success is implemented. A future signer must independently re-verify current
-authority and verdict-specific proof/CI context against the saved exact bytes,
-never trust a DB row/receipt or regenerate payload during KMS retry. Root rotation
-can leave an old frozen Attempt unsigned; replacement needs a separately accepted
-protocol. Historical NO_EFFECT, ownership/Update, retry/refund/hold release,
-full FW-03/FW-04, clock health, root distribution and HA/restore remain open.
+Не выполняется ни вызов KMS, ни подписанный результат, ни принятая конвертная таблица, ни публикация, ни внешний успех CI. Будущий подписчик должен самостоятельно перепроверить текущий авторитет и контекст proof/CI в отношении сохраненных точных байтов, никогда не доверять DB row/receipt или восстанавливать полезную нагрузку во время повторного использования KMS. Корневая ротация может оставить старый замороженный Attempt без подписи; замена требует отдельно принятого протокола. Исторические NO_EFFECT, ownership/Update, retry/refund/hold, полный FW-03/FW-04, здоровье часов, распределение корней и HA/restore остаются открытыми.
 
-[Author decision and next boundary](../../handoff/ADR-2026-11-08-OUTCOME-AUTHORITY-FREEZE.md).
+[Авторское решение и следующий рубеж](../../docs/wiki/records/handoff/ADR-2026-11-08-OUTCOME-AUTHORITY-FREEZE.ru.md).

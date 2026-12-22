@@ -13,8 +13,12 @@ type LatestStore interface {
 	ReadLatest(context.Context) (Status, bool, error)
 }
 
-// RunNext waits for the latest live queued revision, then claims and delivers
-// that exact pin once. Further read polling ends before a claim is attempted.
+// RunNext is the queue-driven worker entry point. It polls [LatestStore] for a
+// live queued revision in the caller's [Scope]. Once selected, both revision
+// and pin are retained across the claim so a newer publication cannot silently
+// replace the requested one. Only a confirmed matching claim reaches [Follower].
+// After a delivery or reporting error, the caller can inspect [Status] to learn
+// how far the worker got.
 func RunNext(ctx context.Context, store LatestStore, follower Follower, env truststatecycle.Environment, policy truststatecycle.Policy, scope Scope) (Status, error) {
 	if store == nil || follower == nil || !scope.Valid() {
 		return Status{}, ErrJob

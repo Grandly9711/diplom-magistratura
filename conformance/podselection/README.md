@@ -1,69 +1,67 @@
-# Qualified present-Pod proof selection
+# Версия выбранного Pod-доказательства
 
-This metadata-only stage follows signed Pod observation024. It introduces proof
-kind `qualified_present_pod/v1`, a separate selector capability, immutable records
-and a per-Attempt selection head/version in025. It does not enable a terminal
-state, ResourceBinding, outcome predicate, KMS, CI success or effect retry. Old
-v1/absence evidence, migration sources and frozen signed formats are unchanged.
+<details>
+<summary>На других языках</summary>
 
-The retained input is the existing explicit `podobservation.Expected`; the
-request supplies only a stable SelectionID and independent Attempt/Operation/
-current-fence/selection version pins. Do not construct trusted work, roots or
-head pins from candidate database data. The database loads only the latest
-answered registered Pod round. Later pending rounds block all older proof.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Prepare verifies the actual DSSE bytes, exact body/default projection, key/epoch,
-receipt/challenge age, exact active independent head and actual qualification.
-Only `fields_match` with historical effect `unknown` is selectable. The new
-`podobservation.Service.Assess` shares those rules with Inspect; a supplied
-snapshot alone does not establish SQL currentness. The transactional ledger
-owns that responsibility. The external authority's verified checking time must
-also precede the coordinator lease; a stale snapshot timestamp cannot waive it.
+</details>
 
-The opaque proposal freezes the exact payload/envelope hashes, work/target,
-Deployment/ReplicaSet/Pod UIDs, node/image, Witness key/bundle/epoch and independent
-head/qualification references. The deadline is the earliest challenge, receipt
-age, key, qualification or coordinator lease bound. Record opens a new primary
-READ COMMITTED transaction and reloads admitted parents, NO KEY UPDATE Attempt,
-current request/trust/store/fence context. It repeats actual verification under
-those locks and requires the same binding and all CAS pins. The event and head
-advance commit atomically. Failed/uncertain COMMIT yields no receipt; callers
-recover by stable ID without blind resubmission or refund.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-`pipeline_pod_selector` is an explicit additional capability. The actual LOGIN
-must also have024 Controller membership and current LOGIN/OID/purpose/scope
-enrollment. Existing read-only Controller/Witness roles receive no selection
-grants. Runtime has EXECUTE only; SQL validates references/versions/freshness,
-not cryptography. A selector credential can assert metadata through its API;
-a stored assertion is not an independently trusted outcome or use capability.
+Селектор связывает квалифицированное наблюдение с попыткой и её текущей версией выбора. Сохранённый указатель позволяет следующему этапу перечитать точное доказательство.
+
+**Что проверить**
+
+Проверяйте вид qualified_present_pod/v1 и актуальную вершину выбора. Завершение попытки выполняется отдельно.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/podselection/service.go#L113)
+
+Проверка или материалы · [check.py · main](check.py#L207)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/podselection/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="qualified-present-pod-proof-selection"></a>
+
+## Квалифицированный выбор доказательств Pod
+
+Это метаданные Только этап подписан Pod observation024. Он вводит тип доказательства `qualified_present_pod/v1`, отдельную возможность селектора, неизменяемые записи и выбор head/version in025 на Attempt. Он не позволяет достичь конечного состояния ResourceBinding, предиката результата, KMS, успеха CI или повторное выполнение действия. Старые доказательства v1/absence, источники миграции и замороженные подписанные форматы не изменились.
+
+Сохраненный вход - существующий явный `podobservation.Expected`; запрос поставляет только стабильные контакты версии SelectionID и независимые контакты версии Attempt /Operation/ current-fence/selection. Не создавайте доверенную работу, корни или головные штифты из данных базы данных кандидатов. База данных загружает только последний зарегистрированный раунд Pod. Позже ожидающие раунды блокируют все старые доказательства.
+
+Prepare проверяет фактические байты DSSE, точную проекцию body/default, key/epoch, возраст receipt/challenge, точную активную независимую голову и фактическую квалификацию. Выбирается только `fields_match` с историческим эффектом `unknown`. Новый `podobservation.Service.Assess` разделяет эти правила с Inspect; только поставляемый снимок не устанавливает текучесть SQL. Транзакционная книга несет эту ответственность. Проверенное время проверки внешнего органа также должно предшествовать координатору аренда; устаревшая временная метка снимок не может отказаться от нее.
+
+Непрозрачное предложение замораживает точные payload/envelope хеши, work/target, Deployment /ReplicaSet/Pod UID, node/image, Witness key/bundle/epoch и независимые ссылки head/qualification. Крайний срок — самый ранний вызов, возраст квитанция, ключевой, квалификационный или координатор аренда. Запись открывает новую первичную транзакцию READ COMMITTED и перезагружает признанных родителей, NO KEY UPDATE Attempt, текущий контекст request/trust/store/fence. Он повторяет фактическую проверку под этими замками и требует одинакового связывания и всех штифтов CAS. Событие и наступление головы совершаются атомарно. Failed/uncertain COMMIT не дает квитанция; абоненты восстанавливаются по стабильному ID без слепого повторного представления или возврата.
+
+`pipeline_pod_selector` — это дополнительная возможность. Фактический LOGIN также должен иметь 024 членов Controller и текущий LOGIN/OID/purpose/scope регистрация. Существующие роли только для чтения Controller /Witness не получают грантов на отбор. Время выполнения имеет только EXECUTE; SQL подтверждает references/versions/freshness, а не криптографию. Селекционные данные могут утверждать метаданные через его API; сохраненное утверждение не является независимо доверенным результатом или возможностью использования.
 
 ```sh
 aprime-pod-select <config.json> <retained.json> <request.json>
 aprime-pod-selection-read <config.json> <selection-uuid>
 ```
 
-The existing strict Controller-only Pod config format supplies explicit primary
-and separate head credentials. Kube/signing fields are refused. Recording uses
-another primary connection so actual authority/time reads do not try to nest a
-transaction inside the recording transaction. Historical lookup uses only the
-scoped primary capability and actual TLS/store checks. It deliberately works
-after evidence expiry/head/key revocation and labels its output Historical;
-it performs no crypto/currentness approval. Missing lookup cannot prove that an
-in-flight write will not commit.
+Существующий строгий формат конфигураций Controller-only Pod обеспечивает явные первичные и отдельные учетные данные головы. Отклоняются поля Kube/signing. Запись использует другое первичное соединение, поэтому фактические считывания authority/time не пытаются вставить транзакцию в транзакцию записи. Исторический поиск использует только ограниченную первичную возможность и фактические проверки TLS/store. Он намеренно работает после доказательства expiry/head/key отзыв и маркирует свой выход Исторический; он не выполняет утверждение crypto/currentness. Пропущенный поиск не может доказать, что запись в полете не будет выполнена.
 
-The independent head is freshly checked, but no atomic transaction spans both
-PostgreSQL authorities. A selection is historical metadata as of verification,
-never a lease against later head/qualification changes. A future terminal/
-freeze/sign consumer must resolve the exact selection and current head again,
-verify bytes and retained CI/plan context at its own use site, and apply an
-explicit versioned verdict profile. No current v1 outcome accepts this proof.
+Независимый руководитель недавно проверен, но ни одна атомная сделка не охватывает оба органа PostgreSQL. Выбор является историческим метаданные на момент проверки, никогда не аренда против более поздних изменений head/qualification. Потребитель будущего терминала/freeze/sign должен снова решить точный выбор и текущую головку, проверить байты и сохранить контекст CI/plan на своем собственном сайте использования и применить явный профиль вердикта. Ни один текущий результат v1 не принимает это доказательство.
 
-Unit tests use real DSSE/qualification with memory stores and public fixtures;
-they do not prove PostgreSQL/TLS/Kubernetes. The live opt-in creates owned cached
-Docker/kind/Cilium/PG stands, uses separate process mounts, actual signed Pod
-responses, SQL predicate removal/restoration, paused conformance-only proposals,
-server-observed queued issuer locks, late write rollback and actual withheld
-COMMIT completion. The fixture pause exists only in `fixture/main.go`.
+Единичные тесты используют реальный DSSE /qualification с хранилищами памяти и публичным тестовые данные; они не доказывают PostgreSQL/TLS/Kubernetes. Живая опция создает собственные кэшированные стенды Docker/kind/Cilium/PG, использует отдельные монтировки процессов, фактически подписанные ответы Pod, предикат removal/restoration SQL, предложения с приостановкой соответствия, наблюдаемые сервером блокировки эмитента, поздняя запись откат и фактическое удержанное завершение COMMIT. Пауза тестовые данные существует только в `fixture/main.go`.
 
 ```sh
 python3 -I -B conformance/podselection/check.py --output <new-evidence> \
@@ -74,7 +72,4 @@ python3 -I -B conformance/podselection/check.py --output <new-evidence> \
 python3 -I -B conformance/podselection/mutate.py --output <new-controls>
 ```
 
-Cleanup and unchanged-source checks are mandatory. Named semantic controls
-require GREEN → expected RED → restored GREEN; those specific detections do not
-prove exhaustive coverage or independent acceptance. No user cluster, Alpine,
-downloads, real KMS or broader production qualification is involved.
+Очистка и проверки с неизменным исходным кодом являются обязательными. Названные семантические элементы управления требуют GREEN → ожидаемый RED → восстановленный GREEN; эти конкретные обнаружения не доказывают исчерпывающего охвата или независимого принятия. Ни один пользовательский кластер, Alpine, загрузки, реальный KMS или более широкая производственная квалификация не участвуют.

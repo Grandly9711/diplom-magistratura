@@ -1,0 +1,44 @@
+# Operator-installed outside the application repository's permissions.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: negnu-demo
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: negnu-observer
+  namespace: negnu-demo
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["app"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: ["verify.negnu.io"]
+    resources: ["deploymentverifications"]
+    resourceNames: ["app"]
+    verbs: ["get"]
+  - apiGroups: ["verify.negnu.io"]
+    resources: ["deploymentverifications/status"]
+    resourceNames: ["app"]
+    verbs: ["update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: negnu-observer
+  namespace: negnu-demo
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: negnu-observer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: negnu-observer

@@ -11,7 +11,6 @@ import (
 	current "pipeline-tool/internal/aprime/application/outcomecurrent"
 	offline "pipeline-tool/internal/aprime/application/outcomeverify"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
-	"pipeline-tool/internal/aprime/plan"
 )
 
 // consumerMemoryStore/consumerTime/consumerHead are explicit failure models;
@@ -43,6 +42,8 @@ func (s *consumerMemoryStore) Update(ctx context.Context, change func(context.Co
 	return next, nil
 }
 
+// consumerTime supplies controlled time to the current Pod consumer and counts reads. Its
+// hook lets a test cross a validity boundary within one verification.
 type consumerTime struct {
 	now   time.Time
 	calls int
@@ -57,6 +58,8 @@ func (c *consumerTime) Now() time.Time {
 	return c.now
 }
 
+// consumerHead returns the chosen Pod policy head and can refuse a selected read. Its
+// call counter shows whether current verification rechecked the head.
 type consumerHead struct {
 	value         pod.Head
 	calls, denyAt int
@@ -69,9 +72,9 @@ func (h *consumerHead) CurrentPodHead(context.Context) (pod.Head, error) {
 	}
 	return h.value, nil
 }
-func currentConsumer(t *testing.T, profiles ...plan.TransportProfile) (*consumerFixture, *consumerMemoryStore, *consumerTime, *consumerHead, current.PodPorts, current.PodConfig) {
+func currentConsumer(t *testing.T, inputs ...podFixtureInput) (*consumerFixture, *consumerMemoryStore, *consumerTime, *consumerHead, current.PodPorts, current.PodConfig) {
 	t.Helper()
-	v := consumerSetup(t, profiles...)
+	v := consumerSetup(t, inputs...)
 	c := consumerTime{now: v.c.Trust.AsOf}
 	h := current.Head{Version: current.Version, CheckpointID: "cd000000-1111-1111-1111-111111111111", EnrollmentID: "ce000000-1111-1111-1111-111111111111", Sequence: 1, CheckedAt: c.now, OutcomeEnvelope: v.c.Trust.OutcomeStateEnvelope, WitnessEnvelope: v.c.Trust.WitnessStateEnvelope}
 	codec := trustcheckpointfile.Codec{}

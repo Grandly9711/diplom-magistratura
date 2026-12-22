@@ -1,43 +1,62 @@
-# Unsigned observed-absence outcome preparation
+# Подготовка неподписанного утверждения
 
-Production `aprime-outcome-prepare <controller-config.json> <retained-request.json>`
-reads one qualified terminal proof through new operationstore 019, re-verifies
-actual Witness bytes and retained CI/work context, and emits a bounded wrapper:
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Сервис считывает квалифицированный терминальный результат и заново проверяет свидетельство и исходный контекст CI. Выход содержит тип предиката и байты предполагаемого Statement.
+
+**Что проверить**
+
+Поле unsigned показывает этап обработки. Для независимого принятия потребителю нужны отдельные подпись и доверенные параметры.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · New](../../internal/aprime/application/outcomepreparation/service.go#L113)
+
+Проверка или материалы · [check.py · main](check.py#L108)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/outcomepreparation
+```
+
+<a id="record"></a>
+
+<a id="unsigned-observed-absence-outcome-preparation"></a>
+
+## Неподписанная подготовка к результату наблюдаемого отсутствия
+
+Производственный `aprime-outcome-prepare <controller-config.json> <retained-request.json>` считывает одно квалифицированное доказательство терминала через новый операционный магазин 019, повторно проверяет фактические байты Witness и сохраняет контекст CI/work и излучает ограниченную обертку:
 
 ```json
 {"unsigned":true,"payloadType":"application/vnd.in-toto+json","predicateType":"https://example.invalid/aprime/outcome-preparation/observed-absence/v1","digest":"sha256:…","statement":{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"oci-artifact","digest":{"sha256":"…"}}],"predicateType":"https://example.invalid/aprime/outcome-preparation/observed-absence/v1","predicate":{}}}
 ```
 
-The abbreviated predicate above is illustrative. The exact profile is in
-[`statement.schema.json`](statement.schema.json); deterministic golden bytes are
-[`../observationmatch/testdata/absence-statement.json`](../observationmatch/testdata/absence-statement.json).
-The wrapper digest covers the exact inner Statement bytes, without trailing LF.
-The codec uses bounded typed JSON, canonical base64 and UTC RFC3339Nano times.
-This is deterministic serialization for this profile, not a general JCS codec.
-There is no verification-time field in the Statement.
+Сокращенное предикат выше является иллюстративным. Точный профиль находится в [`statement.schema.json`](statement.schema.json); детерминированные золотые байты - [`../observationmatch/testdata/absence-statement.json`](../observationmatch/testdata/absence-statement.json). Обертка дайджест покрывает точные байты внутреннего заявления, не отставая от LF. В кодеке используются ограниченные типизированные JSON, каноническое основание64 и UTC RFC3339Nano раз. Это детерминированная сериализация для этого профиля, а не общий кодек JCS. В Заявлении нет поля времени проверки.
 
-The retained request is `outcomepreparation.Expected`: `FinalizationID`, `PlanID`,
-`PlanDigest`, `AttemptVersion`, `OperationVersion`, full authenticated intake
-`Context`, and `Work` from observation matching. Context and IDs/digests must be
-retained independently before evaluating the candidate proof. Bootstrap restores
-the JSON-omitted `Context.Intent.Template` from `Work.Template` (base64). A DB
-read cannot establish the authority of a request copied from that same DB.
+Сохраненный запрос: `outcomepreparation.Expected`: `FinalizationID`, `PlanID`, `PlanDigest`, `AttemptVersion`, `OperationVersion`, полный аутентифицированный прием `Context` и `Work` от сопоставления наблюдений. Контекст и IDs/digests должны быть сохранены независимо, прежде чем оценивать доказательство кандидата. Bootstrap восстанавливает JSON-omitted `Context.Intent.Template` из `Work.Template` (base64). Чтение DB не может установить полномочия запроса, скопированного с того же DB.
 
-Use separate explicit Controller mTLS configuration and externally digest-pinned,
-root-signed Witness trust, as in observation matching. Kube/Witness credentials
-are rejected. Request parsing refuses unknown fields, case aliases, duplicates,
-null and invalid Unicode before opening the DB connection. No signer or automatic
-network fetch/fallback is present. Error produces no statement. A successful
-wrapper is unsigned preparation data, never CI success.
+Используйте отдельную явную конфигурацию Controller mTLS и внешнее доверие дайджест с корневым знаком Witness, как при сопоставлении наблюдений. Удостоверения Kube/Witness отклоняются. Запрос разбора отклоняет неизвестные поля, псевдонимы, дубликаты, нулевой и недействительный Unicode перед открытием соединения DB. Автоматическая сеть fetch/fallback отсутствует. Ошибка не дает никаких показаний. Успешная обертка - это неподписанные данные о подготовке, а не успех CI.
 
-New 019 is a read API, with existing scoped LOGIN/OID authorization and RC locks.
-It does not relax the nonterminal phase guards in 013/016 or write terminal state.
-It requires the exact qualified/legacy/journal/selected-head/latest-round linkage,
-active current trust/check and fresh selected proof. Actual signature/body/context
-verification is performed separately by Go, including when valid/terminal
-metadata has been fabricated through otherwise allowed DB APIs.
+Новый 019 - это считанный API, с существующим разрешением LOGIN/OID и замками RC. Он не расслабляет нетерминальные фазовые защитные механизмы в 013/016 или записывает состояние терминала. Требуется точная связь qualified/legacy/journal/selected-head/latest-round, активная текущее доверие /check и свежее выбранное доказательство. Фактическая проверка signature/body/context выполняется отдельно Go, в том числе, когда valid/terminal метаданные был изготовлен с помощью API DB.
 
-Run with cached ordinary Debian Docker, not Alpine:
+Run с кэшированным обычным Debian Docker, а не альпийским:
 
 ```sh
 python3 -I -B conformance/outcomepreparation/check.py --output /new/evidence/live \
@@ -45,21 +64,8 @@ python3 -I -B conformance/outcomepreparation/check.py --output /new/evidence/liv
 python3 -I -B conformance/outcomepreparation/mutate.py --output /new/evidence/mutations
 ```
 
-Output directories must not exist. The live profile owns disposable PG/kind and
-per-process keys/certificates. It exercises actual signed Executor Create,
-independent exact Witness 404, selection/qualified finalization, production
-preparation/repeat, wrong CI/plan/Attempt/target/versions, unsupported isolation,
-runtime role/scope/OID refusal, write-once valid check, actual key revocation and forged terminal metadata with an
-actual signature by an unrelated issuer. It preserves public bytes, SQL/runtime
-transcripts, cluster audit and cleanup; no private key or kubeconfig is evidence.
-Mutants must fail the named Go assertions; build/setup failure does not count.
+Выходных каталогов не должно быть. Живой профиль владеет одноразовым PG/kind и keys/certificates. для каждого процесса Он осуществляет фактическое подписанное Executor Create, независимое точное Witness 404, selection/qualified финализация, производство preparation/repeat, неправильную CI/plan/Attempt/target/versions, неподдерживаемую изоляцию, отказ во время выполнения role/scope/OID, действительную проверку записи, фактический ключ отзыв и поддельный терминал метаданные с фактической подписью несвязанного эмитента. Он сохраняет публичные байты, стенограммы SQL/runtime, кластерный аудит и очистку; ни закрытый ключ, ни kubeconfig не являются доказательствами. Мутанты должны отказаться от названных утверждений Go. Неудача build/setup не считается.
 
-Only observed current absence is supported. No UID, historical NO_EFFECT,
-success/causality, ResourceBinding, same-Effect retry, budget refund or hold release
-is derived. Workloads have replicas=0 and no Pods. KMS/DSSE outcome publication,
-separate outcome authority, persistent frozen bytes, final attestation schema and
-offline verifier remain separate gates. A future signing consumer must freshly
-verify the proof/context, freeze exact bytes before Sign and qualify its envelope;
-it must not trust this wrapper, its digest or a historical snapshot as permission.
+Поддерживается только наблюдаемое текущее отсутствие. Нет UID, исторический NO_EFFECT, success/causality, ResourceBinding, тот же Effect retry, бюджетный возврат или выпуск удержания. Рабочие нагрузки имеют реплики = 0 и не имеют стручков. Публикация результатов KMS/DSSE, отдельные полномочия по результатам, постоянные замороженные байты, окончательная схема аттестации и автономный верификатор остаются отдельными воротами. Будущий подписывающий потребитель должен заново проверить proof/context, заморозить точные байты перед Sign и квалифицировать его конверт; он не должен доверять этой обертке, ее дайджест или историческому снимок в качестве разрешения.
 
-[Author profile and limits](../../handoff/ADR-2026-11-08-OUTCOME-PREPARATION.md).
+[Авторский профиль и ограничения](../../docs/wiki/records/handoff/ADR-2026-11-08-OUTCOME-PREPARATION.ru.md).

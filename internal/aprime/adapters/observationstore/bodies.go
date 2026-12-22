@@ -7,6 +7,10 @@ import (
 	match "pipeline-tool/internal/aprime/application/observationmatch"
 )
 
+// storedWire is the database JSON shape for one saved witness observation. It keeps
+// original payload and envelope bytes beside their digests, receipt and projected
+// Kubernetes identity. A consumer verifies the bytes before using the projection as
+// evidence.
 type storedWire struct {
 	Context                                               obs.Context
 	Payload, Envelope                                     []byte
@@ -21,8 +25,14 @@ func (w storedWire) stored() obs.Stored {
 	return obs.Stored{Context: w.Context, Signed: obs.Signed{Payload: w.Payload, Envelope: w.Envelope, PayloadDigest: w.PayloadDigest, SignatureDigest: w.SignatureDigest}, Receipt: w.Receipt, Verdict: w.Verdict, Presence: w.Presence, UID: w.UID, ResourceVersion: w.ResourceVersion, ActualDigest: w.ActualDigest}
 }
 
+// capturedStore selects the collector path that also retains the exact Kubernetes
+// response body. The embedded Store supplies the enrolled database connection for
+// submitting the observation.
 type capturedStore struct{ *Store }
 
+// currentWire joins the latest round number and request identity to a stored observation
+// and its separately captured response body. The adapter reconstructs the matching input
+// used to reassess that round.
 type currentWire struct {
 	Round        int64
 	RequestID    string
@@ -39,6 +49,9 @@ func (w currentWire) current() match.Current {
 // SQL still authenticates the Witness LOGIN; Controller cannot use this method.
 func (s *Store) Captured() obs.CollectorStore { return capturedStore{s} }
 
+// Submit records the signed observation and bounded, nonempty response body through the
+// capture procedure. It returns the procedure's receipt on success. A missing body or a
+// failed database call yields no usable receipt.
 func (s capturedStore) Submit(ctx context.Context, signed obs.Signed) (obs.Receipt, error) {
 	if len(signed.ResponseBody) == 0 || len(signed.ResponseBody) > 1048576 {
 		return obs.Receipt{}, ErrStore

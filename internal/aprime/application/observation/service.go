@@ -12,14 +12,32 @@ import (
 	"time"
 )
 
+// Version identifies the v1 witness observation vocabulary used by this service. A
+// challenge and message must agree with the profile expected by the verifier.
 const Version = "aprime-observation/v1"
+
+// PayloadType is the DSSE media type included with the exact observation payload in
+// the signed pre-authentication encoding.
 const PayloadType = "application/vnd.aprime.observation.v1+json"
+
+// MaxPayloadBytes bounds the v1 witness message before signing or decoding. An
+// independently retained API response body has its own capture limit.
 const MaxPayloadBytes = 65536
+
+// MaxEnvelopeBytes limits the entire serialized v1 DSSE envelope, including the
+// encoded payload and signature.
 const MaxEnvelopeBytes = 131072
 
 var (
-	ErrContext     = errors.New("observation: context rejected")
-	ErrInvalid     = errors.New("observation: invalid signed observation")
+	// ErrContext indicates a missing or inconsistent observation context. The caller
+	// cannot proceed with the requested witness or verification operation using those
+	// inputs.
+	ErrContext = errors.New("observation: context rejected")
+	// ErrInvalid identifies a rejected signed observation or a binding that failed
+	// validation. It supplies no authenticated observation for the caller to consume.
+	ErrInvalid = errors.New("observation: invalid signed observation")
+	// ErrUnavailable indicates that verification could not be completed. A missing
+	// verification result supplies no conclusion about the workload.
 	ErrUnavailable = errors.New("observation: verification unavailable")
 	uuid           = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	digest         = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -36,22 +54,27 @@ type Scope struct {
 // Challenge is the static identity returned by the authenticated store gateway.
 // DatabaseNow and request state belong to Context, outside the signed identity.
 type Challenge struct {
-	Version        string    `json:"version"`
-	StoreID        string    `json:"storeId"`
-	RequestID      string    `json:"requestId"`
-	OperationID    string    `json:"operationId"`
-	EffectID       string    `json:"effectId"`
-	AttemptID      string    `json:"attemptId"`
-	ResourceID     string    `json:"resourceId"`
-	ClusterID      string    `json:"clusterId"`
-	APIGroup       string    `json:"apiGroup"`
-	APIResource    string    `json:"apiResource"`
-	Container      string    `json:"container"`
-	Namespace      string    `json:"namespace"`
-	Name           string    `json:"name"`
-	Nonce          string    `json:"nonce"`
-	TargetDigest   string    `json:"declaredTargetDigest"`
-	EndpointDigest string    `json:"endpointDigest"`
+	Version     string `json:"version"`
+	StoreID     string `json:"storeId"`
+	RequestID   string `json:"requestId"`
+	OperationID string `json:"operationId"`
+	EffectID    string `json:"effectId"`
+	AttemptID   string `json:"attemptId"`
+	ResourceID  string `json:"resourceId"`
+	ClusterID   string `json:"clusterId"`
+	APIGroup    string `json:"apiGroup"`
+	APIResource string `json:"apiResource"`
+	Container   string `json:"container"`
+	Namespace   string `json:"namespace"`
+	Name        string `json:"name"`
+	// Nonce binds the response to this issued challenge. A verifier compares the
+	// signed challenge with the registered one before treating the observation as an
+	// answer.
+	Nonce          string `json:"nonce"`
+	TargetDigest   string `json:"declaredTargetDigest"`
+	EndpointDigest string `json:"endpointDigest"`
+	// LeafSPKIDigest identifies the enrolled Kubernetes API server's leaf public
+	// key. The witness signing key and its authority are configured separately.
 	LeafSPKIDigest string    `json:"leafSPKIDigest"`
 	ExpectedUID    string    `json:"expectedUid"`
 	ExecutorEpoch  int64     `json:"executorEpoch"`
@@ -81,7 +104,9 @@ type Snapshot struct {
 	CreatedAt       time.Time `json:"createdAt"`
 	Managers        []string  `json:"managers"`
 	ResponseDigest  string    `json:"responseDigest"`
-	ObservedAt      time.Time `json:"observedAt"`
+	// ObservedAt is supplied by the witness. The verifier also has the database
+	// receipt time for checks that depend on when the evidence was admitted.
+	ObservedAt time.Time `json:"observedAt"`
 	// ResponseBody is retained separately; the unchanged signed ResponseDigest
 	// binds these exact bytes. The ordinary v1 store may omit body retention.
 	ResponseBody []byte `json:"-"`
@@ -130,17 +155,23 @@ type Trust struct {
 	NotBefore, NotAfter                     time.Time
 }
 
-// Reader uses only its own Observe credentials; errors return no snapshot.
+// Reader uses the witness's scoped Kubernetes credentials to obtain the snapshot
+// requested by a challenge. A read failure returns an error so the collector cannot sign
+// a fabricated absence or turn connectivity loss into a deployment result.
 type Reader interface {
 	Read(context.Context, Challenge) (Snapshot, error)
 }
 
-// Signer signs a constructed factual message; it cannot choose a verdict.
+// Signer signs the factual message assembled by the collector and returns its exact
+// payload and envelope. Interpretation of the evidence and selection of a deployment
+// verdict belong to later verification steps.
 type Signer interface {
 	Sign(context.Context, Message) (Signed, error)
 }
 
-// Verifier authenticates exact stored bytes and their canonical message.
+// Verifier authenticates the saved observation against independently supplied witness
+// trust. It returns the decoded message only when its original bytes satisfy the
+// signature profile, allowing callers to check the challenge and target separately.
 type Verifier interface {
 	Verify(context.Context, Signed, Trust) (Message, error)
 }

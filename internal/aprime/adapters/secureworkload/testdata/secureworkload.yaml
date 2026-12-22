@@ -1,0 +1,52 @@
+# Local envtest schema for the namespaced SecureWorkload resource. The spec is
+# the input read by intake. The status subresource has a separately scoped
+# writer, which projects a verified outcome onto the matching UID and generation.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: secureworkloads.aprime.example.test
+spec:
+  group: aprime.example.test
+  scope: Namespaced
+  names:
+    plural: secureworkloads
+    singular: secureworkload
+    kind: SecureWorkload
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [revision]
+              properties:
+                # Desired revision supplied by the submitter. The API server separately
+                # maintains metadata.generation when the stored specification changes.
+                revision:
+                  type: string
+                # Correlates this submission with the separately authorized request
+                # during intake. The field alone cannot establish the caller's identity.
+                clientRequestID:
+                  type: string
+                # The lifecycle reader interprets an omitted value as Retain. Its
+                # store decides what to do with the enrolled plan after an API read.
+                deletionPolicy:
+                  type: string
+                # Intake hashes the supplied template bytes. Whitespace and encoding
+                # matter when comparing them with the independently retained template.
+                deploymentTemplate:
+                  description: Exact Deployment JSON bytes carried as UTF-8 by the local template-bytes/v1 experiment.
+                  type: string
+            # The status writer records observedGeneration, conditions and evidence
+            # references here. A reader checks the reported generation and the signed
+            # evidence before using the result for its own decision.
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true

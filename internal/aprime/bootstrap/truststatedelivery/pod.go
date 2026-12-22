@@ -25,9 +25,11 @@ type PodFetchConfig struct {
 	Feed     PodFeedConfig
 }
 
-// PodFeedConfig is trusted reader provisioning for one v2 HTTPS feed.
-// Empty Profile selects the existing direct configuration. Overlay profiles
-// use their nested route pin and reader identity, separate from workload pins.
+// PodFeedConfig selects the only route a Pod trust-state reader may use. Empty Profile
+// and direct mTLS use Address, Port and TLS. I2P and Tor use their own nested route and
+// reader enrollment. [PodFeedConfig.Valid] checks for conflicting routes before queue
+// access. [PodFeedConfig.Open] then captures the selected transport for the independently
+// chosen stream.
 type PodFeedConfig struct {
 	Profile plan.TransportProfile
 	Address string
@@ -37,8 +39,8 @@ type PodFeedConfig struct {
 	Tor     TorFeedConfig   `json:",omitzero"`
 }
 
-// Valid checks the selected transport and the Tor route pin before the job
-// opens its queue. Credential files are read only when the feed is opened.
+// Valid checks the direct endpoint or the selected I2P or Tor route pin before
+// the worker opens its queue. Credential files are read when the feed is opened.
 func (c PodFeedConfig) Valid() bool {
 	_, ok := c.validate()
 	return ok
@@ -50,9 +52,9 @@ func (c PodFeedConfig) validate() (torroute.Route, bool) {
 	hasI2P, hasTor := c.I2P != (i2proute.Config{}), c.Tor != (TorFeedConfig{})
 	switch c.Profile {
 	case "", plan.DirectMTLS:
-		return torroute.Route{}, !hasI2P && !hasTor
+		return torroute.Route{}, !hasI2P && !hasTor && truststatehttp.ValidEndpoint(c.Address, c.Port)
 	case plan.I2PDestinationTLS:
-		return torroute.Route{}, noDirect && hasI2P && !hasTor
+		return torroute.Route{}, noDirect && !hasTor && c.I2P.ValidRoute()
 	case plan.TorExitTLS:
 		route, err := torroute.Parse(c.Tor.Endpoint, c.Tor.SOCKSAddress, c.Tor.TLS.ServerName, c.Tor.RouteDigest)
 		return route, noDirect && !hasI2P && err == nil

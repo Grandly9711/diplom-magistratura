@@ -1,0 +1,781 @@
+{
+  "experiment": "SecureWorkload — от первого принятия к попытке и публикации исторического результата",
+  "git_head": "947e2c3bed07708831ad17369fe62114135812e1",
+  "before_source_tree": "1cf9781fb370afbc4bba6042f8feac3d81a1488c",
+  "scope": [
+    "Новые попытки созданы реальными функциями PostgreSQL на основании наблюдений envtest. Испытание заканчивается для них в состоянии proposed.",
+    "В положительных контролях действительные DSSE и квитанции взяты из сохранённых опытов, проведённых до появления таблицы приёмки CR. UID и поколение цели отображения относятся к нынешнему локальному API.",
+    "Новая рабочая нагрузка, новый свидетель Running Pod и новая выдача подписи KMS требуют отдельного опыта."
+  ],
+  "versions": {
+    "runtime": [
+      "go version go1.26.11 linux/amd64",
+      "Python 3.13.5",
+      "Kubernetes v1.37.0",
+      "etcd Version: 3.7.0",
+      "Git SHA: 4d71f7c",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: linux/amd64",
+      "argocd: v3.6.2+8e8268e"
+    ],
+    "postgresql": "18.6 (Debian 18.6-1.pgdg12+2)",
+    "docker": "26.1.5+dfsg1",
+    "rust": [
+      "rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball)",
+      "cargo 1.85.1 (d73d2caf9 2024-12-31)",
+      "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)"
+    ]
+  },
+  "archives": {
+    "A": {
+      "tree": "696d5ad5f30539437c14255937643cf5e77e45bb",
+      "run": "live-01"
+    },
+    "B": {
+      "tree": "b4c531179a8c83cb4f537a1cecea9f1cdc1d2861",
+      "run": "live-03"
+    }
+  },
+  "baseline": {
+    "cli_exit": 2,
+    "cli_stdout_bytes": 0,
+    "previous_sql": "42883"
+  },
+  "new_database": [
+    {
+      "case": "primary",
+      "version": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "network": "none",
+      "release_key_digest": "sha256:a0ac1950535fdde769f1b5667b371f85d5439be13e937a791c88cf5abb045991"
+    },
+    {
+      "case": "proposed_attempt",
+      "revision": 1,
+      "target": {
+        "ClusterIdentity": "sha256:499ad848172d09bfe2a58cd03f4a1291d358249335bebedbd5bf7aa4e1eb188e",
+        "Namespace": "test-ns",
+        "Name": "release",
+        "UID": "f91de1dd-1157-40a2-95ef-8b9e24af60eb",
+        "Generation": 1
+      },
+      "operation": "dc63936d-4cbc-4b34-b6f8-ad8585c4e7f4",
+      "effect": "4b1ac060-d2d4-4384-baf0-c853c29e744a",
+      "attempt": "bbdb634a-5270-4201-ae80-2222198cd3b3",
+      "plan": "1610adfd-4de9-4083-ab1e-4fd669d0394a",
+      "plan_digest": "sha256:c24fd9537471ceff0a0e472b1042271a532eaf6e3ff7f286739178e14e9961ed",
+      "projection_sha256": "sha256:ea0c88845b7e215668694ef9d0da8497da20f971d8108f3e19e38022c1c59c95"
+    },
+    {
+      "case": "proposed_without_attestation",
+      "before": {
+        "operation": "active",
+        "attempt": "proposed",
+        "dispatch": "not_committed",
+        "attestations": 0
+      },
+      "signer_read": {
+        "sqlstate": "23514",
+        "diagnostic": "outcome attestation not found in scope"
+      },
+      "other_scope": {
+        "sqlstate": "23514",
+        "diagnostic": "no SecureWorkload attempt in scope"
+      },
+      "status_reader": {
+        "sqlstate": "42501",
+        "diagnostic": "permission denied for function read_secureworkload_attempt"
+      }
+    },
+    {
+      "case": "proposed_attempt",
+      "revision": 2,
+      "target": {
+        "ClusterIdentity": "sha256:499ad848172d09bfe2a58cd03f4a1291d358249335bebedbd5bf7aa4e1eb188e",
+        "Namespace": "test-ns",
+        "Name": "release",
+        "UID": "f91de1dd-1157-40a2-95ef-8b9e24af60eb",
+        "Generation": 2
+      },
+      "operation": "13dd0765-7632-4062-b816-e67128d230ce",
+      "effect": "504ac702-1cc2-46b1-8fbe-c02df8fd1389",
+      "attempt": "adfe1319-0c10-4298-a112-087fb33c131b",
+      "plan": "dd3dd0d8-4a5d-4f79-afd4-e7fe9e21c0fd",
+      "plan_digest": "sha256:155262823ab960d0dca39a906cc047bb25d0b56ca6800ddeeda16a871b164adf",
+      "projection_sha256": "sha256:ab1dbbad6f26aea777abab0131c2f723a7e604804d91c0b376e56e30d0c2fb46"
+    },
+    {
+      "case": "other_revisions_attempt",
+      "revision": "1",
+      "candidate": "adfe1319-0c10-4298-a112-087fb33c131b",
+      "refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "no SecureWorkload attempt in scope"
+      }
+    },
+    {
+      "case": "other_revisions_attempt",
+      "revision": "2",
+      "candidate": "bbdb634a-5270-4201-ae80-2222198cd3b3",
+      "refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "no SecureWorkload attempt in scope"
+      }
+    },
+    {
+      "case": "new_generation_closes_old_admission",
+      "before": {
+        "operation": "active",
+        "attempt": "proposed",
+        "dispatch": "not_committed",
+        "attestations": 0
+      },
+      "after": {
+        "operation": "superseded",
+        "attempt": "proposed",
+        "dispatch": "not_committed",
+        "attestations": 0
+      },
+      "exact_worker_replay": {
+        "sqlstate": "23514",
+        "diagnostic": "intent revision is not current"
+      },
+      "historical_lookup_preserved": true,
+      "current": {
+        "operation": "active",
+        "attempt": "proposed",
+        "dispatch": "not_committed",
+        "attestations": 0
+      }
+    },
+    {
+      "case": "issued_archive_control",
+      "attempt": "7aaf9938-c85f-4aed-ad4f-125c33abb8ad",
+      "target": {
+        "ClusterIdentity": "sha256:499ad848172d09bfe2a58cd03f4a1291d358249335bebedbd5bf7aa4e1eb188e",
+        "Namespace": "test-ns",
+        "Name": "release",
+        "UID": "f91de1dd-1157-40a2-95ef-8b9e24af60eb",
+        "Generation": 1
+      },
+      "receipt_time": "2026-11-10T13:32:07.537936Z",
+      "as_of": "2026-11-10T13:32:08.320576Z",
+      "current_trust": false
+    },
+    {
+      "case": "fresh_attempt_with_other_issued_receipt",
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "Pod outcome publication rejected"
+    },
+    {
+      "case": "fresh_attempt_missing_receipt",
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "v2 Pod outcome verification rejected or unavailable"
+    }
+  ],
+  "archive_registration": {
+    "cli_cases": 57,
+    "single_field_controls": [
+      "StoreID",
+      "AuthorizationID",
+      "PlanDigest",
+      "EffectID",
+      "AttemptID",
+      "ResourceID",
+      "IntentID",
+      "Revision",
+      "PlanID",
+      "OperationID",
+      "ClientRequestID",
+      "SpecDigest",
+      "ReleaseEnvelopeDigest",
+      "Principal"
+    ],
+    "historical_positive": [
+      {
+        "case": "archived_sql_and_issued_outcome",
+        "cluster": "A",
+        "identity": {
+          "storeID": "00000000-0000-0000-0000-000000000202",
+          "operationID": "26d39e1a-8e27-4c21-ae26-054cb00cbd4e",
+          "effectID": "e998a8c5-1ab3-472f-8b84-6fdfbe372b45",
+          "attemptID": "7aaf9938-c85f-4aed-ad4f-125c33abb8ad",
+          "planID": "b2961eb1-0782-447e-acbe-50b1df3efe7c",
+          "planDigest": "sha256:77f71a176898757502f76678fd65c28a9ad21230cdaf20bf723fe0741ba2abc2"
+        },
+        "target": {
+          "ClusterIdentity": "sha256:499ad848172d09bfe2a58cd03f4a1291d358249335bebedbd5bf7aa4e1eb188e",
+          "Namespace": "test-ns",
+          "Name": "release",
+          "UID": "fixture-before-cr-intake-A",
+          "Generation": 1
+        },
+        "as_of": "2026-11-10T13:32:08.320576Z",
+        "current_trust": false
+      },
+      {
+        "case": "archived_sql_and_issued_outcome",
+        "cluster": "B",
+        "identity": {
+          "storeID": "00000000-0000-0000-0000-000000000202",
+          "operationID": "cda1949e-4e2e-4e1c-bf05-e1429eba7e3a",
+          "effectID": "fd8807c5-8b6d-4693-9cc0-3a342b3420e5",
+          "attemptID": "d85389af-281f-4c84-a7b9-d37aae7659b1",
+          "planID": "a10e17fe-f266-4824-9ce6-56369aaa993f",
+          "planDigest": "sha256:3d01e43d09e300c7c35c6e592ff46601032ef14908eb93efe76c03712bde0b85"
+        },
+        "target": {
+          "ClusterIdentity": "sha256:419d036b6982a9301b1dff408b58bbfbfdf13d8acc1d16361c224607e1d7e8d9",
+          "Namespace": "test-ns",
+          "Name": "release",
+          "UID": "fixture-before-cr-intake-B",
+          "Generation": 1
+        },
+        "as_of": "2026-11-10T14:31:34.575798Z",
+        "current_trust": false
+      }
+    ],
+    "foreign_read": [
+      {
+        "case": "other_issuers_receipt",
+        "cluster": "A",
+        "exit": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "case": "other_issuers_receipt",
+        "cluster": "B",
+        "exit": 1,
+        "stdout_bytes": 0
+      }
+    ]
+  },
+  "kubernetes": {
+    "control": "envtest, Kubernetes API audit ResponseComplete, named mTLS publisher and independent administrator GET",
+    "as_of": "2026-11-10T13:32:08.320576Z",
+    "current_trust": false,
+    "phases": [
+      {
+        "phase": "first",
+        "exit": 0,
+        "stdout_bytes": 378,
+        "stderr": "",
+        "uid": "febd6c8a-850f-42a9-9862-697b9fc17dca",
+        "generation": 1,
+        "before_resource_version": "221",
+        "after_resource_version": "224",
+        "identical_object": false,
+        "published_attempt": "7aaf9938-c85f-4aed-ad4f-125c33abb8ad",
+        "writer": [
+          {
+            "verb": "get",
+            "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads/release",
+            "code": 200
+          },
+          {
+            "verb": "update",
+            "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads/release/status?fieldManager=aprime-status",
+            "code": 200
+          }
+        ],
+        "action": "updated"
+      },
+      {
+        "phase": "replay",
+        "exit": 0,
+        "stdout_bytes": 380,
+        "stderr": "",
+        "uid": "febd6c8a-850f-42a9-9862-697b9fc17dca",
+        "generation": 1,
+        "before_resource_version": "224",
+        "after_resource_version": "224",
+        "identical_object": true,
+        "published_attempt": "7aaf9938-c85f-4aed-ad4f-125c33abb8ad",
+        "writer": [
+          {
+            "verb": "get",
+            "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads/release",
+            "code": 200
+          }
+        ],
+        "action": "unchanged"
+      },
+      {
+        "phase": "changed-attempt",
+        "exit": 1,
+        "stdout_bytes": 0,
+        "stderr": "Pod outcome publication rejected",
+        "uid": "febd6c8a-850f-42a9-9862-697b9fc17dca",
+        "generation": 1,
+        "before_resource_version": "224",
+        "after_resource_version": "224",
+        "identical_object": true,
+        "published_attempt": "7aaf9938-c85f-4aed-ad4f-125c33abb8ad",
+        "writer": []
+      },
+      {
+        "phase": "replacement",
+        "exit": 1,
+        "stdout_bytes": 0,
+        "stderr": "SecureWorkload status projection rejected",
+        "uid": "25f299b9-5913-4f51-83b9-ad7909e1890e",
+        "generation": 1,
+        "before_resource_version": "226",
+        "after_resource_version": "226",
+        "identical_object": true,
+        "published_attempt": null,
+        "writer": [
+          {
+            "verb": "get",
+            "path": "/apis/aprime.example.test/v1alpha1/namespaces/test-ns/secureworkloads/release",
+            "code": 200
+          }
+        ]
+      }
+    ]
+  },
+  "transport_regression": {
+    "postgres_queue": [
+      {
+        "after": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "queued",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 0,
+          "Reports": 0
+        },
+        "before": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "queued",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 0,
+          "Reports": 0
+        },
+        "case": "empty_socks",
+        "endpoint": "https://feed.tor-lab.example",
+        "log_offset": 1057,
+        "postgres_log": "",
+        "route_digest": "sha256:f4805ba0089101f09f174b660820b5a2fea86403911d061d352c549df80827ce",
+        "socks_address": "",
+        "sql_claims": 0,
+        "sql_reads": 0,
+        "sql_reports": 0
+      },
+      {
+        "after": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "attention_required",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 1,
+          "Reports": 1
+        },
+        "before": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "queued",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 0,
+          "Reports": 0
+        },
+        "case": "registered_socks",
+        "endpoint": "https://feed.tor-lab.example",
+        "log_offset": 1057,
+        "postgres_log": "2026-11-26 12:23:42.445 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: begin isolation level read committed\n2026-11-26 12:23:42.446 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  execute <unnamed>: SELECT coalesce(floor_api.read_delivery_job($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::uuid,$7::bigint),'null'::jsonb)\n2026-11-26 12:23:42.450 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: commit\n2026-11-26 12:23:42.451 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: begin isolation level read committed\n2026-11-26 12:23:42.451 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  execute <unnamed>: SELECT floor_api.claim_delivery_job($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::uuid,$7::bigint)\n2026-11-26 12:23:42.452 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: commit\n2026-11-26 12:23:42.453 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: begin isolation level read committed\n2026-11-26 12:23:42.453 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  execute <unnamed>: SELECT floor_api.report_delivery_job($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::uuid,$7::bigint,$8::uuid,$9::bigint,$10::text)\n2026-11-26 12:23:42.455 UTC [550] reader@postgres/aprime-independent-floor/v1 LOG:  statement: commit\n",
+        "route_digest": "sha256:a13cc3df1b255dfb5f4647f9a951992ce1edddc1c0f054790e46c128400dd20a",
+        "socks_address": "127.0.0.1:38549",
+        "sql_claims": 1,
+        "sql_reads": 1,
+        "sql_reports": 1
+      },
+      {
+        "after": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "attention_required",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 1,
+          "Reports": 1
+        },
+        "before": {
+          "JobID": "defb0e08-fc4b-428a-8fac-4daa0f9ecf7a",
+          "State": "attention_required",
+          "FloorDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "LocalDigest": "sha256:5c7cbfd1041362d34bae80e33ed860a9f2e83800c2c5ae6831e282a0262e505b",
+          "Revision": 4,
+          "FloorSequence": 1,
+          "HistoryRows": 1,
+          "Claims": 1,
+          "Reports": 1
+        },
+        "case": "repeat_after_attention",
+        "endpoint": "https://feed.tor-lab.example",
+        "log_offset": 2428,
+        "postgres_log": "2026-11-26 12:23:42.491 UTC [558] reader@postgres/aprime-independent-floor/v1 LOG:  statement: begin isolation level read committed\n2026-11-26 12:23:42.492 UTC [558] reader@postgres/aprime-independent-floor/v1 LOG:  execute <unnamed>: SELECT coalesce(floor_api.read_delivery_job($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::uuid,$7::bigint),'null'::jsonb)\n2026-11-26 12:23:42.496 UTC [558] reader@postgres/aprime-independent-floor/v1 LOG:  statement: commit\n",
+        "route_digest": "sha256:a13cc3df1b255dfb5f4647f9a951992ce1edddc1c0f054790e46c128400dd20a",
+        "socks_address": "127.0.0.1:38549",
+        "sql_claims": 0,
+        "sql_reads": 1,
+        "sql_reports": 0
+      }
+    ],
+    "rust_tls": [
+      {
+        "case": "enrolled",
+        "client": "A-prime",
+        "server": "rust",
+        "stage": "http",
+        "client_exit": 0,
+        "tcp_accepted": 1,
+        "socks_connect": 1,
+        "gets": 1,
+        "http_bytes": 237,
+        "client_trace": {
+          "checked_at": "2026-11-26T12:26:00.065040Z",
+          "delivery_error": false,
+          "direct_dials": 0,
+          "dns_start": 0,
+          "open_finished_at": "2026-11-26T12:26:00.065185Z",
+          "phase": "response",
+          "server_pin_refusals": 0,
+          "socks_dials": 1,
+          "net_dial_calls": 1,
+          "net_lookup_calls": 1
+        },
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-25T12:25:59+00:00",
+          "not_after": "2026-11-27T12:25:59+00:00",
+          "credential_digest": "sha256:0421f7a1463a183db513da088957c8c58f7ce2ce4301f48749b50afbf0f40512"
+        }
+      },
+      {
+        "case": "other_key",
+        "client": "A-prime",
+        "server": "rust",
+        "stage": "tls_refused",
+        "client_exit": 3,
+        "tcp_accepted": 1,
+        "socks_connect": 1,
+        "gets": 0,
+        "http_bytes": 0,
+        "client_trace": {
+          "checked_at": "2026-11-26T12:26:00.453741Z",
+          "delivery_error": true,
+          "direct_dials": 0,
+          "dns_start": 0,
+          "open_finished_at": "2026-11-26T12:26:00.453886Z",
+          "phase": "fetch_refused",
+          "server_pin_refusals": 1,
+          "socks_dials": 1,
+          "net_dial_calls": 1,
+          "net_lookup_calls": 1
+        },
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-25T12:25:59+00:00",
+          "not_after": "2026-11-27T12:25:59+00:00",
+          "credential_digest": "sha256:0421f7a1463a183db513da088957c8c58f7ce2ce4301f48749b50afbf0f40512"
+        }
+      },
+      {
+        "case": "other_key_control",
+        "client": "A-prime",
+        "server": "rust",
+        "stage": "http",
+        "client_exit": 0,
+        "tcp_accepted": 1,
+        "socks_connect": 1,
+        "gets": 1,
+        "http_bytes": 237,
+        "client_trace": {
+          "checked_at": "2026-11-26T12:26:00.565997Z",
+          "delivery_error": false,
+          "direct_dials": 0,
+          "dns_start": 0,
+          "open_finished_at": "2026-11-26T12:26:00.566172Z",
+          "phase": "response",
+          "server_pin_refusals": 0,
+          "socks_dials": 1,
+          "net_dial_calls": 1,
+          "net_lookup_calls": 1
+        },
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-25T12:25:59+00:00",
+          "not_after": "2026-11-27T12:25:59+00:00",
+          "credential_digest": "sha256:0421f7a1463a183db513da088957c8c58f7ce2ce4301f48749b50afbf0f40512"
+        }
+      },
+      {
+        "case": "no_reader",
+        "client": "curl",
+        "server": "rust",
+        "stage": "tls_refused",
+        "client_exit": 56,
+        "tcp_accepted": 1,
+        "socks_connect": 1,
+        "gets": 0,
+        "http_bytes": 0,
+        "client_trace": null,
+        "pass": true,
+        "reader_certificate": null
+      },
+      {
+        "case": "reader_future",
+        "client": "A-prime",
+        "server": "rust",
+        "stage": "no_connection",
+        "client_exit": 2,
+        "tcp_accepted": 0,
+        "socks_connect": 0,
+        "gets": 0,
+        "http_bytes": 0,
+        "client_trace": {
+          "checked_at": "2026-11-26T12:26:00.757314Z",
+          "delivery_error": true,
+          "direct_dials": 0,
+          "dns_start": 0,
+          "open_finished_at": "2026-11-26T12:26:00.757459Z",
+          "phase": "open_refused",
+          "server_pin_refusals": 0,
+          "socks_dials": 0,
+          "net_dial_calls": 0,
+          "net_lookup_calls": 0
+        },
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-27T12:25:59+00:00",
+          "not_after": "2026-11-28T12:25:59+00:00",
+          "credential_digest": "sha256:bfc8af1ae9325281d2094e62da1296b7ac7694772d6efc9d8ee333c6951b2d88"
+        }
+      },
+      {
+        "case": "reader_expired",
+        "client": "A-prime",
+        "server": "rust",
+        "stage": "no_connection",
+        "client_exit": 2,
+        "tcp_accepted": 0,
+        "socks_connect": 0,
+        "gets": 0,
+        "http_bytes": 0,
+        "client_trace": {
+          "checked_at": "2026-11-26T12:26:00.852889Z",
+          "delivery_error": true,
+          "direct_dials": 0,
+          "dns_start": 0,
+          "open_finished_at": "2026-11-26T12:26:00.853028Z",
+          "phase": "open_refused",
+          "server_pin_refusals": 0,
+          "socks_dials": 0,
+          "net_dial_calls": 0,
+          "net_lookup_calls": 0
+        },
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-24T12:25:59+00:00",
+          "not_after": "2026-11-25T12:25:59+00:00",
+          "credential_digest": "sha256:0836ad51a9fe7eddbc707f2604b26de01ad99006d0f763ae15136f3636d93a0a"
+        }
+      },
+      {
+        "case": "tls_version_control",
+        "client": "curl",
+        "server": "rust",
+        "stage": "tls_refused",
+        "client_exit": 35,
+        "tcp_accepted": 1,
+        "socks_connect": 1,
+        "gets": 0,
+        "http_bytes": 0,
+        "client_trace": null,
+        "pass": true,
+        "reader_certificate": {
+          "not_before": "2026-11-25T12:25:59+00:00",
+          "not_after": "2026-11-27T12:25:59+00:00",
+          "credential_digest": "sha256:0421f7a1463a183db513da088957c8c58f7ce2ce4301f48749b50afbf0f40512"
+        }
+      }
+    ],
+    "curl_python_cases": 5,
+    "mixed_python_cases": 7,
+    "queue": [
+      "memory/pgwire revision=7 snapshot=ab000000-1111-1111-1111-111111111111 before=queued after=queued route_refused=true status_reads=1 worker_reads=0 claims=0 receiver_before=1 receiver_after=1 checkpoint_before=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47 checkpoint_after=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47",
+      "memory/pgwire revision=7 snapshot=ab000000-1111-1111-1111-111111111111 before=queued after=queued route_refused=true status_reads=1 worker_reads=0 claims=0 receiver_before=1 receiver_after=1 checkpoint_before=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47 checkpoint_after=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47",
+      "memory/pgwire revision=7 snapshot=ab000000-1111-1111-1111-111111111111 before=queued after=queued route_refused=true status_reads=1 worker_reads=0 claims=0 receiver_before=1 receiver_after=1 checkpoint_before=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47 checkpoint_after=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47",
+      "memory/pgwire revision=7 snapshot=ab000000-1111-1111-1111-111111111111 before=queued after=claimed route_refused=false status_reads=1 worker_reads=1 claims=1 receiver_before=1 receiver_after=1 checkpoint_before=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47 checkpoint_after=05bce00e082ae187331f4401c8ac49eb98dbf63eaedd910e8bf1d8b31e615c47"
+    ],
+    "timeline": [
+      "2026-11-09T21:00:04Z published=2026-11-09T21:00:05Z first_refusal=2026-11-09T21:00:20Z received=2026-11-09T21:00:23Z adopted=2026-11-09T21:00:23Z publish_to_refusal=15s publish_to_receipt=18s old_floor=4 revoked_floor=5",
+      "2026-11-09T21:00:04Z published=2026-11-09T21:00:05Z first_refusal=2026-11-09T21:00:08Z received=2026-11-09T21:00:08Z adopted=2026-11-09T21:00:08Z publish_to_refusal=3s publish_to_receipt=3s old_floor=4 revoked_floor=5"
+    ],
+    "clock_source": "Управляемые часы фикстуры. Rust TLS использует действительные часы контейнера. Поле client_trace содержит время проверки R2.",
+    "offline_consensus": {
+      "authority_signatures_verified": false,
+      "reference": {
+        "flavor": "microdesc",
+        "valid_after": "2025-01-01T12:00:00Z",
+        "fresh_until": "2025-01-01T13:00:00Z",
+        "valid_until": "2025-01-01T15:00:00Z",
+        "signed_part_sha3_256": "a8f2c8b4ce8767d0fc71c5e94aea37df834f6f996630599a210228f54b8d79fe",
+        "relays": 1,
+        "signature_blocks": 1,
+        "window_at_observation": "fresh"
+      },
+      "client": {
+        "flavor": "microdesc",
+        "valid_after": "2025-01-01T11:00:00Z",
+        "fresh_until": "2025-01-01T12:00:00Z",
+        "valid_until": "2025-01-01T14:00:00Z",
+        "signed_part_sha3_256": "921c314562eb29a1346170c086ed7e358e95c63635166f8c30cfebd196ab3129",
+        "relays": 1,
+        "signature_blocks": 1,
+        "window_at_observation": "valid_but_not_fresh"
+      },
+      "observed_at": "2025-01-01T12:15:00Z",
+      "client_valid_after_minus_reference_seconds": -3600,
+      "same_signature_section_bytes": true,
+      "relay_comparison": {
+        "common": 1,
+        "reference_only": 0,
+        "client_only": 0,
+        "common_with_changed_flags": 0
+      },
+      "relation": "different_periods",
+      "source": "synthetic_demo"
+    }
+  },
+  "source_gate": {
+    "accepted": true,
+    "sources_unchanged": true,
+    "checks": [
+      {
+        "name": "build",
+        "exit": 0
+      },
+      {
+        "name": "vet",
+        "exit": 0
+      },
+      {
+        "name": "gofmt",
+        "exit": 0
+      },
+      {
+        "name": "race",
+        "exit": 0
+      },
+      {
+        "name": "secureworkload-status",
+        "exit": 0
+      },
+      {
+        "name": "secureworkload-status-cli",
+        "exit": 0
+      },
+      {
+        "name": "pod-publication-registration",
+        "exit": 0
+      },
+      {
+        "name": "status-replay-format",
+        "exit": 0
+      },
+      {
+        "name": "history-policy-tests",
+        "exit": 0
+      },
+      {
+        "name": "evidence-gate-tests",
+        "exit": 0
+      },
+      {
+        "name": "delivery-evidence-tests",
+        "exit": 0
+      },
+      {
+        "name": "historical-protocol",
+        "exit": 0
+      },
+      {
+        "name": "vet-attemptpg",
+        "exit": 0
+      },
+      {
+        "name": "vet-finalizationpg",
+        "exit": 0
+      },
+      {
+        "name": "vet-initialpg",
+        "exit": 0
+      },
+      {
+        "name": "vet-uncertainpg",
+        "exit": 0
+      },
+      {
+        "name": "vet-uncertaintyflowpg",
+        "exit": 0
+      },
+      {
+        "name": "argocd-health",
+        "exit": 0
+      },
+      {
+        "name": "secureworkload-rehearsal",
+        "exit": 0
+      },
+      {
+        "name": "secureworkload-envtest",
+        "exit": 0
+      },
+      {
+        "name": "status-replay-evidence",
+        "exit": 0
+      },
+      {
+        "name": "argocd-envtest-health",
+        "exit": 0
+      },
+      {
+        "name": "argocd-issued-health",
+        "exit": 0
+      }
+    ]
+  },
+  "primary_files_sha256": {
+    "logs/readme-attempt.jsonl": "a276a234349f69b3965b16aea3c1ca89e5479d9017a1ac2490d13a90fd7241e2",
+    "tor-postgres/test.log": "e5186d707613249d52c9f9a790e4bc6c53ad3315c31df9ef10263c6580828e07",
+    "logs/store-02.jsonl": "881a6a6d4a33374121809e1ecff241ee5798f75684b035ea00ce612729ced0c0",
+    "logs/spki-aprime-rust.jsonl": "f02459b336f2ddea91aa9f5b8c8b3d034d1655ce44438760c48a0d7315c43cd0",
+    "logs/queue-and-time.txt": "21635430f19f08759029c009533e8316d36fa0c323ee1f516c0cee14de2cdbe1",
+    "gate/checks.json": "844d9d89672a1f216112b292240af59dcda5af21e9181bdb1e5c99dcb920ae7f",
+    "gate/pod-publication-registration.stdout.txt": "3c3331bed694a09b075783ecba143f59e1cc372f2e9c8ed59d336be28d1e77df",
+    "gate/secureworkload-envtest.stdout.txt": "c832574cd29d888f25dec2093ca3e64a327938905f4f12e3efdf781f845c7c0a",
+    "gate/store-publication/verified.json": "d01d90ac5b3161448339bbc4f05d58cfd1a0332a16a9cc39cb3b1e31b58f6de1",
+    "gate/store-publication/public/A/registration.json": "8227702a26b95a20ca838071caef8ae16d5786f02141d50643517dec0cb8ad84",
+    "gate/store-publication/capture/changed-attempt.audit.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gate/store-publication/capture/first.audit.jsonl": "5be1dfb59cb3b9d6a4771710c1f503166bb46bbc9e7baa91bc53d16faf1b9ef2",
+    "gate/store-publication/capture/replacement.audit.jsonl": "9c70c9873dfddbbe27c6826dbc423ed4e1bec858def343ba97f73b13d16f26de",
+    "gate/store-publication/capture/replay.audit.jsonl": "c008837ab1914e41ced7ff8346283c711ae899b2b32f2cc60e1e43e51a88bf9b"
+  }
+}

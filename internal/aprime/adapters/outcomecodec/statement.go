@@ -21,13 +21,24 @@ import (
 // rechecked Document. It has no clock, credential, filesystem or signing port.
 type Codec struct{}
 
+// subject names the OCI artifact described by one in-toto statement and associates it
+// with its content digest. This identifies the release artifact throughout later outcome
+// verification.
 type subject struct {
 	Name   string         `json:"name"`
 	Digest artifactDigest `json:"digest"`
 }
+
+// artifactDigest holds the hexadecimal SHA-256 value under the algorithm name required by
+// the statement's subject profile. The encoder removes the algorithm prefix carried by
+// the original artifact reference.
 type artifactDigest struct {
 	SHA256 string `json:"sha256"`
 }
+
+// identity connects signed evidence to one store, operation, effect and attempt. The plan
+// ID and digest bind that particular version of the work so an outcome cannot be
+// interpreted solely by a Kubernetes object name.
 type identity struct {
 	StoreID     string `json:"storeID"`
 	OperationID string `json:"operationID"`
@@ -36,6 +47,10 @@ type identity struct {
 	PlanID      string `json:"planID"`
 	PlanDigest  string `json:"planDigest"`
 }
+
+// target describes where and for which workload the observation was made. Cluster,
+// namespace, deployment and container identify the target. Endpoint and leaf-key digests
+// bind the observer's enrolled API route, and Presence records the observed state.
 type target struct {
 	ClusterID       string `json:"clusterID"`
 	ClusterIdentity string `json:"clusterIdentity"`
@@ -47,6 +62,10 @@ type target struct {
 	LeafSPKIDigest  string `json:"leafSPKIDigest"`
 	Presence        string `json:"presence"`
 }
+
+// desired retains the versioned template profile, its exact bytes and digest, and the
+// owner annotation and value expected on the workload. The encoder checks the retained
+// template against the release artifact before including it in a statement.
 type desired struct {
 	Profile         string `json:"profile"`
 	TemplateDigest  string `json:"templateDigest"`
@@ -54,6 +73,10 @@ type desired struct {
 	OwnerAnnotation string `json:"ownerAnnotation"`
 	OwnerRef        string `json:"ownerRef"`
 }
+
+// witness embeds the signed observation and the captured API response body in the absence
+// predicate. Receipt time, challenge expiry and maximum age give the verifier the timing
+// inputs used to assess that observation.
 type witness struct {
 	PayloadType        string    `json:"payloadType"`
 	Payload            []byte    `json:"payload"`
@@ -63,6 +86,11 @@ type witness struct {
 	ChallengeExpiresAt time.Time `json:"challengeExpiresAt"`
 	MaxAgeMilliseconds int64     `json:"maxAgeMilliseconds"`
 }
+
+// predicate is the absence statement's account of the observed state and terminal
+// decision. It joins the release request, target, desired template and witness evidence
+// to the operation version. The unknown effect history preserves the limit of a later
+// observation of absence.
 type predicate struct {
 	Verdict          string             `json:"verdict"`
 	ObservedState    string             `json:"observedState"`
@@ -75,6 +103,10 @@ type predicate struct {
 	OperationVersion int64              `json:"operationVersion"`
 	Witness          witness            `json:"witness"`
 }
+
+// statement is the JSON layout of the prepared in-toto absence statement. Its type and
+// predicate type select the verification profile, its subject identifies the OCI artifact
+// and its predicate carries the evidence retained for subsequent freezing.
 type statement struct {
 	Type          string    `json:"_type"`
 	Subject       []subject `json:"subject"`

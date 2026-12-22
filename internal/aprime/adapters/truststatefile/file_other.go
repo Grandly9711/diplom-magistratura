@@ -9,7 +9,9 @@ import (
 	pub "pipeline-tool/internal/aprime/application/truststatepublish"
 )
 
-// File is unavailable outside the qualified Linux flock/fsync profile.
+// File represents the publication destination on platforms without the supported Linux
+// locking and durability implementation. Opening, installing and reading fail with
+// ErrPublication so callers cannot report a locally confirmed publication.
 type File struct{}
 
 // Open refuses unsupported platforms instead of weakening file durability.

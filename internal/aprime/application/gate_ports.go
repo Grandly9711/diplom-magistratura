@@ -10,7 +10,7 @@ import (
 // An endpoint fingerprint, context name or caller assertion cannot enroll it.
 type PhysicalClusterID string
 
-// GateKey selects the common parent of every A′ scope in one physical cluster.
+// GateKey selects the common parent of every NeGNU SHUE scope in one physical cluster.
 // Adapters must resolve each Attempt's immutable membership under this parent;
 // neither an absent gate nor an unknown route may create another Open gate.
 type GateKey struct {
@@ -26,7 +26,10 @@ type GateGeneration struct {
 	AdmissionEpoch int64
 }
 
-// GateStage is a read projection, never a caller-selected SetOpen operation.
+// GateStage identifies the persisted lifecycle step of a physical cluster's dispatch
+// gate. Readers use it with the gate generation to distinguish normal admission,
+// quiescence, recovery and suspension. Changing the stage requires the corresponding
+// authorized transition in the store.
 type GateStage string
 
 const (
@@ -116,7 +119,9 @@ type DispatchUseRequest struct {
 	InvocationID string
 }
 
-// DispatchUseState is monotonic permission history, separate from Attempt FSM.
+// DispatchUseState records what the durable journal knows about consumption of a dispatch
+// marker. An authorized use can survive a lost acknowledgement even if the worker sent no
+// request. Readers need separate evidence to determine the external effect.
 type DispatchUseState string
 
 const (

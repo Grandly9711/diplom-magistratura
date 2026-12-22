@@ -31,10 +31,31 @@ type PKI struct {
 // A fixture creation failure stops the test before opening sockets.
 func NewPKI(t *testing.T, serverName string) *PKI {
 	t.Helper()
+	return newPKI(t, serverName, func(seed byte) ed25519.PrivateKey {
+		return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{seed}, ed25519.SeedSize))
+	})
+}
+
+// NewIndependentPKI issues temporary server and reader credentials under a
+// fresh CA for stands with multiple authorities. Key generation failure stops
+// setup before either service starts.
+func NewIndependentPKI(t *testing.T, serverName string) *PKI {
+	t.Helper()
+	return newPKI(t, serverName, func(_ byte) ed25519.PrivateKey {
+		_, key, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	})
+}
+
+func newPKI(t *testing.T, serverName string, keyFor func(byte) ed25519.PrivateKey) *PKI {
+	t.Helper()
 	dir := t.TempDir()
 	p := &PKI{Dir: dir}
 	now := time.Now().UTC()
-	caKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{81}, 32))
+	caKey := keyFor(81)
 	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test-feed-CA"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
 	raw, err := x509.CreateCertificate(rand.Reader, ca, ca, caKey.Public(), caKey)
 	if err != nil {
@@ -54,7 +75,7 @@ func NewPKI(t *testing.T, serverName string) *PKI {
 	}
 	caPath := write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: raw}))
 	for i, name := range []string{"server", "reader", "intruder"} {
-		key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(82 + i)}, 32))
+		key := keyFor(byte(82 + i))
 		usage := []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 		if i == 0 {
 			usage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}

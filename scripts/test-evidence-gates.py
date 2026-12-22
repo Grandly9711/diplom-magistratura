@@ -39,6 +39,12 @@ def entry(path,namespace):
 def delivery_child(output,cleanup,case_failure):
  path=ROOT/'conformance/truststatedelivery/check.py';runner=load('delivery_acceptance_probe',path)
  class FinishedLab:
+  """Provide a deterministic harness child for testing propagation of case and cleanup
+  status.
+
+  Its synthetic files satisfy fixture wiring while the test selects the exact failure to
+  expose at the command boundary.
+  """
   def __init__(self,out,tmp,args):
    self.current_binary=tmp;(tmp/'aprime-trust-state-fetch').write_bytes(b'fixture-not-a-production-binary')
    self.p=SimpleNamespace(versions={},source_digests={},run=SimpleNamespace(commands=[]),stand=SimpleNamespace(commands=[]));self.floor=SimpleNamespace(commands=[])
@@ -61,6 +67,11 @@ def footer_child(relative,value,cleanup):
  namespace={'report':report};exec(compile(ast.fix_missing_locations(ast.Module(body=[main],type_ignores=[])),str(path),'exec',optimize=0),namespace);entry(path,namespace)
 
 class RunnerExitTests(unittest.TestCase):
+ """Run the delivery entry point against a controlled child to check its exit status.
+
+ A failed case or incomplete cleanup must reach the caller even if other observations
+ succeeded.
+ """
  def test_actual_delivery_main_rejects_false_cleanup(self):
   self.probe_delivery('false',False,False)
  def test_actual_delivery_main_accepts_complete_success(self):
@@ -85,21 +96,28 @@ class RunnerExitTests(unittest.TestCase):
      if not success:self.assertNotIn('PASS:',r.stdout)
 
 class SourceInventoryTests(unittest.TestCase):
+ """Check that the source gate tracks executable inputs, fixtures and schemas and binds
+ the receipt to the observed working tree.
+
+ Cases change individual inputs to distinguish a reproducible receipt from a stale one.
+ """
  inputs=('main.go','extra.go','go.mod','go.sum','go.work','go.work.sum',
          'cmd/probe/main.go','internal/probe/testdata/vector.json',
          'conformance/probe/state.schema.json','conformance/probe/testdata/digest.sha256',
          'internal/probe/testdata/blob','conformance/probe/go.sum',
-         'scripts/fixtures/example.yaml','sql/schema.sql')
+         'scripts/fixtures/example.yaml','sql/schema.sql','k8s/argocd/secureworkload-health.lua',
+         'k8s/argocd/Kustomization','k8s/argocd/status-rehearsal/platform/access.yaml',
+         'internal/aprime/adapters/secureworkload/go.mod','internal/aprime/adapters/secureworkload/testdata/secureworkload.yaml')
  def fixture(self,root):
   for relative in self.inputs:
    path=root/relative;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture input: '+relative+'\n')
   gate=load('source_inventory_probe',ROOT/'scripts/check-aprime.py');gate.ROOT=root;return gate
- def run_gate(self,gate,output,change=None):
+ def run_gate(self,gate,output,change=None,flags=()):
   def command(args,**kwargs):
    if change:change(args)
    return SimpleNamespace(returncode=0,stdout='',stderr='')
   gate.subprocess=SimpleNamespace(run=command,SubprocessError=subprocess.SubprocessError)
-  previous=sys.argv;sys.argv=[str(ROOT/'scripts/check-aprime.py'),'--output',str(output)]
+  previous=sys.argv;sys.argv=[str(ROOT/'scripts/check-aprime.py'),'--output',str(output),*flags]
   try:
    with contextlib.redirect_stdout(io.StringIO()):code=gate.main()
   finally:sys.argv=previous
@@ -112,6 +130,32 @@ class SourceInventoryTests(unittest.TestCase):
  def test_gate_accepts_unchanged_fixture_receipts(self):
   with tempfile.TemporaryDirectory(prefix='aprime-source-unchanged-') as tmp:
    root=Path(tmp);gate=self.fixture(root);code,report=self.run_gate(gate,root/'evidence');self.assertEqual(code,0);self.assertTrue(report['sources_unchanged']);self.assertTrue(report['accepted'])
+ def test_envtest_supplies_the_snapshots_checked_by_argocd(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   out=root/'receipts'
+   code,report=self.run_gate(self.fixture(root),out,flags=('--envtest-assets',str(root/'bin'),'--argocd','argocd'))
+   self.assertEqual(code,0)
+   rows={r['name']:r for r in report['checks']}
+   writer=rows['secureworkload-envtest']
+   self.assertEqual(writer['cwd'],'internal/aprime/adapters/secureworkload')
+   self.assertIn('-tags=envtest',writer['command'])
+   self.assertIn('PublicationReplayEvidence',writer['command'][-2])
+   self.assertIn('StorePublication',writer['command'][-2])
+   self.assertEqual(Path(writer['env']['APRIME_STORE_PUBLICATION_DIR']),out/'store-publication')
+   self.assertIn('IntakeObservations',writer['command'][-2])
+   self.assertEqual(Path(writer['env']['APRIME_INTAKE_OBSERVATIONS']),out/'intake-observations')
+   replay=Path(writer['env']['APRIME_STATUS_REPLAY_DIR'])
+   self.assertEqual(replay,out/'status-replay')
+   self.assertEqual(rows['status-replay-evidence']['command'][4:7],[str(replay/'capture'),'--verified',str(replay/'verified.json')])
+   self.assertEqual(writer['env']['APRIME_ENVTEST_ASSETS'],str(root/'bin'))
+   rehearsal=rows['secureworkload-rehearsal']
+   self.assertEqual(rehearsal['cwd'],writer['cwd'])
+   self.assertIn('-tags=rehearsal',rehearsal['command'])
+   self.assertEqual(rehearsal['env'],{'APRIME_KUBECTL':str(root/'bin/kubectl'),'APRIME_ARGOCD':'argocd'})
+   self.assertEqual(rows['argocd-envtest-health']['command'][-2:],['--snapshots',writer['env']['APRIME_GITOPS_SNAPSHOTS']])
+   self.assertEqual(rows['argocd-issued-health']['command'][-2:],['--issued-snapshots',writer['env']['APRIME_GITOPS_SNAPSHOTS']])
+   self.assertEqual(rows['argocd-retain-health']['command'][-2:],['--retain-snapshots',str(out/'store-publication/capture')])
  def test_gate_rejects_changed_input_despite_successful_receipts(self):
   for relative in self.inputs:
    with self.subTest(path=relative),tempfile.TemporaryDirectory(prefix='aprime-source-changed-') as tmp:

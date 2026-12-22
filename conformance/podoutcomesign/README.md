@@ -1,46 +1,56 @@
-# Present-Pod v2 KMS signing
+# Подпись замороженного результата Pod
 
-This opt-in stage signs only the exact027 frozen v2 Statement after fresh actual
-Pod/qualification/current head/outcome authority and retained CI verification.
-It adds028 and separate signer/funding capabilities. No implicit v1 policy,
-ResourceBinding, owned Update, effect retry, refund or hold release is enabled.
-External offline/current v2 acceptance remains a separate consumer gate.
+<details>
+<summary>На других языках</summary>
 
-A distinct signer LOGIN/OID/purpose/scope gets only signing/history APIs and its
-own primary/head credentials plus the read-only primary clock. Its required024
-Controller membership must be provisioned WITH INHERIT FALSE, SET FALSE; signing
-APIs refuse inherited or SET-capable Controller membership. Actual
-LOGIN/OID enrollment remains mandatory, without inheriting request issuance or
-collection reads. It cannot freeze payload, finalize, self-fund or
-access tables/owner role. Private terminal/proof readers copy027 rules literally
-under the new signer capability;027 functions, APIs and profiles stay unchanged.
-The KMS token permits only one immutable version's read/sign profile. No private
-outcome/Witness/operator key enters runtime mounts. Tests use cached OpenBao UBI
-2.7.2 with a server-generated nonexportable P-256 key and TLS1.3/mTLS, never Alpine
-or production credentials.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Begin re-verifies exact frozen bytes under RC locks, then atomically commits a
-new write-ahead marker and two possible contacts. Only confirmed new marker
-acknowledgement permits IO. Complete reloads current proof/authority and marker
-under parent/head/budget locks. The one-use opaque token authorizes an explicit
-GET key metadata then one POST Sign over binary SHA256(DSSE PAE), with the exact
-public SPKI and immutable version checked. Recheck runs after each TLS handshake
-before HTTP bytes and after remote Sign. No retry, redirect or third dial occurs.
+</details>
 
-Actual returned DER and the full DSSE envelope are cryptographically verified
-against the SAME frozen bytes. One canonical envelope and mandatory audit event
-commit atomically; deferred reverse FK prevents an orphan accepted row. Error or
-uncertain acceptance returns zero. Saved replay re-verifies current proof and
-actual ECDSA without a new provider contact. An explicit retry after uncertainty
-uses a new command, the same frozen PAE and another conservatively charged round.
-Funding cannot reset/refund the fixed 1..16 round budget.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-The historical reader recovers exact bytes after lost acknowledgement/revocation
-and labels them Historical. SQL can still accept false signature metadata; actual
-saved-envelope crypto must reject it. History/DB labels alone do not establish
-CI success. Missing lookup does not prove rollback. Expired selected deadline
-refuses current signing; no terminal refresh or payload rotation rewrite exists.
-Primary and external head have no distributed atomic transaction/restore fence.
+Подписант v2 проверяет независимо сохранённый контекст и точные байты результата 027. Хранилище 028 фиксирует проверенный конверт и квитанцию для повторного чтения.
+
+**Что проверить**
+
+Базовая квитанция относится к P‑256. Дополнительная подпись ML‑DSA создаёт новый внешний конверт с собственным идентификатором.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [sign.go · WithSigner](../../internal/aprime/bootstrap/podoutcome/sign.go#L34)
+
+Проверка или материалы · [check.py · main](check.py#L234)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/podoutcomesign/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="present-pod-v2-kms-signing"></a>
+
+## Подписание контракта Pod v2 KMS
+
+Эта фаза подписывает только замороженное заявление v2 в точной форме 027 после получения нового фактического разрешения Pod /qualification/current head/outcome и сохранения проверки CI. Он добавляет 028 и отдельные возможности signer/funding. Не допускается неявная политика v1, ResourceBinding, собственное обновление, повторное выполнение действия, возврат или релиз. Внешняя приемка offline/current v2 остается отдельной потребительской дверью.
+
+Отдельный подписчик LOGIN/OID/purpose/scope получает только API signing/history и собственные учетные данные primary/head плюс основные часы только для чтения. Требуемое членство в Controller должно быть обеспечено WITH INHERIT FALSE, SET FALSE; подписание API-интерфейсов отказывает в наследственном или SET-capable Controller членстве. Фактический LOGIN/OID регистрация остается обязательным, без наследования запроса выдачи или сбора. Он не может заморозить полезную нагрузку, завершить, самостоятельно финансировать или получить доступ к роли tables/owner. Частные считыватели terminal/proof копируют027 правил буквально под новой возможностью подписи; функции 027, API и профили остаются неизменными. Токен KMS позволяет использовать только один неизменяемый профиль read/sign. Ни один закрытый ключ outcome/Witness/operator не вводится во время выполнения. Тесты используют кэшированный OpenBao UBI 2.7.2 с серверным неэкспортируемым ключом P-256 и TLS1.3/mTLS, никогда не Alpine или производственные учетные данные.
+
+Начните заново проверять точные замороженные байты под замками RC, затем атомарно фиксирует новый маркер записи и два возможных контакта. Подтверждено только новое подтверждение маркера IO. Полная перезагрузка текущего proof/authority и маркера под замками parent/head/budget. Одноразовый непрозрачный токен разрешает явный ключ GET метаданные, а затем один знак POST над бинарным SHA256 (DSSE PAE), с точной общедоступной версией SPKI и неизменной версией. Перепроверка выполняется после каждого рукопожатия TLS до байтов HTTP и после удаленного знака. Не происходит повторения, перенаправления или третьего набора.
+
+Фактически возвращенный DER и полный конверт DSSE криптографически проверяются на замороженные байты SAME. Один канонический конверт и обязательное аудиторское мероприятие совершаются атомарно; отложенный обратный FK предотвращает принятую сиротой строку. Ошибка или неопределенное принятие возвращает ноль. Сохраненное воспроизведение повторно проверяет текущее доказательство и фактический ECDSA без нового контакта с поставщиком. Явный повтор после неопределенности использует новую команду, тот же замороженный PAE и другой консервативно заряженный раунд. Финансирование не может reset/refund фиксированный 1.. 16 круглый бюджет.
+
+Исторический читатель восстанавливает точные байты после потери acknowledgement/revocation и маркирует их Историческими. SQL все еще может принять ложную подпись метаданные; фактические сохраненные конверты должны отклонить его. Только этикетки History/DB не обеспечивают успех CI. Пропущенный поиск не доказывает откат. Истекший выбранный крайний срок отказывает в текущем подписании; не существует перезаписи обновления терминала или ротации полезной нагрузки. Первичная и внешняя головки не имеют распределенного атомного забора transaction/restore.
 
 ```sh
 aprime-pod-outcome-sign <sign-config.json> <retained.json> <request.json>
@@ -52,16 +62,6 @@ python3 -I -B conformance/podoutcomesign/check.py --output <new-evidence> \
   --oci-directory tmp/security-tools/oci
 ```
 
-Unit tests use actual P-256 math over explicit memory ledgers, not real SQL or
-provider evidence. Live tests compose actual Executor/kind/Cilium/Pod Witness,
-terminal/freeze, primary/independent PG and real Transit through a controlled mTLS
-fault boundary. Proxy forwards to the actual provider before response faults and
-retains only sanitized digest/version facts. Cleanup and source pins are required.
-Named mutation controls prove specific detections, not complete coverage or
-independent acceptance. General audit, production custody/restore and publication
-remain open.
+Единичные тесты используют фактическую математику P-256 по сравнению с явными регистрами памяти, а не реальными доказательствами SQL или поставщика. Тесты в реальном времени составляют Executor/kind/Cilium/Pod Witness, terminal/freeze, primary/independent PG и реальный Транзит через контролируемую границу разлома mTLS. Proxy перенаправляется фактическому провайдеру до сбоев в ответе и сохраняет только дезинфицированные факты digest/version. Необходимы очистка и исходные булавки. Названные средства контроля мутаций доказывают конкретные обнаружения, а не полное покрытие или независимое принятие. Общий аудит, производство custody/restore и публикация остаются открытыми.
 
-Five new copied-source controls require full GREEN → named semantic RED → full
-restored GREEN: pre-marker proof, TLS current proof, post-Sign recheck, actual
-ECDSA and exact PAE digest. Previous v2 freeze controls remain separate regression
-evidence. An allowed SQL frozen-byte poison must fail before marker or KMS IO.
+Пять новых элементов управления скопированными исходными кодами требуют полного GREEN → названного семантического RED → полного восстановленного GREEN: предварительное доказательство маркера, текущее доказательство TLS, перепроверка после подписания, фактический ECDSA и точный PAE дайджест. Предыдущие меры контроля замораживания v2 остаются отдельными доказательствами регрессии. Разрешенный яд SQL должен выйти из строя перед маркером или KMS IO.

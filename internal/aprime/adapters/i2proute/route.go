@@ -66,22 +66,27 @@ type Route struct {
 	dial                      func(context.Context, string, string) (net.Conn, error)
 }
 
-// Capture verifies the exact route and the bytes loaded from local trust files.
-// The route pin covers SAM version, numeric SAM peer, full Destination, derived
-// .b32.i2p TLS name and server leaf SPKI. Capture opens no network connection.
-func Capture(c Config) (*Route, error) {
+// ValidRoute checks the numeric SAM peer, Destination, derived TLS name and
+// route pin before a worker claims a job. It requires no files or sockets.
+func (c Config) ValidRoute() bool {
 	peer, err := netip.ParseAddrPort(c.SAMAddress)
 	if err != nil || peer.Port() == 0 || peer.Addr().IsUnspecified() || peer.Addr().IsMulticast() ||
 		peer.Addr().Is4In6() || peer.Addr().Zone() != "" || peer.String() != c.SAMAddress {
-		return nil, ErrCapture
+		return false
 	}
 	name, ok := destinationName(c.Destination)
-	if !ok || name != c.TLS.ServerName {
-		return nil, ErrCapture
+	if !ok || name != c.TLS.ServerName || !c.TLS.ValidPeerPin() {
+		return false
 	}
 	route := strings.Join([]string{"aprime/i2p-destination-route/v1", samVersion, c.SAMAddress,
 		c.Destination, name, c.TLS.LeafSPKIDigest}, "\n")
-	if digest([]byte(route)) != c.RouteDigest {
+	return digest([]byte(route)) == c.RouteDigest
+}
+
+// Capture checks the route against the bytes loaded from local trust files.
+// A missing or substituted route or identity fails before network I/O.
+func Capture(c Config) (*Route, error) {
+	if !c.ValidRoute() {
 		return nil, ErrCapture
 	}
 	identity, ca, err := securetls.Capture(c.TLS)
@@ -105,6 +110,7 @@ func Capture(c Config) (*Route, error) {
 		return nil, ErrCapture
 	}
 	identity.NextProtos = []string{"http/1.1"}
+	name := c.TLS.ServerName
 	return &Route{peer: c.SAMAddress, destination: c.Destination, target: net.JoinHostPort(name, "443"),
 		identity: identity, description: Description{ca, name, client.NotBefore.UTC(), client.NotAfter.UTC()},
 		clientChain: chain, dial: (&net.Dialer{}).DialContext}, nil

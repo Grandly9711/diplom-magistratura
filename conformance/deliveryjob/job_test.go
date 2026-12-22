@@ -136,6 +136,8 @@ func TestDeliveryJobFailureAndUncertainReport(t *testing.T) {
 		{"adoption-commit-loss", func(r *rig) { r.followErr = unavailable }, false},
 		{"wrong-stream-cursor", func(r *rig) { r.receipt.Witness.Revision++ }, false},
 		{"old-floor-sequence", func(r *rig) { r.receipt.Floor.Sequence-- }, false},
+		{"receipt-before-delivery", func(r *rig) { r.receipt.CheckedAt = r.now.Add(-time.Nanosecond) }, false},
+		{"receipt-after-delivery", func(r *rig) { r.receipt.CheckedAt = r.now.Add(time.Nanosecond) }, false},
 		{"late-delivery", func(r *rig) { r.afterDelivery = func() { r.now = r.claim.Job.Pin.NotAfter } }, false},
 		{"report-commit-loss", func(r *rig) { r.reportErr = unavailable }, true},
 		{"foreign-report", func(r *rig) { r.changeReport = func(s *job.Status) { s.Scope.EnrollmentID = s.Scope.CheckpointID } }, true},

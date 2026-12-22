@@ -26,7 +26,12 @@ MUTATE, OBSERVE = anchored['MUTATE'], anchored['OBSERVE']
 
 
 class Installed(anchored['Installed']):
-    """Use the existing cluster and approval custody for a distinct exact target and lane."""
+    """Extend the anchored local dispatch fixture with a distinct target, scope and
+    client directory for the continuity case.
+
+    This keeps its enrolled work identifiable when the existing cluster and approval
+    custody are shared.
+    """
 
     target, scope = TARGET, SCOPE
     client_directory = 'client-v2'
@@ -34,7 +39,12 @@ class Installed(anchored['Installed']):
 
 
 class Registry(restore['Authority']):
-    """Own a durable private PostgreSQL registry and one scoped runtime LOGIN."""
+    """Own the local continuity registry database and its separately enrolled runtime
+    login.
+
+    The registry uses its own migration and privilege scope so the experiment can
+    observe continuity decisions independently of the dispatch journal.
+    """
 
     service = 'dispatch-continuity'
     database = 'dispatch_continuity'

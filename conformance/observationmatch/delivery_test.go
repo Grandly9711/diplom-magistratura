@@ -27,6 +27,9 @@ import (
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
 )
 
+// deliverySource supplies a prepared body or fetch failure and can run a hook during
+// acquisition. It lets the test change consumer state between fetching a publication and
+// adopting it.
 type deliverySource struct {
 	body  []byte
 	err   error
@@ -40,6 +43,9 @@ func (s deliverySource) Fetch(context.Context) ([]byte, error) {
 	return bytes.Clone(s.body), s.err
 }
 
+// deliveryReader returns a configured feed body or error and counts reads. The
+// server-side counter distinguishes a request that reached the service from one rejected
+// by the transport.
 type deliveryReader struct {
 	body  []byte
 	calls atomic.Int32
@@ -51,6 +57,9 @@ func (r *deliveryReader) Read(context.Context) ([]byte, error) {
 	return bytes.Clone(r.body), r.err
 }
 
+// deliveryPKI groups the client and server credentials and fixture directory for a local
+// mTLS feed. The tests can independently vary the reader or peer trust while using the
+// same HTTP handler.
 type deliveryPKI struct {
 	dir    string
 	server securetls.ServerOptions

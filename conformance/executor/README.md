@@ -1,69 +1,71 @@
-# Executor PEP: first Create slice
+# Исполнение одного Create
 
-Developer conformance for `application/executor`, `executorpolicy`,
-`executorcodec`, `executorstore` and `kubemutate`. This is one author's
-self-review; independent review and the general audit are deferred by the owner.
+<details>
+<summary>На других языках</summary>
 
-This runner describes the isolated 001 + 003 profile. The subsequent explicit
-[operationstore 015 bridge](../executorjoin/README.md) connects real admitted
-preparations and attempt/contact budgets to the same PEP. `executorstore` also
-exposes its optional confirmed admitted-marker API; it is not used by this
-isolated runner and is not permission to send.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-The falsifiable rule is: **one newly confirmed primary consume COMMIT may reach
-one exact Deployment POST, after current authority is checked again following
-TLS.** Replay, copied capability, uncertain COMMIT, stale authority, invalid
-signature or unsupported mutation must never acquire another physical call.
+</details>
 
-## Composition and authority
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-- The pure service retains an independent complete intake Context and command.
-  It compares them with the immutable prepared binding, checks current
-  gate/roster/incarnation/worker/epoch, Guard decision, lease and session expiry,
-  then calls mandatory real checks within the consume transaction.
-- `executorpolicy` verifies real release DSSE over the saved exact bytes and
-  the existing release Expected profile, then a **separate** Ed25519-signed
-  artifact permission. Keys, purpose/status/window/epoch, profile qualification
-  and captured session come from `Source.Current` at each check. No DB `valid`
-  flag or cached Guard Allow grants permission. Source must be an independently
-  authenticated current local authority; its production loader is still open.
-- The custom artifact predicate binds one SHA-256 subject, domain, issuer,
-  key, policy version, epoch, deploy action and expiry. It does not assert OCI
-  provenance, registry identity or transparency inclusion.
-- `aprime/deployment-template-bytes/v1` binds SHA-256 of the **full exact
-  Deployment JSON bytes**. It is a narrow lab profile, not the proposed
-  SecureWorkload/JCS projection. The closed codec accepts only apps/v1 Deployment,
-  exact name/namespace/owner annotation, matching labels, optional nonnegative
-  replicas, and one named container with an immutable image digest. Ambiguous
-  JSON, aliases, null, extra fields and unsupported pod options refuse. It never
-  reserializes the retained body.
-- `executorstore` uses one explicit primary mTLS connection and READ COMMITTED
-  transaction, checks under parent/claim locks, and returns success only for a
-  confirmed fresh consume. `003_executor_pep.sql` extends **isolated dispatchgate
-  001**, leaving 001/002 and operationstore 001–014 unchanged. New operator-only
-  OID and immutable preparation pins are initially empty. SQL cannot check DSSE;
-  the executor role and trusted Go process remain part of the trust boundary.
-- After consume, the service rechecks. Its opaque command has no public
-  constructor; copies share a single Claim. The transport authenticates dedicated
-  MutateOwned credentials, CA/name/SPKI and the explicit IP endpoint, rechecks
-  again after TLS, then sends one fixed POST. Proxy, HTTP/2, redirects, connection
-  reuse, automatic retry and fallback are disabled or refused. No replacement
-  path, body, target, credential or profile can be supplied through the command.
+Исполнитель сопоставляет ожидаемую команду с сохранённой попыткой, перепроверяет политику и фиксирует разрешённое использование перед записью. Затем транспорт получает право на один вызов API.
 
-`Result.UseCommitted=false` means **unconfirmed**, never proof of an unused
-marker. A lost COMMIT reply can leave the use committed and false. Any confirmed
-consume stays consumed even on post-TLS refusal, HTTP 409 or lost response.
-HTTP response/status/body digest is transport metadata, not a deployment verdict,
-ResourceBinding, proof of NO_EFFECT, or permission to resend/release the hold.
-Late revocation after the last check is not fenced at the Kubernetes server.
+**Что проверить**
 
-## Run
+Считайте отдельно подтверждение использования, вызов транспорта и ответ Kubernetes. Для вывода об исполнении образа требуется свидетельство.
 
-The runner accepts only its owned DB and loopback API. It never uses a kubeconfig
-or an external DB URL. Cached ordinary Debian Docker images are required;
-there is no pull and no Alpine. `/tmp/aprime-pg-modcache` must contain the exact
-`go.mod`/`go.sum` modules. Build uses no network. Image tags are resolved to IDs
-before runtime; each new output directory must be absent.
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [service.go · Claim](../../internal/aprime/application/executor/service.go#L160)
+
+Проверка или материалы · [check.py · main](check.py#L271)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/executor
+```
+
+<a id="record"></a>
+
+<a id="executor-pep-first-create-slice"></a>
+
+## Исполнитель PEP: First Create Slice
+
+Соответствие разработчика для `application/executor`, `executorpolicy`, `executorcodec`, `executorstore` и `kubemutate`. Это самостоятельная рецензия одного автора; независимая рецензия и общий аудит отсрочены владельцем.
+
+Этот бегун описывает изолированный профиль 001 + 003. Последующий отчетливый [Операционный мост 015](../executorjoin/README.md) связывает реальные допущенные приготовления и бюджеты attempt/contact с тем же PEP. `executorstore` также раскрывает свой факультативный подтвержденный допущенный маркер API; он не используется этим изолированным бегуном и не является разрешением на отправку.
+
+Подделываемое правило: **Одно вновь подтвержденное первичное потребление COMMIT может достигать одного точного Deployment POST после того, как текущий авторитет снова проверяется после TLS.** Replay, скопированная способность, неопределенный COMMIT, устаревший авторитет, недействительная подпись или неподдерживаемая мутация никогда не должны приобретать другой физический вызов.
+
+<a id="composition-and-authority"></a>
+
+### Состав и полномочия
+
+- Чистая услуга сохраняет независимый полный контекст и команду приема. Он сравнивает их с неизменяемым готовым связыванием, проверяет текущий gate/roster/incarnation/worker/epoch, решение Guard, аренда и истечение сеанса, а затем вызывает обязательные реальные проверки в рамках транзакции потребления.
+- `executorpolicy` проверяет реальный выпуск DSSE по сравнению с сохраненными точными байтами и существующим профилем ожидаемого выпуска, а затем разрешение на артефакт, подписанное **отдельный** Ed25519. Ключи, purpose/status/window/epoch, квалификация профиля и захваченная сессия поступают из `Source.Current` при каждой проверке. Флаг DB `valid` или кэшированная гвардия Разрешить разрешение. Источник должен быть независимо аутентифицированным действующим местным органом власти; его производственный погрузчик все еще открыт.
+- Предикат артефакта связывает один объект SHA-256, домен, эмитент, ключ, версию политики, эпоху, действие развертывания и истечение срока действия. В нем не утверждается происхождение OCI, идентичность реестра или прозрачность включения.
+- `aprime/deployment-template-bytes/v1` связывает SHA-256 с **точные Deployment JSON байты**. Это узкий лабораторный профиль, а не предполагаемая проекция SecureWorkload/JCS. Закрытый кодек принимает только apps/v1 Deployment, точную аннотацию name/namespace/owner, соответствующие метки, необязательные неотрицательные реплики и один поименованный контейнер с неизменяемым изображением дайджест. Неоднозначные JSON, псевдонимы, нуль, дополнительные поля и неподдерживаемые опции стручков отказываются. Он никогда не ресериализирует оставшееся тело.
+- `executorstore` использует одно явное первичное соединение mTLS и транзакцию READ COMMITTED, проверяет блокировки parent/claim и возвращает успех только для подтвержденного свежего потребления. `003_executor_pep.sql` расширяет **изолированный диспетчер 001**, оставляя 001/002 и операционный магазин 001 - 014 без изменений. Новые операторские OID и неизменяемые булавки для приготовления изначально пусты. SQL не может проверить DSSE; роль исполнителя и доверенный процесс Go остаются частью граница доверия.
+- После потребления услуга перепроверяется. Его непрозрачная команда не имеет публичного конструктора; копии имеют один Claim. Транспорт проверяет подлинность выделенных учетных данных MutateOwned, CA/name/SPKI и явного IP конечная точка, повторно проверяется после TLS, а затем отправляет один фиксированный POST. Proxy, HTTP/2, перенаправления, повторное использование соединения, автоматическое повторение и резервное копирование отключены или отклонены. Никакой путь замены, тело, цель, учетные данные или профиль не могут быть предоставлены через команду.
+
+`Result.UseCommitted=false` означает **неподтвержденный**, никогда не подтверждающий неиспользованный маркер. Потерянный ответ COMMIT может оставить использование совершенным и ложным. Любой подтвержденный потребитель остается потребленным даже после отказа TLS, HTTP 409 или потери ответа. HTTP response/status/body дайджест - транспортный метаданные, а не вердикт о развертывании, ResourceBinding, доказательство NO_EFFECT или разрешение на проведение resend/release. Поздний отзыв после последней проверки не огорожен на сервере Kubernetes.
+
+<a id="run"></a>
+
+### Run
+
+Бегун принимает только принадлежащие ему DB и loopback API. Он никогда не использует kubeconfig или внешний DB URL. Требуются кэшированные обычные изображения Debian Docker; нет тяги и нет альпийских изображений. `/tmp/aprime-pg-modcache` должен содержать точные модули `go.mod`/`go.sum`. Build не использует сеть. Теги изображений разрешаются для идентификаторов перед временем выполнения; каждый новый каталог вывода должен отсутствовать.
 
 ```sh
 env GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
@@ -74,32 +76,14 @@ python3 -I -B conformance/executor/check.py --output /tmp/pep-new-evidence
 python3 -I -B conformance/executor/mutate.py --output /tmp/pep-new-mutants
 ```
 
-`runtime_test.go` composes actual crypto, strict codecs and loopback mTLS HTTP
-with a **fake ledger**. `check.py` builds a Go process in Docker and runs it with
-**real PostgreSQL 18**, a real use ledger, OpenSSL-generated signatures and an
-owned Python mTLS HTTP fixture. The Go runtime is non-root, read-only, has no
-signer keys, and uses host networking solely for explicit owned loopback
-endpoints. The API fixture is **not Kubernetes**. Public evidence contains
-requests/policies/public keys and SQL/process receipts; temporary signing/client
-private keys are destroyed. The PG fault proxy owns test PKI and drops a real
-backend COMMIT completion; it is a fault fixture, not a hostile-MITM experiment.
+`runtime_test.go` состоит из фактических криптографических, строгих кодеков и обратной связи mTLS HTTP с **поддельный реестр**. `check.py` строит процесс Go в Docker и запускает его с помощью **Реальный PostgreSQL 18**, реестра реального использования, сгенерированных OpenSSL подписей и принадлежащего Python mTLS HTTP тестовые данные. Среда выполнения Go не является корневой, только для чтения не имеет ключей подписи и использует хост-сети исключительно для явных принадлежащих конечных точек обратной связи. API тестовые данные — это **Не Kubernetes**. Публичные доказательства содержат ключи requests/policies/public и SQL/process квитанция; временные signing/client закрытый ключ уничтожаются. Прокси-сервер PG владеет тестом PKI и отбрасывает реальное завершение COMMIT; это ошибка тестовые данные, а не враждебный эксперимент MITM.
 
-The live suite checks exact POST/no replay, bad release signature, foreign
-command, artifact purpose, Guard Deny, wrong TLS pin, redirect, AlreadyExists,
-lost HTTP response, post-TLS revocation, stale gate/lease/worker/OID, and lost
-COMMIT response with committed use/no HTTP/no replay. Mutation runner changes
-temporary source copies only; a compile/setup error never counts as detection.
+В Live Suite проверяется точное воспроизведение POST/no, плохая подпись релиза, иностранная команда, назначение артефакта, Guard Deny, неправильный значок TLS, перенаправление, AlreadyExists, потерянный ответ HTTP, пост-TLS отзыв, устаревший ответ gate/lease/worker/OID и потерянный ответ COMMIT с совершенным повторением use/no HTTP/no. Мутационный бегун меняет только временные исходные копии; ошибка compile/setup никогда не считается обнаружением.
 
-## Open product work
+<a id="open-product-work"></a>
 
-Preparation/claims/reservations/qualification in this gate profile are privileged
-synthetic fixtures. Their real producers, full budget/hold accounting and the
-joined bridge from release-admission operationstore 001–014 are not implemented
-by this slice. A generated local policy file is an operator assertion, not a
-signed trust-bundle loader, enrollment or a trusted Controller intake pipeline.
-The developer process deliberately has no production CLI integration.
+### Open Продуктовая работа
 
-Owned SSA Update and adoption fail closed pending verified Witness/binding and
-FW-03/FW-04. Tor profiles, actual Kubernetes mutation/RBAC/SSA, independent outcome
-classification and production deployment remain open. Existing witness collection
-restrictions are unchanged. Passing this suite does not close all K4/K12 gates.
+Preparation/claims/reservations/qualification в этом профиле ворот являются привилегированными синтетическими тестовые данные. Их настоящие производители, полный учет budget/hold и соединенный мостик из магазина по выпуску-приему 001 – 014 этим срезом не реализуются. Созданный локальный файл политики - это утверждение оператора, а не подписанный загрузчик доверительного узла, регистрация или надежный трубопровод ввода Controller. Процесс разработчика намеренно не имеет производственной интеграции CLI.
+
+Собственные SSA обновления и внедрение не закрыты до тех пор, пока не будут проверены профили Witness /binding и FW-03/FW-04. Tor, фактический Kubernetes mutation/RBAC/SSA, независимая классификация результатов и развертывание производства остаются открытыми. Существующие ограничения на сбор свидетелей не изменились. Проходя этот люкс не закрывает все ворота K4/K12.

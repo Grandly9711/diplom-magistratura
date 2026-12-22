@@ -149,6 +149,11 @@ class Proxy:
   self.transit=transit;self.mode='pass';self.calls=[];self.handshakes=0;self.hook=None;self.response_hook=None;self.entered=threading.Event();self.release=threading.Event();self.error=None
   owner=self
   class Handler(http.server.BaseHTTPRequestHandler):
+   """Receive the fixture's KMS HTTP calls and route them through the local proxy.
+
+   The enclosing test controls the replies and observes what request was made before
+   assessing the signing result.
+   """
    protocol_version='HTTP/1.1'
    def do_GET(self):self.handle_api()
    def do_POST(self):self.handle_api()

@@ -18,6 +18,9 @@ import (
 	"pipeline-tool/internal/aprime/target"
 )
 
+// scenario identifies one generated attempt history for the database reader experiment.
+// Name labels the case, Key selects the enrolled attempt context and the two attempt IDs
+// allow checks involving a predecessor.
 type scenario struct {
 	Name, AttemptID, PriorID string
 	Key                      app.AttemptKey

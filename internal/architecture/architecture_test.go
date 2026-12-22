@@ -16,7 +16,7 @@ const module = "pipeline-tool/"
 
 // TestPackageBoundaries checks production dependencies and test isolation across
 // the repository, without loading dependencies or ignoring build-tagged files.
-// Integration fixtures may compose A′ adapters. Unclassified paths fail even
+// Integration fixtures may compose NeGNU SHUE adapters. Unclassified paths fail even
 // in tests. The guard lives outside frozen internal/aprime inventories.
 func TestPackageBoundaries(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -87,7 +87,7 @@ func layerOf(path string) string {
 		return "application"
 	case within(path, "internal/adapters"), within(path, "internal/aprime/adapters"):
 		return "adapter"
-	case within(path, "internal/aprime/bootstrap"), strings.HasPrefix(path, "cmd/aprime-"):
+	case within(path, "internal/aprime/bootstrap"), path == "cmd/negnu", strings.HasPrefix(path, "cmd/aprime-"):
 		return "composition"
 	case within(path, "conformance"):
 		return "fixture"
@@ -145,6 +145,19 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 		}
 	}
 	if layer == "adapter" && !isTest && strings.Contains(strings.Split(dependency, "/")[0], ".") {
+		if source == "internal/aprime/adapters/outcomehybrid" && dependency == "github.com/cloudflare/circl/sign/mldsa/mldsa44" {
+			return nil
+		}
+		if source == "internal/aprime/adapters/secureworkload" {
+			switch dependency {
+			case "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured", "k8s.io/apimachinery/pkg/runtime/schema",
+				"k8s.io/apimachinery/pkg/util/validation", "sigs.k8s.io/controller-runtime/pkg/builder",
+				"sigs.k8s.io/controller-runtime/pkg/client", "sigs.k8s.io/controller-runtime/pkg/manager",
+				"sigs.k8s.io/controller-runtime/pkg/reconcile", "sigs.k8s.io/controller-runtime/pkg/event",
+				"sigs.k8s.io/controller-runtime/pkg/handler", "sigs.k8s.io/controller-runtime/pkg/source":
+				return nil
+			}
+		}
 		if (source == "internal/aprime/adapters/observationstore" || source == "internal/aprime/adapters/releasestore" || source == "internal/aprime/adapters/executorstore" || source == "internal/aprime/adapters/floorstore" || source == "internal/aprime/adapters/policyheadstore" || source == "internal/aprime/adapters/dispatchfencestore") && dependency == "github.com/jackc/pgx/v5" {
 			return nil
 		}
@@ -157,6 +170,9 @@ func checkImport(source, layer, dependency string, isTest bool) error {
 // rather than allowing arbitrary infrastructure coupling. New bridges require
 // an explicit policy change alongside their actual consumer.
 func adapterBridge(source, destination string) bool {
+	if source == "internal/aprime/adapters/outcomehybrid" && destination == "internal/aprime/adapters/dsse" {
+		return true
+	}
 	// The fixed Tor route shares SOCKS framing and a pinned dial with
 	// Kubernetes transports and the public feed client.
 	if destination == "internal/aprime/adapters/torroute" && (source == "internal/aprime/adapters/kubeobserve" || source == "internal/aprime/adapters/kubesession" || source == "internal/aprime/adapters/kubemutate" || source == "internal/aprime/adapters/truststatehttp") {

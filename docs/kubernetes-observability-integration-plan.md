@@ -1,5 +1,16 @@
 # Kubernetes Integration Testing and Observability Implementation Context
 
+<details>
+<summary>In other languages</summary>
+
+[Русский](kubernetes-observability-integration-plan.ru.md) · **English** · [简体中文](kubernetes-observability-integration-plan.zh-CN.md)
+
+</details>
+
+<a id="kubernetes-integration-testing-and-observability-implementation-context"></a>
+
+<a id="goal"></a>
+
 ## Goal
 
 `pipeline-tool` must evolve from a Jenkinsfile generator into a CI/CD validation tool that can:
@@ -11,6 +22,8 @@
 - generate or support Prometheus, Grafana, Jenkins, benchmark, failure, and DORA metric views.
 
 The implementation should stay incremental. Default unit tests must not require a live Kubernetes cluster.
+
+<a id="current-state"></a>
 
 ## Current State
 
@@ -31,6 +44,8 @@ The repository also has Bash helpers:
 - `scripts/realtime-service-watch.sh` prints service/pod readiness snapshots and optional NodePort HTTP checks.
 
 These scripts are useful references, but the main CLI should expose first-class Go commands/options.
+
+<a id="cli-shape"></a>
 
 ## CLI Shape
 
@@ -59,6 +74,8 @@ pipeline-tool observe-k8s --namespace default --watch --metrics
 pipeline-tool generate-observability ./project --prometheus --grafana --jenkins --dora
 pipeline-tool report-dora --input ./pipeline-reports
 ```
+
+<a id="domain-model-additions"></a>
 
 ## Domain Model Additions
 
@@ -98,6 +115,8 @@ Kubernetes *KubernetesReport `json:"kubernetes,omitempty"`
 Metrics    *MetricsReport    `json:"metrics,omitempty"`
 ```
 
+<a id="kubernetes-checks"></a>
+
 ## Kubernetes Checks
 
 For `--run-kubernetes-checks`, run checks through `kubectl`.
@@ -132,6 +151,8 @@ Core pass/fail rules:
 - services should have endpoints unless explicitly exempted;
 - recent warning events should be surfaced in the report.
 
+<a id="real-time-watch"></a>
+
 ## Real-Time Watch
 
 When `--watch` is set, poll Kubernetes state until `--watch-duration` expires.
@@ -159,6 +180,8 @@ Exit code:
 - `0` if final state is healthy and no fatal degradation was observed;
 - `1` if nodes, pods, deployments, or endpoints are degraded.
 
+<a id="metrics"></a>
+
 ## Metrics
 
 When `--metrics` is set, try:
@@ -178,6 +201,8 @@ Metrics to capture:
 - deployment availability;
 - rollout duration;
 - service endpoint availability.
+
+<a id="dashboard-assets"></a>
 
 ## Dashboard Assets
 
@@ -206,6 +231,8 @@ Prometheus/Grafana should visualize data emitted by:
 - benchmark reports;
 - DORA reports.
 
+<a id="jenkins-metrics"></a>
+
 ## Jenkins Metrics
 
 Generated Jenkins pipelines should eventually archive:
@@ -228,6 +255,8 @@ Useful Jenkins/pipeline metrics:
 - generated image name;
 - rollback/failure information.
 
+<a id="benchmarks"></a>
+
 ## Benchmarks
 
 Add opt-in benchmark support:
@@ -244,6 +273,8 @@ Possible defaults:
 - HTTP: later support `k6`, `hey`, or `wrk` only when explicitly configured
 
 Benchmark results should be stored as artifacts and optionally shown in Grafana.
+
+<a id="failure-and-resilience-tests"></a>
 
 ## Failure and Resilience Tests
 
@@ -279,6 +310,8 @@ Additional resilience work that can be implemented later:
 - collect warning events and degraded pod logs immediately after a failed resilience test;
 - add benchmark comparison before/after failure actions;
 - add optional chaos scenarios through a dedicated tool such as Chaos Mesh or LitmusChaos.
+
+<a id="dora-metrics"></a>
 
 ## DORA Metrics
 
@@ -326,6 +359,8 @@ Additional DORA work that can be implemented later:
 - package and run the DORA HTTP exporter as a Kubernetes Deployment/Service;
 - add Grafana provisioning for the DORA exporter datasource when used outside the main Prometheus datasource.
 
+<a id="advanced-observability-and-resilience-extensions"></a>
+
 ## Advanced Observability and Resilience Extensions
 
 Next implementation layer:
@@ -340,6 +375,8 @@ Safety notes:
 - HTTP exporter and dashboard changes are non-destructive and can be enabled first;
 - smoke checks do not mutate Kubernetes state but may need network/port-forward configuration;
 - scale down/up tests are destructive, remain behind `--scale-failure-test`, are selector-scoped, and restore replicas after failure.
+
+<a id="suggested-implementation-order"></a>
 
 ## Suggested Implementation Order
 
@@ -357,6 +394,8 @@ Safety notes:
 12. Add opt-in failure/resilience tests. Done for rollout restart and pod deletion; scale and chaos scenarios remain optional future work.
 13. Add DORA report generation. Done for Jenkins artifact generation, local report aggregation, and Prometheus textfile export; HTTP exporter integration remains optional future work.
 14. Add advanced observability/resilience extensions: DORA HTTP exporter, DORA Grafana panels, user-provided HTTP smoke checks, and opt-in scale failure tests are done; automatic smoke URL discovery remains next.
+
+<a id="testing-strategy"></a>
 
 ## Testing Strategy
 

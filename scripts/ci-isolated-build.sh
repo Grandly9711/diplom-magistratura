@@ -2,7 +2,7 @@
 set -euo pipefail
 # An untrusted build runs only in the registered disposable agent. Public source
 # and dependency cache are prepared by the operator; no cluster/registry/control
-# credential or Docker socket is needed. The artifact is not A-prime clearance.
+# credential or Docker socket is needed. The artifact is not NeGNU SHUE clearance.
 [[ "$(id -u)" == 10001 ]] || { echo 'isolated build UID required' >&2; exit 1; }
 /usr/local/bin/ci-probe inspect
 [[ -d /fixture/project && -d /fixture/modcache ]] || { echo 'offline source/cache missing' >&2; exit 1; }

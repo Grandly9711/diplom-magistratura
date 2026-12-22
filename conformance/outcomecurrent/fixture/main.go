@@ -22,10 +22,16 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/outcomecurrent"
 )
 
+// clock supplies live UTC time to the fixture's current-outcome consumer. Validity checks
+// therefore use the time of the verification process when the harness resumes it.
 type clock struct{}
 
+// Now supplies the UTC wall-clock sample consumed by the test's current-trust decision.
 func (clock) Now() time.Time { return time.Now().UTC() }
 
+// store wraps checkpoint updates and exposes named observation points around lock
+// acquisition and persistence. The fixture can pause an invocation to distinguish an
+// in-progress check from a completed update.
 type store struct {
 	current.Store
 	mode string
@@ -44,6 +50,10 @@ func pause(stage string) error {
 	}
 	return nil
 }
+
+// Update forwards the real checkpoint change and emits or waits at the selected stage. A
+// pause after persistence takes place only when the underlying update has returned
+// success.
 func (s store) Update(ctx context.Context, change func(context.Context, current.Head) (current.Head, error)) (current.Head, error) {
 	if s.mode == "adopt-observe" {
 		if e := event("enter"); e != nil {

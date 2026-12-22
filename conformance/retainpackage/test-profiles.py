@@ -68,6 +68,10 @@ def provision(template, folder, ca, db, api_pin, db_pin, server_pin, addr):
 def observe(exe, folder, ctx, expected, slot, make_profile):
     q = Queue()
     class Handler(BaseHTTPRequestHandler):
+        """Receive the fixture's HTTP GET and place its observation on the test queue.
+
+        The parent can compare the server-side request with the checked client profile.
+        """
         def do_GET(self):
             peer = digest(self.connection.getpeercert(binary_form=True))
             target = urlsplit(self.path)

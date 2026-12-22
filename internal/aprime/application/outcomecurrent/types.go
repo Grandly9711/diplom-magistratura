@@ -29,18 +29,29 @@ var ErrCurrent = errors.New("current outcome or consumer checkpoint rejected or 
 // owner/restore-floor assumptions. No status flag is cached as crypto authority.
 type Head struct {
 	Version, CheckpointID, EnrollmentID string
-	Sequence                            int64
-	CheckedAt                           time.Time
-	OutcomeEnvelope, WitnessEnvelope    []byte
+	// Sequence is the checkpoint's stored progression counter. Compare it with the
+	// independently retained floor before trusting this local copy.
+	Sequence int64
+	// CheckedAt records the checkpoint's previous time sample. The current verifier
+	// takes another clock sample when it decides whether evidence is still usable.
+	CheckedAt time.Time
+	// OutcomeEnvelope and WitnessEnvelope contain the two separately enrolled
+	// trust-state documents as exact signed bytes. The consumer authenticates each
+	// in its own authority domain.
+	OutcomeEnvelope, WitnessEnvelope []byte
 }
 
 // Floor is retained by the operator outside the checkpoint's rollback domain.
 // A head below Sequence, or with a different digest at that sequence, refuses.
 // Restoring both this floor and the directory cannot be detected locally.
 type Floor struct {
+	// CheckpointID and EnrollmentID bind this rollback floor to one provisioned
+	// checkpoint. A counter from another enrollment cannot qualify the local head.
 	CheckpointID, EnrollmentID string
 	Sequence                   int64
-	Digest                     string
+	// Digest commits to the full canonical head at this floor's Sequence. It detects
+	// a conflicting head even when two copies present the same counter.
+	Digest string
 }
 
 // Clock supplies trusted wall time at use, not a candidate/controller timestamp.
@@ -76,6 +87,12 @@ type Receipt struct {
 	Floor            Floor
 	CheckedAt        time.Time
 	Outcome, Witness Cursor
+}
+
+// CheckedDuring reports whether the persisted assessment was made between the
+// caller's two wall-clock samples, including both endpoints.
+func (r Receipt) CheckedDuring(start, end time.Time) bool {
+	return !r.CheckedAt.IsZero() && !r.CheckedAt.Before(start) && !r.CheckedAt.After(end)
 }
 
 // Result pairs the existing non-success outcome with the exact consumer floor

@@ -9,6 +9,9 @@ func TestRuntimeDriverImports(t *testing.T) {
 		source, dependency string
 		allowed            bool
 	}{
+		{"internal/aprime/adapters/secureworkload", "sigs.k8s.io/controller-runtime/pkg/client", true},
+		{"internal/aprime/adapters/secureworkload", "k8s.io/client-go/kubernetes", false},
+		{"internal/aprime/adapters/kubeobserve", "sigs.k8s.io/controller-runtime/pkg/client", false},
 		{"internal/aprime/adapters/observationstore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/releasestore", "github.com/jackc/pgx/v5", true},
 		{"internal/aprime/adapters/executorstore", "github.com/jackc/pgx/v5", true},

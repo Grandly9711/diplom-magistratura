@@ -98,6 +98,12 @@ class Suite:
   self.source_digests={str(p.relative_to(ROOT)):common.digest(p.read_bytes()) for p in sorted(inputs)}
   suite=self
   class Stand(gate.Stand):
+   """Start the executor fixture's disposable database with its test enrollment and
+   record ownership of the process for cleanup.
+
+   The enclosing suite obtains its own connection and records the observed executor
+   operations.
+   """
    def up(self):
     self.created=True
     self.run(['docker','run','--pull=never','--detach','--name',self.name,'--publish','127.0.0.1::5432','--label',suite.run.label,'-e','POSTGRES_HOST_AUTH_METHOD=reject','-e','POSTGRES_PASSWORD=unused-disposable-password',suite.pg_image])
@@ -137,6 +143,11 @@ class Suite:
   self.port=int(json.loads(self.stand.run(['docker','inspect','--format','{{json .NetworkSettings.Ports}}',self.stand.name]))['5432/tcp'][0]['HostPort'])
   suite=self
   class API(http.server.BaseHTTPRequestHandler):
+   """Handle local Kubernetes requests for the executor experiment.
+
+   Recording the method and request body at the server lets the test distinguish a TLS
+   connection from an actual application request.
+   """
    protocol_version='HTTP/1.1'
    def do_POST(self):
     body=self.rfile.read(int(self.headers.get('Content-Length','0')))

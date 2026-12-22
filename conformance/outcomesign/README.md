@@ -1,43 +1,62 @@
-# Outcome KMS signing and envelope verification
+# Подписание результата отсутствия
 
-`aprime-outcome-sign <config.json> <request.json>` signs an existing exact frozen
-observed-absence Statement through one explicitly configured OpenBao Transit
-key/version. It verifies the returned ECDSA/DSSE envelope and commits one accepted
-envelope plus its event per Attempt before emitting JSON. `reconciled_absent`
-still describes current absence and unknown effect history. It grants no effect
-retry, UID/ownership, refund, hold release, publication or deployment success.
+<details>
+<summary>На других языках</summary>
 
-This is a bounded OpenBao software KMS profile, not a hardware/HSM or cloud KMS
-qualification. [The profile decision](../../handoff/ADR-2026-11-08-OUTCOME-KMS.md)
-records its trust and contact boundary. No local outcome private key or SDK
-credential discovery exists in the runtime process.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Install new `021_outcome_kms_signing.sql` after 020 on an owned, quiescent store.
-Historical migration sources remain unchanged. Owner bootstrap enrolls a new
-LOGIN/OID/scope in `observation_principals` with purpose `controller`, grants
-`pipeline_controller` for the existing proof readers and the separate
-`pipeline_outcome_signer` capability. Provision its own DB mTLS certificate. Old
-Controller, Witness and Executor credentials cannot start signing or accept an
-envelope. Direct access to the four new owner tables is revoked.
+</details>
 
-The independently enrolled outcome SecurityOperator funds a round limit once:
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Подписант читает замороженный Statement для попытки, обращается к зарегистрированной версии ключа OpenBao и проверяет полученную ECDSA-подпись перед записью.
+
+**Что проверить**
+
+Историческая квитанция указывает на сохранённый конверт. Право на повтор операции или на изменение ресурса из неё не следует.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · Claim](../../internal/aprime/application/outcomesign/service.go#L100)
+
+Проверка или материалы · [check.py · main](check.py#L250)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/outcomesign/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="outcome-kms-signing-and-envelope-verification"></a>
+
+## Итоги подписания KMS и верификации конверта
+
+`aprime-outcome-sign <config.json> <request.json>` подписывает существующее точное Заявление о замороженном наблюдаемом отсутствии через одно явно сконфигурированное OpenBao Transit key/version. Он проверяет возвращенный конверт ECDSA/DSSE и передает один принятый конверт плюс его событие на Attempt, прежде чем излучать JSON. `reconciled_absent` описывает текущее отсутствие и неизвестную историю эффектов. Он не предоставляет повторное выполнение действия, UID/ownership, возврат средств, удержание выпуска, публикации или успех развертывания.
+
+Это ограниченный профиль OpenBao программного обеспечения KMS, а не квалификация hardware/HSM или облачного KMS. [Профильное решение](../../docs/wiki/records/handoff/ADR-2026-11-08-OUTCOME-KMS.ru.md) фиксирует границы доверия и контактов. В процессе выполнения не существует локального обнаружения учетных данных закрытый ключ или SDK.
+
+Установите новый `021_outcome_kms_signing.sql` после 020 в собственном магазине. Исторические источники миграции остаются неизменными. Владелец бутстрапа регистрирует новый LOGIN/OID/scope в `observation_principals` с целью `controller`, предоставляет `pipeline_controller` для существующих считывателей доказательств и отдельную возможность `pipeline_outcome_signer`. Получить собственный сертификат DB mTLS. Старые учетные данные Controller, Witness и Исполнителя не могут начать подписывать или принимать конверт. Отменяется прямой доступ к четырем новым таблицам владельцев.
+
+Самостоятельно зарегистрированный результат SecurityOperator снимает круглый лимит один раз:
 
 ```sql
 SELECT pipeline_api.fund_outcome_signing(attempt_id, rounds); -- 1..16
 ```
 
-The limit cannot be raised, reset or refunded by this API. A newly confirmed
-round conservatively charges **two possible contacts**, metadata read and Sign,
-in the same transaction as an immutable `may_have_contacted_kms` marker. Marker
-COMMIT must acknowledge before any provider contact. Failed/uncertain attempts
-keep the charge. Runtime never reuses that marker for I/O, automatically retries
-a request, follows a redirect, falls back to another endpoint or picks `latest`.
-An explicit retry uses a new CommandID and the SAME stored payload/PAE digest.
-An already accepted envelope is reverified and returned with no new contact or
-round. Different valid ECDSA signatures cannot replace its canonical bytes.
+Предел не может быть увеличен, сброшен или возвращен этим API. Недавно подтвержденный раунд консервативно взимает **Два возможных контакта**, метаданные считывания и Sign, в той же транзакции, что и неизменяемый маркер `may_have_contacted_kms`. Маркер COMMIT должен быть подтвержден перед любым контактом с поставщиком. Попытки Failed/uncertain удерживают заряд. Runtime никогда не повторно использует этот маркер для I/O, автоматически перезапрашивает запрос, следует за перенаправлением, возвращается к другому конечная точка или выбирает `latest`. Явная повторная запись использует новый CommandID и SAME, хранящийся в payload/PAE дайджест. Уже принятый конверт проверяется и возвращается без нового контакта или раунда. Различные действительные подписи ECDSA не могут заменить его канонические байты.
 
-`observation.SignConfig` has `Freeze` (the public rooted proof/authority config
-documented in [outcomefreeze](../outcomefreeze/README.md)) and `KMS`:
+`observation.SignConfig` имеет `Freeze` (публичный корневой конфигуратор proof/authority, задокументированный в [заморозить результат](../outcomefreeze/README.md)) и `KMS`:
 
 ```json
 {
@@ -57,65 +76,25 @@ documented in [outcomefreeze](../outcomefreeze/README.md)) and `KMS`:
 }
 ```
 
-Only a literal-IP HTTPS origin is accepted. Normal TLS 1.3 chain/name/time checks,
-an explicit leaf SPKI pin and client certificate are mandatory. The token file
-must be a bounded regular file with no group/other permissions; token whitespace
-is rejected. Provision a least-privilege token for only this key's metadata and
-explicit-version prehashed Sign (the tested ACL is saved in the live report).
-Bootstrap cannot infer the actual permissions of an arbitrary supplied token.
-The DB and KMS credentials are separate and never taken from the outcome bytes.
+Допускается только буквальное происхождение IP HTTPS. Обычные проверки TLS 1.3 chain/name/time, явный штифт SPKI и сертификат клиента являются обязательными. Файл токена должен быть ограниченным обычным файлом без разрешений group/other; пространство токена отклоняется. Предоставьте токен с наименьшими привилегиями только для метаданные этого ключа и предварительно зашифрованного знака явной версии (проверенный ACL сохраняется в реальном отчете). Bootstrap не может вывести фактические разрешения произвольного поставляемого токена. Учетные данные DB и KMS отделены друг от друга и никогда не берутся из байтов результатов.
 
-The root-signed authority must name this exact logical provider identity:
+Руководитель, подписавший корень, должен назвать эту точную логическую личность поставщика:
 
 ```text
 openbao-transit://<ServerID>/<Mount>/keys/<Key>/versions/<Version>
 ```
 
-The operator maps ServerID to the configured mTLS endpoint/pin. An envelope or
-provider response cannot choose that mapping. Runtime first reads
-`GET /v1/<Mount>/keys/<Key>`, checks the exact version's actual P-256 SPKI against
-the independent rooted policy, and requires nonderived/nonexportable material
-with plaintext backup disabled. It then sends one
-`POST /v1/<Mount>/sign/<Key>/sha2-256` with binary SHA-256(DSSE PAE) encoded as
-base64, explicit `key_version`, `prehashed=true`, `hash_algorithm=sha2-256`,
-`marshaling_algorithm=asn1`. A wrong version prefix/SPKI, malformed or uncertain
-reply yields no envelope. Secrets never appear in runtime error messages.
+Оператор отображает ServerID на сконфигурированный mTLS endpoint/pin. Оболочка или ответ провайдера не может выбрать это отображение. Runtime сначала читает `GET /v1/<Mount>/keys/<Key>`, проверяет фактическую версию P-256 SPKI на соответствие независимой корневой политике и требует материал nonderived/nonexportable с отключенным резервная копия в виде простого текста. Затем он отправляет один `POST /v1/<Mount>/sign/<Key>/sha2-256` с двоичным SHA-256 (DSSE PAE), закодированным как base64, явным `key_version`, `prehashed=true`, `hash_algorithm=sha2-256`, `marshaling_algorithm=asn1`. Неправильная версия prefix/SPKI, искаженный или неопределенный ответ не дает никакого конверта. Секреты никогда не появляются в сообщениях об ошибках во время выполнения.
 
-For the qualified 2.7.2 API, `key_version` is the canonical decimal **string**
-`"1"` (the server accepts CLI-style strings). This allows an exact string ACL;
-the observed numeric-JSON parameter comparison rejects equal numeric ACL values.
-The fixture proves the exact-version string succeeds, while missing/default-zero,
-another version, numeric encoding and wrong prehash/hash/marshaling parameters
-are denied. The adapter still stores/validates Version as a positive integer and
-accepts only the corresponding signature prefix and pinned version's SPKI.
+Для квалифицированного 2.7.2 API, `key_version` является каноническим десятичным **струна** `"1"` (сервер принимает строки CLI-style). Это позволяет получить точную строку ACL; наблюдаемое сравнение параметров JSON отвергает равные числовые значения ACL. тестовые данные доказывает, что строка точной версии удалась, в то время как missing/default-zero, другая версия, числовое кодирование и неправильные параметры prehash/hash/marshaling отрицаются. Адаптер stores/validates Version по-прежнему является положительным целым числом и принимает только соответствующий префикс подписи и прикрепленную версию SPKI.
 
-The completion transaction holds parent/Attempt/proof/Witness/authority locks
-through KMS and acceptance COMMIT. Current DB time and actual root/Witness/body/
-CI/frozen-byte checks repeat after each TLS handshake before HTTP bytes, and
-after Sign. The adapter permits at most one dial per request. A late audit error
-rolls back accepted envelope and event; the earlier marker/charge remains.
-Expiry or authority change can make an unsigned frozen payload permanently
-unsignable; runtime cannot regenerate it or swap its authority.
+Завершение сделки удерживает замки parent/Attempt/proof/Witness/authority через KMS и приемку COMMIT. Текущее время DB и фактические проверки root/Witness/body / CI/frozen-byte повторяются после каждого рукопожатия TLS перед байтами HTTP и после Знака. Адаптер разрешает не более одного циферблата на запрос. Поздняя ошибка аудита откатывает принятый конверт и событие; более ранний marker/charge остается. Срок действия или изменение полномочий может сделать неподписанную замороженную полезную нагрузку навсегда неподписываемой; время выполнения не может восстановить ее или изменить ее полномочия.
 
-Envelope verification parses bounded DSSE framing, verifies ASN.1 DER ECDSA over
-the exact decoded type/payload PAE under the external policy SPKI, then compares
-those SAME authenticated payload bytes and both digests with the freshly verified
-frozen candidate. It never reserializes the Statement before crypto. Standard,
-URL-safe, padded and raw base64, unknown metadata and multiple signatures are
-supported. At least one actual signature under the external key must pass;
-`keyid` is an untrusted hint. Duplicate/case aliases, invalid Unicode, nulls,
-trailing data, wrong bytes/type/hash/key/DER refuse. Database `accepted` is not
-cryptographic authority, including on cached replay.
+Проверка конверта парсирует ограниченный кадр DSSE, проверяет ASN.1 DER ECDSA по точному расшифрованному type/payload PAE в соответствии с внешней политикой SPKI, затем сравнивает эти аутентифицированные байты полезной нагрузки SAME и оба дайджест со свежепроверенным замороженным кандидатом. Он никогда не переиздает Заявление до криптовалют. Поддерживаются стандартные, URL-safe, padded и raw base64, неизвестные метаданные и множественные подписи. Должна пройти хотя бы одна фактическая подпись под внешним ключом; `keyid` — это ненадежный намек. Duplicate/case псевдонимы, недействительный Unicode, нули, отслеживание данных, неправильный bytes/type/hash/key/DER отказать. База данных `accepted` не является криптографическим органом, в том числе при кэшировании воспроизведения.
 
-`read_outcome_attestation(attempt_id)` is a scoped historical byte lookup after
-uncertain acceptance COMMIT. It grants no future KMS contact or current trust/CI
-assurance. A missing result does not disprove an in-flight COMMIT. A later normal
-signing invocation still needs fresh proof/authority and verifies the saved
-envelope. A standalone offline CI semantic verifier, current revocation snapshot
-distribution and publication gate remain follow-up work; independent OpenSSL in
-this suite proves the envelope signature, not complete offline CI acceptance.
+`read_outcome_attestation(attempt_id)` - это масштабированный исторический байт-поиск после неопределенного принятия COMMIT. Он не предоставляет никаких будущих контактов KMS или гарантий текущее доверие /CI. Недостающий результат не опровергает полет COMMIT. Более поздний обычный вызов подписи по-прежнему нуждается в свежем proof/authority и проверяет сохраненный конверт. Отдельный автономный семантический верификатор CI, текущий распределительный и издательский шлюз отзыв снимок остаются последующей работой; независимый OpenSSL в этом пакете доказывает подпись конверта, а не полное принятие офлайн CI.
 
-Run with explicit cached tools and ordinary Docker (no Alpine):
+Run с явными кэшированными инструментами и обычным Docker (без альпийского):
 
 ```sh
 python3 -I -B conformance/outcomesign/check.py --output /new/evidence/live \
@@ -123,12 +102,4 @@ python3 -I -B conformance/outcomesign/check.py --output /new/evidence/live \
 python3 -I -B conformance/outcomesign/mutate.py --output /new/evidence/mutants
 ```
 
-The live fixture owns PG, kind and official OpenBao UBI containers, pins image
-IDs at startup and deletes them in `finally`. OpenBao 2.7.2 runs non-dev, with
-single-node Raft, declarative audit, TLS 1.3/mTLS and server-generated private
-material. Setup alone initializes/unseals and provisions tokens. Operator/root/
-unseal material, raw audit secrets, binaries and kubeconfigs are not evidence.
-Runtime signer mounts contain public policy/trust plus its DB/KMS credentials;
-no Witness/outcome/root private key or Kubernetes credential. The owned fault
-proxy forwards to actual Transit before dropping/corrupting a Sign response;
-it cannot produce an outcome signature. The retained provider audit is sanitized.
+Живой тестовые данные владеет PG, добрыми и официальными контейнерами OpenBao UBI, закрепляет идентификаторы изображений при запуске и удаляет их в `finally`. OpenBao 2.7.2 работает без девайса, с одноузловым Raft, декларативным аудитом, TLS 1.3 /mTLS и сгенерированным сервером частным материалом. Настройка только initializes/unseals и токены провизии. Operator/root / незапечатанный материал, необработанные секреты аудита, двоичные файлы и kubeconfigs не являются доказательствами. Подписывающие устройства времени выполнения содержат публичные policy/trust плюс его учетные данные DB/KMS; нет учетных данных Witness /outcome/root закрытый ключ или Kubernetes. Принадлежащий прокси-сервер пересылает фактический Транзит до ответа dropping/corrupting на сигнал; он не может создать подпись результата. Аудит удержанного поставщика дезинфицируется.

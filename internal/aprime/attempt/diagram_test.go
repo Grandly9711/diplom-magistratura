@@ -43,6 +43,9 @@ var diagramLabels = map[string]attempt.Event{
 	"ClockUncertain": attempt.EscalateReconciliation, "DeadlineExceeded": attempt.EscalateReconciliation,
 }
 
+// oracleEdge identifies a state and incoming event in the independent transition table.
+// The conformance check compares the state machine's answer for that pair with the
+// documented lifecycle.
 type oracleEdge struct {
 	from  attempt.State
 	event attempt.Event

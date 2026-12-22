@@ -22,11 +22,12 @@ func Await[T any](ctx context.Context, env Environment, policy Policy, probe fun
 		if err != nil {
 			return zero, err
 		}
+		deadline := r.last.Add(budget)
 		readCtx, cancel := context.WithTimeout(ctx, budget)
-		value, ready, err := probe(readCtx)
-		readErr := readCtx.Err()
+		value, ready, readErr := probe(readCtx)
+		finished, clockErr := r.now(readCtx)
 		cancel()
-		if err != nil || readErr != nil {
+		if readErr != nil || clockErr != nil || !finished.Before(deadline) {
 			return zero, r.fail(ctx, "read-refused", attempt)
 		}
 		if ready {

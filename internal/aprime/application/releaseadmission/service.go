@@ -6,6 +6,7 @@ package releaseadmission
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -115,6 +116,31 @@ type Store interface {
 	Transact(context.Context, func(Transaction) error) error
 }
 
+// WorkloadOrigin is captured by trusted intake from one API observation and its
+// canonical spec. UID and generation identify the CR, independently of the Deployment.
+type WorkloadOrigin struct {
+	ClusterIdentity string `json:"clusterIdentity"`
+	Namespace       string `json:"namespace"`
+	Name            string `json:"name"`
+	UID             string `json:"uid"`
+	Generation      int64  `json:"generation"`
+	ClientRequestID string `json:"clientRequestID"`
+	SpecDigest      string `json:"specDigest"`
+}
+
+var workloadUIDControl = regexp.MustCompile(`\p{Cc}`)
+
+// The API UID is opaque. Reject input that would change on its JSON round trip.
+func validWorkloadUID(uid string) bool {
+	return len(uid) <= 1024 && reference(uid) && strings.ToValidUTF8(uid, "") == uid && !workloadUIDControl.MatchString(uid)
+}
+
+// WorkloadIntake is the transaction capability for the CR intake LOGIN. It
+// commits the origin with first admission or checks an identical current replay.
+type WorkloadIntake interface {
+	AdmitWorkload(context.Context, string, int64, Policy, WorkloadOrigin) (string, error)
+}
+
 // Receipt describes a committed local record, not a mutation permit or outcome.
 // Its zero value is returned on every failure, even after an ambiguous commit.
 type Receipt struct {
@@ -142,7 +168,7 @@ func New(store Store, policies Policies, verifier releaseauth.Verifier, scope st
 // Authorize verifies the original frozen release and commits its full intake
 // context under a separate Authorizer LOGIN. It never accepts or plans the intent.
 func (s *Service) Authorize(ctx context.Context, wanted Context, material releaseauth.Material) (Receipt, error) {
-	return s.check(ctx, wanted, material, "authorize", 0, GuardRequest{})
+	return s.check(ctx, wanted, material, "authorize", 0, GuardRequest{}, nil)
 }
 
 // Admit re-verifies saved bytes against independent context/current policy, then
@@ -151,7 +177,19 @@ func (s *Service) Admit(ctx context.Context, wanted Context, expectedHead int64)
 	if expectedHead < 0 {
 		return Receipt{}, ErrContext
 	}
-	return s.check(ctx, wanted, releaseauth.Material{}, "admit", expectedHead, GuardRequest{})
+	return s.check(ctx, wanted, releaseauth.Material{}, "admit", expectedHead, GuardRequest{}, nil)
+}
+
+// AdmitWorkload re-verifies the frozen release against independent intake
+// context. A mismatch, unsupported store, or unconfirmed commit returns no receipt.
+func (s *Service) AdmitWorkload(ctx context.Context, wanted Context, expectedHead int64, origin WorkloadOrigin) (Receipt, error) {
+	e := wanted.Expected
+	if expectedHead < 0 || origin.Generation < 1 || !validWorkloadUID(origin.UID) ||
+		origin.ClusterIdentity != e.ClusterIdentity || origin.Namespace != e.Namespace || origin.Name != e.ResourceName ||
+		origin.ClientRequestID != e.ClientRequestID || origin.SpecDigest != e.SpecDigest {
+		return Receipt{}, ErrContext
+	}
+	return s.check(ctx, wanted, releaseauth.Material{}, "admit", expectedHead, GuardRequest{}, &origin)
 }
 
 // Allow re-verifies saved release bytes before recording one Allow on an existing
@@ -160,10 +198,10 @@ func (s *Service) Allow(ctx context.Context, wanted Context, guard GuardRequest)
 	if !reference(guard.AttemptID) || !reference(guard.ObservationID) || !reference(guard.DecisionID) || !reference(guard.Reason) || guard.TTLMillis < 1 || guard.TTLMillis > 600000 {
 		return Receipt{}, ErrContext
 	}
-	return s.check(ctx, wanted, releaseauth.Material{}, "guard", 0, guard)
+	return s.check(ctx, wanted, releaseauth.Material{}, "guard", 0, guard, nil)
 }
 
-func (s *Service) check(ctx context.Context, wanted Context, material releaseauth.Material, stage string, head int64, guard GuardRequest) (Receipt, error) {
+func (s *Service) check(ctx context.Context, wanted Context, material releaseauth.Material, stage string, head int64, guard GuardRequest, origin *WorkloadOrigin) (Receipt, error) {
 	if s == nil || s.store == nil || s.policies == nil || s.verifier == nil {
 		return Receipt{}, ErrConfiguration
 	}
@@ -226,7 +264,13 @@ func (s *Service) check(ctx context.Context, wanted Context, material releaseaut
 		case "authorize":
 			err = tx.Save(ctx, wanted, verified, policy)
 		case "admit":
-			id, err = tx.Admit(ctx, wanted.Intent.AuthorizationID, head, policy)
+			if origin == nil {
+				id, err = tx.Admit(ctx, wanted.Intent.AuthorizationID, head, policy)
+			} else if intake, ok := tx.(WorkloadIntake); ok {
+				id, err = intake.AdmitWorkload(ctx, wanted.Intent.AuthorizationID, head, policy, *origin)
+			} else {
+				return ErrConfiguration
+			}
 		case "guard":
 			id, err = tx.Allow(ctx, guard, policy)
 		default:

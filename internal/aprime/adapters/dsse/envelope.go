@@ -81,6 +81,9 @@ func Sign(ctx context.Context, payloadType string, payload []byte, keyID string,
 	}{base64.StdEncoding.EncodeToString(payload), payloadType, []wireSignature{{keyID, base64.StdEncoding.EncodeToString(sig)}}})
 }
 
+// wireSignature is one DSSE JSON signature entry. KeyID carries the signer's key hint and
+// Signature carries the base64 bytes. Verification still depends on the public key and
+// expected payload supplied by the caller.
 type wireSignature struct {
 	KeyID     string `json:"keyid,omitempty"`
 	Signature string `json:"sig"`

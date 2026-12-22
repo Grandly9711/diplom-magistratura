@@ -127,8 +127,5 @@ func RunAttestationRead(ctx context.Context, config, attempt string, out io.Writ
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(out).Encode(struct {
-		Historical  bool
-		Attestation signing.Result
-	}{true, result})
+	return json.NewEncoder(out).Encode(signing.HistoricalRead{Historical: true, Attestation: result})
 }

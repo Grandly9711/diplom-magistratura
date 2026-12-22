@@ -1,32 +1,27 @@
 ---
 name: review-a-prime
-description: Independently review an A′ diploma/product change by Implementation, Astra, or Copilot, including security invariants, PostgreSQL transitions, Kubernetes ownership, Go cryptography, DSSE attestation, Argo CD, and scientific claims. Use when receiving another agent's diff, reported bug, refactoring opportunity, test result, or milestone acceptance request; produce reproducible read-only findings without silently editing the reviewed slice.
+description: Проверка изменений NeGNU SHUE одним агентом. Использовать при ревью кода, проверке собственного результата, разборе замечаний и оценке корректности утверждений об испытаниях.
 ---
 
-# Review A′
+# Проверка NeGNU SHUE
 
-Implementation and Astra are peer leads. Review the other's change from its actual diff and test evidence. Do not edit the reviewed owner's files during a review; suggest a small correction or refactor and let the owner apply it. One lead may separately own a different implementation slice. Copilot's routine diffs receive a full lead review every time; a second lead spot-checks failures or security-adjacent changes.
+Следуй [AGENTS.md](../../../AGENTS.md). В режиме «только ревью» исследуй и сообщай выводы без изменений проверяемых файлов. Если владелец поручил реализацию или исправление, после ревью сам вернись в [режим реализации](../implement-a-prime/SKILL.md), выполни исправление и повтори проверку. Раздели в отчёте исходный результат, правку и повторное испытание.
 
-## Review loop
+## Порядок проверки
 
-1. Record revision/diff, scope, local instructions, ADR version, and claimed test environment. Read the changed code plus callers, grants and relevant tests. Separate AS-IS and TARGET.
-2. Form a falsifiable claim. Find the shortest trace, concrete input or interleaving, exact file/line and the invariant at risk. Run the smallest meaningful test when tooling is available. A hypothetical flaw without a reproducer is a hypothesis, not a verified bug.
-3. Try to disprove your own finding: inspect surrounding policy, database constraints, role permissions, startup configuration, and alternate execution paths. Do not accept another agent's report as fact, nor dismiss it by authority.
-4. Report each item with severity, evidence, expected/actual result, minimal fix, and a negative test that would detect regression. Mark `confirmed`, `plausible—needs test`, or `not reproduced`; state commands and exit codes.
-5. After the owner fixes it, inspect the new diff and run the reproducer again. Reopen if failure persists. Never silently merge a security claim into a general cleanup.
+1. Определи базовую ревизию, изменённые файлы, версии в индексе и в рабочем дереве. Проверь новые файлы, активные пути выполнения, потребителей данных, примеры и обработку ошибок. Выдели правки пользователя, не связанные с задачей.
+2. Восстанови ожидаемое поведение из задания и действующего контракта. Проверь каждое утверждение по коду или воспроизводимому опыту. Не полагайся на описание собственного решения.
+3. Укажи наблюдаемое отличие и попытайся опровергнуть его. Проверь точки вызова, проверки на смежных уровнях, ограничения БД, права ролей и версионность. При недостатке сведений запиши гипотезу отдельно.
+4. Проверь положительный контроль и минимум один отрицательный сценарий на изолированном стенде. Для гонок зафиксируй порядок событий и итоговые записи. Не изменяй общие стенды и реальные учётные данные.
+5. Сопоставь результат с исходным критерием приёмки. Повтори затронутые проверки после исправления. Не отмечай проблему устранённой при непроверенном воспроизведении.
 
-## Focused review maps
+## На что смотреть
 
-- Before a trusted dispatch, inspect exact TargetSpec and ownership, split Observe/MutateOwned credentials, Guard/PEP, epoch, budgets, marker before I/O, and absence of blind retry. See [Adversarial cases](references/adversarial-cases.md).
-- For SQL, inspect grants and SECURITY DEFINER search path, append-only rules, `valid` signature-record limitations, concurrent claims, revocation/rotation, and verdict-specific proof. For Go, verify actual Ed25519/DSSE bytes and independent use-site checks. A database fixture never proves Go crypto.
-- For GitOps, inspect Argo versus A′ field ownership, CR generation/deduplication, authorization provenance, finalizer/retain, stale status, two-replica race and failover.
-- For thesis claims, compare test environment and samples to claims; inspect TLA+ mutant counterexample, Learned versus TunedRules setup, leakage and advisor action space.
-- For a refactor, preserve externally observable behavior and denial paths; report potential simplifications with expected impact, without altering the peer's code.
+- В [основном профиле](../../../cmd/negnu/OPERATIONS.md) проверь независимость ключей и полномочий, отказ при несовпадении целевого образа, цепочку UID, полноту реплик, срок и поколение, конфликт публикации и отсутствие права изменять Deployment. Учитывай границы снимка и отдельно проверяй поведение Lua.
+- В самостоятельном профиле проверь соответствие команды цели, разделение наблюдателя и исполнителя, Guard, эпоху, запись до отправки, повтор после отказа, подтверждение результата и Retain. Используй [карту отрицательных сценариев](references/adversarial-cases.md) только в относящейся к профилю части.
+- В SQL проверяй существующие права и ограничения, версию и совместимость миграции, неизменность доказательств, конкурентные переходы и отзыв полномочий. Для подписей проверяй фактические байты и отдельно закреплённый открытый ключ. Значение флага в БД не подтверждает проверку подписи в Go.
+- Для рефакторинга сопоставь интерфейсы, выходные коды и отказные пути до и после правки. Для исследования проверь окружение, воспроизводимость, разделение данных и пределы заявленных выводов.
 
-## Output contract
+## Результат
 
-Use this compact format per finding:
-
-`ID | severity | status | file:line@revision | input/interleaving | expected → actual | invariant | reproducer/test | suggested fix`.
-
-End with reviewed scope, tests **observed** (or `not run`), unresolved assumptions, and the next owner. Do not claim zero bugs merely because a review found no counterexample. Review comments are advice until reproduced and resolved; high-severity uncertainty stays open in the handoff.
+Начни с самых значимых подтверждённых проблем. По каждой запиши серьёзность, статус, файл и строку, условия, ожидаемый и наблюдаемый результат, воспроизведение и минимальную коррекцию. Различай «подтверждено», «нужен тест» и «не воспроизведено». Если замечаний нет, назови проверенный объём и остаточный риск. Самопроверка не удовлетворяет требованиям независимого внешнего аудита.

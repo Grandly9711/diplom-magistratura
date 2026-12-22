@@ -110,10 +110,11 @@ type Config struct {
 	QualificationExpected q.Expected
 }
 
-// Result describes verified intended state at AsOf under named signed snapshots.
-// CISuccess means that exact request succeeded at this assessment, without
-// causal authorship, ownership, historical no-effect, retry or mutation rights.
-// CurrentTrust is false here; only the separate live consumer can set it true.
+// Result describes the verified Pod outcome at AsOf for the identified image, target and
+// signed trust snapshots. EvidenceReceivedAt dates the recorded evidence, and ValidUntil
+// bounds the assessment. CISuccess is the CI verdict. Historical verification leaves
+// CurrentTrust false. Only the current consumer evaluates the additional checkpoint and
+// live policy-head conditions needed to assert current trust.
 type Result struct {
 	AsOf, EvidenceReceivedAt, ValidUntil             time.Time
 	Verdict, ObservedState, EffectHistory, Ownership string

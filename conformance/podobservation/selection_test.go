@@ -13,6 +13,9 @@ import (
 	"pipeline-tool/internal/aprime/plan"
 )
 
+// selectionLedger supplies the Pod selection snapshot, lease and conditions and records
+// an accepted binding. Hooks and an uncertain outcome let the test distinguish evaluation
+// before the transaction from a confirmed selection.
 type selectionLedger struct {
 	f          *fixture
 	conditions selection.Conditions
@@ -40,9 +43,9 @@ func (l *selectionLedger) CommitPodSelection(ctx context.Context, e selection.Ex
 	}
 	return selection.Receipt{SelectionID: e.SelectionID, Kind: selection.Kind, VerificationID: b.VerificationID, Version: l.conditions.SelectionVersion, RecordedAt: l.f.clock.now}, nil
 }
-func selectionFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *selectionLedger, *selection.Service, selection.Expected) {
+func selectionFixture(t *testing.T, inputs ...podFixtureInput) (*fixture, *selectionLedger, *selection.Service, selection.Expected) {
 	t.Helper()
-	f := setup(t, profiles...)
+	f := setup(t, inputs...)
 	f.collect(t)
 	if f.profile == plan.I2PDestinationTLS || f.profile == plan.TorExitTLS {
 		// Finalization and outcome use the public-only inspector composition.

@@ -11,6 +11,10 @@ import (
 	signing "pipeline-tool/internal/aprime/application/outcomesign"
 )
 
+// signingWire carries the absence proof, authority registry and issue time together with
+// the frozen payload, existing envelope and signing-round counters. These fields let the
+// signing service recheck the recorded context and distinguish recovery from a new
+// signing round.
 type signingWire struct {
 	Context struct {
 		Proof    freezeProofWire

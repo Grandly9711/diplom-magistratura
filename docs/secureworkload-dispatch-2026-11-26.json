@@ -1,0 +1,436 @@
+{
+  "experiment": "SecureWorkload retention before and after the joined dispatch marker",
+  "git_revision": "947e2c3bed07708831ad17369fe62114135812e1",
+  "input_working_tree": "7465d19f813557d5cf4b189244da25344dae0294",
+  "tools": {
+    "platform": "linux/amd64",
+    "go": "go version go1.26.11 linux/amd64",
+    "python": "Python 3.13.5",
+    "kubernetes_api": "Kubernetes v1.37.0",
+    "etcd": "etcd Version: 3.7.0",
+    "argo_cli": "argocd: v3.6.2+8e8268e",
+    "docker_server": "26.1.5+dfsg1",
+    "postgres": "18.6 (Debian 18.6-1.pgdg12+2)",
+    "store_schema": "OperationStore 001–037 with cohosted DispatchGate 001 and 003"
+  },
+  "reproduction": {
+    "proposed": {
+      "command": "python3 -I -B conformance/releaseadmission/check-workload-retain.py --output \"$PWD/tmp/retain-proposed\"",
+      "exit": 0,
+      "raw_paths_relative_to": "final-proposed/ in the results packet"
+    },
+    "reserved": {
+      "command": "python3 -I -B conformance/releaseadmission/check-workload-retain.py --stage reserved --output \"$PWD/tmp/retain-reserved\"",
+      "exit": 0,
+      "raw_paths_relative_to": "final-reserved/ in the results packet"
+    },
+    "marked": {
+      "command": "python3 -I -B conformance/releaseadmission/check-workload-retain.py --stage marked --output \"$PWD/tmp/retain-marked\"",
+      "exit": 0,
+      "raw_paths_relative_to": "final-marked/ in the results packet"
+    }
+  },
+  "observers": {
+    "worker_and_executor": "Distinct PostgreSQL LOGINs. The Guard reverified the signed release over mTLS. Only the database preparation, marker and metadata read were exercised.",
+    "api": "A separately scoped Kubernetes reader performed named GETs. The local API recorded all Deployment verbs and subresources in namespace test-ns, across all callers.",
+    "operator": "The store and gate were enrolled by the fixture. The closure was a separate explicit operation by fixture_legacy, concurrent with the exact executor request recorded by PostgreSQL."
+  },
+  "scenarios": {
+    "proposed": {
+      "uid": "313967e0-874e-43e6-a0e4-80bd819c2a93",
+      "operation_id": "c8116a12-768f-4412-b33c-4e29048a32a4",
+      "effect_id": "a0b796d5-a3c6-4235-a4eb-b4c24d5ab925",
+      "attempt_id": "dd13ac58-6d6b-46b9-aef1-6ca84c1c04c9",
+      "deletion_timestamp": "2026-11-26T14:07:06Z",
+      "api_resource_versions": [
+        "224",
+        "227"
+      ],
+      "explicit_closure_role": "fixture_legacy",
+      "deployment_audit": {
+        "verbs": {
+          "get": 4
+        },
+        "scope_control_http": 403,
+        "mutation_requests": 0,
+        "matched_gets": [
+          {
+            "phase": "active",
+            "audit_id": "0441994d-8d2e-4fc0-8d8b-c1d172b8efd2",
+            "received_at": "2026-11-26T14:07:04.387994Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "deleting",
+            "audit_id": "101e596a-a356-4e86-bc33-f60765ba6ad5",
+            "received_at": "2026-11-26T14:07:08.781294Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "before-teardown",
+            "audit_id": "894c4b2f-40d4-4257-9af6-6588d9b73617",
+            "received_at": "2026-11-26T14:07:11.337745Z",
+            "target": "test-ns/application",
+            "code": 404
+          }
+        ]
+      },
+      "before_delete": {
+        "operation": "active",
+        "attempts": 0,
+        "closures": 0
+      },
+      "while_deleting": {
+        "operation": "active",
+        "attempts": 0,
+        "closures": 0
+      },
+      "first_proposal": "dd13ac58-6d6b-46b9-aef1-6ca84c1c04c9",
+      "after_explicit_closure": {
+        "operation": "cancelled",
+        "attempt": "proposed",
+        "dispatch": "not_committed",
+        "attestations": 0
+      },
+      "observed_effect": "not_checked",
+      "refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "proposed cancellation requires qualified gate ledger mapping"
+      },
+      "sha256": {
+        "store.jsonl": "8724a40c889e4cebde631d12709d9852a625a71d152d4dc362b7dd7ddaebf4fe",
+        "api.log": "09c227aaeb6d15a344d8f85eb7e1a5a587bb23b7c80345eab05b7486014a18aa",
+        "api/versions.txt": "f66079486d952307d6aec09f1c6f9c953390bae5e441cff00d3fe41d28910c1e",
+        "api/health.jsonl": "7ced91918d900bfaf5de2b95c595f821851093d1d48c5474feefe321c6d83ee1",
+        "attempt/attempt.json": "0d0c8c5f16efcd3f316020d86d3937c4963524189be117a589a69ddbc0aa5e63",
+        "attempt/release-envelope.json": "c5489c2670b75afca0d5857640e5a9e5354ca9be0def5190cca2a3935da696bd",
+        "api/store-publication/capture/active.json": "48cfed746b606f49b96bc55adcdfe02be1a7f4e9fc2ed398e4ef1fbf9be2811b",
+        "api/store-publication/capture/deleting.json": "e45e01da1855521c3845363bcd2ba9449d159dc745bf1416d383139f675d9ead",
+        "api/store-publication/capture/before-teardown.json": "e45e01da1855521c3845363bcd2ba9449d159dc745bf1416d383139f675d9ead",
+        "api/store-publication/capture/after-replacement.json": "6cbcb2d3359c57f010e3d0810449fd7c02254b67fe923404a8527d0a3cb5a2e6",
+        "api/store-publication/capture/deployments.audit.jsonl": "106b3c0e41bec8715757649bc745f923d54fecb82d0a4139456be7d6c21ddd01",
+        "api/store-publication/capture/dispatch-target.json": "6de96898404ad2c13fa478f71e1a1eaa66de7438255bbfb91c84ab750148de6c",
+        "api/store-publication/capture/deployment-active.json": "c81a8e3dd02c3e8eef85cd04757b507e1d4a3548a90b26ae039603ac9d40d196",
+        "api/store-publication/capture/deployment-deleting.json": "0e40ea19e3ce8085eb95e74aed1445b8aa14adff86d6d5d463e380b1adada576",
+        "api/store-publication/capture/deployment-before-teardown.json": "e555fe67898e8d3e9e6d5853894390a8996e177c26bfaeb1b5489c9eeeb2bf7c",
+        "api/store-publication/capture/terminating.audit.jsonl": "342e0b6e9f0996586e8b0b7b92f8b7a4a082f8cfa0cd2b698a4a2d254ad2e166"
+      },
+      "offline_negative_controls": {
+        "exchanged_gets": "client read does not match the independent API event",
+        "extra_request": "unexpected Deployment audit length"
+      }
+    },
+    "reserved": {
+      "uid": "4ca87799-5acd-4c6a-9dd2-0ef60126e2c2",
+      "operation_id": "a08c4145-3729-4545-8e6b-9938c411bfb2",
+      "effect_id": "3d193081-a238-4093-93d9-71b52a24da7a",
+      "attempt_id": "fb40f503-c4d8-4713-8771-211a931f36e1",
+      "deletion_timestamp": "2026-11-26T14:06:57Z",
+      "api_resource_versions": [
+        "224",
+        "229"
+      ],
+      "explicit_closure_role": "fixture_legacy",
+      "deployment_audit": {
+        "verbs": {
+          "get": 4
+        },
+        "scope_control_http": 403,
+        "mutation_requests": 0,
+        "matched_gets": [
+          {
+            "phase": "active",
+            "audit_id": "63fd2bfe-7811-43c2-bc05-e980c1c9fe4a",
+            "received_at": "2026-11-26T14:06:53.113354Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "deleting",
+            "audit_id": "6f2443b5-849f-4230-8b6a-3c3d51d43fe3",
+            "received_at": "2026-11-26T14:06:59.550156Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "before-teardown",
+            "audit_id": "82282740-d7a4-42d0-ae61-eb86ddfdb082",
+            "received_at": "2026-11-26T14:07:00.756174Z",
+            "target": "test-ns/application",
+            "code": 404
+          }
+        ]
+      },
+      "before_explicit_closure": {
+        "uses": [],
+        "holds": 0,
+        "marker": null,
+        "attempt": "reserved",
+        "budgets": {
+          "attempts": [
+            1,
+            0
+          ],
+          "network_contacts": [
+            1,
+            0
+          ]
+        },
+        "closure": null,
+        "version": 1,
+        "dispatch": "not_committed",
+        "closed_by": null,
+        "operation": "active",
+        "gate_marker": null,
+        "preparation": "48708590-c096-4fc4-b990-b05e0eb3b3b2",
+        "terminations": 0,
+        "dispatched_at": null,
+        "observed_effect": "not_checked",
+        "gate_preparation": "48708590-c096-4fc4-b990-b05e0eb3b3b2"
+      },
+      "after_explicit_closure": {
+        "uses": [],
+        "holds": 0,
+        "marker": null,
+        "attempt": "reserved",
+        "budgets": {
+          "attempts": [
+            1,
+            0
+          ],
+          "network_contacts": [
+            1,
+            0
+          ]
+        },
+        "closure": "cancelled",
+        "version": 1,
+        "dispatch": "not_committed",
+        "closed_by": "fixture_legacy",
+        "operation": "cancelled",
+        "gate_marker": null,
+        "preparation": "48708590-c096-4fc4-b990-b05e0eb3b3b2",
+        "terminations": 0,
+        "dispatched_at": null,
+        "observed_effect": "not_checked",
+        "gate_preparation": "48708590-c096-4fc4-b990-b05e0eb3b3b2"
+      },
+      "locked_request": {
+        "case": "executor_waited_for_closure",
+        "observed_at": "2026-11-26T14:07:00.118068+00:00",
+        "blocked_statement": "commit_admitted_dispatch",
+        "lock": {
+          "holder_pid": 366,
+          "holder_role": "fixture_legacy",
+          "waiter_pid": 379,
+          "waiter_role": "fixture_executor",
+          "wait_event_type": "Lock",
+          "wait_event": "transactionid"
+        },
+        "after_commit": {
+          "sqlstate": "23514",
+          "diagnostic": "operation is not active deploy"
+        }
+      },
+      "classifier_refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "proposed cancellation requires qualified gate ledger mapping"
+      },
+      "marker_refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "operation is not active deploy"
+      },
+      "checked_at": {
+        "reserved": "2026-11-26T14:06:57.833353+00:00",
+        "while_deleting": "2026-11-26T14:06:59.889855+00:00",
+        "closed": "2026-11-26T14:07:00.711103+00:00"
+      },
+      "sha256": {
+        "store.jsonl": "a39de37fff94a3bce7dc9376b417c8f7a49853ca59c7922b812acee3e3ebbaa7",
+        "api.log": "5114e2b81662bd480ce796551e6c04c190f463fa53572dc339ae96eb20b8c13f",
+        "api/versions.txt": "f66079486d952307d6aec09f1c6f9c953390bae5e441cff00d3fe41d28910c1e",
+        "api/health.jsonl": "9f8e0cf276c3451799290263cc46f4f99816989022db65db1a78a25d59aec627",
+        "attempt/attempt.json": "d324f161b84ecfc03c155960add49dd969a2c46b15e3a6bef27eafea4dbc8054",
+        "attempt/release-envelope.json": "9250b9f62057df579d9475a0fa333469a65c979d17095150a691c8f22e89bec5",
+        "api/store-publication/capture/active.json": "3707aae8a43275d532a2a488ce1f336a4001b05f8ae2e78945cc75af8af13cf0",
+        "api/store-publication/capture/deleting.json": "d2c30e3bae49a5574add9e86bac65b1ab70a7c91396c0753802bda9e52ca067b",
+        "api/store-publication/capture/before-teardown.json": "d2c30e3bae49a5574add9e86bac65b1ab70a7c91396c0753802bda9e52ca067b",
+        "api/store-publication/capture/after-replacement.json": "dcdb78522775ed3c59a4789ac66120eb629a88c582a76c53ea973b41461c859d",
+        "api/store-publication/capture/deployments.audit.jsonl": "9491f747f5fbc1d8d3faf5205777a8e38ebc882ac217656399411356de1ea9cc",
+        "api/store-publication/capture/dispatch-target.json": "7b23552d77f410e41efe5ba37548b8c552023979507afd288150443cfe9b415d",
+        "api/store-publication/capture/deployment-active.json": "ec654fa144244870c50a0954d8c419d53009e57c778d2dba76bf23f2c7c37125",
+        "api/store-publication/capture/deployment-deleting.json": "b7287e1fda354f8037d5f6f31d29c1bb19fc6b460632a3fffcc889c394c59c6c",
+        "api/store-publication/capture/deployment-before-teardown.json": "c5cd6f4e7c06557c8e1d46c42903ab05bb56b3847027213c432ad4109f7bf656",
+        "api/store-publication/capture/terminating.audit.jsonl": "b2a0bec9e3c5569c602671c3a704d2eae03e5f87f434956b1f0fa2586245b0cb",
+        "attempt/dispatch-command.json": "064056b87f8d6e9b59598c21ebef23595c7f989ed5648be8afaa9653080ea761"
+      },
+      "offline_negative_controls": {
+        "exchanged_gets": "client read does not match the independent API event",
+        "extra_request": "unexpected Deployment audit length"
+      }
+    },
+    "marked": {
+      "uid": "3c27f409-e83b-4408-bd2b-e547b9014f49",
+      "operation_id": "9a9a3da6-5e28-460d-8ee4-93f99b54d413",
+      "effect_id": "8ea611c3-55bb-44bd-a89a-d4f04b2d54d5",
+      "attempt_id": "939de8c2-93ce-40bd-b333-70ac0b9a8bf7",
+      "deletion_timestamp": "2026-11-26T14:06:46Z",
+      "api_resource_versions": [
+        "224",
+        "229"
+      ],
+      "explicit_closure_role": "fixture_legacy",
+      "deployment_audit": {
+        "verbs": {
+          "get": 4
+        },
+        "scope_control_http": 403,
+        "mutation_requests": 0,
+        "matched_gets": [
+          {
+            "phase": "active",
+            "audit_id": "de035f7e-737d-4469-aca4-af982832ced1",
+            "received_at": "2026-11-26T14:06:40.748664Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "deleting",
+            "audit_id": "f672e041-bf27-4785-b3d4-5823130fb8eb",
+            "received_at": "2026-11-26T14:06:48.863160Z",
+            "target": "test-ns/application",
+            "code": 404
+          },
+          {
+            "phase": "before-teardown",
+            "audit_id": "11b7652f-6272-44d4-bd10-153524b2283b",
+            "received_at": "2026-11-26T14:06:50.923640Z",
+            "target": "test-ns/application",
+            "code": 404
+          }
+        ]
+      },
+      "before_explicit_closure": {
+        "uses": [
+          "unused"
+        ],
+        "holds": 1,
+        "marker": "bfd4ddc0-ab6f-46b4-b75e-69654f979203",
+        "attempt": "executing",
+        "budgets": {
+          "attempts": [
+            0,
+            1
+          ],
+          "network_contacts": [
+            0,
+            1
+          ]
+        },
+        "closure": null,
+        "version": 2,
+        "dispatch": "may_have_been_sent",
+        "closed_by": null,
+        "operation": "indeterminate",
+        "gate_marker": "bfd4ddc0-ab6f-46b4-b75e-69654f979203",
+        "preparation": "cdc3ef00-c261-4029-b514-593769001bcc",
+        "terminations": 0,
+        "dispatched_at": "2026-11-26T14:06:45.709567+00:00",
+        "observed_effect": "not_checked",
+        "gate_preparation": "cdc3ef00-c261-4029-b514-593769001bcc"
+      },
+      "after_explicit_closure": {
+        "uses": [
+          "unused"
+        ],
+        "holds": 1,
+        "marker": "bfd4ddc0-ab6f-46b4-b75e-69654f979203",
+        "attempt": "executing",
+        "budgets": {
+          "attempts": [
+            0,
+            1
+          ],
+          "network_contacts": [
+            0,
+            1
+          ]
+        },
+        "closure": "cancelled",
+        "version": 2,
+        "dispatch": "may_have_been_sent",
+        "closed_by": "fixture_legacy",
+        "operation": "indeterminate",
+        "gate_marker": "bfd4ddc0-ab6f-46b4-b75e-69654f979203",
+        "preparation": "cdc3ef00-c261-4029-b514-593769001bcc",
+        "terminations": 0,
+        "dispatched_at": "2026-11-26T14:06:45.709567+00:00",
+        "observed_effect": "not_checked",
+        "gate_preparation": "cdc3ef00-c261-4029-b514-593769001bcc"
+      },
+      "locked_request": {
+        "case": "executor_waited_for_closure",
+        "observed_at": "2026-11-26T14:06:49.683649+00:00",
+        "blocked_statement": "read_executor_dispatch",
+        "lock": {
+          "holder_pid": 395,
+          "holder_role": "fixture_legacy",
+          "waiter_pid": 407,
+          "waiter_role": "fixture_executor",
+          "wait_event_type": "Lock",
+          "wait_event": "transactionid"
+        },
+        "after_commit": {
+          "sqlstate": "23514",
+          "diagnostic": "dispatch sent plan or Operation context rejected"
+        }
+      },
+      "classifier_refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "cancellation requires proposed or reserved Attempt"
+      },
+      "marker_refusal": {
+        "sqlstate": "23514",
+        "diagnostic": "dispatch sent plan or Operation context rejected"
+      },
+      "checked_at": {
+        "reserved": "2026-11-26T14:06:45.473883+00:00",
+        "while_deleting": "2026-11-26T14:06:49.178102+00:00",
+        "closed": "2026-11-26T14:06:50.889385+00:00"
+      },
+      "sha256": {
+        "store.jsonl": "9f1dbafc3e6cdc2a79836df9e688fb08f3d925ddfc0c089ce6847d7dd6269716",
+        "api.log": "a0c08564214e13f87970850533fcc208783421afe66528d15df0b589059baa29",
+        "api/versions.txt": "f66079486d952307d6aec09f1c6f9c953390bae5e441cff00d3fe41d28910c1e",
+        "api/health.jsonl": "bf4444aa5b065b21e225ea2d632bdbc9f39826a5cdafa845d4f5fbb494f0cfed",
+        "attempt/attempt.json": "d287815b51ebad8ebdd3395987e84af56be02c4e0395662729eeb1be1b77898b",
+        "attempt/release-envelope.json": "305f3bdb30247304416166f443df60204dd8d9e64706ed5ddc13e49b4bdc3ba4",
+        "api/store-publication/capture/active.json": "0648a5c11002246ccb56e5d1a6292989696068301bb3a9422592eaa64cd3ccbb",
+        "api/store-publication/capture/deleting.json": "82f2baf57ae663f5f20b0035d42c50e999478773a150f64eed1bcfa306f792c9",
+        "api/store-publication/capture/before-teardown.json": "82f2baf57ae663f5f20b0035d42c50e999478773a150f64eed1bcfa306f792c9",
+        "api/store-publication/capture/after-replacement.json": "10347ccf29e9a521c72a0dbccb94030ccda4c2316bda01a0621bda84349b8562",
+        "api/store-publication/capture/deployments.audit.jsonl": "cd56933abfe977a91906a8f89de83b86facbd44caed27f646022422718df95a0",
+        "api/store-publication/capture/dispatch-target.json": "5d1f590f66e057f951d4d6e0e0551adf1642bd86a8f9adf11780599ac3e56048",
+        "api/store-publication/capture/deployment-active.json": "a932115ce350e319ae5643d994eab071ec6b868d8514fe6bb4d7d5d3c115596b",
+        "api/store-publication/capture/deployment-deleting.json": "bec5c5fbeeac1c06f012d892a1ad0c014a4be296dda61e70d447a40012954e0a",
+        "api/store-publication/capture/deployment-before-teardown.json": "caad4b42754b698fe4f352b3a106a090ca97241da982e606bd15d1c0b11ee8d0",
+        "api/store-publication/capture/terminating.audit.jsonl": "81b4838440b90cbad8e2c9bc8b630922e9c8c8ea0a38627d3b9050bdff3ce074",
+        "attempt/marker.json": "f4ee2f67a21cc253002e98d77a74c08f239c68313afc7788a7086c9315f96d10",
+        "attempt/dispatch-command.json": "7f850772798adb44e5e78e8c94d46245da107e0b85ea33643fa7bee82283b575"
+      },
+      "offline_negative_controls": {
+        "exchanged_gets": "client read does not match the independent API event",
+        "extra_request": "unexpected Deployment audit length",
+        "altered_gate_marker": "marker or use history differs across the independent records"
+      }
+    }
+  },
+  "limits": [
+    "Independent disposable stores and API instances per case. The lab used operator-selected scope and a loopback API. No real workload was deployed.",
+    "The advance of a budget counter at the marker is an accounting event. Each marked run retained unused and had no use_authorized record.",
+    "A missing Deployment at the three reads, with zero mutating Deployment requests in this private API, does not establish a NO_EFFECT classification in a real cluster.",
+    "Automatic closure on CR deletion, finalizer release by a production controller, previously authorized use, and retention of an existing Deployment remain open."
+  ]
+}

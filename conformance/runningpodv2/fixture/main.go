@@ -24,6 +24,9 @@ import (
 
 const payloadType = "application/vnd.aprime.proposed-running-pod.v2+json"
 
+// retained holds the independently supplied namespace, workload and container names,
+// owner annotation, image and schema digest for a Pod v2 template case. These are the
+// expectations used to check the proposed body.
 type retained struct {
 	Namespace       string `json:"namespace"`
 	Name            string `json:"name"`
@@ -33,6 +36,10 @@ type retained struct {
 	Image           string `json:"image"`
 	SchemaDigest    string `json:"schemaDigest"`
 }
+
+// request pairs the proposed Kubernetes body with its signed fixture envelope. The
+// harness checks authenticity and the product body profile separately so their outcomes
+// can be compared.
 type request struct{ Body, Envelope []byte }
 
 // corpus fixes every expected fixture name without adding map/interface support
@@ -56,6 +63,10 @@ type corpus struct {
 	Name         request `json:"foreign-name"`
 	Namespace    request `json:"foreign-namespace"`
 }
+
+// result identifies the case and records signature verification, acceptance of the
+// proposed body and its digest. A valid fixture signature alone cannot establish that the
+// body met the product template rules.
 type result struct {
 	Case                            string
 	SignatureVerified, BodyAccepted bool

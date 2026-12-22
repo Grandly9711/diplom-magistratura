@@ -19,6 +19,9 @@ const (
 	workerGrace = 5 * time.Second
 )
 
+// event is one scheduler diagnostic for a numbered worker invocation. Stage and At locate
+// it in time. An optional exit code distinguishes an observed process exit from a stage
+// without one, and TimedOut records expiry of the worker limit.
 type event struct {
 	Stage      string
 	Invocation int64

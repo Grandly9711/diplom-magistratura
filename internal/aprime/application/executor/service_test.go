@@ -44,6 +44,8 @@ func (l *ledger) Recheck(context.Context, Expected) (Snapshot, error) {
 	return l.snapshot, nil
 }
 
+// checks counts executor prerequisite checks and can fail them on demand. The suite
+// compares those calls with ledger consumption and transport activity.
 type checks struct {
 	calls int
 	err   error
@@ -51,6 +53,9 @@ type checks struct {
 
 func (c *checks) Check(context.Context, Command, Snapshot, Clock) error { c.calls++; return c.err }
 
+// transport records sends, simulated writes and the last authorized command. Hooks before
+// and after a send let the test change conditions and inspect how the service handles an
+// ambiguous result.
 type transport struct {
 	calls, writes int
 	last          AuthorizedCommand
@@ -248,6 +253,8 @@ func TestContradictoryRetainedIntentNeverAuthorizes(t *testing.T) {
 	}
 }
 
+// burnFunc implements the dispatch fence's Burn operation with a supplied test callback.
+// Cases can precisely control whether the single use is confirmed or refused.
 type burnFunc func(context.Context, Expected) error
 
 func (f burnFunc) Burn(ctx context.Context, e Expected) error { return f(ctx, e) }
@@ -309,6 +316,8 @@ func TestProtectedDispatchConfirmsIndependentBurn(t *testing.T) {
 	}
 }
 
+// recoveryGateFunc provides the hold-and-release operation selected by a test. It lets
+// the executor exercise continuity checks with a controlled fence lifetime.
 type recoveryGateFunc func(context.Context) (DispatchFence, func(), error)
 
 func (f recoveryGateFunc) Hold(ctx context.Context) (DispatchFence, func(), error) {

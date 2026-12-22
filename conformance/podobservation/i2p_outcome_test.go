@@ -35,10 +35,38 @@ func i2pFixtureRoute(leafSPKI string, variant byte) string {
 	return outcomecrypto.Digest([]byte(strings.Join([]string{"aprime/i2p-destination-route/v1", "3.1", "127.0.0.1:7656", destination, name, leafSPKI}, "\n")))
 }
 
+// publicConsumerConfig writes the enrolled public roots and envelopes through the fixture writer.
+// The historical verifier and the delivery worker use the same public file format.
+func publicConsumerConfig(t *testing.T, v *consumerFixture, write func(string, []byte) string) consumer.Config {
+	t.Helper()
+	publicKey := func(name string, key []byte) string {
+		der, err := x509.MarshalPKIXPublicKey(ed25519.PublicKey(key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return write(name, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+	}
+	cfg := consumer.Config{Version: consumer.Version}
+	trust := v.c.Trust
+	cfg.Trust.Scope, cfg.Trust.AsOf = trust.Scope, trust.AsOf
+	cfg.Trust.MaxSnapshotAgeMilliseconds, cfg.Trust.MaxEvidenceAgeMilliseconds = trust.MaxSnapshotAgeMilliseconds, trust.MaxEvidenceAgeMilliseconds
+	cfg.Trust.Outcome.Authority, cfg.Trust.Outcome.State = trust.Authority, trust.OutcomeState
+	cfg.Trust.Outcome.AuthorityFile = write("authority.json", trust.AuthorityEnvelope)
+	cfg.Trust.Outcome.StateFile = write("outcome-state.json", trust.OutcomeStateEnvelope)
+	cfg.Trust.Outcome.RootPublicKey = publicKey("outcome.pub", trust.Authority.RootPublicKey)
+	cfg.Trust.Witness.State = trust.WitnessState
+	cfg.Trust.Witness.TrustFile, cfg.Trust.Witness.TrustDigest = write("witness.json", trust.WitnessBundle), trust.WitnessBundleDigest
+	cfg.Trust.Witness.StateFile = write("witness-state.json", trust.WitnessStateEnvelope)
+	cfg.Trust.Witness.RootPublicKey = publicKey("witness.pub", trust.WitnessState.RootPublicKey)
+	cfg.Qualification.Expected, cfg.Qualification.Anchor = v.c.QualificationExpected, v.c.QualificationAnchor
+	cfg.Qualification.RootPublicKey = publicKey("qualification.pub", v.c.QualificationAnchor.PublicKey)
+	return cfg
+}
+
 // The CLI composition receives only public provisioning and the exact envelope
 // already returned by the signer. No fixture re-signs the positive evidence.
 func TestI2POutcomeIssuedEnvelopeAtIndependentConsumer(t *testing.T) {
-	v := consumerSetup(t, plan.I2PDestinationTLS)
+	v := consumerSetup(t, podFixtureInput{profile: plan.I2PDestinationTLS})
 	route := i2pFixtureRoute(v.c.Trust.Scope.LeafSPKIDigest, 1)
 	p := v.document.Predicate
 	var witness pod.Message
@@ -60,13 +88,6 @@ func TestI2POutcomeIssuedEnvelopeAtIndependentConsumer(t *testing.T) {
 		}
 		return path
 	}
-	publicKey := func(name string, key []byte) string {
-		der, err := x509.MarshalPKIXPublicKey(ed25519.PublicKey(key))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return write(name, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
-	}
 	writeJSON := func(name string, value any) string {
 		raw, err := json.Marshal(value)
 		if err != nil {
@@ -74,20 +95,7 @@ func TestI2POutcomeIssuedEnvelopeAtIndependentConsumer(t *testing.T) {
 		}
 		return write(name, raw)
 	}
-	cfg := consumer.Config{Version: consumer.Version}
-	trust := v.c.Trust
-	cfg.Trust.Scope, cfg.Trust.AsOf = trust.Scope, trust.AsOf
-	cfg.Trust.MaxSnapshotAgeMilliseconds, cfg.Trust.MaxEvidenceAgeMilliseconds = trust.MaxSnapshotAgeMilliseconds, trust.MaxEvidenceAgeMilliseconds
-	cfg.Trust.Outcome.Authority, cfg.Trust.Outcome.State = trust.Authority, trust.OutcomeState
-	cfg.Trust.Outcome.AuthorityFile = write("authority.json", trust.AuthorityEnvelope)
-	cfg.Trust.Outcome.StateFile = write("outcome-state.json", trust.OutcomeStateEnvelope)
-	cfg.Trust.Outcome.RootPublicKey = publicKey("outcome.pub", trust.Authority.RootPublicKey)
-	cfg.Trust.Witness.State = trust.WitnessState
-	cfg.Trust.Witness.TrustFile, cfg.Trust.Witness.TrustDigest = write("witness.json", trust.WitnessBundle), trust.WitnessBundleDigest
-	cfg.Trust.Witness.StateFile = write("witness-state.json", trust.WitnessStateEnvelope)
-	cfg.Trust.Witness.RootPublicKey = publicKey("witness.pub", trust.WitnessState.RootPublicKey)
-	cfg.Qualification.Expected, cfg.Qualification.Anchor = v.c.QualificationExpected, v.c.QualificationAnchor
-	cfg.Qualification.RootPublicKey = publicKey("qualification.pub", v.c.QualificationAnchor.PublicKey)
+	cfg := publicConsumerConfig(t, v, write)
 	config := writeJSON("consumer.json", cfg)
 	envelope := write("envelope.json", v.envelope)
 	var out bytes.Buffer
@@ -109,7 +117,7 @@ func TestI2POutcomeIssuedEnvelopeAtIndependentConsumer(t *testing.T) {
 func TestI2POutcomeRejectsSignedTransportAndRouteSubstitution(t *testing.T) {
 	for _, fault := range []string{"unknown profile", "terminal transport", "outcome route", "witness route", "independent route"} {
 		t.Run(fault, func(t *testing.T) {
-			v := consumerSetup(t, plan.I2PDestinationTLS)
+			v := consumerSetup(t, podFixtureInput{profile: plan.I2PDestinationTLS})
 			p := &v.document.Predicate
 			foreign := i2pFixtureRoute(v.c.Trust.Scope.LeafSPKIDigest, 2)
 			switch fault {
@@ -157,7 +165,7 @@ func TestI2POutcomeRejectsSignedTransportAndRouteSubstitution(t *testing.T) {
 }
 
 func TestI2POutcomeChangedWitnessRouteRefusesBeforeKMS(t *testing.T) {
-	f, ledger, kms, signer, e := podSignFixture(t, plan.I2PDestinationTLS)
+	f, ledger, kms, signer, e := podSignFixture(t, podFixtureInput{profile: plan.I2PDestinationTLS})
 	ledger.before = func() {
 		m := f.message(t)
 		m.Challenge.Identity.EndpointDigest = i2pFixtureRoute(f.scope.LeafSPKIDigest, 2)

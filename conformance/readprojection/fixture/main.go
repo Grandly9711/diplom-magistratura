@@ -24,6 +24,9 @@ import (
 	"pipeline-tool/internal/aprime/target"
 )
 
+// fixture groups one projection case's historical snapshot, expected current value and
+// database role. The harness can vary the caller or the stored history independently when
+// exercising the reader.
 type fixture struct {
 	name     string
 	snapshot app.WitnessFinalizationSnapshot
@@ -31,6 +34,9 @@ type fixture struct {
 	role     string
 }
 
+// descriptor identifies the generated projection case, attempt and gate keys, expected
+// attempt ID, role and whether the setup requires a seeded record. It travels with
+// fixture files so the runner requests the intended row.
 type descriptor struct {
 	Name      string
 	Key       app.AttemptKey
@@ -222,10 +228,15 @@ func cases() (map[string]fixture, error) {
 	return result, nil
 }
 
+// reader gives the application query a prepared witness-finalization snapshot for a
+// projection check. It performs the in-memory half of the experiment using the same query
+// contract as the database adapter.
 type reader struct {
 	snapshot app.WitnessFinalizationSnapshot
 }
 
+// LoadWitnessFinalization returns the snapshot captured by the projection fixture for the
+// current case. No additional store transaction occurs in this adapter.
 func (r reader) LoadWitnessFinalization(context.Context, app.AttemptKey, app.GateKey, string) (app.WitnessFinalizationSnapshot, error) {
 	return r.snapshot, nil
 }

@@ -14,8 +14,10 @@ import (
 	"pipeline-tool/internal/aprime/adapters/observationprojection"
 	"pipeline-tool/internal/aprime/adapters/outcomecodec"
 	"pipeline-tool/internal/aprime/adapters/outcomecrypto"
+	"pipeline-tool/internal/aprime/adapters/outcomehybrid"
 	"pipeline-tool/internal/aprime/adapters/platformcrypto"
 	"pipeline-tool/internal/aprime/adapters/strictjson"
+	"pipeline-tool/internal/aprime/application/outcomesign"
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	verify "pipeline-tool/internal/aprime/application/podoutcomeverify"
 	public "pipeline-tool/internal/aprime/bootstrap/outcomeverify"
@@ -24,11 +26,20 @@ import (
 // Version fixes explicit public v2 provisioning; it does not extend v1 parsing.
 const Version = "aprime-pod-outcome-consumer/v2"
 
+const (
+	configLimit   = 131072
+	documentLimit = 3 << 20
+)
+
 // Config is independent operator public bootstrap. Trust reuses only the
 // existing root/status DTOs, not a v1 consumer. Qualification pins physical
-// enrollment/root outside the candidate. Inline keys/credentials/aliases refuse.
+// enrollment/root outside the candidate. The optional co-signature profile adds
+// a separately provisioned public root, signer and signed delegation.
 type Config struct {
-	Version       string
+	Version string
+	// MLDSA44 is independent operator enrollment for the explicitly required
+	// two-signature profile. Exactly one delegation is required in that profile.
+	MLDSA44       []outcomehybrid.Enrollment `json:",omitempty"`
 	Trust         public.Config
 	Qualification struct {
 		RootPublicKey string
@@ -38,7 +49,7 @@ type Config struct {
 }
 
 func file(path string, limit int64) ([]byte, error) {
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, publicReadFlags, 0)
 	if err != nil {
 		return nil, verify.ErrVerification
 	}
@@ -57,19 +68,32 @@ func file(path string, limit int64) ([]byte, error) {
 // ReadConfig strictly reads one public provisioning file. Missing/ambiguous
 // versions return zero config; no candidate supplies these trust roots or paths.
 func ReadConfig(path string) (Config, error) {
+	b, err := file(path, configLimit)
+	if err != nil {
+		return Config{}, err
+	}
+	return decodeConfig(b)
+}
+
+func decodeConfig(b []byte) (Config, error) {
 	var c Config
-	b, err := file(path, 131072)
-	if err != nil || strictjson.Decode(b, &c, 131072) != nil || c.Version != Version {
+	if strictjson.Decode(b, &c, configLimit) != nil || !c.ValidProfile() {
 		return Config{}, verify.ErrVerification
 	}
 	return c, nil
+}
+
+// ValidProfile rejects an unenrolled hybrid mode or hybrid enrollment attached
+// to the legacy mode. Wiring checks key encodings and verifies the delegation.
+func (c Config) ValidProfile() bool {
+	return c.Version == Version && c.MLDSA44 == nil || c.Version == outcomehybrid.Profile && len(c.MLDSA44) == 1
 }
 
 // Wiring captures actual public-only verification adapters and exact files. It
 // neither chooses time nor opens a network/checkpoint; offline/live composition
 // must enforce its own independent assessment-time policy before verification.
 func Wiring(cfg Config) (verify.Ports, verify.Config, error) {
-	if cfg.Version != Version {
+	if !cfg.ValidProfile() {
 		return verify.Ports{}, verify.Config{}, verify.ErrVerification
 	}
 	or, err := observationcrypto.ReadPublicKey(cfg.Trust.Outcome.RootPublicKey)
@@ -110,15 +134,28 @@ func Wiring(cfg Config) (verify.Ports, verify.Config, error) {
 		return verify.Ports{}, verify.Config{}, err
 	}
 	p := verify.Ports{Authority: outcomecrypto.PodVerifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.PodVerifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.PodVerifier{}, Digester: observationcrypto.PodVerifier{}, Projection: observationprojection.PodCodec{}, Qualification: platformcrypto.Verifier{}}
+	if cfg.MLDSA44 != nil {
+		p.Envelope, err = outcomehybrid.New(cfg.MLDSA44[0], t.Trust.Authority.BundleDigest, p.Envelope)
+		if err != nil {
+			return verify.Ports{}, verify.Config{}, err
+		}
+	}
 	return p, t, nil
 }
 
 // ReadExpected restores the JSON-omitted Intent template only from independently
 // retained Pod.Work.Template. No expected field is taken from an envelope.
 func ReadExpected(path string) (verify.Expected, error) {
+	b, err := file(path, documentLimit)
+	if err != nil {
+		return verify.Expected{}, err
+	}
+	return decodeExpected(b)
+}
+
+func decodeExpected(b []byte) (verify.Expected, error) {
 	var e verify.Expected
-	b, err := file(path, 3<<20)
-	if err != nil || strictjson.Decode(b, &e, 3<<20) != nil {
+	if strictjson.Decode(b, &e, documentLimit) != nil {
 		return verify.Expected{}, verify.ErrVerification
 	}
 	e.Context.Intent.Template = slices.Clone(e.Pod.Work.Template)
@@ -127,6 +164,31 @@ func ReadExpected(path string) (verify.Expected, error) {
 
 // ReadEnvelope captures bounded candidate bytes without semantic interpretation.
 func ReadEnvelope(path string) ([]byte, error) { return file(path, 2<<20) }
+
+// ReadSigningReceipt reads a bounded signing result or the historical reader's
+// stdout. The registered verifier separately authenticates the envelope.
+func ReadSigningReceipt(path string) (outcomesign.Result, error) {
+	b, err := file(path, documentLimit)
+	if err != nil {
+		return outcomesign.Result{}, err
+	}
+	return decodeSigningReceipt(b)
+}
+
+func decodeSigningReceipt(b []byte) (outcomesign.Result, error) {
+	var r outcomesign.Result
+	if strictjson.Decode(b, &r, documentLimit) != nil {
+		var read outcomesign.HistoricalRead
+		if strictjson.Decode(b, &read, documentLimit) != nil || !read.Historical || !read.Attestation.Replayed {
+			return outcomesign.Result{}, verify.ErrVerification
+		}
+		r = read.Attestation
+	}
+	if len(r.Envelope) == 0 || len(r.Envelope) > 2<<20 {
+		return outcomesign.Result{}, verify.ErrVerification
+	}
+	return r, nil
+}
 
 // Run emits only a fully verified v2 claim at explicit AsOf. Success is for that
 // exact request/time, not current wall-clock trust; the live command is separate.
@@ -139,31 +201,39 @@ func Run(ctx context.Context, config, expected, envelope string, out io.Writer) 
 	if err != nil {
 		return false, err
 	}
-	p, cfg, err := Wiring(c)
-	if err != nil {
-		return false, err
-	}
-	s, err := verify.New(p, cfg)
-	if err != nil {
-		return false, err
-	}
-	e, err := ReadExpected(expected)
-	if err != nil {
-		return false, err
-	}
 	b, err := ReadEnvelope(envelope)
 	if err != nil {
 		return false, err
 	}
-	r, err := s.Verify(ctx, e, b)
+	r, err := verifyAt(ctx, c, expected, b)
 	if err != nil {
 		return false, err
-	}
-	if !r.CISuccess || r.CurrentTrust {
-		return false, verify.ErrVerification
 	}
 	if err = json.NewEncoder(out).Encode(r); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+func verifyAt(ctx context.Context, c Config, expected string, b []byte) (verify.Result, error) {
+	p, cfg, err := Wiring(c)
+	if err != nil {
+		return verify.Result{}, err
+	}
+	s, err := verify.New(p, cfg)
+	if err != nil {
+		return verify.Result{}, err
+	}
+	e, err := ReadExpected(expected)
+	if err != nil {
+		return verify.Result{}, err
+	}
+	r, err := s.Verify(ctx, e, b)
+	if err != nil {
+		return verify.Result{}, err
+	}
+	if !r.CISuccess || r.CurrentTrust {
+		return verify.Result{}, verify.ErrVerification
+	}
+	return r, nil
 }

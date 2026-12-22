@@ -20,6 +20,9 @@ import (
 
 const bootstrapDSN = "host=127.0.0.1 port=1 user=unused dbname=unused password=unused servicefile=/dev/null passfile=/dev/null sslmode=disable sslcert='' sslkey='' sslrootcert='' sslpassword='' connect_timeout=5 target_session_attrs=any options='' application_name=aprime-observation timezone=UTC min_protocol_version=3.0 max_protocol_version=3.0 channel_binding=disable require_auth=none sslnegotiation=postgres krbsrvname='' krbspn=''"
 
+// ErrStore reports that the enrolled observation store could not supply or confirm the
+// requested operation. The application requires a confirmed receipt before relying on
+// an evidence submission.
 var ErrStore = errors.New("observation store unavailable or request refused")
 
 // Options pins an operator-supplied IP/port/database/LOGIN. There is no DSN,

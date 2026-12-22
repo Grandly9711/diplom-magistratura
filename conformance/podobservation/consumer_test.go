@@ -25,7 +25,6 @@ import (
 	q "pipeline-tool/internal/aprime/application/platformqualification"
 	pod "pipeline-tool/internal/aprime/application/podobservation"
 	verify "pipeline-tool/internal/aprime/application/podoutcomeverify"
-	"pipeline-tool/internal/aprime/plan"
 )
 
 // consumerFixture uses actual local signatures and explicit memory producer
@@ -77,9 +76,9 @@ func mustPayload(t *testing.T, raw []byte) []byte {
 	}
 	return p
 }
-func consumerSetup(t *testing.T, profiles ...plan.TransportProfile) *consumerFixture {
+func consumerSetup(t *testing.T, inputs ...podFixtureInput) *consumerFixture {
 	t.Helper()
-	f, ledger, _, signer, e := podSignFixture(t, profiles...)
+	f, ledger, _, signer, e := podSignFixture(t, inputs...)
 	result, err := signer.Sign(context.Background(), e)
 	if err != nil {
 		t.Fatal(err)
@@ -140,10 +139,16 @@ func consumerSetup(t *testing.T, profiles ...plan.TransportProfile) *consumerFix
 			c.Trust.WitnessStateEnvelope = frame
 		}
 	}
-	p := verify.Ports{Authority: outcomecrypto.PodVerifier{}, WitnessAuthority: observationcrypto.Verifier{}, States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.PodVerifier{}, Document: outcomecodec.Codec{}, Witness: observationcrypto.PodVerifier{}, Digester: observationcrypto.PodVerifier{}, Projection: observationprojection.PodCodec{}, Qualification: platformcrypto.Verifier{}}
-	v := &consumerFixture{f: f, p: p, c: c, e: e.Outcome, document: d, outcomeRoot: root, witnessRoot: wr}
+	v := &consumerFixture{f: f, p: consumerVerificationPorts(), c: c, e: e.Outcome, document: d, outcomeRoot: root, witnessRoot: wr}
 	v.envelope = result.Envelope
 	return v
+}
+
+func consumerVerificationPorts() verify.Ports {
+	return verify.Ports{Authority: outcomecrypto.PodVerifier{}, WitnessAuthority: observationcrypto.Verifier{},
+		States: outcomecrypto.Verifier{}, Envelope: outcomecrypto.PodVerifier{}, Document: outcomecodec.Codec{},
+		Witness: observationcrypto.PodVerifier{}, Digester: observationcrypto.PodVerifier{},
+		Projection: observationprojection.PodCodec{}, Qualification: platformcrypto.Verifier{}}
 }
 func (v *consumerFixture) resignBytes(t *testing.T, payload []byte) []byte {
 	t.Helper()
@@ -423,6 +428,8 @@ func TestPodConsumerSignedStateAndTimeRefusals(t *testing.T) {
 	}
 }
 
+// countedDocument counts attempts to decode a candidate Pod outcome so the suite can
+// observe which inputs reach semantic interpretation.
 type countedDocument struct{ calls int }
 
 func (d *countedDocument) DecodePodOutcome(b []byte) (verify.Document, error) {

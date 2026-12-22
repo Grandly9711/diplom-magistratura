@@ -41,6 +41,8 @@ func (r *Route) openSAM(ctx context.Context) (*samSocket, error) {
 	return nil, ErrOpen
 }
 
+// Read consumes bytes through the reader that parsed the SAM reply. This preserves stream
+// bytes already buffered alongside the handshake when the socket is handed to its caller.
 func (s *samSocket) Read(buf []byte) (int, error) { return s.reader.Read(buf) }
 
 func (s *samSocket) release() bool {
@@ -95,6 +97,8 @@ type sessionConn struct {
 	err     error
 }
 
+// Close releases the data stream and its associated SAM control connection exactly once.
+// Repeated calls return the recorded stream-close result.
 func (c *sessionConn) Close() error {
 	c.once.Do(func() {
 		c.err = c.Conn.Close()

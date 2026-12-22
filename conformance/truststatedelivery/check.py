@@ -38,6 +38,12 @@ def require_no_redirect_adoption(r):
 def port():
  with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
 class Stand(floor.stand.Stand):
+ """Extend the publisher fixture with the trust-state delivery command and its dedicated
+ feeds.
+
+ The stand supplies the local identities and published responses used by the consumer
+ cases.
+ """
  def setup(self):super().setup();self.sql((ROOT/'sql/checkpointfloor/002_incarnation_cutover.sql').read_text())
 class Lab(floor.Lab):
  """Own feed-only credentials/mounts, consumer credentials and precise fault logs."""

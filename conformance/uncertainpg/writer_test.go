@@ -31,6 +31,9 @@ import (
 	"pipeline-tool/internal/aprime/effect"
 )
 
+// descriptor locates one generated uncertain attempt update case by its attempt key, gate
+// and attempt ID. The fixture supplies it independently of the SQL response being
+// checked.
 type descriptor struct {
 	Name      string
 	Key       app.AttemptKey
@@ -50,14 +53,24 @@ type fault struct {
 	cancel                  context.CancelFunc
 	pid                     atomic.Uint32
 }
+
+// connector wraps the actual PostgreSQL connector for the uncertain attempt update
+// experiment and propagates the selected fault behavior into each acquired connection.
 type connector struct {
 	driver.Connector
 	f *fault
 }
+
+// conn forwards real transaction and statement operations while observing the uncertain
+// attempt update path. The selected test fault can alter the result seen by the caller.
 type conn struct {
 	*stdlib.Conn
 	f *fault
 }
+
+// transaction wraps the uncertain attempt update commit so the experiment can control its
+// reported outcome. The harness reads persistent state independently to resolve what
+// actually committed.
 type transaction struct {
 	driver.Tx
 	c *conn

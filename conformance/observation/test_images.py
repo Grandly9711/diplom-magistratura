@@ -21,6 +21,11 @@ spec.loader.exec_module(check)
 
 
 class ImagePreparation(unittest.TestCase):
+    """Check how the stand resolves required process images before container creation.
+
+    A missing image stops setup, and an already resolved image is identified by its
+    immutable Docker ID.
+    """
     def test_missing_process_image_prevents_stand_creation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -68,6 +73,11 @@ sys.exit(1)
         self.assertEqual(images["process"]["Id"], expected["golang:latest"])
 
         class Stand(check.LocalStand):
+            """Capture the Docker operations that the fixture would issue for the
+            selected PostgreSQL image.
+
+            The test checks the recorded image ID without starting a database.
+            """
             name = "owned-fixture"
             image = images["postgres"]
             commands = []

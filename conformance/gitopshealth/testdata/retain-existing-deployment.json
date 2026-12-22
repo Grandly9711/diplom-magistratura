@@ -1,0 +1,20 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "namespace": "test-ns",
+    "name": "application",
+    "annotations": {"example.invalid/owner": "retain-fixture"}
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {"matchLabels": {"app": "retain-fixture"}},
+    "template": {
+      "metadata": {"labels": {"app": "retain-fixture"}},
+      "spec": {"containers": [{
+        "name": "app",
+        "image": "docker.io/library/aprime-running-pod-candidate@sha256:aaaf606c8f1c8e7a42f207066aee82de6d68b20e7a2d70b0dba3cd7cb547c323"
+      }]}
+    }
+  }
+}

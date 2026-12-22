@@ -14,15 +14,24 @@ import (
 	cycle "pipeline-tool/internal/aprime/bootstrap/truststatecycle"
 )
 
+// clock supplies UTC process time to the trust-state publication job service for checks
+// on claimed work.
 type clock struct{}
 
+// Now samples the publication worker's UTC clock when the application service checks a
+// claim.
 func (clock) Now() time.Time { return time.Now().UTC() }
 
+// publisher adapts a claimed source event to the bounded trust-state publication cycle.
+// It retains the selected publisher configuration and sends cycle diagnostics to the
+// worker's event writer.
 type publisher struct {
 	config cycle.PublishConfig
 	events io.Writer
 }
 
+// Publish runs the configured cycle for the supplied event and returns its confirmed
+// publication or error to the job service so the claim can be reported.
 func (p publisher) Publish(ctx context.Context, event pub.Event) (pub.Publication, error) {
 	return cycle.PublishEvent(ctx, p.config, event, p.events)
 }

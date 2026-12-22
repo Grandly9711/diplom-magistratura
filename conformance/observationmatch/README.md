@@ -1,10 +1,50 @@
-# Captured observation matching and latest-round inspection
+# Сопоставление наблюдения с запросом
 
-Author implementation/self-review; independent acceptance and the general audit
-remain deferred. The [implementation profile](../../handoff/ADR-2026-11-08-OBSERVATION-MATCHING.md)
-defines the deliberately nonterminal FW-03/FW-04 prerequisite.
+<details>
+<summary>На других языках</summary>
 
-Build the separate production entry points:
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Инспектор читает подписанное свидетельство и независимо сохранённое задание. Он сопоставляет область, цель и сроки, прежде чем классифицировать ответ.
+
+**Что проверить**
+
+При несовпадении входов следующее решение не получает квалифицированного доказательства. Сама инспекция не завершает попытку.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [service.go · New](../../internal/aprime/application/observationmatch/service.go#L79)
+
+Проверка или материалы · [check.py · main](check.py#L170)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/observationmatch
+```
+
+<a id="record"></a>
+
+<a id="captured-observation-matching-and-latest-round-inspection"></a>
+
+## Захваченное сопоставление наблюдений и последний раунд инспекции
+
+Автор implementation/self-review; независимое принятие и общий аудит остаются отложенными. [профиль реализации](../../docs/wiki/records/handoff/ADR-2026-11-08-OBSERVATION-MATCHING.ru.md) определяет предпосылку FW-03/FW-04, которая не является конечной.
+
+Создайте отдельные точки входа в производство:
 
 ```sh
 go build ./cmd/aprime-witness-capture ./cmd/aprime-observation-inspect
@@ -12,59 +52,21 @@ aprime-witness-capture /explicit/witness-config.json REQUEST_UUID
 aprime-observation-inspect /explicit/controller-config.json /explicit/expected.json
 ```
 
-Configuration is the existing strict ObservationWitness bootstrap schema.
-Witness receives only Observe credentials, its own signing key and Witness DB
-certificate. Controller receives its own DB certificate and externally pinned,
-operator-signed Witness trust; it receives no Kube credential or Witness key.
-No environment/kubeconfig/route fallback is introduced. There is no automatic
-retry. The ordinary v1 collection/check entry points retain their existing APIs.
+Конфигурация - это существующая строгая схема бутстрапа ObservationWitness. Witness получает только учетные данные Observe, собственный сертификат закрытый ключ и Witness DB. Controller получает собственный сертификат DB и внешне закрепленный, подписанный оператором траст Witness; он не получает никаких учетных данных Kube или ключа Witness. environment/kubeconfig/route Fallback не используется. Автоматического повтора не существует. Обычные точки входа v1 collection/check сохраняют свои существующие API.
 
-Expected is the closed schema in
-`internal/aprime/application/observationmatch/service.go`: independently retained
-Store/Operation/Effect/Attempt/resource IDs, opaque Effect TargetDigest, exact
-TemplateDigest + base64 Template, OwnerAnnotation/OwnerRef and optional ExpectedUID.
-The configured Scope fixes cluster, target and endpoint/pin. Expected is upstream
-authenticated intent/plan context; reconstructing it from an untrusted response
-would erase this boundary. TargetDigest is not the raw template or response hash.
+Ожидается, что в `internal/aprime/application/observationmatch/service.go` будет закрытая схема: независимо сохраненные идентификаторы Store/Operation/Effect/Attempt/resource, непрозрачный Effect TargetDigest, точный шаблон TemplateDigest + base64, OwnerAnnotation/OwnerRef и необязательный ExpectedUID. Настроенный Scope фиксирует кластер, цель и endpoint/pin. Expected, аутентифицированный контекст intent/plan; реконструкция его из ненадежного ответа стерла бы эту границу. TargetDigest не является исходным шаблоном или хэш-ответом.
 
-Install `sql/operationstore/016_observation_matching.sql` after 013–015 only on
-an explicitly owned, quiescent store with no existing v1 collection challenges.
-It never backfills old order or body bytes. New collection challenges must come
-from the registered scoped Controller in verifying/indeterminate phase. A trigger
-assigns a per-Attempt ordinal under NO KEY UPDATE, compatible with the INSERT's
-FK KEY SHARE locks. Current reads hold SHARE, excluding new issuance for that
-snapshot. Runtime has no direct table ACLs. Round/body rows are immutable.
+Установите `sql/operationstore/016_observation_matching.sql` после 013 - 015 только в специально принадлежащем магазине без каких-либо проблем с коллекцией v1. Он никогда не заполняет старый порядок или байты тела. Новые задачи по сбору данных должны исходить из зарегистрированного диапазона Controller в фазе verifying/indeterminate. Триггер присваивает порядковый Attempt под NO KEY UPDATE, совместимый с замками INSERT FK KEY SHARE. Текущие чтения содержат SHARE, исключая новую эмиссию для этого снимок. Runtime не имеет прямых ACL. Строки Round/body неизменны.
 
-Captured Witness saves the exact <=1 MiB API response in the same transaction as
-the unchanged v1 payload/envelope/answer. The v1 signed ResponseDigest binds those
-bytes. A late body insert error rolls the whole admission back. Missing schema,
-body or acknowledgement never selects the older body-less gateway as fallback.
-Inspection re-verifies the actual signature, all challenge/context/receipt fields,
-current pinned trust and body hash; a DB valid label is irrelevant. The new
-inspector requires both an unexpired challenge and DB receipt freshness.
+Захваченный Witness сохраняет точный ответ <= 1 MiB API в той же транзакции, что и неизмененный v1 payload/envelope/answer. Подписанный v1 ResponseDigest связывает эти байты. Поздняя ошибка вставки тела возвращает весь вход. Отсутствующая схема, тело или признание никогда не выбирает старый шлюз без тела в качестве запасного варианта. Инспекция повторно проверяет фактическую подпись, все поля challenge/context/receipt, текущий хэш доверия и тела; действительная метка DB не имеет значения. Новый инспектор требует как несвоевременного вызова, так и свежести DB квитанция.
 
-The latest **issued** challenge is the sole candidate. Unanswered, body-less,
-invalid or stale latest evidence blocks progress; an older favorable match is
-never substituted. Ordinal orders rounds; Witness time, receipt time and opaque
-resourceVersion do not. Result.AsOf is the store snapshot's DB time. A later round
-can immediately supersede the result, so it is not a portable selection token.
+Последний вызов **выпущенный** является единственным кандидатом. Неотвеченные, не имеющие тела, недействительные или устаревшие последние доказательства блокируют прогресс; более старое благоприятное совпадение никогда не заменяется. Ординарные приказы; Время Witness, время квитанция и непрозрачный resourceVersion не имеют значения. Результат. AsOf - это время DB магазина снимок. Более поздний раунд может немедленно заменить результат, поэтому он не является портативным маркером выбора.
 
-`aprime/deployment-owned-fields/v1` checks the target, explicit owner annotation,
-replicas (default 1), exact selector/template labels and one exact container
-name/image against the validated retained Create template. API-added fields are
-outside this predicate. An extra container fails matching. It does not validate
-all API-added env/volume/security fields, Pod contents, imageID or rollout.
-Ambiguous JSON anywhere, changed bytes or inconsistent signed metadata refuse.
+`aprime/deployment-owned-fields/v1` проверяет цель, явную аннотацию владельца, реплики (по умолчанию 1), точные метки selector/template и один точный контейнер name/image против проверенного сохраненного шаблона Create. Поля API-added находятся за пределами этого предиката. Дополнительный контейнер не соответствует. Он не проверяет все поля API-added env/volume/security, содержимое Pod, imageID или развертывание. Неоднозначный JSON в любом месте, измененные байты или непоследовательный подписанный отказ метаданные.
 
-Results are `fields_match`, `differs` or `currently_absent`; EffectHistory remains
-`unknown`. A matching present object without an independently expected UID is
-`unbound`, including a real delete/recreate with matching fields. A foreign UID
-cannot match an expected incarnation. Managers, creation time and a Create receipt
-never establish causality or ownership. No result authorizes ResourceBinding,
-terminal finalization, retry, Update/adoption or outcome attestation. The 013
-collection finalization ban is preserved, even after a real valid signature check.
+Результаты: `fields_match`, `differs` или `currently_absent`; EffectHistory остается `unknown`. Соответствующий существующий объект без независимо ожидаемого UID является `unbound`, включая реальный delete/recreate с соответствующими полями. Иностранный UID не может соответствовать ожидаемому воплощению. Менеджеры, время создания и создание квитанция никогда не устанавливают причинно-следственную связь или собственность. Ни один результат не разрешает ResourceBinding, терминал финализация, повторную проверку, Update/adoption или аттестацию результата. Запрет на сбор 013 финализация сохраняется даже после реальной проверки подлинности подписи.
 
-Run the owned cached ordinary Debian Docker profile, without Alpine:
+Run, принадлежащий обычному профилю Debian Docker, без альпийского:
 
 ```sh
 python3 -I -B conformance/observationmatch/check.py --output /new/evidence/live \
@@ -72,15 +74,6 @@ python3 -I -B conformance/observationmatch/check.py --output /new/evidence/live 
 python3 -I -B conformance/observationmatch/mutate.py --output /new/evidence/mutations
 ```
 
-Output must not exist. The live profile uses actual joined signed Executor Create,
-separate signed Witness GET and Controller inspection, PostgreSQL admission and
-kind audit. It checks newer pending/invalid rounds, forged Controller valid,
-image drift, absence, delete/recreate, concurrent issuance, body-write rollback,
-ACLs and no Pods. Reversing only ordinal selection must fail the same named
-refusal oracle; the runner records this semantic RED and restores the function.
-The mutation runner requires named Go assertion failures; build errors do not count.
+Выхода не должно быть. Профиль в реальном времени использует фактически подписанный Executor Create, отдельные подписанные проверки Witness GET и Controller, прием PostgreSQL и аудит типа. Он проверяет новые раунды pending/invalid, поддельные действительные Controller, дрейф изображений, отсутствие, delete/recreate, одновременную выдачу, откат для записи тела, ACL и отсутствие подсказок. Отмена только порядкового отбора должна привести к провалу того же самого оракула отказа; бегун записывает этот семантический RED и восстанавливает функцию. Для бегуна мутаций требуются неудачи утверждения Go; ошибки построения не учитываются.
 
-FW-03/FW-04 are not generally closed: this predicate is a defined field projection,
-and inspection does not atomically finalize an outcome. Create incarnation
-establishment, finalizer selection/CAS, ResourceBinding, outcome signing,
-clock health and full database restore fencing remain open.
+FW-03/FW-04 обычно не закрыт: этот предикат представляет собой определенную проекцию поля, и инспекция не завершает результат атомарно. Создание инкарнации, финализатор selection/CAS, ResourceBinding, подписание результатов, здоровье часов и полное восстановление базы данных остаются открытыми.

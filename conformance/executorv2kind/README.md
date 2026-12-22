@@ -1,54 +1,60 @@
-# Qualified Executor v2 on an owned running Kubernetes profile
+# Квалифицированный Create в kind
 
-This opt-in integration composes the explicit dual-root `aprime-executor-v2`,
-unchanged OperationStore001–023 producer/Guard/marker/consume, separate read-only
-policy-head PostgreSQL and actual kind1.37/Cilium1.20.4. Prepared public images,
-kind/kubectl, Cilium manifest and OCI archives must match their existing locks.
-No pull, Alpine, external endpoint or user kubeconfig is accepted.
+<details>
+<summary>На других языках</summary>
 
-The new separate `aprime-observation-inspect-v2` consumes the last issued round's
-actual signed Witness GET with exact retained v2 body. All protected Deployment/
-template fields must match. Only the closed defaults listed in
-`internal/aprime/adapters/observationprojection/v2.go` may extend the spec;
-unlisted extensions, missing fields and different defaults cannot match. The
-v1 codec, entry point, signed observation bytes and all terminal profiles stay
-unchanged. The v2 inspection output is factual, unsigned, nonterminal and unbound.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-The fixture creates one fresh internal Docker network/cluster and two independent
-PG/PKI/storage instances. Runtime Executor gets namespace Create-only mTLS, its
-own DB/client mounts, both public roots and read-only head access. Witness gets
-another mTLS principal with exact named Deployment GET only, its own DB identity
-and separate signing key. Controller inspection has neither Kubernetes nor
-Witness signing credentials. Admin/CA/signing keys never enter Executor mounts.
-RBAC scope and separately named strict admission policies are exercised directly:
-the same foreign-name dry-run oracle fails before binding and refuses after it;
-unsafe API bodies and unsupported RBAC operations must receive named403.
+</details>
 
-Qualification is still an explicit privileged test issuer. It signs captured live
-namespace/SA UIDs, API CA/SPKI, admitted image/config/runtime/CNI/policy tuple and
-probe digests under the independent platform root. It is not a production
-qualification discovery/revocation service. Artifact/release permission signers
-are test authorities over the actual preloaded image digest, not a published
-registry provenance claim. Leases remain90s for qualification and at most30s for
-each capsule; old actor/TTL/budget checks are not weakened.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-One actual201 Create, protected Running Pod and no replay are checked against
-server audit. Separate operator probes record Pod/ReplicaSet/Deployment UID
-lineage, effective UID/GID/capabilities and credential/socket absence. Those Pod/
-runtime probes are **not signed Witness evidence**. Witness v1 signs only the
-exact Deployment GET bytes. The new matcher verifies that signature anew, then
-reports fields_match/differs/currently_absent with effect history unknown.
-Pending newer rounds, correctly stored wrong-key signatures with forged real
-Controller valid labels, and current key revocation refuse. A controlled actual
-default drift must differ; restoration must match.
+Локальный кластер, PostgreSQL для OperationStore и отдельный источник актуальной политики участвуют в одном прогоне исполнителя v2. Зафиксируйте физическую платформу и версии компонентов из отчёта.
 
-Neither HTTP201, Running Pod, matching fields nor404 grants ResourceBinding,
-success, no-effect, retry, refund, terminal proof or KMS permission. Existing v1
-selection/finalization/outcome refuse v2. No v2 outcome is minted or implicitly
-relabelled as v1. A separately versioned signed Pod observation/terminal/outcome
-contract with current qualification/freshness checks remains the next gate.
+**Что проверить**
 
-Run from the repository root with fresh output directories and an unused /24:
+Наблюдение запроса к API и результат независимого чтения относятся к разным этапам приёмки.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
+
+Реализация · [service.go · Valid](../../internal/aprime/application/platformqualification/service.go#L179)
+
+Проверка или материалы · [check.py · main](check.py#L397)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/executorv2kind/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="qualified-executor-v2-on-an-owned-running-kubernetes-profile"></a>
+
+## Квалифицированный исполнитель v2 в собственном профиле Kubernetes
+
+Эта интеграция включает в себя явные двухкорневые `aprime-executor-v2`, неизмененные OperationStore001 - 023 producer/Guard/marker/consume, отдельные только для чтения-политические головки PostgreSQL и фактические публичные изображения kind1.37/Cilium1.20.4., kind/kubectl, манифест Cilium и архивы OCI должны соответствовать их существующим замкам. Не принимаются тяга, альпийский, внешний конечная точка или пользовательский kubeconfig.
+
+Новый отдельный `aprime-observation-inspect-v2` потребляет фактически подписанный Witness GET последнего выпущенного раунда с точно сохраненным корпусом v2. Все защищенные поля Deployment/шаблоны должны совпадать. Только закрытые дефолты, перечисленные в `internal/aprime/adapters/observationprojection/v2.go`, могут расширить спецификацию; неперечисленные расширения, отсутствующие поля и различные дефолты не могут совпадать. Кодек v1, точка входа, подписанные байты наблюдения и все профили терминалов остаются неизменными. Результат проверки v2 является фактическим, неподписанным, неконцевым и несвязанным.
+
+тестовые данные создает один новый внутренний Docker network/cluster и два независимых экземпляра PG/PKI/storage. Runtime Executor получает пространство имён Create-only mTLS, собственные крепления DB/client, как публичные корни, так и доступ к головке только для чтения. Witness получает еще один принцип mTLS с точным названием Deployment GET, собственной идентичностью DB и отдельным закрытый ключ. Проверка Controller не имеет ни подписей Kubernetes, ни Witness. Ключи Admin/CA/signing никогда не входят в крепления Исполнителя. Сфера применения RBAC и отдельно названные строгие правила приема осуществляются непосредственно: тот же самый сухой оракул с иностранным именем терпит неудачу до связывания и отказывается после него; небезопасные тела API и неподдерживаемые операции RBAC должны получить имя 403.
+
+Квалификация по-прежнему является привилегированным эмитентом тестов. На ней были запечатлены живые namespace/SA UID, API CA/SPKI, допущены image/config/runtime/CNI/policy tuple и зонд дайджест под корнем независимой платформы. Это не производственная квалификация discovery/revocation. Подписчики разрешений Artifact/release являются контрольными органами по фактическому предзагруженному изображению дайджест, а не по опубликованной претензии о происхождении в реестре. Аренда остается 90 для квалификации и не более 30 для каждой капсулы; старые проверки actor/TTL/budget не ослабляются.
+
+Один фактический201 Создание, защищенный Запуск Pod и отсутствие повтора проверяются на серверном аудите. Отдельные зонды-операторы фиксируют линию Pod /ReplicaSet/Deployment UID, эффективное отсутствие UID/GID/capabilities и credential/socket. Эти зонды Pod / runtime являются **Не подписано доказательство Witness**. Witness v1 обозначает только точные байты Deployment GET. Новый матчер проверяет эту подпись заново, а затем сообщает о fields_match/differs/currently_absent с неизвестным эффектом истории. В ожидании новых раундов, корректно хранимые подписи с неправильным ключом с поддельными действительными ярлыками Controller и текущим ключом отзыв отказывают. Контролируемый фактический дрейф по умолчанию должен отличаться; восстановление должно совпадать.
+
+Ни HTTP201, ни Running Pod, ни соответствие полей 404 не предоставляют ResourceBinding, успех, отсутствие эффекта, повторную попытку, возврат средств, доказательство терминала или разрешение KMS. Существующий v1 selection/finalization/outcome отказывается от v2. Результат v2 не чеканится или неявно переименовывается в v1. Отдельно подписанный контракт Pod observation/terminal/outcome с текущими проверками qualification/freshness остается следующим шагом.
+
+Run из корня хранилища со свежими выходными каталогами и неиспользованным /24:
 
 ```sh
 python3 -I -B conformance/executorv2kind/check.py \
@@ -61,8 +67,4 @@ python3 -I -B conformance/executorv2kind/mutate.py \
   --output handoff/new-v2-kind-mutations
 ```
 
-Mutations run in source copies with full GREEN/named semantic RED/full restored
-GREEN. The five controls cover protected fields, unknown extensions, exact
-default values, v2 body validation and refusal by the old outcome profile. They
-prove those detections, not full requirements coverage. Both runners require
-cleanup and unchanged source inventories for exit0. General audit is deferred.
+Мутации выполняются в исходных копиях с полным GREEN/named семантическим RED/full восстановленным GREEN. Пять элементов управления охватывают защищенные поля, неизвестные расширения, точные значения по умолчанию, валидацию тела v2 и отказ по старому профилю результатов. Они доказывают эти обнаружения, а не полный охват требований. Оба бегуна нуждаются в очистке и неизмененных запасах источников для выхода 0. Общий аудит откладывается.

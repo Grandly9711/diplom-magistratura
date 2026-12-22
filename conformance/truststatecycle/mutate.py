@@ -37,7 +37,7 @@ def main():
              'TestCyclePublisherConfirmationExpiry','expired signed publication escaped after diagnostics'),
             ('diagnostic-completion-time',change(app,'_, err = r.now(ctx)\n\treturn err','return nil'),
              'TestCycleLateDiagnosticsCompletion','late cycle completion released an administrative receipt'),
-            ('adoption-attempt-time',change(app,'err != nil || !now.Before(started.Add(budget)) || receipt.CheckedAt.IsZero()','err != nil || receipt.CheckedAt.IsZero()'),
+            ('adoption-attempt-time',change(app,'err != nil || !now.Before(started.Add(budget)) ||','err != nil ||'),
              'TestCycleNeverRetriesAdoption/late-adopt','adoption retried or partial receipt escaped')]
         private=ROOT/'tmp/security-runs';private.mkdir(mode=0o700,parents=True,exist_ok=True);require(private.stat().st_mode&0o777==0o700,'private runtime root required')
         with tempfile.TemporaryDirectory(prefix='trust-state-cycle-mutants-',dir=private) as tmp:

@@ -1,103 +1,86 @@
-# Admission/Guard → Executor PEP
+# Связь допуска с исполнителем
 
-Create-only conformance bridge in `sql/operationstore/015_executor_dispatch.sql`.
-It joins actual admitted 001–014 work to dispatchgate 001 + 003, instead of
-operator-created synthetic preparations/reservations. This is an owned disposable
-profile, not a production upgrade or acceptance of every A′ invariant. One author
-implements and self-reviews it; the owner deferred general/independent audit.
+<details>
+<summary>На других языках</summary>
 
-The subsequent [owned kind Create profile](../executorkind/README.md) runs the
-same runtime and SQL against actual Kubernetes with separate client credentials,
-RBAC and a static lab admission scope policy. This runner retains its loopback
-API purpose; it does not acquire Kubernetes evidence by association.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-## Authority and lifecycle
+</details>
 
-Operator enrollment remains explicit: matching store UUID, the qualified mapping
-of operationstore `canon-v1` to gate integer version 1, registered physical cluster,
-target membership, Open/profile qualification, producer LOGIN/OID and a **separate**
-executor LOGIN/OID. `dispatch_lanes` is empty on installation. No old preparation
-is qualified, and no runtime API creates enrollment, membership or Open.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-1. Existing real Go Authorizer/intake/Guard verify frozen release DSSE and the
-   independently retained Context against current external policy. Existing SQL
-   APIs create the immutable plan, effect, per-Attempt session and Guard.
-2. A scoped coordinator pins its issued session's captured credential digest and
-   funds one bounded attempts/contact episode per admitted intent revision.
-   Exact funding retry cannot replenish it or extend its deadline. Session capture
-   remains an assertion checked independently by PEP policy and actual TLS;
-   neither a DB digest nor a coordinator call is production enrollment.
-3. `reserve_admitted_dispatch` authenticates the producer LOGIN/OID and derives
-   the complete command from actual admitted rows. Caller supplies references,
-   never replacement Context/template/plan/digests/Guard/target/owner/session.
-   One attempt and one Kubernetes contact are reserved atomically with the real
-   `proposed → reserved` step, gate preparation and executor pin.
-4. A distinct executor uses `CommitAdmittedMarker` with external store/cluster
-   pins. In one confirmed primary transaction, it repeats live checks, spends
-   both reservations conservatively, commits real `reserved → executing` /
-   `may_have_been_sent`, and records gate marker / Unused / hold / association.
-   Raw gate marker is owner-only except for the trusted bridge definer. Marker
-   replay returns metadata and never grants a send.
-5. Existing PEP consumes once under another primary transaction. The joined
-   gate snapshot validates actual admitted Attempt, current head/Operation,
-   immutable binding, Guard/observation/session/lease/epoch/release pins and the
-   complete reservation/counter set. Mandatory real release/artifact signature
-   and exact-body checks run again. Post-COMMIT and post-TLS rechecks use this
-   same joined snapshot, not the frozen gate projection alone.
-6. The transport performs the existing one exact mTLS Deployment POST. Copies,
-   replay, redirects, retry and fallback cannot acquire a second call. Response
-   metadata does not finalize an outcome or create a ResourceBinding.
+Стенд проводит принятую работу от авторизации и Guard к подготовке, резерву, маркеру и использованию разрешения в SQL. Проверяемый Create получает исходный план и профиль сессии.
 
-The budget profile charges exactly one attempt and one **Kubernetes** contact
-for this Create. DB calls are control-plane checks, not these contact charges.
-Account counters must equal the complete reservation set, and limits must agree
-with the immutable coordinator grant. No runtime direct DML is allowed. Spending
-at the write-ahead marker deliberately overcounts an invocation refused before
-HTTP; there is no release/refund API in this slice. Elapsed/cost/route budgets,
-cooldowns and full recovery policy are still open.
+**Что проверить**
 
-SQL lock order is gate store/parent/claims → intent head → Operation → plan /
-Attempt → binding/trust/session → budgets, held through the owning transaction.
-The private gate-owner lock helper keeps UPDATE rights on gate identity/parent
-out of `pipeline_owner`. This bridge extends that trusted NOLOGIN definer's
-cross-schema privileges; it does not grant them to executor/producer LOGINs.
+Идентификаторы операции, попытки и резерва должны относиться к одной работе. Проверяйте подтверждение каждой записи отдельно от ответа API.
 
-After the write-ahead marker, 010 correctly projects Operation to `indeterminate`.
-The new private sent-attempt check repeats current authority for that exact
-executing Attempt; old APIs still require active admission. It never reopens an
-Operation, creates a new Effect or treats uncertainty as NO_EFFECT. Existing
-cancellation's conservative refusal of gate cohosting remains; joined cancellation,
-classification and release are separate work.
+**Объекты и поля**
 
-## Reproduce
+| Элемент | Как его читать |
+|---|---|
+| Заранее заданные параметры | Цель, digest разрешённого образа, план и полномочия участника задают область решения. Сравнивайте с запрошенной операцией до исполнения. |
+| Запись допуска | Идентификатор попытки или маркера связывает решение с журналом отправки. Фактическое состояние ресурса устанавливается последующим наблюдением. |
 
-Requires cached ordinary Debian `golang:latest` and `postgres:latest` images and
-the exact modules from go.mod/go.sum in `/tmp/aprime-pg-modcache`. No pull, Alpine,
-external DB endpoint or kubeconfig is accepted. Tags are resolved to image IDs.
-Each output directory must be new. Choose a known unused private /24 explicitly.
+Реализация · [015_executor_dispatch.sql · aprime_gate.lock_admission_bridge](../../sql/operationstore/015_executor_dispatch.sql#L22)
+
+Проверка или материалы · [check.py · main](check.py#L337)
+
+[Определения](../../docs/wiki/entities.ru.md#plan) · [Алгоритм](../../docs/wiki/workflows.ru.md#admission) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/executorjoin/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="admissionguard--executor-pep"></a>
+
+## Admission/Guard — исполнитель PEP
+
+Мост соответствия только для создания в `sql/operationstore/015_executor_dispatch.sql`. Он присоединяется к фактическим допущенным работам 001 - 014 для диспетчеризации 001 + 003, вместо синтетического preparations/reservations., созданного оператором. Это собственный одноразовый профиль, а не модернизация производства или приемка каждого инварианта «NeGNU SHUE». Один автор реализовывает и самопроверяет его; владелец отложил аудит general/independent.
+
+Последующий [Собственный тип Create профиль](../executorkind/README.md) работает в том же режиме выполнения и SQL против фактического Kubernetes с отдельными учетными данными клиентов, RBAC и политикой статического лабораторного допуска. Этот бегун сохраняет свою цель API; он не приобретает доказательства Kubernetes по ассоциации.
+
+<a id="authority-and-lifecycle"></a>
+
+### Полномочия и жизненный цикл
+
+Оператор регистрация остается явным: сопоставление магазина UUID, квалифицированное отображение операционного магазина `canon-v1` в целочисленную версию 1, зарегистрированный физический кластер, целевое членство, квалификация Open /profile, производитель LOGIN/OID и исполнитель **отдельный** LOGIN/OID. `dispatch_lanes` пуст при установке. Никакая старая подготовка не квалифицирована, и никакое время выполнения API не создает регистрация, членство или Open.
+
+1. Существующий реальный Go Authorizer/intake/Guard проверяет замороженный выпуск DSSE и независимо сохраненный Контекст на предмет текущей внешней политики. Существующие API SQL создают неизменный план, эффект, сеанс Attempt и Guard.
+2. Координатор с размахом фиксирует захваченные учетные данные дайджест и финансирует один ограниченный эпизод attempts/contact за допущенную ревизию намерения. Точный возврат финансирования не может пополнить его или продлить срок. Захват сеанса остается утверждением, проверенным независимо политикой PEP и фактическим TLS; ни DB дайджест, ни вызов координатора не является производством регистрация.
+3. `reserve_admitted_dispatch` аутентифицирует производителя LOGIN/OID и получает полную команду из фактически допущенных строк. Абонент предоставляет ссылки, никогда не заменяя Context/template/plan/digests/Guard/target/owner/session. Одна попытка и один контакт Kubernetes зарезервированы атомарно с реальным шагом `proposed → reserved`, подготовкой ворот и штифтом исполнителя.
+4. Отдельный исполнитель использует `CommitAdmittedMarker` с внешними штифтами store/cluster. В одной подтвержденной первичной транзакции он повторяет живые чеки, консервативно проводит оба бронирования, совершает реальные `reserved → executing` / `may_have_been_sent` и записывает маркер шлюза / Неиспользованный / Холдинг / Ассоциация. Маркер Raw Gate является только владельцем, за исключением надежного определителя моста. Marker replay возвращает метаданные и никогда не отправляет сообщение.
+5. Существующий PEP потребляет один раз в рамках другой первичной транзакции. Связанный шлюз снимок подтверждает фактический допущенный Attempt, текущий head/Operation, неизменное связывание, штифты Guard/observation/session/lease/epoch/release и полный набор reservation/counter. Обязательная реальная подпись release/artifact и точные проверки тела запускаются снова. Пост-COMMIT и пост-TLS перепроверки используют тот же самый соединенный снимок, а не только проекцию замороженных ворот.
+6. Транспорт выполняет существующий один точный mTLS Deployment POST. Копии, переигровка, перенаправления, повторная и обратная связь не могут получить второй вызов. Ответ метаданные не завершает результат или не создает ResourceBinding.
+
+Бюджетный профиль взимает ровно одну попытку и один контакт **Kubernetes** для этого Создания. Звонки DB - это контрольно-плановые проверки, а не эти контактные сборы. Счетчики счетов должны соответствовать полному набору оговорок, а лимиты должны согласовываться с неизменяемой субсидией координатора. Прямой DML не допускается. Расходы на маркер «написать-наперед» намеренно пересчитывают вызов, от которого отказались до HTTP; в этом срезе нет release/refund API. Бюджеты Elapsed/cost/route, охлаждение и политика полного восстановления по-прежнему открыты.
+
+Заказ на блокировку SQL — это ворота store/parent/claims → голова намерения → Operation → план / Attempt → binding/trust/session → бюджеты, удерживаемые через сделку владения. Частный помощник по замку владельца ворот сохраняет права UPDATE на ворота identity/parent из `pipeline_owner`. Этот мост расширяет привилегии кросс-схемы доверенного определителя NOLOGIN; он не предоставляет их executor/producer LOGIN.
+
+После маркера «запись-наперед» 010 корректно проецирует Operation на `indeterminate`. Новая частная проверка при попытке отправки повторяет текущие полномочия для точного выполнения Attempt; старые API по-прежнему требуют активного приема. Он никогда не открывает Operation, создает новый Effect или рассматривает неопределенность как NO_EFFECT. Остается консервативный отказ существующей отмены от кохостинга ворот; к ним присоединяются отмена, классификация и освобождение.
+
+<a id="reproduce"></a>
+
+### воспроизводить
+
+Требуется кэширование обычных изображений Debian `golang:latest` и `postgres:latest`, а также точных модулей из go.mod/go.sum в `/tmp/aprime-pg-modcache`. Не принимаются тяга, альпийская, внешняя DB конечная точка или кубеконфигур. Теги решаются для идентификаторов изображений. Каждый выходной каталог должен быть новым. Выберите неиспользуемый /24.
 
 ```sh
 python3 -I -B conformance/executorjoin/check.py \
   --output /tmp/joined-pep-evidence --subnet 172.30.223.0/24
 ```
 
-The stand has both kernels on an owned PostgreSQL 18 Docker instance. Separate
-non-root read-only Go processes use authorizer, intake, guard and executor client
-certificates. Producer/coordinator calls use real LOGIN-scoped SQL APIs through
-the owned container's local test harness; that local path is not mTLS evidence.
-The DB stays on an internal Docker network without published ports. PEP uses its
-explicit private DB IP and an owned loopback Python mTLS API from host networking.
-The API is **not Kubernetes**. Actual client credentials are distinct from the
-OpenSSL release/artifact signer keys, which never enter runtime mounts/evidence.
+Стенд имеет оба ядра на принадлежащем экземпляре PostgreSQL 18 Docker. Отдельные некорневые процессы только для чтения Go используют авторизующие, впускные, защитные и исполнительные клиентские сертификаты. Звонки Producer/coordinator используют реальные API LOGIN-scoped SQL через локальный тестовый ремешок принадлежащего контейнера; этот локальный путь не является доказательством mTLS. DB остается во внутренней сети Docker без опубликованных портов. PEP использует свой собственный DB IP и принадлежащий ему петлевой возврат Python mTLS API от хост-сетей. API — это **Не Kubernetes**. Фактические учетные данные клиентов отличаются от ключей подписчика OpenSSL release/artifact, которые никогда не входят во время выполнения mounts/evidence..
 
-The post-TLS revocation oracle requires a completed verified mTLS accept, a new
-client snapshot query in the owned PG statement log **after** the SNI hook, a
-consumed use, and zero HTTP. Thus an unrelated TLS handshake failure cannot stand
-in for a final PEP refusal. The owned test-PKI fault proxy drops backend COMMIT
-completion separately at the marker and consume stages; it is not a MITM proof.
+Оракул после TLS отзыв требует завершенного верифицированного приема mTLS, нового запроса клиента снимок в собственном журнале PG **после**, крюка SNI, потребленного использования и нуля HTTP. Таким образом, несвязанный отказ от рукопожатия TLS не может привести к окончательному отказу от PEP. Принадлежащий тест-прокси PKI сбрасывает бэкэнд-завершение COMMIT отдельно на этапах маркера и потребления; это не доказательство MITM.
 
-Two optional semantic controls intentionally return exit 1 with a named
-`AssertionError`, after a passing complete positive path:
+Два дополнительных семантических элемента управления намеренно возвращают выход 1 с именем `AssertionError` после прохождения полного положительного пути:
 
 ```sh
 python3 -I -B conformance/executorjoin/check.py --output /tmp/join-link-red \
@@ -106,22 +89,12 @@ python3 -I -B conformance/executorjoin/check.py --output /tmp/join-budget-red \
   --mutant budget --case budget --subnet 172.30.225.0/24
 ```
 
-These change only the SQL string installed on a new owned stand. Expected
-diagnostics are `actual-attempt-bypassed-PEP` and `actual-budget-bypassed-PEP`,
-with one forbidden request to the owned API. Setup, compile, timeout or unrelated
-failure never counts as detection. Source SQL in the repository is unchanged.
+Эти изменения коснулись только струны SQL, установленной на новом стенде. Ожидаемая диагностика `actual-attempt-bypassed-PEP` и `actual-budget-bypassed-PEP`, с одним запрещенным запросом на принадлежащий API. Настройка, компиляция, тайм-аут или несвязанный отказ никогда не считаются обнаружением. Источник SQL в репозитории не изменился.
 
-## Boundaries
+<a id="boundaries"></a>
 
-This replaces preparation/reservation surrogates only in the explicit 015
-profile. The isolated gate runner retains its original purpose. Historical SQL
-001–014, dispatchgate 001–003 and previous evidence are preserved.
+### Границы
 
-Operator current-policy files, physical enrollment/qualification, clock health
-and absent-target preflight are fixtures. Signed trust-bundle loading, production
-Controller/CRD/Argo intake, actual Kubernetes/RBAC mutation and full budgets remain
-open. The exact full JSON body profile and custom artifact permission retain the
-[first PEP slice's limits](../executor/README.md); they do not implement JCS or
-OCI provenance/transparency. Owned SSA/adoption stay refused pending verified
-Witness/binding and FW-03/FW-04. No complete server-side fence or exactly-once
-effect is claimed; late revocation still needs independent reconciliation.
+Это заменяет суррогаты preparation/reservation только в явном профиле 015. Изолированный бегун сохраняет свое первоначальное предназначение. Сохранены исторические SQL 001 – 014, диспетчерская 001 – 003 и предыдущие свидетельства.
+
+Файлы текущей политики оператора, физический enrollment/qualification, здоровье часов и префайт без цели - это тестовые данные. Зарегистрированная загрузка доверительных пакетов, производство Controller /CRD/Argo, фактическая мутация Kubernetes/RBAC и полный бюджет остаются открытыми. Точный полный профиль тела JSON и разрешение на заказ артефакта сохраняют [Пределы первого среза PEP](../executor/README.md); они не реализуют JCS или OCI provenance/transparency. Владеемый SSA/adoption пребывание отказано до верифицированных Witness /binding и FW-03/FW-04. Нет полного забора на стороне сервера или точно один раз эффект заявлен; поздний отзыв все еще нуждается в независимой сверке.

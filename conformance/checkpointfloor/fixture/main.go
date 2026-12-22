@@ -20,8 +20,14 @@ import (
 	public "pipeline-tool/internal/aprime/bootstrap/outcomecurrent"
 )
 
+// authority wraps the real checkpoint-floor authority and exposes the interval after a
+// successful remote advance to the test controller. The child waits there so the harness
+// can exercise recovery with a durable remote floor.
 type authority struct{ fence.Authority }
 
+// Advance forwards the update, emits the remote-committed stage only on success and waits
+// for the harness continuation. A missing continuation returns an error even though the
+// remote update has already succeeded.
 func (a authority) Advance(ctx context.Context, f current.Floor, h current.Head) (fence.Record, error) {
 	r, e := a.Authority.Advance(ctx, f, h)
 	if e != nil {

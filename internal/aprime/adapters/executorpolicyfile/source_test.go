@@ -28,6 +28,9 @@ import (
 	"pipeline-tool/internal/aprime/application/releaseauth"
 )
 
+// clock supplies controlled samples when the file-backed executor policy is checked.
+// Counting samples and scheduling expiry let the suite exercise a credential that becomes
+// unusable during the read.
 type clock struct {
 	now    time.Time
 	calls  int
@@ -42,6 +45,9 @@ func (c *clock) Now(context.Context) (time.Time, error) {
 	return c.now, nil
 }
 
+// fixture owns the policy source, signed test document, key, captured session and
+// expected command. Saving a changed document lets the next read test whether current
+// file contents still match the enrolled authority.
 type fixture struct {
 	source    *Source
 	doc       Document

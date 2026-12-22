@@ -1,0 +1,13 @@
+# Include this component in the administrator's existing argocd-cm overlay.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: argocd-cm
+    namespace: argocd
+    behavior: merge
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - resource.customizations.useOpenLibs.verify.negnu.io_DeploymentVerification=true
+    files:
+      - resource.customizations.health.verify.negnu.io_DeploymentVerification=health.lua

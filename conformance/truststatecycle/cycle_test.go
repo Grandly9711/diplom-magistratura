@@ -99,6 +99,41 @@ func stages(f *fixture) []string {
 	return v
 }
 
+func TestAwaitReadDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		offset time.Duration
+		ready  bool
+		wantOK bool
+	}{
+		{"just-before-deadline", -time.Nanosecond, true, true},
+		{"at-deadline", 0, true, false},
+		{"after-deadline", time.Nanosecond, true, false},
+		{"pending-at-deadline", 0, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture()
+			limit := time.Duration(f.policy.AttemptMilliseconds) * time.Millisecond
+			reads := 0
+			value, err := cycle.Await(ctx, f.environment(), f.policy, func(context.Context) (int, bool, error) {
+				reads++
+				f.now = f.now.Add(limit + tc.offset)
+				return 7, tc.ready, nil
+			})
+			if reads != 1 || f.waits != 0 {
+				t.Fatalf("read past deadline was retried: reads=%d waits=%d", reads, f.waits)
+			}
+			if tc.wantOK {
+				if value != 7 || err != nil {
+					t.Fatalf("timely read refused: value=%d err=%v", value, err)
+				}
+			} else if value != 0 || !errors.Is(err, cycle.ErrCycle) {
+				t.Fatalf("late read accepted: value=%d err=%v", value, err)
+			}
+		})
+	}
+}
+
 func TestCyclePublisherReentersExactProtocol(t *testing.T) {
 	f := newFixture()
 	original := f.publication()
@@ -143,7 +178,7 @@ func TestCycleTransferRetriesBeforeSingleAdoption(t *testing.T) {
 	}
 }
 func TestCycleNeverRetriesAdoption(t *testing.T) {
-	for _, name := range []string{"commit-uncertain", "invalid-root", "cancelled-after-commit", "late-adopt", "future-receipt", "active-receipt", "outcome-suspected", "bad-floor", "missing-clock", "diagnostics-after-commit"} {
+	for _, name := range []string{"commit-uncertain", "invalid-root", "cancelled-after-commit", "late-adopt", "stale-receipt", "future-receipt", "active-receipt", "outcome-suspected", "bad-floor", "missing-clock", "diagnostics-after-commit"} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture()
 			c, cancel := context.WithCancel(ctx)
@@ -161,6 +196,8 @@ func TestCycleNeverRetriesAdoption(t *testing.T) {
 					cancel()
 				case "late-adopt":
 					f.now = f.now.Add(250 * time.Millisecond)
+				case "stale-receipt":
+					r.CheckedAt = f.now.Add(-time.Nanosecond)
 				case "future-receipt":
 					r.CheckedAt = f.now.Add(time.Second)
 				case "active-receipt":

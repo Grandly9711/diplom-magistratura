@@ -24,8 +24,12 @@ import (
 	app "pipeline-tool/internal/aprime/application/releaseauth"
 )
 
+// systemClock supplies the assessment time for the release-check command. Release
+// validity is evaluated against the local UTC clock sampled by the verifier.
 type systemClock struct{}
 
+// Now returns the current UTC time for a live release check. Cancellation returns the
+// context error and a zero time before a new sample is taken.
 func (systemClock) Now(ctx context.Context) (time.Time, error) {
 	if err := ctx.Err(); err != nil {
 		return time.Time{}, err

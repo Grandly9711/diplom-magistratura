@@ -24,10 +24,13 @@ import (
 var uuid = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 var dns = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-func address(ip string) bool {
+// ValidEndpoint checks a direct transport's numeric IP and port at configuration
+// load and again when opening the client or server. It performs no DNS lookup.
+func ValidEndpoint(ip string, port uint16) bool {
 	p := net.ParseIP(ip)
-	return p != nil && !p.IsUnspecified() && !p.IsMulticast()
+	return port != 0 && p != nil && !p.IsUnspecified() && !p.IsMulticast()
 }
+
 func route(id string) string { return "/v1/trust-state/" + id }
 
 // ClientOptions pins IP/port and enrolled stream. TLS must already enforce normal
@@ -52,7 +55,7 @@ type Client struct {
 // immutable for this instance; rotation requires constructing a new client.
 func NewClient(o ClientOptions) (*Client, error) {
 	t := o.TLS
-	if !address(o.Address) || o.Port == 0 || !uuid.MatchString(o.StreamID) || !validClientTLS(t) {
+	if !ValidEndpoint(o.Address, o.Port) || !uuid.MatchString(o.StreamID) || !validClientTLS(t) {
 		return nil, delivery.ErrDelivery
 	}
 	host := net.JoinHostPort(t.ServerName, strconv.Itoa(int(o.Port)))
@@ -119,15 +122,20 @@ func clientTLS(t *tls.Config) *tls.Config {
 }
 
 // NewI2PClient binds the configured public stream to a captured SAM/TLS route.
-// The caller supplies a separate feed reader identity via the capture. Failed
-// SAM or TLS setup returns no response and cannot reach a direct dial.
+// The reader chain must be current at Open and before the first SAM socket
+// of each Fetch, including when a previously opened client is reused.
 func NewI2PClient(target *i2proute.Route, streamID string) (*Client, error) {
 	name := target.Describe().ServerName
-	if !dns.MatchString(name) || !uuid.MatchString(streamID) {
+	if !dns.MatchString(name) || !uuid.MatchString(streamID) || !target.ClientCurrent(time.Now()) {
 		return nil, delivery.ErrDelivery
 	}
 	tr := newTransport()
-	tr.DialTLSContext = target.DialTLSContext
+	tr.DialTLSContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if !target.ClientCurrent(time.Now()) {
+			return nil, delivery.ErrDelivery
+		}
+		return target.DialTLSContext(ctx, network, address)
+	}
 	tr.DialContext = func(context.Context, string, string) (net.Conn, error) {
 		return nil, delivery.ErrDelivery
 	}

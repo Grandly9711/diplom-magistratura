@@ -38,12 +38,21 @@ type FollowConfig struct {
 	Fetch   delivery.PodFetchConfig
 }
 
+// clock is the live time source for one bounded trust-state cycle. Its UTC samples drive
+// scheduling and diagnostic timestamps independently of any signed expiry in a
+// publication.
 type clock struct{}
 
+// Now samples UTC wall time for the cycle's budget and event checks.
 func (clock) Now() time.Time { return time.Now().UTC() }
 
+// waiter implements the delay between permitted acquisition or publication attempts. It
+// observes the invocation context so a cancelled cycle can end during the delay.
 type waiter struct{}
 
+// Wait accepts a positive duration and waits for its timer or context cancellation. An
+// invalid delay or cancelled context returns ErrCycle before another attempt is
+// authorized.
 func (waiter) Wait(ctx context.Context, duration time.Duration) error {
 	if duration <= 0 || ctx.Err() != nil {
 		return cycle.ErrCycle
@@ -58,8 +67,13 @@ func (waiter) Wait(ctx context.Context, duration time.Duration) error {
 	}
 }
 
+// events writes one structured diagnostic for each stage of the trust-state cycle. The
+// configured writer belongs to the caller and can surface a reporting failure
+// independently of transfer or adoption.
 type events struct{ writer io.Writer }
 
+// Record encodes a cycle event as one JSON value followed by a newline. A write or
+// encoding failure is returned to the cycle.
 func (e events) Record(_ context.Context, v cycle.Event) error {
 	return json.NewEncoder(e.writer).Encode(v)
 }
@@ -73,11 +87,17 @@ func Environment(diagnostics io.Writer) cycle.Environment {
 	return cycle.Environment{Clock: clock{}, Waiter: waiter{}, Events: events{diagnostics}}
 }
 
+// publishAttempt runs one bounded Pod trust-state publication with an optional pinned
+// source event. Its captured configuration selects the publisher, and the worker decodes
+// the publication it receives before exposing it to the scheduler.
 type publishAttempt struct {
 	config publisher.PodConfig
 	event  *pub.Event
 }
 
+// Publish runs the event-specific publisher when an event was supplied and the configured
+// publisher otherwise. It returns a publication only after strict bounded decoding and a
+// final context check.
 func (p publishAttempt) Publish(ctx context.Context, budget time.Duration) (pub.Publication, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
@@ -98,19 +118,28 @@ func (p publishAttempt) Publish(ctx context.Context, budget time.Duration) (pub.
 	return result, nil
 }
 
+// fetchAttempt gives the cycle a captured trust-state HTTP client for the enrolled feed.
+// Each acquisition gets its own timeout from the remaining cycle budget.
 type fetchAttempt struct{ source *truststatehttp.Client }
 
+// Fetch issues the client's request under a child context limited to this attempt's
+// budget and returns the acquired bytes or the client's error.
 func (f fetchAttempt) Fetch(ctx context.Context, budget time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	return f.source.Fetch(ctx)
 }
 
+// adoptAttempt opens the fenced consumer only once a complete publication is available. A
+// delivery pin, when present, binds adoption to the revision selected by the queue.
 type adoptAttempt struct {
 	config fenced.Config
 	pin    *current.DeliveryPin
 }
 
+// Adopt opens the enrolled floor with the attempt deadline, invokes pinned delivery
+// adoption or purpose-based adoption, and closes the connection on return. The caller
+// treats an error at this stage as terminal for the cycle.
 func (a adoptAttempt) Adopt(ctx context.Context, purpose string, blob []byte, budget time.Duration) (current.Receipt, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
@@ -211,20 +240,35 @@ func Follow(ctx context.Context, path, purpose string, output, diagnostics io.Wr
 // ReadFollowConfig loads the closed v2 profile shared by the standalone
 // follower and the scoped delivery-job worker.
 func ReadFollowConfig(path string) (FollowConfig, error) {
+	config, err := ReadFollowStatusConfig(path)
+	if err != nil || !config.Fetch.Feed.Valid() {
+		return FollowConfig{}, cycle.ErrCycle
+	}
+	return config, nil
+}
+
+// ReadFollowStatusConfig loads the closed v2 enrollment for job history. The
+// caller still validates the selected scope and connects to its pinned floor
+// authority. Reading status does not use the configured delivery route.
+func ReadFollowStatusConfig(path string) (FollowConfig, error) {
 	b, err := read(path)
 	var config FollowConfig
-	if err != nil || strictjson.Decode(b, &config, 262144) != nil || !config.valid() {
+	if err != nil || strictjson.Decode(b, &config, 262144) != nil || !config.validEnrollment() {
 		return FollowConfig{}, cycle.ErrCycle
 	}
 	return config, nil
 }
 
 func (c FollowConfig) valid() bool {
+	return c.validEnrollment() && c.Fetch.Feed.Valid()
+}
+
+func (c FollowConfig) validEnrollment() bool {
 	return c.Version == "aprime-pod-trust-state-follow/v2" &&
 		c.Fetch.Version == "aprime-pod-trust-state-fetch/v2" &&
 		c.Fetch.Consumer.Version == "aprime-pod-outcome-current/v2" &&
-		c.Fetch.Consumer.Verification.Version == "aprime-pod-outcome-consumer/v2" &&
-		c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() && c.Fetch.Feed.Valid() && c.Policy.Valid()
+		c.Fetch.Consumer.Verification.ValidProfile() &&
+		c.Fetch.Consumer.Verification.Trust.AsOf.IsZero() && c.Policy.Valid()
 }
 
 // SnapshotID selects the configured enrollment for an explicit purpose.

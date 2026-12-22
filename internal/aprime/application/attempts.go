@@ -126,8 +126,7 @@ func (s StoreIdentity) valid() bool {
 }
 
 func (k AttemptKey) valid() bool {
-	_, err := effect.New(k.Identity)
-	return err == nil && k.Store.valid() && reference(k.Scope.ControlDomainID) &&
+	return k.Identity.Valid() && k.Store.valid() && reference(k.Scope.ControlDomainID) &&
 		reference(k.Scope.PlacementID) && reference(k.Scope.CoordinationID) && reference(k.WorkerID) && k.Epoch > 0
 }
 

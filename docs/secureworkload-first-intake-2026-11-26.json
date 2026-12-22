@@ -1,0 +1,366 @@
+{
+  "date": "2026-11-26",
+  "head": "947e2c3bed07708831ad17369fe62114135812e1",
+  "source": "main with working changes including migration 036",
+  "tools": {
+    "container": [
+      "go version go1.26.11 linux/amd64",
+      "Python 3.13.5",
+      "Kubernetes v1.37.0",
+      "etcd Version: 3.7.0",
+      "Git SHA: 4d71f7c",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: linux/amd64",
+      "argocd: v3.6.2+8e8268e"
+    ],
+    "docker_server": "26.1.5+dfsg1",
+    "python_orchestrator": "3.13.5"
+  },
+  "scope": "Offline Kubernetes envtest GETs replayed into a separately provisioned private PostgreSQL. The Go service verifies a real test DSSE. The issuer and observer hash a two-field fixture spec. The planner uses its own login. No Pod attempt or outcome issued in this experiment.",
+  "original_store": {
+    "case": "baseline_035",
+    "sqlstate": "42883",
+    "diagnostic": "function pipeline_api.read_secureworkload_operation(uuid, bigint) does not exist",
+    "cr_intake_exists": false,
+    "binding_table_exists": false,
+    "legacy_admission_exists": true
+  },
+  "observed_by_named_kubernetes_reader": [
+    {
+      "phase": "first",
+      "uid": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+      "generation": 1,
+      "resourceVersion": "223",
+      "spec": {
+        "clientRequestID": "request-one",
+        "revision": "one"
+      },
+      "file_sha256": "8beead45e1c38e3cdb891b0a5d3663e11f51c2599285cd635665cdb6a8e276df"
+    },
+    {
+      "phase": "next",
+      "uid": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+      "generation": 2,
+      "resourceVersion": "224",
+      "spec": {
+        "clientRequestID": "request-two",
+        "revision": "two"
+      },
+      "file_sha256": "47a05de96dd9c532ff4edcc35961a323444384abc13952fd98830bd437946a51"
+    },
+    {
+      "phase": "recreated",
+      "uid": "6cd00fa0-e1b4-495b-80c2-097187c482e9",
+      "generation": 1,
+      "resourceVersion": "226",
+      "spec": {
+        "clientRequestID": "request-one",
+        "revision": "one"
+      },
+      "file_sha256": "9193c513a7a0e4f0387eb3698d9a77b965e710ce99fed6bf13425126330bb819"
+    }
+  ],
+  "admission_run_jsonl_sha256": "4567713286edd8f8b469fdf5412ef1d65a2d1614a0c3b838905a64207c4872f4",
+  "admission_run": [
+    {
+      "case": "primary",
+      "version": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "network": "none",
+      "release_key_digest": "sha256:7dc1c1031f5014734d2932d6b97d793746eb840f8c0be4935f1649ada0219278"
+    },
+    {
+      "case": "different_observation",
+      "before": {
+        "bindings": 0,
+        "intents": 0,
+        "plans": 0,
+        "operations": 0,
+        "accepted": 0
+      },
+      "after": {
+        "bindings": 0,
+        "intents": 0,
+        "plans": 0,
+        "operations": 0,
+        "accepted": 0
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission: frozen context mismatch"
+    },
+    {
+      "case": "first_and_duplicate",
+      "before": {
+        "bindings": 0,
+        "intents": 0,
+        "plans": 0,
+        "operations": 0,
+        "accepted": 0
+      },
+      "after": {
+        "bindings": 1,
+        "intents": 1,
+        "plans": 0,
+        "operations": 0,
+        "accepted": 1
+      },
+      "exits": [
+        0,
+        0
+      ],
+      "uid": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+      "generation": 1,
+      "before_plan": {
+        "sqlstate": "23514",
+        "diagnostic": "no planned SecureWorkload in scope"
+      }
+    },
+    {
+      "case": "planned_generation",
+      "row": {
+        "PlanID": "f7ea34b1-e75c-4dc5-92a9-4888bf487187",
+        "Target": {
+          "UID": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+          "Name": "release",
+          "Namespace": "test-ns",
+          "Generation": 1,
+          "ClusterIdentity": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "IntentID": "14ae475a-aa76-4d58-91da-f374ed2b7c23",
+        "Revision": 1,
+        "Principal": "release-bot",
+        "SpecDigest": "sha256:ee225c2b434db31be4335822c65b2cf0e8b152d63cfb701df8a3ee46dff7879c",
+        "OperationID": "430ec5eb-01b7-43c8-9f81-f414e4374787",
+        "ClientRequestID": "request-one",
+        "ReleaseEnvelopeDigest": "sha256:03e788686f799cc6a831642aef046c7c7344dd12a973d78ffe86ba290caeb461"
+      }
+    },
+    {
+      "case": "intake_identity",
+      "db_login": "fixture_intake",
+      "release_principal": "release-bot"
+    },
+    {
+      "case": "recreated_same_spec",
+      "uid": "6cd00fa0-e1b4-495b-80c2-097187c482e9",
+      "generation": 1,
+      "before": {
+        "bindings": 1,
+        "intents": 1,
+        "plans": 1,
+        "operations": 1,
+        "accepted": 1
+      },
+      "after": {
+        "bindings": 1,
+        "intents": 1,
+        "plans": 1,
+        "operations": 1,
+        "accepted": 1
+      },
+      "gateway": {
+        "sqlstate": "23514",
+        "diagnostic": "SecureWorkload first admission differs or is no longer current"
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "changed_generation_same_release",
+      "uid": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+      "generation": 2,
+      "before": {
+        "bindings": 1,
+        "intents": 1,
+        "plans": 1,
+        "operations": 1,
+        "accepted": 1
+      },
+      "after": {
+        "bindings": 1,
+        "intents": 1,
+        "plans": 1,
+        "operations": 1,
+        "accepted": 1
+      },
+      "gateway": {
+        "sqlstate": "23514",
+        "diagnostic": "SecureWorkload first admission differs or is no longer current"
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "scoped_roles",
+      "foreign": {
+        "sqlstate": "23514",
+        "diagnostic": "no planned SecureWorkload in scope"
+      },
+      "status": {
+        "sqlstate": "42501",
+        "diagnostic": "permission denied for function read_secureworkload_operation"
+      },
+      "bare_admission": {
+        "sqlstate": "42501",
+        "diagnostic": "permission denied for function admit_released_intent"
+      }
+    },
+    {
+      "case": "planned_generation",
+      "row": {
+        "PlanID": "3eb5d3b3-2da6-4760-b0a7-9803241d8682",
+        "Target": {
+          "UID": "4bfcc9f5-a04b-400b-b4ab-0e87ea6a8105",
+          "Name": "release",
+          "Namespace": "test-ns",
+          "Generation": 2,
+          "ClusterIdentity": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "IntentID": "14ae475a-aa76-4d58-91da-f374ed2b7c23",
+        "Revision": 2,
+        "Principal": "release-bot",
+        "SpecDigest": "sha256:739bd8bde1bd11df7440c07709ab29959ad26ba84f74d735239f6b5e4e8dece4",
+        "OperationID": "6c8dc5bf-f977-4bb7-966a-d2250f1b1009",
+        "ClientRequestID": "request-two",
+        "ReleaseEnvelopeDigest": "sha256:a3bb6b51667ecb743ef87509466b407381bf2e7cfb42257982a90a896ca9cc9f"
+      }
+    },
+    {
+      "case": "stale_replay",
+      "old_operation": "430ec5eb-01b7-43c8-9f81-f414e4374787",
+      "new_operation": "6c8dc5bf-f977-4bb7-966a-d2250f1b1009",
+      "after": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "gateway": {
+        "sqlstate": "23514",
+        "diagnostic": "SecureWorkload stream changed or generation regressed"
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "generation_conflict_rollback",
+      "before": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "after": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "current_operation_state": "active",
+      "gateway": {
+        "sqlstate": "23505",
+        "diagnostic": "duplicate key value violates unique constraint \"secureworkload_generation_once\""
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "domain_request_conflict_rollback",
+      "before": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "after": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "gateway": {
+        "sqlstate": "23505",
+        "diagnostic": "duplicate key value violates unique constraint \"secureworkload_request_once\""
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "same_uid_other_stream",
+      "after": {
+        "bindings": 2,
+        "intents": 2,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 2
+      },
+      "gateway": {
+        "sqlstate": "23514",
+        "diagnostic": "SecureWorkload stream changed or generation regressed"
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "legacy_cannot_be_enrolled_later",
+      "before": {
+        "bindings": 2,
+        "intents": 3,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 3
+      },
+      "after": {
+        "bindings": 2,
+        "intents": 3,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 3
+      },
+      "gateway": {
+        "sqlstate": "23514",
+        "diagnostic": "SecureWorkload first admission differs or is no longer current"
+      },
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    },
+    {
+      "case": "legacy_wins_concurrent_first_admission",
+      "before": {
+        "bindings": 2,
+        "intents": 3,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 3
+      },
+      "after": {
+        "bindings": 2,
+        "intents": 4,
+        "plans": 2,
+        "operations": 2,
+        "accepted": 4
+      },
+      "observed_blocker": "fixture_legacy",
+      "observed_waiter": "fixture_intake",
+      "exit": 1,
+      "stdout_bytes": 0,
+      "diagnostic": "release admission store unavailable or request refused"
+    }
+  ],
+  "reproduction": [
+    "sh conformance/gitopshealth/run-docker.sh",
+    "python3 -I -B conformance/releaseadmission/check-workload-intake.py --observations \"$gate/intake-observations\""
+  ]
+}

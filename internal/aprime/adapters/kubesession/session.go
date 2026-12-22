@@ -78,7 +78,7 @@ func capture(endpoint string, options securetls.Options, reference executor.Sess
 	if err != nil {
 		return nil, err
 	}
-	identity, err := securetls.FromPEM(options.ServerName, options.LeafSPKIDigest, ca, cert, key)
+	identity, err := options.FromPEM(ca, cert, key)
 	if err != nil || len(identity.Certificates) != 1 || len(identity.Certificates[0].Certificate) == 0 || digest(identity.Certificates[0].Certificate[0]) != reference.CredentialDigest {
 		return nil, ErrCapture
 	}

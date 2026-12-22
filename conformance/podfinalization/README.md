@@ -1,78 +1,69 @@
-# Qualified present-Pod terminal consumer
+# Завершение попытки по наблюдению Pod
 
-This opt-in stage consumes `qualified_present_pod/v1` selections from025 and
-derives only Create-only `verifying -> succeeded`. Success here records the
-independently observed intended state. Signed Pod evidence still has unknown
-historical effect/causal authorship. No active ResourceBinding, owned Update,
-hold/budget release, effect retry, KMS, CI success or external outcome is enabled.
+<details>
+<summary>На других языках</summary>
 
-The new026 qualification is a separate proof kind, never a reinterpreted legacy
-Deployment frame or valid label. The004 legacy verdict predicates are copied
-literally with one explicit preceding alternative for this transaction's exact
-qualified Pod completion. Historical001–025 sources and frozen formats remain
-unchanged. The old FSM, terminal immutability, journal and Operation projection
-still run. No old generic collection finalizer accepts the new proof.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Authorize verifies actual Witness DSSE, the complete selected binding/current
-head and latest answered round, closed native v2 Pod projection, qualification,
-current key/epoch/deadline and independent retained CI/intake/plan/body. The
-qualification's actual physical cluster and control domain must match retained
-CI pins; matching attacker-supplied CI and DB copies is insufficient. Only
-Create with no prior UID/binding qualifies; matching annotations are not adopted
-as ownership. A separate finalizer capability is required in addition to024
-Controller LOGIN/OID/purpose/scope enrollment. Selector, Witness and old read
-roles have no finalization grant; the finalizer has no selector writer grant.
+</details>
 
-Finalize reloads admitted parents, NO KEY UPDATE Attempt, current request/trust,
-store/fence/lease and selected head inside a new primary RC transaction. It
-repeats real crypto/current authority and exact retained-context checks. The
-same stable command/selection/proof and all caller CAS pins must still agree.
-The qualified row records the current transaction ID; a historical row cannot
-permit another transition. Qualification, state, journal/projection and an
-immutable receipt commit together. Deferred journal/receipt FKs prevent an
-orphan qualification; late failure rolls everything back. No row-lock upgrade
-to UPDATE is introduced after FK KEY SHARE.
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
 
-SQL checks metadata, currentness, tuple references and privileges. It does not
-verify Ed25519. An authorized DB credential can call its API without the Go
-callback and assert false DB `succeeded`; this remains untrusted metadata. The
-live adversarial case demonstrates that boundary explicitly. Only the legitimate
-application performs the actual verification. Every future external attester
-must independently verify exact raw proof/retained context/current authority;
-it must not trust this row or the DB state. Existing v1 outcome refuses v2.
+Финализатор читает выбранное доказательство присутствия Pod и повторно проверяет его для Create. Квалифицированное совпадение позволяет записать переход verifying → succeeded.
 
-The primary and independent head PostgreSQL authorities have no shared atomic
-transaction. Actual head/qualification checks are fresh at use; a completion
-does not lease those external authorities against later change. No future
-signing permission follows. The upcoming v2 freeze/sign/verification profile
-must re-resolve all authority and verdict-specific proof at its own use site.
+**Что проверить**
+
+Терминальная запись утверждает наблюдаемое состояние. Принадлежность ресурса и причинное авторство действия требуют отдельных оснований.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Идентичность и версия | Идентификатор операции объединяет работу, идентификатор попытки выделяет один запуск. Версия помогает отличить повторное чтение от нового перехода. |
+| Журнал эффекта | Запись перехода показывает, что сохранила БД. Неопределённый внешний эффект требует сверки состояния перед следующим решением. |
+
+Реализация · [service.go · Details](../../internal/aprime/application/podfinalization/service.go#L59)
+
+Проверка или материалы · [check.py · main](check.py#L251)
+
+[Определения](../../docs/wiki/entities.ru.md#attempt) · [Алгоритм](../../docs/wiki/workflows.ru.md#states)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/podfinalization/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="qualified-present-pod-terminal-consumer"></a>
+
+## Квалифицированный клиент терминала Pod
+
+Эта фаза опциона потребляет выбор `qualified_present_pod/v1` от 025 и получает только создатель `verifying -> succeeded`. Успех здесь фиксирует независимо наблюдаемое предполагаемое состояние. Подписанные свидетельства Pod до сих пор не имеют известного исторического авторства effect/causal. Активный ResourceBinding, собственное обновление, выпуск hold/budget, повторное выполнение действия, KMS, успех CI или внешний результат не включены.
+
+Новая квалификация 026 является отдельным видом доказательства, никогда не переосмысленной унаследованной рамкой Deployment или действительной этикеткой. Предикаты вердикта 004 копируются буквально с одной явной предшествующей альтернативой для точного завершения этой транзакции Pod. Источники и замороженные форматы Historical001–025 остаются неизменными. Старый FSM, терминальная неизменность, журнал и проекция Operation все еще работают. Ни одна старая генерическая коллекция финализатор не принимает новое доказательство.
+
+Авторизация проверяет фактический Witness DSSE, полностью выбранную головку binding/current и последний ответ раунда, закрытую родную проекцию v2 Pod, квалификацию, текущий key/epoch/deadline и независимый сохраненный CI/intake/plan/body. Фактический физический кластер и контрольный домен квалификации должны соответствовать сохраненным булавкам CI; соответствие поставляемых злоумышленником копий CI и DB недостаточно. Создавать без предварительных квалификаций UID/binding; соответствующие аннотации не принимаются в качестве собственности. Отдельная возможность финализатор требуется в дополнение к 024 Controller LOGIN/OID/purpose/scope регистрация. Селектор, Witness и старые прочитанные роли не имеют гранта финализация; финализатор не имеет гранта сценариста селектора.
+
+Завершите перезагрузку допущенных родителей, NO KEY UPDATE Attempt, текущих request/trust, store/fence/lease и выбранного руководителя внутри новой первичной транзакции RC. Он повторяет реальные полномочия crypto/current и точные проверки с сохранением контекста. Один и тот же стабильный значок command/selection/proof и все остальные контакты CAS должны быть согласованы. Квалифицированная строка записывает текущую транзакцию ID; историческая строка не может разрешить другой переход. Квалификация, состояние, journal/projection и неизменяемый квитанция объединяются. Отсроченные journal/receipt FK препятствуют сиротской квалификации; поздний отказ отбрасывает все назад. После FK KEY SHARE не вводится обновление до UPDATE.
+
+SQL проверяет метаданные, текучесть, ссылки и привилегии. В настоящее время не подтверждена версия 25519. Авторизованный учетный номер DB может позвонить в API без обратного вызова Go и подтвердить ложный DB `succeeded`; это остается ненадежным метаданные. Живое состязательное дело ясно показывает эту границу. Только законная заявка выполняет фактическую проверку. Каждый будущий внешний аттестатор должен самостоятельно проверить точный необработанный proof/retained context/current; он не должен доверять этому ряду или состоянию DB. Существующий результат v1 отклоняет v2.
+
+Первичный и независимый глава PostgreSQL не имеет совместной атомной сделки. Фактические проверки head/qualification являются свежими в использовании; завершение не аренда, что внешние органы против последующих изменений. Никакого будущего разрешения на подписание не последовало. Предстоящий профиль v2 freeze/sign/verification должен повторно решить все вопросы, связанные с полномочиями и конкретными вердиктами, на своем собственном сайте.
 
 ```sh
 aprime-pod-finalize <config.json> <retained.json> <request.json>
 aprime-pod-finalization-read <config.json> <command-uuid>
 ```
 
-The strict existing Controller-only Pod config supplies explicit primary and
-independent head credentials; Kube/signing fields refuse. Actual inspection uses
-a separate primary clock connection from the terminal transaction. Request holds
-independent CI/context, plan and command/selection/version pins; retained holds
-exact work/head/qualification. Template bytes are restored from retained input,
-then compared with the immutable admitted body. Never bootstrap trusted inputs
-from the candidate DB row. Only a confirmed receipt is printed.
+Существующая конфигурация Controller-only Pod обеспечивает явные первичные и независимые учетные данные головы. Поля Kube/signing отказывают. Фактический осмотр использует отдельное первичное тактовое соединение от терминальной транзакции. Запрос содержит независимые контакты CI/context, план и command/selection/version; сохраненные держат точные байты шаблона work/head/qualification. восстанавливаются с сохраненного ввода, а затем сравниваются с неизменяемым допущенным телом. Никогда не загружайте доверенные входы из строки кандидата DB. Отпечатан только подтвержденный квитанция.
 
-Lost COMMIT acknowledgement returns zero, even if the terminal transaction
-persisted. The separate scoped stable-command reader labels its response
-Historical and returns the original immutable receipt, including after proof/
-head/key expiry or revocation. It performs no current crypto approval. Missing
-lookup does not prove rollback; there is no automatic resubmission or reopening.
+Утерянное подтверждение COMMIT возвращает ноль, даже если транзакция терминала продолжалась. Отдельный объемный считыватель стабильной команды маркирует свой ответ «Исторический» и возвращает исходный неизменяемый квитанция, в том числе после истечения срока действия proof/head/key или отзыв. Он не выполняет текущее одобрение криптовалюты. Пропущенный поиск не доказывает откат; нет автоматического повторного представления или повторного открытия.
 
-Unit tests use real DSSE/qualification over explicit memory ledgers and synthetic
-public fixtures; they prove no live property. The owned live runner composes real
-Executor v2, kind/Cilium, Pod Witness, selector and distinct finalizer/head LOGINs.
-It checks context/CAS supersession, late-write rollback, actual lost COMMIT,
-queued issuer/competing authorizations, scope/OID/RC/ACL, key/head revocation and
-wrong-key bytes through actual metadata APIs. A separate OpenSSL negative checks
-the wrong signature. Pause hooks exist only in `fixture/main.go`.
+Единичные тесты используют реальные DSSE /qualification поверх явных регистров памяти и синтетических публичных тестовые данные; они не доказывают живое свойство. Принадлежащий бегун в прямом эфире состоит из реальных исполнителей v2, kind/Cilium, Pod Witness, селектора и отдельных finalizer/head LOGIN. Он проверяет замену context/CAS, позднюю запись откат, фактический потерянный COMMIT, очереди разрешений issuer/competing, scope/OID/RC/ACL, key/head отзыв и байты с неправильным ключом через фактические API метаданные. Отдельный негатив OpenSSL проверяет неправильную подпись. Паузные крючки существуют только в `fixture/main.go`.
 
 ```sh
 python3 -I -B conformance/podfinalization/check.py --output <new-evidence> \
@@ -83,7 +74,4 @@ python3 -I -B conformance/podfinalization/check.py --output <new-evidence> \
 python3 -I -B conformance/podfinalization/mutate.py --output <new-controls>
 ```
 
-Source inventories and cleanup are mandatory. Copied-source controls require
-full GREEN -> named semantic RED -> restored full GREEN. Author evidence and
-specific detections do not constitute independent acceptance/completeness. Only
-cached pinned Docker assets are used; no Alpine, user cluster, download or KMS.
+Запасы и уборка источников являются обязательными. Для управления копируемым исходным кодом требуется полный GREEN -> названный семантический RED -> восстановленный полный GREEN. Авторские доказательства и конкретные обнаружения не являются независимыми acceptance/completeness. Используются только кэшированные прикрепленные активы Docker; нет Alpine, кластера пользователей, загрузки или KMS.

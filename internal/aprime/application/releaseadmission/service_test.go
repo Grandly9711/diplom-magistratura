@@ -45,6 +45,9 @@ func (t *transaction) Allow(context.Context, GuardRequest, Policy) (string, erro
 	return "guard", t.failure
 }
 
+// store runs the release-admission callback on a controlled transaction, counts
+// invocations and can simulate commit failure. Tests can distinguish an accepted
+// application check from a confirmed outer transaction.
 type store struct {
 	tx          *transaction
 	calls       int
@@ -62,6 +65,8 @@ func (s *store) Transact(ctx context.Context, fn func(Transaction) error) error 
 	return s.commitError
 }
 
+// policies supplies a chosen current admission policy or an error and counts policy
+// lookups during release admission.
 type policies struct {
 	policy Policy
 	calls  int
@@ -73,6 +78,8 @@ func (p *policies) Current(context.Context, string) (Policy, error) {
 	return p.policy, p.err
 }
 
+// crypto returns controlled verification material and tracks calls to the verification
+// port. A hook can change another prerequisite while verification is in progress.
 type crypto struct {
 	decoded releaseauth.Decoded
 	calls   int
@@ -107,6 +114,40 @@ func fixture() (*Service, *store, *policies, *crypto, Context, releaseauth.Mater
 }
 func guard() GuardRequest {
 	return GuardRequest{"attempt", "observation", "guard", "policy:allow", 60000}
+}
+
+func TestWorkloadIntakeRequiresMatchingOriginAndCapableStore(t *testing.T) {
+	s, db, _, verifier, wanted, material := fixture()
+	expected := wanted.Expected
+	origin := WorkloadOrigin{ClusterIdentity: expected.ClusterIdentity, Namespace: expected.Namespace, Name: expected.ResourceName,
+		UID: "test-uid", Generation: 1, ClientRequestID: expected.ClientRequestID, SpecDigest: expected.SpecDigest}
+	for _, change := range []func(*WorkloadOrigin){
+		func(v *WorkloadOrigin) { v.UID = "" },
+		func(v *WorkloadOrigin) { v.UID = "uid\x1b" },
+		func(v *WorkloadOrigin) { v.UID = "u\u0086id" },
+		func(v *WorkloadOrigin) { v.UID = string([]byte{0xff}) },
+		func(v *WorkloadOrigin) { v.UID = strings.Repeat("a", 1025) },
+		func(v *WorkloadOrigin) { v.Generation = 0 },
+		func(v *WorkloadOrigin) { v.ClusterIdentity = "another-cluster" },
+		func(v *WorkloadOrigin) { v.Namespace = "other-ns" },
+		func(v *WorkloadOrigin) { v.Name = "different-cr" },
+		func(v *WorkloadOrigin) { v.ClientRequestID = "other-request" },
+		func(v *WorkloadOrigin) { v.SpecDigest = "another-spec" },
+	} {
+		candidate := origin
+		change(&candidate)
+		if got, err := s.AdmitWorkload(t.Context(), wanted, 0, candidate); got != (Receipt{}) ||
+			!errors.Is(err, ErrContext) || db.calls != 0 || verifier.calls != 0 {
+			t.Fatalf("unexpected intake for %+v: receipt=%+v error=%v", candidate, got, err)
+		}
+	}
+	if _, err := s.Authorize(t.Context(), wanted, material); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.AdmitWorkload(t.Context(), wanted, 0, origin); got != (Receipt{}) || !errors.Is(err, ErrConfiguration) ||
+		db.tx.writes != 1 || db.tx.stage != "authorize" {
+		t.Fatalf("binding was lost on a legacy transaction: receipt=%+v error=%v", got, err)
+	}
 }
 
 func TestFrozenContextCannotBeSubstituted(t *testing.T) {

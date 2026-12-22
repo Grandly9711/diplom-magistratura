@@ -1,28 +1,43 @@
 # ASTRA WORKING TOOL DELTA V3
+
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](ASTRA_WORKING_TOOL_DELTA_V3.en.md) · [简体中文](ASTRA_WORKING_TOOL_DELTA_V3.zh-CN.md)
+
+</details>
+
+<a id="astra-working-tool-delta-v3"></a>
+<a id="override-к-уже-переданным-astra-mastercompact-prompt"></a>
+
 ## Override к уже переданным Astra master/compact prompt
 
 Используй этот файл как **добавление и приоритетный override**, а не как новый полный master prompt. Не пересказывай старый prompt. Продолжай текущий milestone, но учитывай изменения ниже.
+
+<a id="1-целевая-форма-продукта"></a>
 
 ## 1. Целевая форма продукта
 
 Целевая система должна развиваться не только как исследовательский прототип, а как **рабочий self-hosted инструмент**:
 
-> Autonomous Secure Infrastructure Orchestrator
+> Автономная безопасная инфраструктура Orchestrator
 
 Эксплуатационные свойства:
-- self-hosted;
+- саморасположенный;
 - CLI-first UX на раннем этапе;
-- intent-driven deployment;
-- reproducible lifecycle;
-- verified OCI delivery;
-- Kubernetes execution;
+- развертывание, управляемое умыслом;
+- воспроизводимый жизненный цикл;
+- Проверенная доставка OCI;
+- исполнение Kubernetes;
 - Tor/I2P delivery и service publication;
-- observability;
-- deterministic self-healing;
-- TTL/automatic teardown;
-- production/research/blue-team/sanctioned red-team/cyber-range profiles.
+- наблюдаемость;
+- детерминированное самовосстановление;
+- TTL/automatic снос;
+- Профили production/research/blue-team/sanctioned red-team/cyber-range.
 
 Не делай одноразовые research stubs, если milestone можно оформить как повторно используемый модуль.
+
+<a id="2-рабочий-инструмент-не-отменяет-m0m6"></a>
 
 ## 2. Рабочий инструмент не отменяет M0→M6
 
@@ -40,6 +55,8 @@ M6 ML usefulness
 
 Не прыгать к Tor/I2P/AI ради видимого функционала.
 
+<a id="3-сохранять-существующий-jenkins-cli"></a>
+
 ## 3. Сохранять существующий Jenkins CLI
 
 Бакалаврская функциональность остаётся compatibility path:
@@ -55,6 +72,8 @@ Signed DeploymentIntent -> Verified Artifact -> KubernetesExecutor
 ```
 
 Jenkins — adapter, но рабочий.
+
+<a id="4-ux-должен-стать-lifecycle-oriented"></a>
 
 ## 4. UX должен стать lifecycle-oriented
 
@@ -72,6 +91,8 @@ destroy
 
 Точные имена команд могут отличаться. Не добавляй CLI-команды раньше устойчивых внутренних contracts.
 
+<a id="5-buildplan--artifactdescriptor--deploymentintent"></a>
+
 ## 5. BuildPlan / ArtifactDescriptor / DeploymentIntent
 
 Разделение обязательно:
@@ -84,6 +105,8 @@ Project -> Discover -> BuildPlan -> Builder/CI
 ```
 
 `DeploymentIntent` не является build recipe и не использует `latest` как identity.
+
+<a id="6-verified-deployment-path-должен-быть-реальным"></a>
 
 ## 6. Verified deployment path должен быть реальным
 
@@ -100,31 +123,37 @@ untrusted source
 
 Не считать проверку локального архива достаточной, если runtime потом pull'ит другой объект.
 
-## 7. Approved registry — practical bridge
+<a id="7-approved-registry--practical-bridge"></a>
+
+## 7. Утвержденный реестр — практический мост
 
 Не писать собственный registry/CRI. Использовать существующий private OCI registry как trusted bridge.
 
 Нужны:
-- import/push verified content;
-- registry digest confirmation;
-- scoped credentials;
-- explicit registry trust;
-- failure handling;
-- cleanup policy.
+- Проверенный контент import/push;
+- Реестр подтверждения дайджест;
+- ограниченные полномочия;
+- явный траст реестра;
+- обработка неисправностей;
+- Политика очистки.
+
+<a id="8-bootstrap--отдельная-процедура"></a>
 
 ## 8. Bootstrap — отдельная процедура
 
 Отдельно описать bootstrap:
-- controller;
-- policy store;
-- operation store;
-- release trust roots;
-- approved registry;
-- executor identity;
-- target cluster/context;
-- initial system images.
+- контроллер;
+- магазин полисов;
+- операционный магазин;
+- Освобождение корней доверия;
+- утвержденный реестр;
+- личность исполнителя;
+- Цель cluster/context;
+- Первоначальные системные изображения.
 
 Bootstrap можно автоматизировать Ansible/Terraform/OpenTofu/cloud-init/scripts, но не смешивать с runtime Recovery Controller.
+
+<a id="9-профили--ортогональные-axes"></a>
 
 ## 9. Профили — ортогональные axes
 
@@ -155,27 +184,31 @@ recovery_authority: autonomous
 
 Это позволяет сочетать `redteam-lab + onion + ttl`, `production + tor delivery`, `blueteam + persistent` и т.д.
 
-## 10. Red-team/cyber-range — first-class operational profile
+<a id="10-red-teamcyber-range--first-class-operational-profile"></a>
+
+## 10. Red-team/cyber-range — первоклассный эксплуатационный профиль
 
 Платформа должна быть удобна для санкционированных лабораторий:
 - быстрый bootstrap;
-- isolated environment;
+- изолированная среда;
 - TTL;
-- automatic teardown;
-- Tor/I2P publication;
-- extended telemetry;
-- recovery;
-- reproducible scenario recreation.
+- автоматический снос;
+- Публикация Tor/I2P;
+- расширенная телеметрия;
+- восстановление;
+- воспроизводимый сценарий отдыха.
 
-Authorized C2/adversary-emulation component в cyber range рассматривается как **workload**, а не как внутренний protocol платформы.
+Authorized C2/adversary-emulation component в cyber range рассматривается как **рабочая нагрузка**, а не как внутренний protocol платформы.
 
 Не делать частью core:
-- infection;
-- implant enrollment;
-- stealth persistence;
-- credential theft;
-- anti-forensics;
-- covert arbitrary tasking.
+- инфекция;
+- Имплантат регистрация;
+- Стелс настойчивость;
+- кража учетных данных;
+- антикриминалистика;
+- Тайное произвольное задание.
+
+<a id="11-self-healing-должен-быть-эксплуатационным-контуром"></a>
 
 ## 11. Self-healing должен быть эксплуатационным контуром
 
@@ -187,70 +220,80 @@ Intent -> Deploy -> Observe -> Detect -> Plan -> Guard
 ```
 
 Обязательны:
-- persistent operation journal;
-- budgets;
+- постоянный операционный журнал;
+- бюджеты;
 - cooldown/backoff;
-- UNKNOWN/indeterminate state;
-- reconciliation;
-- fresh post-action evidence;
-- Safe Mode.
+- состояние UNKNOWN/indeterminate;
+- примирение;
+- свежие доказательства после действия;
+- Безопасный режим.
 
 Recovery должен переживать restart controller.
+
+<a id="12-не-дублировать-kubernetes-native-healing"></a>
 
 ## 12. Не дублировать Kubernetes native healing
 
 Не повторять то, что Kubernetes уже делает:
-- replica reconciliation;
+- реплика примирения;
 - обычный Pod restart;
 - стандартный Deployment rollout.
 
 Первый custom recovery action set:
-- wait;
-- retry fetch;
+- Подожди.
+- повторное извлечение;
 - разрешённая смена source/route;
-- abort/scoped freeze;
-- verification-driven Safe Mode.
+- Заморозка abort/scoped;
+- Безопасный режим, управляемый проверкой.
+
+<a id="13-tori2p--рабочие-adapters-после-m3"></a>
 
 ## 13. Tor/I2P — рабочие adapters после M3
 
 Каждый adapter проходит один conformance suite:
-- content identity;
+- Идентичность контента;
 - cancellation/deadlines;
-- partial read;
-- size limits;
-- unavailable route;
-- wrong origin;
-- forbidden direct fallback;
-- unknown health;
-- cold bootstrap;
-- gateway outage.
+- частичное чтение;
+- предельные размеры;
+- недоступный маршрут;
+- неправильного происхождения;
+- Запрещенные прямые откаты;
+- Неизвестное здоровье;
+- холодный бутстрап;
+- Отключение шлюза.
 
 Transport switch не меняет artifact identity.
+
+<a id="14-service-publication-отделить-от-artifact-delivery"></a>
 
 ## 14. Service publication отделить от artifact delivery
 
 Не смешивать `ArtifactTransport` и `ServicePublisher`.
 
 Для Onion/I2P publication отдельно проверять:
-- key/destination persistence;
+- key/destination - настойчивость;
 - publish/unpublish;
-- reachability;
-- lifecycle;
-- teardown;
-- accidental public exposure;
-- identity scope.
+- достижимость;
+- жизненный цикл;
+- разорвать;
+- случайное публичное облучение;
+- Идентификационный охват.
 
-## 15. Practical transport topology MVP
+<a id="15-practical-transport-topology-mvp"></a>
 
-Для первого стенда предпочесть отдельный **lab gateway / transport service** вместо обязательного Tor/I2P daemon на каждом worker.
+## 15. Практическая транспортная топология MVP
+
+Для первого стенда предпочесть отдельный **Лабораторные шлюзы/транспортные услуги** вместо обязательного Tor/I2P daemon на каждом работник.
 
 Цель:
-- warm sessions;
+- теплые сеансы;
 - меньше coupling;
 - разделение identities по security domain;
 - проще update/testing.
 
 Пересмотреть по результатам измерений.
+
+<a id="16-ttl--teardown--обязательная-функция-временных-сред"></a>
 
 ## 16. TTL / teardown — обязательная функция временных сред
 
@@ -264,52 +307,60 @@ lifecycle:
 ```
 
 Teardown success требует verification:
-- resources removed;
-- publication removed;
-- temporary credentials revoked;
-- partial cleanup reported.
+- вывозимые ресурсы;
+- публикация удалена;
+- временно отозванные полномочия;
+- Сообщалось о частичной уборке.
+
+<a id="17-status-и-audit--часть-ux"></a>
 
 ## 17. Status и audit — часть UX
 
 Инструмент должен уметь показывать:
-- accepted intent revision;
-- artifact digest;
-- current target;
-- current delivery/publication route;
-- recovery state;
-- last verified state;
-- operation history;
-- terminal reason.
+- принятый пересмотр намерений;
+- Артефакт дайджест;
+- текущая цель;
+- текущий маршрут delivery/publication;
+- Восстановительное состояние;
+- последнее проверенное состояние;
+- история операций;
+- Окончательная причина.
 
 Пользователь не должен читать SQLite вручную для обычной диагностики.
+
+<a id="18-operation-journal--часть-operational-model"></a>
 
 ## 18. Operation journal — часть operational model
 
 Хранить минимум:
 - episodeID / operationID;
-- intent revision;
-- target UID;
-- action;
-- state;
-- timestamps;
-- evidence references;
-- outcome.
+- пересмотр намерений;
+- Цель UID;
+- действие;
+- государство;
+- временные метки;
+- Доказательные ссылки;
+- результат.
 
 После restart:
 - восстановить journal;
 - проверить ownership;
-- reconcile UNKNOWN;
+- примирить UNKNOWN;
 - не сбрасывать budgets/cooldowns.
 
-## 19. Single active execution authority
+<a id="19-single-active-execution-authority"></a>
+
+## 19. Единый орган по активному исполнению
 
 MVP:
 - один активный controller/executor;
-- persistent local SQLite journal;
+- Постоянный локальный SQLite журнал;
 - явное ownership locking/fencing;
-- no HA claim.
+- Нет претензий HA.
 
 `replicas:1` недостаточно как гарантия.
+
+<a id="20-telemetry-единая-для-operations-и-research"></a>
 
 ## 20. Telemetry единая для operations и research
 
@@ -327,6 +378,8 @@ ML
 
 Observation включает source, receive time, target UID/version, freshness, units, missing/unknown и validity window.
 
+<a id="21-система-должна-работать-без-ml"></a>
+
 ## 21. Система должна работать без ML
 
 До M6 система должна быть полноценным рабочим deterministic инструментом.
@@ -340,6 +393,8 @@ rules + guard
 остаются рабочими.
 
 ML — advisor, а не обязательная runtime dependency.
+
+<a id="22-первый-practical-vertical-slice"></a>
 
 ## 22. Первый practical vertical slice
 
@@ -360,22 +415,26 @@ signed stateless OCI workload
 
 Сначала сделать это надёжно. Затем Tor. Затем I2P.
 
+<a id="23-red-team-like-operational-qualities-которые-переносим"></a>
+
 ## 23. Red-team-like operational qualities, которые переносим
 
 Как универсальные infrastructure qualities:
-- fast bootstrap;
-- self-hosted operation;
-- ephemeral infrastructure;
+- быстрый бутстрап;
+- самоорганизующаяся операция;
+- эфемерная инфраструктура;
 - TTL;
-- automatic teardown;
-- route abstraction;
-- rapid recreation;
-- short-lived credentials;
-- minimal manual recovery;
-- isolated environments;
-- reproducible scenario deployment.
+- автоматический снос;
+- абстракция маршрута;
+- быстрый отдых;
+- недолговечные полномочия;
+- минимальное ручное восстановление;
+- изолированные среды;
+- воспроизводимый сценарий развертывания.
 
 Не переносить malware-specific behavior в core.
+
+<a id="24-критерий-рабочего-milestone"></a>
 
 ## 24. Критерий рабочего milestone
 
@@ -392,6 +451,8 @@ command/config
 
 Интерфейс без первого потребителя — повод пересмотреть scope.
 
+<a id="25-operational-goal-после-m4"></a>
+
 ## 25. Operational goal после M4
 
 Система без ML должна уметь:
@@ -400,7 +461,7 @@ command/config
 3. получить artifact по разрешённому route;
 4. проверить artifact;
 5. поместить в approved registry;
-6. deploy по digest;
+6. deploy по дайджест;
 7. проверить состояние;
 8. вести journal;
 9. пережить restart controller;
@@ -411,6 +472,8 @@ command/config
 14. показывать status оператору.
 
 Это минимально убедительная версия **рабочего автономного инструмента**.
+
+<a id="26-что-делать-astra-сейчас"></a>
 
 ## 26. Что делать Astra сейчас
 

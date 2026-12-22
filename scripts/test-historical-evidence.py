@@ -20,6 +20,11 @@ spec.loader.exec_module(history)
 
 
 class ScopePolicyTests(unittest.TestCase):
+    """Test the narrow transformation permitted when reproducing historical evidence.
+
+    Changes beyond the documented guard or to the original auditor are rejected by the
+    policy check.
+    """
     def source(self, name):
         path = history.packet(name).as_posix()
         read = history.archive["git_bytes"]
@@ -68,6 +73,11 @@ class ScopePolicyTests(unittest.TestCase):
 
 
 class PacketIntegrityTests(unittest.TestCase):
+    """Test historical packet identity against the revision-pinned tree.
+
+    An unrelated working-tree edit is distinguishable from a missing packet or altered
+    original bytes.
+    """
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="aprime-history-integrity-")
         self.addCleanup(self.temporary.cleanup)

@@ -1,26 +1,56 @@
-# UML и даталогическая модель pipeline-tool A′
+# Каталог решений и исторических протоколов
+
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../README.md) · [Справочник модулей](../docs/wiki/modules.ru.md)
+
+Каталог даёт маршрут от даты и вопроса до решения, отчёта и соответствующего снимка Git. Он помогает отличить проектное требование от измеренного результата.
+
+**Что проверить**
+
+При цитировании укажите ревизию и условия прогона. Действующие команды собраны в справочнике процессов текущей ветки.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Владелец решения | Команда получает только полномочия, предусмотренные её ролью. В архитектурной схеме отдельно показаны источник запроса, наблюдатель и потребитель результата. |
+| Ревизия и подтверждение | Проектное решение описывает требование. Ссылка на код и протокол с указанной версией позволяют проверить состояние реализации. |
+
+Реализация · [ARCHIVE.md](ARCHIVE.md)
+
+Проверка или материалы · [INTEGRATION-all-work-2026-10-29.json](INTEGRATION-all-work-2026-10-29.json)
+
+[Определения](../docs/wiki/entities.ru.md#identifiers) · [Алгоритм](../docs/wiki/workflows.ru.md#layers)
+
+<a id="record"></a>
+
+<a id="uml-и-даталогическая-модель-pipeline-tool-a"></a>
+
+## UML и даталогическая модель pipeline-tool A′
 
 Названия файлов, отсутствующих в доступной истории Git, приведены без ссылки.
 
-Версия: 2026-09-12  
+Версия: 2026-09-12<br>
 Назначение: демонстрация преподавателю, согласование архитектуры и канонический контекст для агентов.
 
-Быстрый вход: единый атлас всех диаграмм (`ALL-DIAGRAMS.md`),
-сценарий демонстрации (`PRESENTATION-NOTES.md`), [контекст для агентов](AGENT-CONTEXT.md),
-реализационные ссылки (`REFERENCES.md`) и
-сводная ревизия PostgreSQL/crypto/схемы №03 (`ARCHITECTURE-REVISION-2026-09-12.md`).
+Быстрый вход: единый атлас всех диаграмм (`ALL-DIAGRAMS.md`), сценарий демонстрации (`PRESENTATION-NOTES.md`), [контекст для агентов](../docs/wiki/records/handoff/AGENT-CONTEXT.ru.md), реализационные ссылки (`REFERENCES.md`) и сводная ревизия PostgreSQL/crypto/схемы №03 (`ARCHITECTURE-REVISION-2026-09-12.md`).
 
 Научный вектор:
 
 > Метод безопасного восстановления доставки подписанных OCI-артефактов в Kubernetes при
 > избирательном нарушении сетевой доступности.
 
-Архитектурный стиль — Hexagonal Architecture / Ports and Adapters поверх цикла MAPE-K.
-Главный GoF-паттерн целевого научного ядра — State; дополнительно применяются Strategy, Command и
-Adapter. Если в коде останется только `switch`/таблица переходов без объектов состояния, это нужно
-честно называть явной FSM, а не реализацией GoF State.
+Архитектурный стиль — Hexagonal Architecture / Ports and Adapters поверх цикла MAPE-K. Главный GoF-паттерн целевого научного ядра — State; дополнительно применяются Strategy, Command и Adapter. Если в коде останется только `switch`/таблица переходов без объектов состояния, это нужно честно называть явной FSM, а не реализацией GoF State.
 
-## 1. Статусы модели
+<a id="1-статусы-модели"></a>
+
+### 1. Статусы модели
 
 | Маркер | Значение |
 |---|---|
@@ -32,12 +62,11 @@ Adapter. Если в коде останется только `switch`/табл�
 
 Все диаграммы ниже изображают TARGET-A′, если прямо не указано иное.
 
-Каноничны 22 файла `diagrams/*.mmd`. Их исходники вшиты блоками кода в
-[[ALL-DIAGRAMS]] и рендерятся Obsidian непосредственно из текста; каталога с растровым экспортом
-в репозитории нет. При необходимости SVG для печати собирается `render-diagrams.sh` из
-`diagrams/*.mmd` и в репозиторий не коммитится.
+Каноничны 22 файла `diagrams/*.mmd`. Их исходники вшиты блоками кода в [[ALL-DIAGRAMS]] и рендерятся Obsidian непосредственно из текста; каталога с растровым экспортом в репозитории нет. При необходимости SVG для печати собирается `render-diagrams.sh` из `diagrams/*.mmd` и в репозиторий не коммитится.
 
-## 2. Что считать канонической архитектурой
+<a id="2-что-считать-канонической-архитектурой"></a>
+
+### 2. Что считать канонической архитектурой
 
 Основная типизированная цепочка:
 
@@ -51,38 +80,34 @@ Adapter. Если в коде останется только `switch`/табл�
       → VerificationEvidence
       → BoundTarget
 
-Guard — stateless Policy Decision Point. Состояние принадлежит Operation/EffectAttempt FSM и
-operation store. Executor является Policy Enforcement Point и принимает только
-AuthorizedCommand.
+Охрана — точка принятия политических решений без гражданства. Состояние принадлежит Operation/EffectAttempt FSM и operation store. Executor является Policy Enforcement Point и принимает только AuthorizedCommand.
 
-`OwnedTargetSnapshot` и `BoundTarget` — разные типы. Первый является предэффектным результатом
-fresh read, совпавшим с prior trusted `ResourceBinding`; второй — постэффектная проекция,
-создаваемая только из `VerificationEvidence(matches)`.
+`OwnedTargetSnapshot` и `BoundTarget` — разные типы. Первый является предэффектным результатом fresh read, совпавшим с prior trusted `ResourceBinding`; второй — постэффектная проекция, создаваемая только из `VerificationEvidence(matches)`.
 
 Создание и обновление имеют разные протоколы:
 
 - AbsentTarget → Kubernetes Create с owner marker;
 - AlreadyExists → повторное чтение и новый plan, но не SSA-upsert;
-- OwnedTargetSnapshot → conditional SSA только разрешённых полей, dedicated field manager,
-  `force=false`, UID и resourceVersion внутри server-enforced request;
+- OwnedTargetSnapshot → conditional SSA только разрешённых полей, dedicated field manager, `force=false`, UID и resourceVersion внутри server-enforced request;
 - Foreign/Ambiguous/Unsupported → fail closed до mutation.
 
-Retry создаёт новый EffectAttempt внутри прежних Operation и Effect только после authoritative
-`NO_EFFECT`. Текущий `NotFound` доказывает лишь `CURRENTLY_ABSENT`; продолжение после него требует
-нового Plan/Effect и Guard cycle. Indeterminate outcome всегда сначала проходит read-only
-reconciliation.
+Retry создаёт новый EffectAttempt внутри прежних Operation и Effect только после authoritative `NO_EFFECT`. Текущий `NotFound` доказывает лишь `CURRENTLY_ABSENT`; продолжение после него требует нового Plan/Effect и Guard cycle. Indeterminate outcome всегда сначала проходит только для чтения reconciliation.
 
-## 3. Каталог диаграмм
+<a id="3-каталог-диаграмм"></a>
 
-### 3.1 Контекст и компоненты
+### 3. Каталог диаграмм
+
+<a id="31-контекст-и-компоненты"></a>
+
+#### 3.1 Контекст и компоненты
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 01 | System Context (`01-system-context.mmd`) | Акторы, внешние системы и три trust boundary |
-| 02 | Hexagonal Components (`02-hexagonal-components.mmd`) | Driving adapters, use cases, чистое ядро, PEP, ports и adapters |
+| 01 | Системный контекст (`01-system-context.mmd`) | Акторы, внешние системы и три граница доверия |
+| 02 | Гексагональные компоненты (`02-hexagonal-components.mmd`) | Driving adapters, use cases, чистое ядро, PEP, ports и adapters |
 | 11 | Deployment (`11-deployment.mmd`) | Runtime nodes, RBAC/capabilities, изолированный PostgreSQL и optional advisor/Tor |
-| 20 | Presentation architecture (`20-architecture-presentation-view.mmd`) | Компактная схема для основного слайда |
-| 21 | Threat and fault model (`21-threat-fault-model.mmd`) | Допущения, отказы в scope, competing actor и явный out-of-scope |
+| 20 | Архитектура презентации (`20-architecture-presentation-view.mmd`) | Компактная схема для основного слайда |
+| 21 | Модель угрозы и неисправности (`21-threat-fault-model.mmd`) | Допущения, отказы в scope, competing actor и явный out-of-scope |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/01-system-context.mmd`
 
@@ -92,12 +117,14 @@ reconciliation.
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/21-threat-fault-model.mmd`
 
-### 3.2 Доменная модель
+<a id="32-доменная-модель"></a>
+
+#### 3.2 Доменная модель
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 03 | Target domain classes (`03-target-domain-class.mmd`) | Intent, session, identity, target resolution и ownership proof |
-| 04 | Operation domain classes (`04-operation-domain-class.mmd`) | Recovery episode, policy, operation/effect/attempt, command, receipt и evidence |
+| 03 | Классы целевых доменов (`03-target-domain-class.mmd`) | Intent, session, identity, target resolution и ownership proof |
+| 04 | Классы доменов Operation (`04-operation-domain-class.mmd`) | Recovery episode, policy, operation/effect/attempt, command, квитанция и evidence |
 | 19 | GoF State (`19-gof-state-pattern.mmd`) | Context, State interface, concrete states и TransitionResult |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/03-target-domain-class.mmd`
@@ -106,69 +133,74 @@ reconciliation.
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/19-gof-state-pattern.mmd`
 
-### 3.3 Поведение и отказоустойчивость
+<a id="33-поведение-и-отказоустойчивость"></a>
+
+#### 3.3 Поведение и отказоустойчивость
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 05 | Main deploy sequence (`05-main-deploy-sequence.mmd`) | Полный успешный/отклонённый deploy от intent до evidence |
-| 06 | Ownership create/update (`06-ownership-create-update-sequence.mmd`) | Pre-effect ownership, create race и безопасный update |
-| 07 | Unknown outcome reconciliation (`07-unknown-reconciliation-sequence.mmd`) | Startup, store UUID, epoch, indeterminate и reconciliation |
-| 08 | Recovery MAPE-K (`08-recovery-mape-k-sequence.mmd`) | Monitor–Analyze–Plan–Execute–Knowledge и двойная проверка Guard |
-| 09 | [EffectAttempt state machine](diagrams/09-effect-attempt-state.mmd) | Полный FSM и запрет blind retry |
-| 10 | Deploy activity (`10-deploy-activity.mmd`) | Алгоритм принятия решений в одной схеме |
-| 14 | Write-ahead transaction (`14-write-ahead-transaction-sequence.mmd`) | Транзакционная граница до внешнего effect |
-| 18 | Guarded artifact acquisition (`18-guarded-artifact-acquisition-sequence.mmd`) | Fetch/trust lookup как отдельный effect с budget до network contact |
-| 24 | Witness evidence protocol (`24-witness-evidence-protocol.mmd`) | Challenge-bound получение evidence: nonce и срок от сервера, подпись Witness, проверка при приёме |
+| 05 | Основная последовательность развертывания (`05-main-deploy-sequence.mmd`) | Полный успешный/отклонённый deploy от intent до evidence |
+| 06 | Владение create/update (`06-ownership-create-update-sequence.mmd`) | Pre-effect ownership, create race и безопасный update |
+| 07 | Неизвестный результат сверки (`07-unknown-reconciliation-sequence.mmd`) | Startup, store UUID, epoch, indeterminate и reconciliation |
+| 08 | Восстановление MAPE-K (`08-recovery-mape-k-sequence.mmd`) | Monitor–Analyze–Plan–Execute–Knowledge и двойная проверка Guard |
+| 09 | [EffectAttempt государственная машина](diagrams/09-effect-attempt-state.mmd) | Полный FSM и запрет слепой повтор |
+| 10 | Активность развертывания (`10-deploy-activity.mmd`) | Алгоритм принятия решений в одной схеме |
+| 14 | Сделка Write-ahead (`14-write-ahead-transaction-sequence.mmd`) | Транзакционная граница до внешнего effect |
+| 18 | Охраняемый артефакт (`18-guarded-artifact-acquisition-sequence.mmd`) | Fetch/trust lookup как отдельный effect с budget до network contact |
+| 24 | Протокол доказательств Witness (`24-witness-evidence-protocol.mmd`) | Challenge-bound получение evidence: nonce и срок от сервера, подпись Witness, проверка при приёме |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/05-main-deploy-sequence.mmd`
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/09-effect-attempt-state.mmd`
 
-### 3.4 Данные и научная трассируемость
+<a id="34-данные-и-научная-трассируемость"></a>
+
+#### 3.4 Данные и научная трассируемость
 
 | № | Диаграмма | Что объясняет |
 |---:|---|---|
-| 12 | Identity and planning ER (`12-core-data-er.mmd`) | Store identity, runtime, cluster/session, intent и immutable plan |
-| 16 | Execution and audit ER (`16-execution-audit-er.mmd`) | Operation/effect/attempt, Guard, receipts и append-only audit |
-| 17 | Recovery and evidence ER (`17-recovery-evidence-er.mmd`) | Episodes, budgets, observations, evidence и current binding |
-| 13 | Research ER extension (`13-research-data-er.mmd`) | Manifest, full candidate set, choice, Guard binding и observed outcome |
-| 15 | Research traceability (`15-research-traceability.mmd`) | Связь гипотез, архитектурных механизмов и evidence/tests |
+| 12 | Идентификация и планирование ER (`12-core-data-er.mmd`) | Store identity, runtime, cluster/session, intent и immutable plan |
+| 16 | Выполнение и аудит ER (`16-execution-audit-er.mmd`) | Operation/effect/attempt, Guard, квитанция и append-only audit |
+| 17 | Восстановление и доказательства ER (`17-recovery-evidence-er.mmd`) | Episodes, budgets, observations, evidence и current binding |
+| 13 | Расширение ER (`13-research-data-er.mmd`) | Manifest, full candidate set, choice, Guard binding и observed outcome |
+| 15 | Прослеживаемость исследований (`15-research-traceability.mmd`) | Связь гипотез, архитектурных механизмов и evidence/tests |
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/12-core-data-er.mmd`
 
 См. схему в [[ALL-DIAGRAMS]] и исходник `diagrams/15-research-traceability.mmd`
 
-ER-диаграммы 12, 16 и 17 являются тремя представлениями одной физической core-схемы, а не тремя
-разными базами. Диаграмма 13 — отдельная опциональная миграция.
+ER-диаграммы 12, 16 и 17 являются тремя представлениями одной физической core-схемы, а не тремя разными базами. Диаграмма 13 — отдельная опциональная миграция.
 
-## 4. Инварианты TARGET-A′
+<a id="4-инварианты-target-a"></a>
+
+### 4. Инварианты TARGET-A′
 
 | ID | Инвариант | Основной механизм |
 |---|---|---|
-| I01 | Мутация затрагивает только точный namespaced Deployment/container | TargetSpec, exact read, MutationScope |
-| I02 | Чужой или неоднозначный объект не изменяется | TargetResolution=Foreign/Ambiguous → deny |
-| I03 | Ownership проверяется до effect | prior trusted binding + fresh pre-read + stable owner marker; marker alone insufficient |
-| I04 | Create race не превращается в изменение чужого объекта | Create; AlreadyExists → re-read/re-plan |
-| I05 | Update связан с UID/resourceVersion и owner ID атомарно на сервере | conditional SSA request; stale UID/RV must be rejected by conformance test |
-| I06 | Context name не считается cluster identity | endpoint + CA/SPKI digest + incarnation signal |
-| I07 | Identity кластера проверяется перед каждой mutation-фазой | KubeSession revalidation |
+| I01 | Мутация затрагивает только точный namespaced Deployment/container | TargetSpec, читать точно, MutationScope |
+| I02 | Чужой или неоднозначный объект не изменяется | TargetResolution = Foreign/Ambiguous отрицать |
+| I03 | Ownership проверяется до effect | предварительное доверенное связывание + свежий предварительный прочтение + стабильный маркер владельца; одного маркера недостаточно |
+| I04 | Create race не превращается в изменение чужого объекта | создавать; AlreadyExists → re-read/re-plan |
+| I05 | Update связан с UID/resourceVersion и owner ID атомарно на сервере | Условный запрос SSA; несвежий UID/RV должен быть отклонен тестом соответствия |
+| I06 | Context name не считается cluster identity | конечная точка + CA/SPKI дайджест + сигнал воплощения |
+| I07 | Identity кластера проверяется перед каждой mutation-фазой | KubeSession ревальвация |
 | I08 | Observe, MutateOwned и Bootstrap — разные session/capability и RBAC | отдельные handles, ports/adapters/credentials при одной cluster identity |
-| I09 | Artifact принимается только по pinned digest и непросроченному ArtifactAuthorization | signer identity, trust-policy version, transparency evidence и текущий trust epoch |
-| I10 | Guard decision связан с точным plan/policy/session/target digest и сроком | GuardDecision + AuthorizedCommand |
+| I09 | Artifact принимается только по pinned дайджест и непросроченному ArtifactAuthorization | signer identity, trust-policy version, transparency evidence и текущий эпоха доверия |
+| I10 | Guard decision связан с точным plan/policy/session/target дайджест и сроком | GuardDecision + AuthorizedCommand |
 | I11 | Executor не принимает непроверенный ActionPlan | тип AuthorizedCommand |
 | I12 | Каждый внешний effect резервируется и журналируется до I/O | PostgreSQL transaction + row locks/CAS + may-have-been-sent marker; включая artifact/network contact |
 | I13 | operation ID и idempotency key не смешиваются | отдельные поля и UNIQUE `(idempotency_version, idempotency_key)` |
-| I14 | Unknown outcome не вызывает blind retry | `CURRENTLY_ABSENT` не равно `NO_EFFECT`; same-Effect retry только после authoritative proof |
-| I15 | Budgets/cooldowns переживают рестарт и резервируются атомарно | operation store + budget accounts |
-| I16 | Пустой/подменённый store не считается первым запуском | expected store UUID + explicit init |
+| I14 | Unknown outcome не вызывает слепой повтор | `CURRENTLY_ABSENT` не равно `NO_EFFECT`; same-Effect retry только после authoritative proof |
+| I15 | Budgets/cooldowns переживают рестарт и резервируются атомарно | Операционный магазин + бюджетные счета |
+| I16 | Пустой/подменённый store не считается первым запуском | ожидаемый магазин UUID + эксплицитный |
 | I17 | Single writer не объявляется exactly-once/fencing K8s API | честная граница гарантии |
-| I18 | Receipt без свежего evidence не создаёт BoundTarget | Verifier + resource binding projection |
+| I18 | Receipt без свежего evidence не создаёт BoundTarget | Верификатор + проектирование привязки ресурсов |
 | I19 | Каждый Kubernetes Effect связан с точным immutable Plan | retry сохраняет Effect/Plan; re-plan создаёт новый Effect |
 | I20 | Target resolution и post-effect binding не смешиваются | OwnedTargetSnapshot до effect; BoundTarget/ResourceBinding после matches evidence |
-| I21 | Компрометация signer немедленно отзывает ещё не отправленные разрешения | atomically recorded incident + trust epoch increment + PEP recheck |
-| I22 | Затронутый работающий workload не удаляется автоматически | quarantine, revalidation и только независимо авторизованный rollback |
+| I21 | Компрометация signer немедленно отзывает ещё не отправленные разрешения | Атомно-записанный инцидент + приращение эпоха доверия + перепроверка PEP |
+| I22 | Затронутый работающий workload не удаляется автоматически | карантин, revalidation и только независимо авторизованный откат |
 | I23 | Caller не объявляет evidence-зависимый терминальный исход самостоятельно | **Спроектировано, в DDL не реализовано.** Целевой механизм — процедура `finalize_attempt(verification_id)`; до её появления гарантия держится только на CHECK-ограничениях `effect_attempts`, связывающих терминальное состояние с `observed_effect_status` |
-| I24 | Переназначение CoordinationScope не допускает одновременного права мутации старого и нового scope | **Спроектировано, в DDL не реализовано.** В текущей схеме `CoordinationScope` нет, действует единственный глобальный `executor_fence`, поэтому переназначение scope невозможно по построению. Инвариант становится содержательным после миграции на scope-keyed lease |
+| I24 | Переназначение CoordinationScope не допускает одновременного права мутации старого и нового scope | **Спроектировано, в DDL не реализовано.** В текущей схеме `CoordinationScope` нет, действует единственный глобальный `executor_fence`, поэтому переназначение scope невозможно по построению. Инвариант становится содержательным после миграции на scope-keyed аренда |
 | I28 | Субъект, выполняющий внешний effect, не создаёт разрешающих его authorization и GuardDecision и не свидетельствует его результат | раздельные процессы и роли Controller / Executor / Witness; `VerificationEvidence` подписывается ключом Witness |
 | I29 | Свежесть evidence определяется окном challenge, а не часами предъявителя | nonce и `expires_at` по серверным часам, `received_at` на стороне БД; `witness_observed_at` информационное |
 | I30 | Безопасность не зависит от поведения обучаемого советника | кандидаты маскируются до вызова, выбор перепроверяется Guard, `ABSTAIN` откатывает на детерминированную политику |
@@ -177,46 +209,45 @@ ER-диаграммы 12, 16 и 17 являются тремя представ�
 > пользовательского намерения, которое не вошло в модель. Номера не переиспользуются и не
 > перенумеровываются, чтобы ссылки в истории изменений оставались однозначными.
 
-## 5. GoF и архитектурные паттерны
+<a id="5-gof-и-архитектурные-паттерны"></a>
+
+### 5. GoF и архитектурные паттерны
 
 | Паттерн | Место | Ограничение |
 |---|---|---|
-| State | `EffectAttemptContext → AttemptState → ConcreteState` (19 (`19-gof-state-pattern.mmd`)) | Guard сам stateless; persisted state code остаётся каноническим |
-| Strategy | RecoveryPolicy и Transport | Strategy только предлагает; Guard разрешает |
-| Command | AuthorizedCommand | ActionPlan — immutable value object; Executor принимает только авторизованную Command-capability |
-| Adapter | Kubernetes, PostgreSQL, transport, verifier, clock | Порты объявляет потребитель |
-| Decorator | Метрики/трассировка/timeout одной transport attempt | Retry и route switch не скрывать в Decorator |
-| Facade | TransportGateway / application API | Не переносить policy внутрь facade |
+| государство | `EffectAttemptContext → AttemptState → ConcreteState` (19 (`19-gof-state-pattern.mmd`)) | Guard сам stateless; persisted state code остаётся каноническим |
+| Стратегия | RecoveryPolicy и Transport | Strategy только предлагает; Guard разрешает |
+| Команда | AuthorizedCommand | ActionPlan — объект неизменяемой стоимости; Executor принимает только авторизованную Command-capability |
+| Адаптер | Kubernetes, PostgreSQL, транспорт, верификатор, часы | Порты объявляет потребитель |
+| Декоратор | Метрики/трассировка/timeout одной transport attempt | Retry и route switch не скрывать в Decorator |
+| Фасад | TransportGateway/приложение API | Не переносить policy внутрь facade |
 
-Chain of Responsibility здесь не используется: стадии workflow обязательны и создают разные
-типизированные результаты. Глобальный init-registry также не используется; TransportCatalog
-собирается composition root и внедряется через DI.
+Chain of Responsibility здесь не используется: стадии workflow обязательны и создают разные типизированные результаты. Глобальный init-registry также не используется; TransportCatalog собирается точка сборки и внедряется через DI.
 
-## 6. Даталогические артефакты
+<a id="6-даталогические-артефакты"></a>
 
-- [Data dictionary](schema/DATA-DICTIONARY.md) — значения сущностей, состояний и транзакций;
-- [PostgreSQL reference DDL](schema/operation-store-target.postgresql.sql) — обязательный TARGET A′;
-- [PostgreSQL role bootstrap](witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql) (версия исторического стенда),
-  TLS/HBA (`pg_hba.conf.example`) и
-  NetworkPolicy (`postgres-network-policy.example.yaml`) — минимальная изоляция;
-- [Research logging extension](witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql) (версия исторического стенда) — только если ML/off-policy
-  остаётся в эксперименте.
-- [PostgreSQL security profile](POSTGRES-SECURITY.md) — границы доверия, роли, backup/PITR и проверки;
-- [Key-compromise protocol](CRYPTOGRAPHY-KEY-COMPROMISE.md) — отзыв signer, trust epoch,
-  quarantine и reauthorization.
+### 6. Даталогические артефакты
+
+- [Словарь данных](schema/DATA-DICTIONARY.md) — значения сущностей, состояний и транзакций;
+- [PostgreSQL ссылка на DDL](schema/operation-store-target.postgresql.sql) — обязательный TARGET A′;
+- [PostgreSQL Роль бутстрапа](witness-signature-check-2026-09-28/postgres-role-bootstrap.patched-12-09-snapshot.sql) (версия исторического стенда), TLS/HBA (`pg_hba.conf.example`) и NetworkPolicy (`postgres-network-policy.example.yaml`) — минимальная изоляция;
+- [Расширение научно-исследовательских журналов](witness-signature-check-2026-09-28/research-logging-extension.postgresql.sql) (версия исторического стенда) — только если ML/off-policy остаётся в эксперименте.
+- [Профиль безопасности PostgreSQL](POSTGRES-SECURITY.md) — границы доверия, роли, backup/PITR и проверки;
+- [Протокол компромисса ключей](CRYPTOGRAPHY-KEY-COMPROMISE.md) — отзыв signer, эпоха доверия, карантин и reauthorization.
 
 Ключевое разделение данных:
 
     operation = логическая дедуплицируемая команда
     effect    = канонический задуманный внешний эффект, связанный с exact plan
     attempt   = физическая попытка dispatch
-    receipt   = наблюдаемый ответ или результат reconciliation
+    квитанция   = наблюдаемый ответ или результат reconciliation
     evidence  = доказательство фактического состояния
 
-`dispatch_status=may_have_been_sent` — консервативный write-ahead факт: он фиксируется до I/O и
-не утверждает, что сеть действительно получила запрос.
+`dispatch_status=may_have_been_sent` — консервативный write-ahead факт: он фиксируется до I/O и не утверждает, что сеть действительно получила запрос.
 
-## 7. Что было исправлено относительно старых предложений
+<a id="7-что-было-исправлено-относительно-старых-предложений"></a>
+
+### 7. Что было исправлено относительно старых предложений
 
 Следующие положения исходных документов не переносятся в TARGET-A′:
 
@@ -224,26 +255,27 @@ Chain of Responsibility здесь не используется: стадии w
 2. Единый Target — разделён на TargetSpec, KubeSession, TargetResolution и BoundTarget.
 3. Kubeconfig context и один kube-system UID — не самостоятельная cluster identity.
 4. operation_id как idempotency key — разделены.
-5. Nullable namespace в составном ключе — запрещён; thesis scope только namespaced.
+5. Nullable пространство имён в составном ключе — запрещён; thesis scope только namespaced.
 6. Автоматический transport retry/fallback как Decorator — заменён явными RecoveryAction.
 7. Глобальный init registry — заменён DI/composition root.
 8. PostgreSQL lease/epoch — не называются exactly-once или Kubernetes API fencing.
-9. Полный create/update/delete для всех стратегий — сокращён до Create + owned SSA Update для
-   plain Kubernetes. Остальное FUTURE/OUT.
+9. Полный create/update/delete для всех стратегий — сокращён до Create + owned SSA Update для plain Kubernetes. Остальное FUTURE/OUT.
 10. Handoff-рекомендация тезиса B — заменена выбранным тезисом A′.
 11. Owner marker как самостоятельное доказательство — заменён сочетанием prior binding + fresh
-    UID/RV/marker match.
+    Матч UID/RV/marker.
 12. Клиентский re-read перед SSA — заменён server-enforced conditional request; поддержка должна
     подтверждаться Kubernetes conformance test.
 13. `NotFound ⇒ no effect` — отклонено: введено отдельное состояние `reconciled_absent`.
 14. Plan на Attempt/Operation — перенесён на Effect: retry использует тот же plan, re-plan создаёт
     новый Effect.
 15. Artifact fetch до журнала — выделен в отдельный Guarded acquisition workflow.
-16. Долгоживущий экспортируемый signing key — заменён предпочтительным keyless signing либо
-    non-exportable KMS/HSM key; компрометация ведёт к trust epoch++, а не к повторной проверке
+16. Долгоживущий экспортируемый закрытый ключ — заменён предпочтительным keyless signing либо
+    non-exportable KMS/HSM key; компрометация ведёт к эпоха доверия++, а не к повторной проверке
     той же подписи.
 
-## 8. Порядок демонстрации преподавателю
+<a id="8-порядок-демонстрации-преподавателю"></a>
+
+### 8. Порядок демонстрации преподавателю
 
 Рекомендуемый маршрут на 10–12 минут:
 
@@ -251,64 +283,53 @@ Chain of Responsibility здесь не используется: стадии w
 
 1. 20 — компактная целевая архитектура; 02 оставить для вопросов и приложения.
 2. 21 — границы системы, trust assumptions, модель отказов и противника, out-of-scope.
-3. 03–04 — почему pre-effect snapshot, post-effect binding, operation, effect, attempt, receipt и
-   evidence нельзя объединять.
+3. 03–04 — почему pre-effect снимок, post-effect binding, operation, effect, attempt, квитанция и evidence нельзя объединять.
 4. 06 — главный safety-аргумент: чужой workload не меняется при race/UID replacement.
 5. 14 — транзакционная граница: намерение фиксируется до внешнего вызова.
 6. 24 — почему исполнитель не может подтвердить собственный эффект и как устроена свежесть evidence.
-7. 09 — FSM; почему current absence не разрешает blind retry прежнего Effect.
+7. 09 — FSM; почему current absence не разрешает слепой повтор прежнего Effect.
 8. 18 — криптографическая проверка артефакта как отдельный effect с бюджетом.
 9. 13 — журналирование решений обучаемой политики.
 10. 15 — связь архитектуры с H1/H2; zero observed violations — empirical support, а не само по
     себе доказательство.
 
-## 9. Как передавать контекст агентам
+<a id="9-как-передавать-контекст-агентам"></a>
+
+### 9. Как передавать контекст агентам
 
 Агенту следует дать:
 
-1. [AGENT-CONTEXT.md](AGENT-CONTEXT.md);
+1. [AGENT-CONTEXT.md](../docs/wiki/records/handoff/AGENT-CONTEXT.ru.md);
 2. одну профильную UML-диаграмму;
 3. конкретные инварианты из диапазонов I01–I24 и I28–I30 (номера I25–I27 не используются);
 4. список разрешённых портов;
 5. ожидаемые tests/evidence;
 6. явную отметку TARGET-A′ или FUTURE/OUT.
 
-Агент не должен считать диаграмму доказательством реализации. Для утверждения AS-IS требуется
-проверка исходного кода и тестов.
+Агент не должен считать диаграмму доказательством реализации. Для утверждения AS-IS требуется проверка исходного кода и тестов.
 
-## 10. Исходные документы
+<a id="10-исходные-документы"></a>
+
+### 10. Исходные документы
 
 Модель построена на основе:
 
 - SESSION-HANDOFF.md — исходная Hexagonal/MAPE-K рамка;
-- M0.2-target-scope.md — target/namespace/workload acceptance scenarios;
+- M0.2-target-scope.md — сценарии приема target/namespace/workload;
 - ADR-0001 operation store и его уточнённой редакции;
 - ADR-0004 clock/time;
 - выбранного в диалоге тезиса A′ и принятых исправлений архитектурного ревью.
 
-Исходные файлы имели статусы «Предложено» и содержали решения, позднее уточнённые. Поэтому этот
-комплект является отдельной целевой спецификацией, а не механическим пересказом старых файлов.
+Исходные файлы имели статусы «Предложено» и содержали решения, позднее уточнённые. Поэтому этот комплект является отдельной целевой спецификацией, а не механическим пересказом старых файлов.
 
-## 11. Что ещё должно быть подтверждено реализацией
+<a id="11-что-ещё-должно-быть-подтверждено-реализацией"></a>
 
-1. Conditional update: Kubernetes рекомендует клиентам, которым важно обнаружение lost update,
-   делать HTTP PUT/PATCH условным по `resourceVersion`; SSA при отсутствии объекта имеет семантику
-   create. Поэтому payload update обязан содержать UID/RV, а тест на поддерживаемых версиях API
-   server должен доказать, что stale UID/RV и missing object отклоняются, а не создают/изменяют
-   цель: [Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/),
-   [Server-Side Apply](https://kubernetes.io/docs/reference/using-api/server-side-apply/).
-2. Ownership threat model: matching owner annotation без prior trusted binding всегда даёт
-   `AmbiguousTarget`, даже если строка owner ID выглядит знакомой.
-3. Reconciliation: обычный GET доказывает текущее состояние, но не историю. Authoritative
-   `NO_EFFECT` допускается только для effect-specific evidence: локальная отмена до dispatch,
-   документированная definitive API rejection либо доверенный audit/operation proof.
-4. Atomicity: тесты должны инъецировать crash до и после каждого commit/dispatch boundary из
-   диаграммы 14.
-5. Научный журнал: optional off-policy выводы допустимы только после проверки overlap/positivity;
-   при детерминированных 0/1 policy остаются on-policy/стендовые сравнения.
-6. PostgreSQL: core DDL, role bootstrap и optional research migration должны быть выполнены на
-   чистой PostgreSQL 15+; затем проверяются effective grants, запрет DDL/DELETE/TRUNCATE для
-   runtime role, PITR restore и совпадение `store_uuid`.
-7. Компрометация ключа: fault/race test должен увеличить `trust_epoch` между Guard allow и
-   dispatch marker и подтвердить, что внешний запрос не отправлен, а связанные active bindings
-   переведены в quarantine.
+### 11. Что ещё должно быть подтверждено реализацией
+
+1. Conditional update: Kubernetes рекомендует клиентам, которым важно обнаружение lost update, делать HTTP PUT/PATCH условным по `resourceVersion`; SSA при отсутствии объекта имеет семантику create. Поэтому payload update обязан содержать UID/RV, а тест на поддерживаемых версиях API server должен доказать, что stale UID/RV и missing object отклоняются, а не создают/изменяют цель: [Концепции Kubernetes API](https://kubernetes.io/docs/reference/using-api/api-concepts/), [Серверный сервис Apply](https://kubernetes.io/docs/reference/using-api/server-side-apply/).
+2. Ownership threat model: matching owner annotation без prior trusted binding всегда даёт `AmbiguousTarget`, даже если строка owner ID выглядит знакомой.
+3. Reconciliation: обычный GET доказывает текущее состояние, но не историю. Authoritative `NO_EFFECT` допускается только для effect-specific evidence: локальная отмена до dispatch, документированная definitive API rejection либо доверенный audit/operation proof.
+4. Atomicity: тесты должны инъецировать crash до и после каждого commit/dispatch boundary из диаграммы 14.
+5. Научный журнал: optional off-policy выводы допустимы только после проверки overlap/positivity; при детерминированных 0/1 policy остаются on-policy/стендовые сравнения.
+6. PostgreSQL: core DDL, role bootstrap и optional research migration должны быть выполнены на чистой PostgreSQL 15+; затем проверяются effective grants, запрет DDL/DELETE/TRUNCATE для runtime role, PITR restore и совпадение `store_uuid`.
+7. Компрометация ключа: fault/race test должен увеличить `trust_epoch` между Guard allow и dispatch marker и подтвердить, что внешний запрос не отправлен, а связанные active bindings переведены в карантин.

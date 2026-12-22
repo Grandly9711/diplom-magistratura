@@ -1,69 +1,65 @@
-# Bounded v2 deny convergence workers
+# Цикл получения подписанного состояния
 
-Two explicitly selected finite administrative workers supervise the existing v2
-protocols. They are separate processes with separate credentials:
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Работник выполняет попытки публикации или чтения в пределах бюджета времени. Потребитель привязывает ответ к ожидаемому потоку и контролирует продвижение ревизии.
+
+**Что проверить**
+
+Завершённый HTTP-запрос, принятая публикация и выдача текущего доверия — отдельные наблюдаемые события.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Поток и получатель | Назначение и идентификатор потока описывают ожидаемую публикацию. Профиль читателя отдельно задаёт, каким маршрутом и с какими полномочиями можно её читать. |
+| Точка измерения | Событие соединения видит клиент или прокси, HTTP-запрос — обработчик сервера, принятие состояния — потребитель. Указывайте участника и время каждого измерения. |
+
+Реализация · [service.go · Valid](../../internal/aprime/application/truststatecycle/service.go#L34)
+
+Проверка или материалы · [check.py · main](check.py#L157)
+
+[Определения](../../docs/wiki/entities.ru.md#feed) · [Алгоритм](../../docs/wiki/workflows.ru.md#delivery) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -race -buildvcs=false -count=1 ./conformance/truststatecycle
+```
+
+<a id="record"></a>
+
+<a id="bounded-v2-deny-convergence-workers"></a>
+
+## Связанные v2 отрицают сходимость работник
+
+Два явно выбранных конечных административных протокола работник контролируют существующие протоколы v2. Это отдельные процессы с отдельными учетными данными:
 
 ```sh
 aprime-pod-trust-state-publish-until <publish-cycle-config>
 aprime-pod-trust-state-follow <follow-cycle-config> <purpose>
 ```
 
-`PublishConfig`: Version `aprime-pod-trust-state-publish-until/v2`, `Policy` and
-`Publisher` (existing `truststatepublish.PodConfig`). `FollowConfig`: Version
-`aprime-pod-trust-state-follow/v2`, `Policy` and `Fetch` (existing
-`truststatedelivery.PodFetchConfig`). Nested profiles stay explicit v2; unknown
-fields/implicit profile switching refuse. Policy fields are `MaxAttempts`1..16,
-`DelayMilliseconds`1..5000, `MaxElapsedMilliseconds`1..30000 and
-`AttemptMilliseconds`1..15000, no larger than the total window.
+`PublishConfig`: версии `aprime-pod-trust-state-publish-until/v2`, `Policy` и `Publisher` (существующие `truststatepublish.PodConfig`). `FollowConfig`: версии `aprime-pod-trust-state-follow/v2`, `Policy` и `Fetch` (существующие `truststatedelivery.PodFetchConfig`). Вложенные профили остаются явными v2; неизвестный fields/implicit профиль переключается. Полями политики являются `MaxAttempts` 1.. 16, `DelayMilliseconds` 1.. 5000, `MaxElapsedMilliseconds` 1.. 30000 и `AttemptMilliseconds` 1.. 15000, не больше, чем общее окно.
 
-The publisher reopens one scoped mTLS connection per attempt and re-enters the
-original exact freeze/confirmed COMMIT/sign/accept/install protocol. Pending,
-blocked or unavailable state may be retried only within the invocation's finite
-policy. Every retry reconfirms source/root/delegation/current locks. A lost
-COMMIT reply can converge through the same immutable bytes, without a new source
-event or renewed TTL. The first confirmed current deny ends the invocation.
-The publisher cannot grant effects, read/write a consumer floor or issue active
-state. Root private files retain their existing separate operator custody.
+Издатель повторно открывает одно соединение mTLS и повторно вводит оригинальный точный протокол freeze/confirmed COMMIT/sign/accept/install. В ожидании, блокированном или недоступном состоянии может быть восстановлен только в пределах конечной политики вызова. Каждая повторная запись подтверждает замки source/root/delegation/current. Утерянный ответ COMMIT может сходиться через те же неизменяемые байты, без нового исходного события или обновленного TTL. Первое подтвержденное текущее отрицание заканчивает призыв. Издатель не может предоставлять эффекты, read/write или выпускать активное состояние. Корневые личные файлы сохраняют свою существующую отдельную опеку оператора.
 
-The follower retries complete-body acquisition only. HTTP still makes one fresh
-pinned mTLS GET per call, no hidden retries, redirects, decompression, connection
-reuse or ambient authority. No floor connection is opened during transfer retries.
-Once a complete body reaches actual v2 adoption, every rejection, cancellation,
-late/uncertain result or lost COMMIT is terminal. There is no second fetch/adoption
-or automatic recovery in that invocation, even with remaining attempts/time.
-Explicit separately authenticated read-only recovery remains an operator action.
-An active baseline is not silently refreshed/waited through; adoption rejects it.
-A first unseen expired deny refuses; exact already-known deny replay retains its
-original signed window after expiry. A subsequent source event needs a new job.
+Последователь перезапускает только приобретение всего тела. HTTP по-прежнему делает один свежий прикрепленный mTLS GET за вызов, без скрытых повторных запросов, перенаправлений, декомпрессии, повторного использования соединения или авторитета окружающей среды. Во время пересадок не открывается ни одно напольное соединение. После того, как полный орган достигает фактического принятия v2, каждый отказ, отмена, результат late/uncertain или потерянный COMMIT является конечным. В этом вызове нет второго fetch/adoption или автоматического восстановления, даже при том, что оставшееся attempts/time. Explicit, отдельно аутентифицированное восстановление только для чтения, остается действием оператора. Активный исходный уровень не является бесшумным refreshed/waited; усыновление отвергает его. Первое невидимое просроченное отрицание отказывается; точное уже известное повторение отрицания сохраняет свое первоначальное подписанное окно после истечения срока действия. Последующее событие нуждается в новой работе.
 
-Clock samples, per-attempt remaining budget and post-diagnostic completion times
-are checked exclusively. Cancellation interrupts waits and child network contexts.
-Ports remain cooperative; this is not a hard real-time guarantee for a blocked
-trusted filesystem/output writer or an external process. No background task or
-persistent scheduler continues after completion/failure. SIGTERM/interrupt exits
-without a completed result. Supervision/restart/availability policy outside one
-finite invocation remains deployment work.
+Образцы часов, оставшееся бюджетное время и последиагностическое время завершения проверяются исключительно. Отмена прерываний ожидания и контексты детской сети. Порты остаются кооперативными; это не является трудной гарантией в реальном времени для заблокированного доверенного автора filesystem/output или внешнего процесса. Никакая фоновая задача или постоянный планировщик не продолжаются после выхода completion/failure. SIGTERM/interrupt без завершенного результата. Политика Supervision/restart/availability вне одного конечного вызова остается работой по развертыванию.
 
-Ordered JSON progress is advisory stderr; failed attempts remain visible if a
-later safe retry succeeds. Stdout contains one final confirmed administrative
-result only. Error exits1 with no final result; usage exits2. Exit0 never means
-workload readiness, globally latest trust or CI success. Root signatures, floor,
-original expected CI context and current-head checks remain the independent
-consumer's responsibility. Diagnostic failures stop work; stored denies are not
-rolled back if later reporting fails. The live primary and independent floor use separate owned Docker tmpfs data
-mounts (4GiB/1GiB limits); private runtime scratch is0700 under /tmp. Actual
-COMMIT/re-read across reply loss is tested, power-loss durability is not. No
-signed profile, SQL001–029, historical
-packet or one-shot default is changed.
+Заказанный прогресс JSON является консультативным шагом; неудачные попытки остаются видимыми, если более поздняя безопасная повторная попытка увенчается успехом. Stdout содержит только один подтвержденный административный результат. Ошибка выхода 1 без конечного результата; выход использования 2. Exit0 никогда не означает готовность к рабочей нагрузке, новейшее доверие во всем мире или успех CI. Корневые подписи, пол, исходный ожидаемый контекст CI и текущие проверки остаются ответственностью независимого потребителя. Диагностические сбои останавливают работу; хранимые отрицания не откатываются, если более поздние сообщения терпят неудачу. Живой основной и независимый пол используют отдельные собственные установки данных Docker tmpfs (пределы 4GiB /1GiB); тестируется частная царапина времени выполнения 0,00 в соответствии с /tmp. Actual COMMIT/re-read при потере ответа, долговечность потери мощности не проверяется. Ни один подписанный профиль, SQL001 – 029, исторический пакет или однократный по умолчанию не изменяется.
 
-Go tests are explicit clock/capability/uncertain-write models, not crypto/PG/TLS
-proof. Five controls require copied-source GREEN→named RED→restored GREEN. The
-live profile composes one real Executor/Witness/KMS producer and actual publisher,
-feed and independent floor, using cached Debian/UBI Docker assets only. It checks
-pending-event convergence, feed recovery before adoption, actual one-time COMMIT
-reply losses with a new publisher connection, terminal follower uncertainty,
-explicit floor recovery, cancellation/exhaustion and actual expiry. General and
-independent audit remain deferred; work/self-review are solo.
+Тесты Go представляют собой явные модели clock/capability/uncertain-write, а не доказательство crypto/PG/TLS. Пять элементов управления требуют скопированного источника GREEN под названием RED, восстановленного GREEN. Живой профиль состоит из одного реального производителя Executor/Witness/KMS и фактического издателя, корма и независимого пола, используя только кэшированные активы Debian/UBI Docker. Он проверяет конвергенцию ожидающих событий, восстановление кормов до принятия, фактические единовременные потери ответа COMMIT с новым подключением к издателю, неопределенность последователя терминала, явное восстановление пола, cancellation/exhaustion и фактическое истечение срока действия. Отсрочен общий и независимый аудит; work/self-review — одиночный.
 
 ```sh
 go test -race -buildvcs=false -count=1 ./conformance/truststatecycle

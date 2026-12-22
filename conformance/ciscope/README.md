@@ -1,32 +1,56 @@
-# Separate legacy CI observer
+# Права независимого наблюдателя CI
 
-The operator's admin kubeconfig remains local and private. The trusted CI
-observer gets only `GET apps/deployments` for `ci-demo/app`, through the explicit
-[Role](../../k8s/ci/observer.yaml). Untrusted build processes get no observer,
-controller or deploy credential. This read is not A′ evidence or release authority.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Отдельная роль может читать Deployment `ci-demo/app`. Проверка сопоставляет разрешённый GET и отказы для операций за пределами этой области.
+
+**Что проверить**
+
+Чтение CI само по себе не выдаёт подписанного свидетельства «NeGNU SHUE». Сопоставляйте имя, namespace, действие и фактическую учётную запись.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Владелец решения | Команда получает только полномочия, предусмотренные её ролью. В архитектурной схеме отдельно показаны источник запроса, наблюдатель и потребитель результата. |
+| Ревизия и подтверждение | Проектное решение описывает требование. Ссылка на код и протокол с указанной версией позволяют проверить состояние реализации. |
+
+Реализация · [observer.yaml](../../k8s/ci/observer.yaml)
+
+Проверка или материалы · [check.py · main](check.py#L137)
+
+[Определения](../../docs/wiki/entities.ru.md#identifiers) · [Алгоритм](../../docs/wiki/workflows.ru.md#layers)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/ciscope/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="separate-legacy-ci-observer"></a>
+
+## Отдельное наследие наблюдателя CI
+
+Администратор оператора kubeconfig остается локальным и частным. Доверенный наблюдатель CI получает только `GET apps/deployments` для `ci-demo/app` через явный [Роль](../../k8s/ci/observer.yaml). Ненадежные процессы сборки не получают наблюдателя, контроллера или развертывания учетных данных. Это не является доказательством «NeGNU SHUE» или полномочиями на освобождение.
 
 ```sh
 python3 -I -B conformance/ciscope/check.py --output <new-directory> \
   --kind /absolute/kind --kubectl /absolute/kubectl --kind-subnet <owned-private-/24>
 ```
 
-The existing owned kind stand requires prepared kind v0.33.0, kubectl and its
-pinned Debian Kubernetes v1.37.0 node image. It creates a unique internal Docker
-bridge/control plane, private operator/CI credentials and synthetic objects, then
-deletes that cluster/network. No user cluster, image pull or real rotation occurs.
-Only metadata-only stand commands and safe API Status/public-object metadata are
-archived; tokens, admin config and private keys stay in the temporary tree.
+Существующий собственный тип стенда требует готовый вид v0.33.0, kubectl и его прикрепленное изображение узла Debian Kubernetes v1.37.0. Он создает уникальную внутреннюю плоскость Docker bridge/control, частные учетные данные operator/CI и синтетические объекты, а затем удаляет, что cluster/network. не происходит кластера пользователей, вытягивания изображения или реального вращения. Только команды метаданные - только стоять и безопасные API Status/public-object метаданные архивируются; токены, конфигурация администратора и закрытый ключ остаются во временном дереве.
 
-Real TokenRequest → private `tokenFile` kubeconfig → client-go GET and direct
-authenticated HTTPS requests exercise permission, not `auth can-i`. The exact
-target reads successfully; Secrets get/list, Deployment list/other name/namespace,
-own/foreign patch, RBAC create, foreign exec and mint-token receive Forbidden.
-Two temporary Role controls add Secret read or remove the target-name restriction;
-the same oracle detects actual access to the synthetic forbidden object. Original
-rules then restore Forbidden and the permitted read. Unknown/setup/transport errors
-cannot satisfy those named controls. Failed cleanup returns nonzero without PASS.
+Real TokenRequest → приватный `tokenFile` kubeconfig → клиент-go GET и прямой аутентифицированный HTTPS запрашивает разрешение на осуществление, а не `auth can-i`. Точная цель успешно читается; Секреты get/list, Deployment list/other name/namespace, own/foreign patch, RBAC create, зарубежные exec и монетный токен получают Forbidden. Два временных элемента управления ролью добавляют секретное считывание или удаляют ограничение имени цели; тот же оракул обнаруживает фактический доступ к синтетическому запрещенному объекту. Затем оригинальные правила восстанавливают Forbidden и разрешенное чтение. Ошибки Unknown/setup/transport не удовлетворяют названным элементам управления. Неудачная очистка возвращается без PASS.
 
-This qualifies one RBAC reference profile. It does not qualify Jenkins job
-placement, workload-creation admission, CNI NetworkPolicy, k3s installation,
-running application Pods or production grants. Existing group/cluster grants must
-be inspected separately by the operator; a narrow Role cannot subtract them.
+Это позволяет получить один профиль RBAC. Он не квалифицируется Jenkins трудоустройство, прием на работу, CNI NetworkPolicy, установка k3s, запуск приложений Pods или производственные гранты. Существующие гранты group/cluster должны проверяться отдельно оператором; узкая роль не может их вычесть.

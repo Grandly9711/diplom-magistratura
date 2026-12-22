@@ -64,7 +64,9 @@ type Receipt struct {
 	EnrollmentCount                                             int64
 }
 
-// Codec owns bounded canonical head/plan bytes; hashing is not root verification.
+// Codec serializes checkpoint heads and recovery plans and provides the digest used to
+// identify their exact bytes. The separately configured verification and installation
+// ports check the roots and authorize the cutover.
 type Codec interface {
 	fence.Codec
 	EncodePlan(Plan) ([]byte, error)

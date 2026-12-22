@@ -17,6 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ConfigTests(unittest.TestCase):
+    """Check the observer's rendered Kubernetes configuration and credential inputs.
+
+    Cases cover token lifetime, private-key exposure and selection of the expected
+    authentication mechanism for the scoped observer.
+    """
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix='ci-config-')
         self.addCleanup(self.directory.cleanup)

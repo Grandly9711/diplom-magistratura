@@ -50,6 +50,13 @@ type Result struct {
 	Envelope                                            []byte
 }
 
+// HistoricalRead carries the stored receipt returned by aprime-pod-attestation-read.
+// A consumer verifies its envelope against independently provisioned work and trust.
+type HistoricalRead struct {
+	Historical  bool
+	Attestation Result
+}
+
 // Ledger commits a new marker and charges two possible contacts BEFORE network
 // I/O. Complete holds current proof/authority locks, invokes run, then atomically
 // records a canonical envelope/audit event. Refresh returns a new DB-time view

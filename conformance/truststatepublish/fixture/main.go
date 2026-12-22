@@ -21,11 +21,17 @@ import (
 	bootstrap "pipeline-tool/internal/aprime/bootstrap/truststatepublish"
 )
 
+// signer wraps the absence outcome or witness trust-state signing port. At the selected
+// stage the fixture exposes the interval after signing and before the publisher continues
+// processing the bytes.
 type signer struct {
 	pub.Signer
 	stage string
 }
 
+// SignState delegates to the actual signer and optionally pauses after a successful
+// signature. This lets the harness distinguish completion of signing from a later
+// confirmed installation.
 func (s signer) SignState(ctx context.Context, p []byte) ([]byte, error) {
 	b, e := s.Signer.SignState(ctx, p)
 	if e == nil && s.stage == "signed" {
@@ -34,11 +40,16 @@ func (s signer) SignState(ctx context.Context, p []byte) ([]byte, error) {
 	return b, e
 }
 
+// sink wraps the publication destination for the absence outcome or witness fixture. Its
+// optional delivery-stage pause makes an already installed publication observable before
+// the calling process acknowledges it.
 type sink struct {
 	pub.Sink
 	stage string
 }
 
+// Install forwards the publication to the underlying sink and pauses at the delivery
+// stage only after installation succeeds. A sink failure is propagated immediately.
 func (s sink) Install(ctx context.Context, p pub.Publication) error {
 	if e := s.Sink.Install(ctx, p); e != nil {
 		return e

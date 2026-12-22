@@ -1,17 +1,50 @@
-# DSSE signature primitive (implemented, pending peer acceptance)
+# Проверка байтов DSSE
 
-`cmd/aprime-verify` verifies exact payload bytes under an externally supplied
-Ed25519 public key, expected payload type and full SHA-256. It emits signature
-metadata only. `internal/aprime/application/signature` owns the verification port;
-`internal/aprime/adapters/dsse` implements signing and verification with Go's
-standard library. No dependency or legacy CLI behavior changes.
+<details>
+<summary>На других языках</summary>
 
-The public key and expected digest must come from authenticated caller
-configuration. Computing the expected digest from an untrusted envelope would
-not establish the expected request. `keyid` is an unauthenticated hint and never
-selects a key. The caller consumes `Verified.Payload`, the same bytes verified by
-the adapter, rather than parsing the envelope again. The port guarantees the
-cryptographic correspondence; the application checks metadata and owns buffers.
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Проверяющий получает открытый ключ Ed25519, ожидаемые тип и хеш от доверенной стороны. Он проверяет подпись над DSSE PAE и возвращает те же байты, которые проверил.
+
+**Что проверить**
+
+Проверьте отказ при изменённом содержимом и чужом ключе. Для выводов о выпуске дополнительно требуются проверка полномочий и смысловая проверка утверждения.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Запрос и свидетельство | Цель и вызов связывают прочитанный объект с работой, для которой был запрошен снимок. Сопоставляйте их с независимо сохранённым ожиданием. |
+| Байты и идентификатор | Хеш идентифицирует точное содержимое. Подпись и регистрация открытого ключа устанавливают, кто вправе подтверждать такое содержимое для данного назначения. |
+
+Реализация · [envelope.go · ValidJSONEncoding](../../internal/aprime/adapters/dsse/envelope.go#L42)
+
+Проверка или материалы · [check.py · main](check.py#L23)
+
+[Определения](../../docs/wiki/entities.ru.md#witness) · [Алгоритм](../../docs/wiki/workflows.ru.md#proof) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда выводит параметры стенда. Для запуска используйте отдельный каталог результата и зависимости, перечисленные в протоколе.
+
+```sh
+python3 -I -B conformance/dsse/check.py --help
+```
+
+<a id="record"></a>
+
+<a id="dsse-signature-primitive-implemented-pending-peer-acceptance"></a>
+
+## Первичная подпись DSSE (реализованная, ожидающая принятия сверстниками)
+
+`cmd/aprime-verify` проверяет точные байты полезной нагрузки в соответствии с поставляемым извне Ed25519 открытый ключ, ожидаемым типом полезной нагрузки и полным SHA-256. Он выдает только подпись метаданные. `internal/aprime/application/signature` владеет портом верификации; `internal/aprime/adapters/dsse` реализует подпись и проверку в стандартной библиотеке Go. Отсутствие зависимости или изменения в поведении CLI.
+
+открытый ключ и ожидаемый дайджест должны исходить из аутентифицированной конфигурации абонента. Вычисление ожидаемого дайджест из ненадежного конверта не установит ожидаемый запрос. `keyid` является неаутентифицированным подсказкой и никогда не выбирает ключ. Абонент потребляет `Verified.Payload`, те же байты, проверенные адаптером, вместо того, чтобы снова разбирать конверт. Порт гарантирует криптографическую переписку, приложение проверяет метаданные и владеет буферами.
 
 ```sh
 go run ./cmd/aprime-verify --envelope observation.dsse.json \
@@ -20,34 +53,12 @@ go run ./cmd/aprime-verify --envelope observation.dsse.json \
 python3 -I -B conformance/dsse/check.py --output /absolute/new/evidence
 ```
 
-CLI exit codes: 0 verified (or `--help`); 1 signature/binding check failed;
-2 input/configuration/output failure. Verification failures emit no success JSON.
-PEM input accepts one PKIX Ed25519 `PUBLIC KEY`, with no headers/trailing block.
-Sign is an in-memory primitive, not a key-management service or KMS adapter.
+CLI коды выхода: проверенный 0 (или `--help`); Проверка 1 signature/binding не прошла; Провал 2 input/configuration/output. Неудачи проверки не приводят к успеху JSON. Ввод PEM принимает один PKIX Ed25519 `PUBLIC KEY` без блока headers/trailing. Знак является примитивным в памяти, а не службой управления ключами или адаптером KMS.
 
-Profile limits: payload 1 MiB; envelope 2 MiB; payload type 1024 UTF-8 bytes;
-64 signatures; 128 fields per envelope/signature object; JSON depth 64. Standard
-and URL-safe Base64, padded and unpadded, are supported. Invalid UTF-8, unpaired
-UTF-16 surrogates, duplicate fields and case-fold aliases of known names are
-refused. Unrelated extension fields are ignored. Signature arrays implement
-1-of-1 verification against the one pinned key, not a threshold trust policy.
-At most 64 Ed25519 verifications hash the bounded PAE per invocation.
+Пределы профиля: полезная нагрузка 1 MiB; конверт 2 MiB; полезный груз типа 1024 UTF-8 байты; подписи 64; поля 128 на объект envelope/signature; Глубина JSON 64. Поддерживаются стандартные и URL-safe Base64, padded и unpadded. Недействительные суррогаты UTF-8, неспаренные суррогаты UTF-16, дублирующие поля и псевдонимы известных имен отклоняются. Несвязанные поля расширения игнорируются. Подписные массивы реализуют верификацию 1-of-1 против одной закреплённый ключ, а не пороговой политики доверия. В большинстве случаев верификации 64 Ed25519 хешируют ограниченный PAE на вызов.
 
-The four golden vectors use the PUBLIC RFC 8032 test seed; it is not an operational
-key. `check.py` reconstructs PAE independently in Python, signs with OpenSSL,
-compares frozen signatures, builds and executes the real CLI, checks refusals,
-runs race/fuzz tests, and kills five semantic mutants in disposable source copies.
-A named test assertion must fail for each mutant; setup/compile errors do not count.
-Output includes commands, exit codes, logs, diffs and source hashes. Temporary
-private test-key files and the built binary are removed after a successful run.
-A failed run may leave the public-test scratch directory for diagnosis.
+Четыре золотистых вектора используют тестовое семя PUBLIC RFC 8032; оно не является операционным ключом. `check.py` самостоятельно реконструирует PAE в Python, выставляет знаки с OpenSSL, сравнивает замороженные подписи, строит и выполняет реальный CLI, проверяет отказы, запускает тесты race/fuzz и убивает пять семантических мутантов в одноразовых копиях источника. Поименованное тестовое утверждение должно быть неверным для каждого мутанта. Ошибки setup/compile не учитываются. Выход включает в себя команды, коды выхода, журналы, диффы и источник хеши. Временные частные файлы тестового ключа и встроенный двоичный файл удаляются после успешного запуска. Неудачный запуск может оставить общедоступный каталог царапин для диагностики.
 
-Relevant specifications: [DSSE protocol v1.0.2](https://github.com/secure-systems-lab/dsse/blob/v1.0.2/protocol.md),
-[DSSE envelope](https://github.com/secure-systems-lab/dsse/blob/v1.0.2/envelope.md),
-[Go Ed25519](https://pkg.go.dev/crypto/ed25519),
-[RFC 8032 test vectors](https://www.rfc-editor.org/rfc/rfc8032#section-7.1).
+Соответствующие спецификации: [Протокол DSSE v1.0.2](https://github.com/secure-systems-lab/dsse/blob/v1.0.2/protocol.md), [DSSE конверт](https://github.com/secure-systems-lab/dsse/blob/v1.0.2/envelope.md), [Go Ed25519](https://pkg.go.dev/crypto/ed25519), [Тестовые векторы RFC 8032](https://www.rfc-editor.org/rfc/rfc8032#section-7.1).
 
-This slice does not implement the Statement/v1 predicate, challenge/target/freshness,
-signed trust bundle/current key purpose/revocation, independent use-site PEP,
-Witness process, SQL finalization or kind delivery. Those remain TARGET. A valid
-signature is neither a verified deployment nor a trusted outcome attestation.
+Этот срез не реализует предикат Statement/v1, challenge/target/freshness, подписанный трастовый ключ bundle/current purpose/revocation, независимый сайт использования PEP, процесс Witness, SQL финализация или доставку вида. Остается только TARGET. Действительная подпись не является ни проверенным развертыванием, ни надежным подтверждением результатов.

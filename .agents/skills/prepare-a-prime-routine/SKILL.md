@@ -1,42 +1,27 @@
 ---
 name: prepare-a-prime-routine
-description: Prepare and check narrowly scoped Copilot work for the A′ diploma/product repository. Use when delegating inventory, fixtures, documentation, approved-schema scaffolding, safe mechanical refactoring, or other routine tasks to Copilot, and when reviewing its diff before integration. Keep trust, security and scientific decisions with Implementation and Astra.
+description: Самостоятельная подготовка ограниченных механических изменений NeGNU SHUE. Применять для инвентаризации, согласования документации, оформления примеров, тестовых данных и форматирования.
 ---
 
-# Prepare A′ routine work
+# Подготовка и проверка рутинной работы
 
-Copilot is a routine contributor; Implementation and Astra remain peer technical leads. Do not assume an external Copilot session exists. Produce a copyable task when direct delegation is unavailable, and review returned code before integration.
+Один агент выполняет весь цикл по [корневым правилам](../../../AGENTS.md). Внешнее назначение исполнителя и ожидание ответного отчёта не нужны.
 
-## Assign only bounded work
+## До изменения
 
-Suitable tasks: inventory `CLI flag → consumer → test`, locate every generated Kubernetes command, reproduce documentation from accepted ADRs with `AS-IS/TARGET/TESTED` labels, prepare golden/negative fixture **data** from a lead-approved schema, add descriptive comments, format code, remove an explicitly listed unused helper, update generated CRD boilerplate from a signed-off contract, or refactor repetitive nonsecurity code without changing behavior.
+Зафиксируй ожидаемый результат, точные пути, исходную ревизию, разрешённый формат и условие «поведение сохранено». Для повторяемой замены сначала посмотри список совпадений и отдели рабочие файлы от архивных данных. Проверь существующие изменения пользователя и кодировку. Не перезаписывай незавершённую работу.
 
-Never delegate choices or unsupervised edits to Guard/PEP, trust-bundle, signatures/canonicalization, KMS/DSSE, SQL grants or SECURITY DEFINER, transition/NO_EFFECT rules, cluster or target ownership, release authority, capability scoping, transport fallback, or proof of scientific claims. Copilot may draft fixtures for these interfaces after the exact format is approved; a lead checks every fixture against the contract. Keep refactor and behavioral fix in separate diffs.
+## Что входит в этот режим
 
-## Copyable task contract
+- Составить таблицу «параметр команды → потребитель → проверка», перечень манифестов или справочник пакетов.
+- Обновить тексты и примеры по принятому контракту. Для публичных сущностей применить [правила описания](../implement-a-prime/references/entity-comments.md). Сохранить ссылки и языковые редакции.
+- Подготовить данные теста по согласованной схеме, привести в порядок форматирование затронутых файлов, сверить правила исключений с путями проекта.
+- При сборке переносимой копии отдельно проверить историю, содержимое рабочего дерева и игнорируемые пути. Не переносить настройки прежнего сервера, живые ключи и зависимости от исходного каталога.
 
-Provide all of the following before dispatch:
+## Когда перейти к реализации
 
-```text
-Goal and status: <one routine artifact; AS-IS or TARGET>
-Read: <specific files, AGENTS.md, accepted ADR excerpt>
-Allowed paths: <short explicit path list>
-Forbidden edits: <trust/state/auth/cluster mutation paths>
-Inputs: <approved contract, fixture/example, exact baseline revision>
-Acceptance: <observable content, tests/formatting, no changed behavior>
-Deliver: <diff, changed paths, commands with exit codes, questions and limits>
-Stop and ask the lead when the task reveals a policy ambiguity or a failing safety test.
-```
+Если требуется выбрать новую политику доверия, права SQL или RBAC, владельца ресурса, формат подписи, условие успеха, стратегию повтора или сетевой маршрут, останови именно механическую замену. Зафиксируй изменение контракта. Если это входит в запрос владельца, отдельно выполни его по [порядку реализации](../implement-a-prime/SKILL.md). Иначе оставь поведение прежним и объясни вопрос владельцу.
 
-For M0.2, examples include the flag/consumer matrix, exact inventory of executable `update-context`, and only **after a lead decides behavior** cleanup of its dead helper plus focused tests. For later phases, use approved CRD/schema field descriptions, SQL test fixture preparation, DSSE golden fixture **data**, journal episode indexing, and reproducibility metadata. Copilot must not claim that fixtures establish cryptographic or production correctness.
+## Приёмка
 
-## Documentation standard
-
-Require a brief explanation on each public entity, important module and fixture: why it exists, who invokes it and when, what it reads or writes, which authority it has, and what failure or UNKNOWN means. Follow the owner's `DishkaPlugin` example rather than restating the symbol name. Go exported comments begin with the identifier; SQL/CRD descriptions use their native documentation fields. Comments must match code and tests, not future architecture.
-
-## Lead review after each task
-
-1. Inspect **all** changed files and `git diff --check`; ensure paths stay inside allowance and no code bypasses a denial or changes defaults.
-2. Re-run affected tests; inspect assertions for actual negative coverage rather than tautologies. Record exit codes and any missing tool. Ask the other lead for a focused spot check whenever a mechanical edit touches a trust-adjacent path.
-3. Reject or split a diff that mixes cleanup with policy, terminal states, privileges or transport behavior. The lead owns the correction; Copilot can retry only on another exact routine assignment.
-4. In the handoff state the accepted diff, tests, remaining uncertainty, and lead reviewer. Do not call an unreviewed Copilot output complete.
+Сверь весь diff, новые пути и исключения. После документации запусти `python3 -I -B scripts/check-wiki.py`. После изменения кода запусти профильные тесты. Укажи пропуски явно. Проведи [отдельный проход самопроверки](../review-a-prime/SKILL.md) и сообщи о результате без вымышленного второго одобрения.

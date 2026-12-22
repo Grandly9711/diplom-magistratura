@@ -22,6 +22,9 @@ import (
 	"pipeline-tool/internal/aprime/target"
 )
 
+// descriptor identifies one generated initial-attempt case by name, attempt key, gate and
+// expected attempt ID. The harness uses it to address the same work when checking stored
+// snapshots.
 type descriptor struct {
 	Name      string
 	Key       app.AttemptKey
@@ -72,10 +75,14 @@ func build(name string) (app.WitnessFinalizationSnapshot, string, error) {
 	return s, uuid(n, 13), nil
 }
 
+// reader provides the single decoded witness-finalization snapshot to the initial-attempt
+// fixture's application check. Reading through this adapter needs no database credential.
 type reader struct {
 	value app.WitnessFinalizationSnapshot
 }
 
+// LoadWitnessFinalization returns the fixture snapshot selected before the query check.
+// The application query still evaluates that snapshot against the supplied request.
 func (r reader) LoadWitnessFinalization(context.Context, app.AttemptKey, app.GateKey, string) (app.WitnessFinalizationSnapshot, error) {
 	return r.value, nil
 }

@@ -31,10 +31,14 @@ const (
 	torSOCKS  = "127.0.0.1:9050"
 )
 
+// testClock supplies the fixed observation instant for Tor reader tests so the route and
+// client identity can be varied under the same time assumptions.
 type testClock struct{ now time.Time }
 
 func (c testClock) Now(context.Context) (time.Time, error) { return c.now, nil }
 
+// testSelector supplies predetermined workload names to the Pod reader so the test can
+// measure its scoped Tor reads against known fixture endpoints.
 type testSelector struct{}
 
 func (testSelector) Select(pod.Challenge, pod.Bundle) (pod.Names, error) {

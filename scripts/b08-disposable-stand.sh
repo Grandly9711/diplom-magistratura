@@ -12,7 +12,7 @@ set -euo pipefail
 # `status` inspects it, `down` stops only processes whose PID file and
 # command line both point into that directory; `down --purge` then removes it.
 #
-# Authority: this is a test fixture operator tool, not part of A′. It never
+# Authority: this is a test fixture operator tool, not part of NeGNU SHUE. It never
 # reads ambient kubeconfig, never downloads binaries and listens on 127.0.0.1
 # only. The apiserver uses AlwaysAllow with a one-time token stored 0600 in the
 # state directory; the token is never printed or written to the manifest.

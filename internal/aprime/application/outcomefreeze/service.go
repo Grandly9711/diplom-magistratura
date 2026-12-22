@@ -172,8 +172,14 @@ func (s *Service) VerifyFrozen(ctx context.Context, e Expected, live Snapshot, s
 	return c, nil
 }
 
+// proofReader supplies one captured absence proof to the preparation service during
+// freeze. It lets the caller reapply the original verification rules to the snapshot
+// already read in the freeze operation.
 type proofReader struct{ proof preparation.Snapshot }
 
+// ReadAbsenceOutcome returns the snapshot supplied by the enclosing freeze check. The
+// outer store operation owns selection of the finalization and supplies the consistency
+// boundary for that read.
 func (r proofReader) ReadAbsenceOutcome(context.Context, string) (preparation.Snapshot, error) {
 	return r.proof, nil
 }

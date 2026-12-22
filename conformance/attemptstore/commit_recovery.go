@@ -176,11 +176,17 @@ type countedStore struct {
 	loads, commits int
 }
 
+// LoadAttempt records a read invocation before delegating to the underlying store. The
+// suite uses this count when checking how the service recovers the result of an uncertain
+// commit.
 func (s *countedStore) LoadAttempt(ctx context.Context, key app.AttemptKey) (app.AttemptSnapshot, error) {
 	s.loads++
 	return s.AttemptStore.LoadAttempt(ctx, key)
 }
 
+// CommitAttempt counts every attempted commit, including a call that returns an error.
+// The recovery scenario can therefore distinguish a confirming read from another
+// attempted write.
 func (s *countedStore) CommitAttempt(ctx context.Context, c app.AttemptCommit) error {
 	s.commits++
 	return s.AttemptStore.CommitAttempt(ctx, c)

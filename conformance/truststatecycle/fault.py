@@ -9,6 +9,11 @@ import ssl
 import threading
 
 class OnceCommitLoss:
+ """Make the commit acknowledgement ambiguous in the owned trust-state cycle experiment.
+
+ The harness observes the client result and reads persistent state separately, since a
+ failed reply alone cannot establish whether the database committed.
+ """
  def __init__(self,private,address,port,server_name,statement):
   self.private,self.address,self.backend_port,self.server_name=private,address,port,server_name;self.statement=statement.encode();self.connections=[];self.workers=[];self.errors=[];self.accepted=0;self.sql_sessions=0;self.cancel_requests=0;self.lock=threading.Lock();self.committed=threading.Event();self.stopping=threading.Event();self.listener=socket.socket();self.listener.bind(('127.0.0.1',0));self.listener.listen(8);self.listener.settimeout(.2);self.port=self.listener.getsockname()[1];self.thread=threading.Thread(target=self.serve,daemon=True);self.thread.start()
  @staticmethod

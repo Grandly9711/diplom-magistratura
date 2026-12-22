@@ -27,16 +27,22 @@ type Queue interface {
 	Enqueue(context.Context, current.DeliveryPin) (EnqueueResult, error)
 }
 
-// EnqueueResult describes the immutable queue row. It carries no claim or
-// consumer verification receipt.
+// EnqueueResult identifies the immutable delivery row created for an enrolled consumer.
+// Scope selects the queue, Pin identifies the publication, and EnqueuedAt dates its
+// admission. A worker must subsequently claim that row and the recipient must verify and
+// adopt the publication.
 type EnqueueResult struct {
 	Scope      deliveryjob.Scope
 	Pin        current.DeliveryPin
 	EnqueuedAt time.Time
 }
 
-// Relay awaits a live pin and enqueues it once within its original deadline.
-// Separate invocations can reconcile an uncertain write via exact replay.
+// Relay connects a publisher's completion record to a consumer's delivery queue.
+// It waits for [Source] to supply an exact signed revision and checks its stream,
+// purpose and remaining lifetime against the enrollment. [Queue] receives that
+// pin once in this invocation. The receipt describes scheduling. A worker still
+// has to fetch the envelope and obtain a persistence receipt from the consumer.
+// A later invocation can reconcile an uncertain enqueue by presenting the same pin.
 func Relay(ctx context.Context, env truststatecycle.Environment, policy truststatecycle.Policy, scope deliveryjob.Scope, source Source, queue Queue) (EnqueueResult, error) {
 	if source == nil || queue == nil || !scope.Valid() || !policy.Valid() || ctx.Err() != nil {
 		return EnqueueResult{}, ErrDispatch

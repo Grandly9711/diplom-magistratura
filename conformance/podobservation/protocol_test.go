@@ -28,10 +28,15 @@ import (
 	"pipeline-tool/internal/aprime/plan"
 )
 
+// clock fixes the assessment time seen by the Pod protocol fixture so tests can vary
+// signed evidence and time independently.
 type clock struct{ now time.Time }
 
 func (c *clock) Now(context.Context) (time.Time, error) { return c.now, nil }
 
+// authority supplies the test policy head and qualification envelope and records
+// authority reads. Its refusal flag and hook let separate checks observe loss or change
+// of authority.
 type authority struct {
 	clock    *clock
 	head     pod.Head
@@ -62,6 +67,9 @@ func (a *authority) Current(ctx context.Context) (pod.Authority, error) {
 	return pod.Authority{Head: a.head, Qualification: v, Reference: executorpolicy.QualificationRef(v.Binding())}, nil
 }
 
+// store models the Pod witness store's claim, charged reads, submission and inspection
+// ports. Saved messages, counters, failures and hooks let the test distinguish a claimed
+// request from a confirmed evidence receipt.
 type store struct {
 	info           pod.Context
 	signed         pod.Signed
@@ -121,6 +129,9 @@ func (s *store) Current(context.Context, string) (pod.Stored, error) {
 	return pod.Stored{Context: s.info, Signed: pod.Signed{Payload: slices.Clone(s.signed.Payload), Envelope: slices.Clone(s.signed.Envelope), PayloadDigest: s.signed.PayloadDigest}, Receipt: s.receipt}, nil
 }
 
+// reader supplies a prepared Pod evidence bundle while tracking contacts and optionally
+// failing a selected step. The protocol can exercise read-budget charging and partial
+// acquisition without a live cluster.
 type reader struct {
 	bundle   pod.Bundle
 	contacts int
@@ -140,6 +151,9 @@ func (r *reader) Read(ctx context.Context, _ pod.Challenge, charge func(context.
 	return r.bundle, nil
 }
 
+// fixture binds the Pod observation service to its witness key, scope, expected target,
+// policy authority, reader and store. Helpers produce signed inputs and drive collection
+// or inspection through the public service.
 type fixture struct {
 	service     *pod.Service
 	store       *store
@@ -165,7 +179,14 @@ func torWorkloadFixtureDigest() string {
 	return observationcrypto.Digest([]byte("aprime/tor-exit-route/v1\nhttps://api.fixture.test\n127.0.0.1:9050"))
 }
 
-func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
+// podFixtureInput sets the transport and issuance time for all signatures in a fixture.
+// A zero value selects the historical direct profile used by the protocol tests.
+type podFixtureInput struct {
+	profile plan.TransportProfile
+	at      time.Time
+}
+
+func setup(t *testing.T, inputs ...podFixtureInput) *fixture {
 	t.Helper()
 	var data struct {
 		Work      match.Expected
@@ -179,9 +200,16 @@ func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 	if err != nil || json.Unmarshal(b, &data) != nil {
 		t.Fatal("public fixture", err)
 	}
-	profile := plan.DirectMTLS
-	if len(profiles) != 0 {
-		profile = profiles[0]
+	var input podFixtureInput
+	if len(inputs) != 0 {
+		input = inputs[0]
+	}
+	profile := input.profile
+	if profile == "" {
+		profile = plan.DirectMTLS
+	}
+	if input.at.IsZero() {
+		input.at = time.Date(2026, 11, 9, 21, 0, 0, 0, time.UTC)
 	}
 	switch profile {
 	case plan.I2PDestinationTLS:
@@ -193,7 +221,7 @@ func setup(t *testing.T, profiles ...plan.TransportProfile) *fixture {
 		data.Platform.Target.EndpointDigest = data.Scope.EndpointDigest
 	}
 	ctx := context.Background()
-	c := &clock{time.Date(2026, 11, 9, 21, 0, 0, 0, time.UTC)}
+	c := &clock{input.at.UTC()}
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)

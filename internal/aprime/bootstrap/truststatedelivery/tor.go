@@ -10,18 +10,27 @@ import (
 	delivery "pipeline-tool/internal/aprime/application/truststatedelivery"
 )
 
-// TorFeedConfig provisions the reader of one v2 feed through an exact HTTPS
-// origin and numeric SOCKS peer. CADigest hashes the CA file, and
-// CredentialDigest hashes the reader leaf DER. No workload credential or
-// direct endpoint is selected from this configuration.
+// TorFeedConfig provisions a reader for one HTTPS origin through one numeric SOCKS peer.
+// RouteDigest binds Endpoint and SOCKSAddress. CADigest hashes the exact CA file,
+// CredentialDigest hashes the reader leaf's DER, and TLS contains the expected server
+// name and public-key pin. The job worker checks route syntax before claiming work and
+// captures credential bytes when opening the feed.
 type TorFeedConfig struct {
-	Endpoint, SOCKSAddress                  string
+	// Endpoint fixes the HTTPS origin and SOCKSAddress fixes the numeric proxy peer.
+	// Both participate in the route digest checked when the worker loads its
+	// configuration.
+	Endpoint, SOCKSAddress string
+	// RouteDigest binds the selected route. CADigest covers the captured CA file
+	// bytes. CredentialDigest covers the local reader's leaf certificate DER and
+	// changes when the certificate is reissued, even with the same key.
 	RouteDigest, CADigest, CredentialDigest string
 	TLS                                     securetls.Options
 }
 
-// open binds the validated route to the pinned CA and reader certificate.
-// Delivery jobs load these files after claiming the revision.
+// open checks the enrolled CA digest and the exact DER digest of the local reader leaf
+// before constructing the stream client. The client constructor checks the certificate's
+// ClientAuth usage and validity window. An unusable reader therefore fails during Open
+// before any Fetch can ask the proxy for a connection.
 func (c TorFeedConfig) open(route torroute.Route, streamID string) (*truststatehttp.Client, error) {
 	identity, caDigest, err := securetls.Capture(c.TLS)
 	if err != nil || caDigest != c.CADigest {

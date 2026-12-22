@@ -1,9 +1,48 @@
-# Quiescent floor-authority backup recovery
+# Восстановление службы контрольных точек
 
-This slice restores a fixed complete consumer roster from an older logical floor
-DB backup using independently retained exact public heads/floors, a new
-incarnation and fresh transport/runtime identities. It is an owner-assisted
-cutover. The backup does not determine which head is latest.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Перед переключением оператор останавливает изменения и сверяет сохранённый список регистраций с независимо удержанными головами и минимумами. Новому экземпляру выдаются собственные удостоверения.
+
+**Что проверить**
+
+Проверяйте весь список, инкарнацию и точные хеши. Административная квитанция восстановления ещё не подтверждает текущее доверие к отчёту.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
+
+Реализация · [service.go · Prepare](../../internal/aprime/application/floorrecovery/service.go#L85)
+
+Проверка или материалы · [check.py · main](check.py#L201)
+
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -buildvcs=false -count=1 -run '^TestReincarnation' ./conformance/observationmatch
+```
+
+<a id="record"></a>
+
+<a id="quiescent-floor-authority-backup-recovery"></a>
+
+## Спокойный пол-авторитет резервная копия восстановления
+
+Этот срез восстанавливает фиксированный полный потребительский список из более старого логического этажа DB резервная копия, используя независимо сохраненные точные публичные heads/floors, новое воплощение и свежие идентичности transport/runtime. Это спонсируемый собственником катетер. резервная копия не определяет, какая голова является последней.
 
 ```sh
 aprime-floor-recovery export <read-only-floor-config>
@@ -12,78 +51,28 @@ aprime-floor-recovery install <restore-config> <retained-records>
 aprime-floor-recovery confirm <restore-config> <retained-records>
 ```
 
-Exit 0 is administrative export/plan/persistence only, never outcome verification
-or CI success. Validation, authority and COMMIT uncertainty errors exit 1 with
-empty stdout; usage exits 2. Normal fenced verification still uses the existing
-`aprime-checkpoint-fenced` command and valid absence exit 3/CISuccess=false.
+Выход 0 является административным только export/plan/persistence, никогда не проверка результатов или успех CI. Ошибки проверки, авторитета и неопределенности COMMIT выходят из 1 с пустым стадом; использование выходит из 2. Обычная огороженная проверка по-прежнему использует существующую команду `aprime-checkpoint-fenced` и действительный выход без выхода 3 /CISuccess = ложный.
 
-## External recovery inputs and operator sequence
+<a id="external-recovery-inputs-and-operator-sequence"></a>
 
-1. Quiesce all writers. Using each enrollment's read-only floor credential,
-   export its current head, actually verify roots and reconfirm exact remote
-   equality. Independently retain the complete fixed roster and exact latest
-   `Floor` per head outside both authority and consumer rollback domains. The
-   exported records contain public data and are not themselves signed receipts
-   or proof of global latest state. Establishing backup/anchor completeness and
-   operator custody is a trust assumption.
-2. Fence the old primary and existing sessions. Restore only an owned/quiescent
-   target. Install floor SQL 001 then 002, or restore a dump already at 002.
-   The initial current pointer must be unambiguous. For a newly provisioned
-   service after migration, the owner also provisions `service_heads`; runtime
-   never does so. The current slice requires the enrollment set to remain fixed
-   across the backup interval; changed/missing roster needs another protocol.
-3. Provision a fresh, nonreused incarnation, CA/server SPKI and separate runtime
-   writer/recovery LOGINs with fresh names/OIDs and client keys. Keep transport
-   key custody outside DB backup. Remove old transport access before enabling
-   clients. Mint no new outcome/Witness signing root and perform no active
-   trust restoration. The owned profile uses a new CA and server/client keys.
-4. Independently provision strict `bootstrap/floorrecovery.Config`: `ServiceID`,
-   `PreviousIncarnationID`, `NextIncarnationID`, `Enrollments` and `Database`.
-   Each enrollment has `Consumer` with original public roots/baselines and the
-   EXACT retained `Floor`, empty `CheckpointDirectory`, and fresh `Writer` and
-   `Recovery` names. `Database` supplies explicit IP `Address`, `Port`, `Name`,
-   `User` and pinned `TLS` options. No DSN, password, PG environment settings,
-   service/passfile, DNS failover or plaintext is accepted.
-5. Supply a strict object `{"Version":"aprime-floor-retained/v1","Records":[...]}`
-   containing exported `checkpointfence.Record` as
-   `retained-records`. `prepare` needs public config/roots/records only; it opens
-   no network, cache or private credential. It checks the complete unique set,
-   exact external floors, actual root signatures, identity and clock, and emits
-   `{PlanDigest, Plan}`. Entries are sorted and each Body is standard-base64 exact
-   canonical Go head JSON. The digest hashes canonical typed Plan bytes, not
-   pretty output JSON or the whole wrapper file.
-6. The trusted owner registers the separate restore LOGIN/OID and service in
-   `floor_core.restore_principals`, grants `aprime_floor_restore`, and inserts
-   the prepared exact digest/old/new identities into immutable
-   `floor_core.restore_permits`. Runtime writer/recovery and restore credentials
-   cannot enroll themselves, mint permits, edit history or reset identity.
-   This independently authorized digest prevents a stolen restore credential
-   from substituting an older valid active seed. It is not a candidate flag.
-7. `install` repeats actual-root/exact-floor preparation, then uses only the
-   scoped restore mTLS credential. SQL compares the current incarnation under
-   exclusive lock, exact permit, complete fixed set, forward sequence/time/state,
-   exact equal-sequence bytes and fresh least-privileged runtime LOGIN/OIDs. It
-   seeds all new-scope heads/grants, immutable cutover receipt and current pointer
-   in one primary READ COMMITTED transaction. Old scope/history remain retained
-   and old runtime calls refuse after the pointer switches.
-8. Pin the new incarnation/transport and retained floors in current consumer
-   configuration. If a local cache is behind, normal use refuses until explicit
-   read-only cache recovery authenticates and installs the retained head forward.
-   Recovery/adoption do not grant outcome freshness or CI clearance.
+### Внешние входы восстановления и операторская последовательность
 
-A lost `install` COMMIT gives no receipt and no automatic retry. A repeated
-install refuses once the old incarnation is retired. Explicit `confirm` prepares
-the SAME exact plan from external inputs and returns only its immutable cutover
-with matching digest and current pointer, after confirmed read COMMIT. Wrong,
-uncommitted or superseded plans refuse; confirmation performs no writes.
+1. Подавить всех писателей. Используя каждый пол регистрация только для чтения, экспортируйте его текущую голову, фактически проверьте корни и подтвердите точное удаленное равенство. Независимо сохраняйте полный фиксированный список и точные последние `Floor` на душу населения за пределами как авторитетных, так и потребительских доменов откат. Экспортируемые записи содержат публичные данные и сами по себе не являются подписанными квитанция или доказательством глобального последнего состояния. Установление полноты backup/anchor и опеки оператора является доверительным предположением.
+2. Ограждение старых первичных и существующих сессий. Восстановить только цель owned/quiescent. Установите пол SQL 001, затем 002 или восстановите свалку уже на 002. Начальный указатель тока должен быть однозначным. Для недавно предоставленной услуги после миграции владелец также предоставляет `service_heads`; время выполнения никогда не делает этого. Текущий срез требует, чтобы набор регистрация оставался фиксированным в интервале резервная копия; Для changed/missing нужен другой протокол.
+3. Обеспечить свежее, неиспользованное воплощение, CA/server SPKI и отдельные LOGIN writer/recovery со свежим names/OIDs и ключами клиента. Храните ключи от транспорта за пределами DB резервная копия. Удалите старый транспортный доступ, прежде чем разрешить клиентам. Не чеканите новый корень подписи outcome/Witness и не выполняйте активное восстановление доверия. В профиле используется новый CA и server/client.
+4. Самостоятельно предоставляются строгие `bootstrap/floorrecovery.Config`: `ServiceID`, `PreviousIncarnationID`, `NextIncarnationID`, `Enrollments` и `Database`. Каждый регистрация имеет `Consumer` с оригинальным публичным roots/baselines, а EXACT сохранил `Floor`, пустой `CheckpointDirectory` и свежие имена `Writer` и `Recovery`. `Database` поставляет явные варианты IP `Address`, `Port`, `Name`, `User` и `TLS`. Не принимаются DSN, пароль, настройки среды PG, service/passfile, отказоустойчивость DNS или простой текст.
+5. Поставка строгого объекта `{"Version":"aprime-floor-retained/v1","Records":[...]}`, содержащего экспортируемый `checkpointfence.Record` как `retained-records`. `prepare` нуждается только в общедоступном config/roots/records; он не открывает сеть, кэш или личные учетные данные. Он проверяет полный уникальный набор, точные внешние полы, фактические корневые сигнатуры, идентификационные данные и часы и излучает `{PlanDigest, Plan}`. Записи отсортированы, и каждый корпус имеет стандартную базу 64 точной канонической головки Go JSON. дайджест хеши канонически типизированных Plan байтов, не очень выходной JSON или весь файл обертки.
+6. Доверенный владелец регистрирует отдельное восстановление LOGIN/OID и обслуживание в `floor_core.restore_principals`, предоставляет `aprime_floor_restore` и вставляет подготовленные точные идентификаторы digest/old/new в неизменяемый `floor_core.restore_permits`. Runtime writer/recovery и восстановление учетных данных не могут зарегистрироваться, получить разрешение на монетный двор, редактировать историю или сбросить идентификатор. Этот независимо авторизованный дайджест предотвращает кражу учетных данных восстановления от замены старого действующего активного семени. Это не флаг кандидата.
+7. `install` повторяет подготовку actual-root/exact-floor, а затем использует только расширенный реставратор mTLS. SQL сравнивает текущее воплощение под эксклюзивной блокировкой, точным разрешением, полным фиксированным набором, передовым sequence/time/state, точными байтами равной последовательности и свежим наименее привилегированным временем выполнения LOGIN/OIDs. Он сеет все новые возможности heads/grants, неизменяемый ограночный квитанция и текущий указатель в одной первичной транзакции READ COMMITTED. Старый scope/history остается сохраненным, а старые вызовы во время выполнения отклоняются после переключения указателя.
+8. Закрепите новый incarnation/transport и сохраните полы в текущей конфигурации для потребителей. Если локальный кэш отстает, обычное использование отказывается до тех пор, пока явное восстановление кэша только для чтения не аутентифицирует и не установит сохраненную головку вперед. Recovery/adoption не обеспечивает свежесть результата или клиренс CI.
 
-Every normal read/CAS/cache-recovery API holds a shared current-incarnation row
-lock to COMMIT. Cutover takes that row exclusively before child-head locks, so it
-cannot overtake an old SQL transaction. This is a DB transaction barrier; a
-consumer output remains point-in-time and may be delivered after a later cutover.
-Old primary/network/session fencing is an operator responsibility.
+Потерянный `install` COMMIT не дает квитанция и автоматической повторной записи. Повторяющаяся установка отказывается, как только старое воплощение выходит на пенсию. Эксплицитный `confirm` подготавливает точный план SAME из внешних входов и возвращает только его неизменяемую огранку с соответствующим дайджест и текущим указателем, после подтвержденного считывания COMMIT. Неверные, незавершенные или заменяемые планы отказывают; подтверждение не выполняет никаких записей.
 
-## Qualification
+Каждый нормальный read/CAS/cache-recovery API имеет общий замок строки инкарнации тока с COMMIT. Cutover берет этот ряд исключительно перед блокировкой головы ребенка, поэтому он не может обогнать старую транзакцию SQL. Это транзакционный барьер DB; потребительский продукт остается в режиме «точка-в-времени» и может быть доставлен после более позднего сокращения. Старое ограждение primary/network/session является обязанностью оператора.
+
+<a id="qualification"></a>
+
+### Квалификация
 
 ```sh
 go test -buildvcs=false -count=1 -run '^TestReincarnation' ./conformance/observationmatch
@@ -93,38 +82,14 @@ python3 -I -B conformance/floorrecovery/check.py --output <new-directory> \
   --build-cache /tmp/diplom-go-cache
 ```
 
-The owned Docker profile reuses actual PG/kind/OpenBao outcome production and
-SecurityOperator events/publishers. It dumps an active five-enrollment authority
-with actual `pg_dump -Fc`, retains later signed deny heads, disables source DB
-connections/terminates its sessions, restores the old dump twice using actual
-`pg_restore`, and rotates transport to a new CA/server SPKI. Public-only plan
-preparation runs with network disabled and no client key/cache mount. Install
-and confirmation use separate scoped mTLS operator credentials.
+Принадлежащий профиль Docker повторно использует фактическое производство результатов PG/kind/OpenBao и SecurityOperator events/publishers. Он сбрасывает активную пяти-регистрация власть с фактическим `pg_dump -Fc`, сохраняет позже подписанные отказы голов, отключает источник DB connections/terminates его сессии, восстанавливает старый свалка дважды с использованием фактического `pg_restore`, и вращает транспорт к новому CA/server SPKI. Подготовка плана только для общественности осуществляется с отключенной сетью и без установки key/cache. Установка и подтверждение используют отдельные учетные данные оператора mTLS.
 
-Negative cases cover missing/stale exports, no exact permit, incomplete roster,
-old LOGIN reuse, backward/equal-sequence fork, ordinary writer restore denial,
-permit table access, actual late SQL failure rollback and LOGIN/OID recreation.
-Actual `pg_stat_activity`/`pg_blocking_pids` proves cutover waits for an old shared
-incarnation transaction until COMMIT. Live installed SQL removals must trigger
-named assertions for the exact permit and current incarnation, then restore the
-original functions and refuse again. A real TLS proxy loses the cutover COMMIT
-response; no receipt/retry occurs, and explicit exact confirmation reconciles it.
+Отрицательные случаи охватывают экспорт missing/stale, отсутствие точного разрешения, неполный список, повторное использование старого LOGIN, вилку backward/equal-sequence, отказ обычного автора, доступ к таблице разрешений, фактический поздний отказ SQL откат и воссоздание LOGIN/OID. Фактический `pg_stat_activity` / `pg_blocking_pids` доказывает, что огранка ждет старой транзакции совместного воплощения до COMMIT. Удаление SQL в режиме реального времени должно вызвать именованные утверждения для точного разрешения и текущего воплощения, затем восстановить исходные функции и снова отказаться. Реальный прокси-сервер TLS теряет ответ COMMIT; receipt/retry не возникает, и явное точное подтверждение примиряет его.
 
-Go tests use actual root signatures and file persistence; installer reply loss,
-stale receipts, cancellation and clock are explicitly models. Six disposable
-Go controls remove service/incarnation binding, fresh incarnation, exact receipt,
-post-install cancellation or actual root crypto; each must fail its named
-semantic assertion, with baseline/restored PASS. Build/setup failures do not
-count as detections. No second agent/general audit is used.
+Тесты Go используют фактические сигнатуры корней и сохранение файлов; потеря ответа установщика, устаревший квитанция, отмена и часы явно являются моделями. Шесть одноразовых элементов управления Go удаляют связывание service/incarnation, свежее воплощение, точную квитанция, отмену после установки или фактическую корневую криптовалюту; каждый должен отказаться от своего названного семантического утверждения с baseline/restored PASS. Сбои Build/setup не считаются обнаружением. Второй аудит agent/general не проводится.
 
-## Limits
+<a id="limits"></a>
 
-The external exact floors/roster, restore permit, new incarnation/transport pins,
-operator/key custody, process clock and filesystem remain trusted. Restoring all
-of those with the DB can recreate old trust; automatic whole-world rollback
-recognition is impossible here. A current old-authority clone with old private
-keys/old config is outside the guarantee unless the operator fences it. This
-slice supplies a conditional controlled recovery protocol, not automatic backup
-freshness discovery, physical/PITR restore, multi-primary/HA failover, enrollment
-changes, root/key rotation, active refresh/restoration or global unseen revocation
-protection. Runtime SQL metadata never substitutes for actual signature checks.
+### пределы
+
+Внешний точный floors/roster, разрешение на восстановление, новые контакты incarnation/transport, хранение operator/key, часы обработки и файловая система остаются надежными. Восстановление всех тех, у кого есть DB, может воссоздать старое доверие; автоматическое распознавание откат в целом мире здесь невозможно. Нынешний клон старого авторства со старым конфигуратором закрытый ключ /old находится за пределами гарантии, если оператор не ограждает его. Этот срез обеспечивает условный контролируемый протокол восстановления, а не автоматическое обнаружение свежести резервная копия, восстановление physical/PITR, отказоустойчивость multi-primary/HA, изменения регистрация, вращение root/key, активную refresh/restoration или глобальную невидимую защиту отзыв. Время выполнения SQL метаданные никогда не заменяет фактическую проверку подписи.

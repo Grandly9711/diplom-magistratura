@@ -13,7 +13,6 @@ import (
 	selection "pipeline-tool/internal/aprime/application/podselection"
 	intake "pipeline-tool/internal/aprime/application/releaseadmission"
 	"pipeline-tool/internal/aprime/application/releaseauth"
-	"pipeline-tool/internal/aprime/plan"
 )
 
 // terminalLedger is a memory oracle only. SQL lock, scope, journal/receipt and
@@ -52,9 +51,9 @@ func (l *terminalLedger) CommitPodFinalization(ctx context.Context, e final.Expe
 	return final.Receipt{CommandID: e.CommandID, SelectionID: e.SelectionID, VerificationID: b.VerificationID, State: final.State, Version: e.Conditions.AttemptVersion + 1, OperationState: final.State, OperationVersion: e.Conditions.OperationVersion + 1, FinalizedAt: l.f.clock.now}, nil
 }
 
-func terminalFixture(t *testing.T, profiles ...plan.TransportProfile) (*fixture, *terminalLedger, *final.Service, final.Expected) {
+func terminalFixture(t *testing.T, inputs ...podFixtureInput) (*fixture, *terminalLedger, *final.Service, final.Expected) {
 	t.Helper()
-	f, selected, selector, se := selectionFixture(t, profiles...)
+	f, selected, selector, se := selectionFixture(t, inputs...)
 	p, err := selector.Prepare(context.Background(), se)
 	if err != nil {
 		t.Fatal(err)

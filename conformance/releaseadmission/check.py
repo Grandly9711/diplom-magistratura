@@ -59,6 +59,12 @@ class Suite:
         self.mount=[(self.private,'/sign',False)]
         suite=self
         class Stand(m.hygiene.Stand):
+            """Specialize the disposable release-admission database setup and observe
+            selected SQL calls through the harness.
+
+            The suite can relate the worker's result to the database operations it
+            actually performed.
+            """
             def script(self,database,text):
                 result=super().script(database,text)
                 if 'INSERT INTO pipeline_core.cluster_identities' in text:

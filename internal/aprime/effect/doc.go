@@ -1,4 +1,4 @@
-// Package effect keeps the local history of one A′ Effect and its attempts.
+// Package effect keeps the local history of one NeGNU SHUE Effect and its attempts.
 //
 // A future application service constructs an Effect with opaque references to
 // its Operation and immutable Plan, then proposes attempts and transitions using

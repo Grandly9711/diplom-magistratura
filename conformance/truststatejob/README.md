@@ -1,9 +1,48 @@
-# V2 trust-state publication jobs
+# Задание на публикацию состояния
 
-Install [`030`](../../sql/operationstore/030_pod_trust_state_jobs.sql) after `029`
-on the owned OperationStore. In an owner transaction, register each existing
-v2 stream that should create jobs and grant the job capability to its existing
-enrolled publisher LOGIN.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Событие outbox создаёт задание зарегистрированного потока в той же транзакции. Работник читает идентификатор и ревизию для подготовки публикации.
+
+**Что проверить**
+
+Проверяйте состояние задания и исходную ревизию. Создание задания не подтверждает чтение получателем.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Поток и получатель | Назначение и идентификатор потока описывают ожидаемую публикацию. Профиль читателя отдельно задаёт, каким маршрутом и с какими полномочиями можно её читать. |
+| Точка измерения | Событие соединения видит клиент или прокси, HTTP-запрос — обработчик сервера, принятие состояния — потребитель. Указывайте участника и время каждого измерения. |
+
+Реализация · [service.go · Valid](../../internal/aprime/application/truststatejob/service.go#L31)
+
+Проверка или материалы · [check.py · main](check.py#L270)
+
+[Определения](../../docs/wiki/entities.ru.md#feed) · [Алгоритм](../../docs/wiki/workflows.ru.md#delivery) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 ./conformance/truststatejob
+```
+
+<a id="record"></a>
+
+<a id="v2-trust-state-publication-jobs"></a>
+
+## V2 Доверительное государственное издание рабочих мест
+
+Установите [`030`](../../sql/operationstore/030_pod_trust_state_jobs.sql) после `029` на принадлежащий OperationStore. В сделке с владельцем регистрируйте каждый существующий поток v2, который должен создавать рабочие места и предоставлять возможность трудоустройства своему существующему зарегистрированному издателю LOGIN.
 
 ```sql
 INSERT INTO pipeline_admission.pod_trust_state_job_streams(snapshot_id)
@@ -11,15 +50,9 @@ VALUES (:snapshot_id);
 GRANT pipeline_pod_trust_state_job_worker TO scoped_publisher_login;
 ```
 
-The outbox INSERT creates the job in the same SecurityOperator transaction.
-Enrollment applies to subsequent events. The revision, source LOGIN/OID and
-exclusive 30-second event window come from the original immutable outbox row.
-The job API checks the actual LOGIN, OID, stream enrollment and both memberships
-at READ COMMITTED. Its projection omits the claim token.
+INSERT создает работу в той же транзакции SecurityOperator. регистрация относится к последующим событиям. Редакция, источник LOGIN/OID и эксклюзивное окно событий 30-second происходят из исходного неизменяемого ряда. Работа API проверяет фактические LOGIN, OID, поток регистрация и оба членства в READ COMMITTED. Его проекция опускает токен претензии.
 
-Use the existing `aprime-pod-trust-state-publish-until/v2` configuration.
-`status` reads the latest or selected job with only the scoped database client.
-`run` needs the existing publisher root, delegation and output directory.
+Используйте существующую конфигурацию `aprime-pod-trust-state-publish-until/v2`. `status` считывает последнюю или выбранную работу только с клиентом базы данных. `run` нуждается в существующем корневом редакторе, каталоге делегирования и вывода.
 
 ```sh
 aprime-pod-trust-state-job status /path/to/publisher.json
@@ -27,26 +60,15 @@ aprime-pod-trust-state-job status /path/to/publisher.json 4
 aprime-pod-trust-state-job run /path/to/publisher.json 4
 ```
 
-One confirmed claim starts the bounded publisher for that exact event. The
-worker confirms a single report after verified file installation. `completed`
-correlates the report with the accepted envelope digest. A consumer separately
-fetches and verifies the root-signed envelope using its own trust and floor.
+Одно подтвержденное утверждение запускает ограниченного издателя для этого точного события. работник подтверждает один отчет после верифицированной установки файла. `completed` соотносит отчет с принятым конвертом дайджест. Потребитель отдельно извлекает и проверяет конверт с корнем, используя свой собственный траст и пол.
 
-After an uncertain reply, inspect the selected revision. `claimed` records a
-permanent claim with no confirmed report. Once the event expires that job
-projects `attention_required`, with no report timestamp. An explicit failure
-report also projects `attention_required` and carries its report timestamp.
-An unclaimed event can become `superseded` or `expired`. A historical
-`completed` report stays visible after expiry. Every new attempt to claim an
-already claimed revision fails, including after a worker exits. Operators
-retain responsibility for selecting and launching each revision.
+После неопределенного ответа проверьте выбранный вариант. `claimed` регистрирует постоянное требование без подтвержденного отчета. Как только событие заканчивается, эта работа проецируется на `attention_required`, без метки времени отчета. Явный отчет о сбоях также проецирует `attention_required` и несет свою временную метку отчета. Невостребованным событием может стать `superseded` или `expired`. Исторический отчет `completed` остается видимым после истечения срока действия. Каждая новая попытка заявить о пересмотре уже заявленной версии не увенчалась успехом, в том числе после выхода работник. Операторы несут ответственность за выбор и запуск каждой версии.
 
-## Author checks
+<a id="author-checks"></a>
 
-Run the Go application and publisher checks in the cached Debian Go container.
-The live runner composes the owned v2 source fixture with the job CLI, pinned
-PostgreSQL mTLS, and a separately configured HTTPS consumer. Use the prepared
-cached images, tools and an unused stand subnet.
+### Авторские проверки
+
+Run приложение Go и издатель проверяют в кэшированном контейнере Debian Go. Живой бегун составляет принадлежащий источник v2 тестовые данные с заданием CLI, прикрепленным PostgreSQL mTLS и отдельно настроенным потребителем HTTPS. Используйте подготовленные кэшированные изображения, инструменты и неиспользованную подсеть стенда.
 
 ```sh
 python3 -I -B conformance/truststatejob/check.py \
@@ -56,6 +78,4 @@ python3 -I -B conformance/truststatejob/check.py \
   --oci-directory tmp/security-tools/oci --kind-subnet 172.30.227.0/24
 ```
 
-The runner requires successful cleanup and stable source inputs. Its disposable
-PostgreSQL tmpfs profile exercises real COMMIT/re-read, including loss of the
-backend reply. Physical storage crash durability belongs to a separate profile.
+Бегун требует успешной очистки и стабильных исходных входов. Его одноразовый профиль PostgreSQL tmpfs использует реальный COMMIT/re-read, включая потерю обратного ответа. Физическая долговечность при крушении хранилища относится к отдельному профилю.

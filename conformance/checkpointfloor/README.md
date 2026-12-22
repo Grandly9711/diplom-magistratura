@@ -1,11 +1,48 @@
-# Independent consumer floor authority
+# Независимый минимум контрольной точки
 
-The online `aprime-checkpoint-fenced` profile requires a fresh exact checkpoint
-from an independently provisioned PostgreSQL primary. The authority has separate
-storage, service/incarnation identity, CA and scoped client credentials from the
-consumer cache/config and the producer operation store. Restoring the cache and
-its old config together cannot restore this independent head. An older config
-Floor is only a minimum; equality to the freshly read head is mandatory.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Потребитель сверяет локальную последовательность и хеш контрольной точки с записью отдельного PostgreSQL primary. Перед выдачей результата он подтверждает продвижение обеих копий.
+
+**Что проверить**
+
+Откат локального файла или расхождение хеша при том же номере требует восстановления по подтверждённой записи.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Время и назначение | Момент проверки, назначение ключа и состояние его потока ограничивают область вывода. У одного отчёта могут быть разные выводы в разное время. |
+| Ревизия и контрольная точка | Порядковый номер и digest вместе идентифицируют принятое состояние. Для заявления о текущем доверии важны также предел свежести и состояние отзыва. |
+
+Реализация · [fence.go · New](../../internal/aprime/application/checkpointfence/fence.go#L76)
+
+Проверка или материалы · [check.py · main](check.py#L142)
+
+[Определения](../../docs/wiki/entities.ru.md#checkpoint) · [Алгоритм](../../docs/wiki/workflows.ru.md#trust) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -buildvcs=false -count=1 -run '^TestFloor' ./conformance/observationmatch
+```
+
+<a id="record"></a>
+
+<a id="independent-consumer-floor-authority"></a>
+
+## Независимый орган по защите прав потребителей
+
+Для онлайн-профиля `aprime-checkpoint-fenced` требуется свежий точный контрольная точка из независимо предоставленного первичного PostgreSQL. Уполномоченный орган имеет отдельное хранилище, личность service/incarnation, CA и расширенные учетные данные клиентов из потребительского cache/config и магазина эксплуатации производителя. Восстановление кэша и его старой конфигурации вместе не может восстановить эту независимую голову. Старый конфигурационный пол - это только минимум; равенство свежечитанной голове обязательно.
 
 ```sh
 aprime-checkpoint-fenced verify <config> <expected> <outcome>
@@ -13,67 +50,31 @@ aprime-checkpoint-fenced adopt <config> <purpose> <publication>
 aprime-checkpoint-fenced recover <config>
 ```
 
-`verify` retains the existing full root/outcome/Witness/independent expected
-context validation. Valid absence exits **3** with `Outcome.CISuccess=false`;
-`adopt` and `recover` exit 0 for administrative persistence only. Errors exit 1
-with empty stdout; usage exits 2. Purpose is explicitly `outcome_attestation` or
-`observation_witness`. No fresh authority or no exact match means refusal.
+`verify` сохраняет существующую полную ожидаемую валидацию контекста root/outcome/Witness/independent. Действительный выход без **3** с `Outcome.CISuccess=false`; `adopt` и `recover` выходят из 0 только для административной устойчивости. Ошибки выходят из 1 с пустым стадом; использование выходит из 2. Предназначение: `outcome_attestation` или `observation_witness`. Никакой новый авторитет или точное совпадение не означает отказ.
 
-## Operator provisioning
+<a id="operator-provisioning"></a>
 
-Use `bootstrap/checkpointfence.Config`: `Consumer` is the existing strict
-[outcomecurrent config](../outcomecurrent/README.md), and `Authority` contains
-UUID `ServiceID`, UUID `IncarnationID` and `Database` with explicit IP `Address`,
-`Port`, `Name`, `User`, and `TLS` (`CAFile`, `CertificateFile`, `KeyFile`,
-`ServerName`, `LeafSPKIDigest`). No DSN, password, PG environment settings,
-service/passfile, DNS failover or insecure fallback is accepted. The TLS client
-private key authorizes only its floor capability; it is not a signing root,
-KMS, Kubernetes or producer database credential.
+### Предоставление оператором
 
-Install `sql/checkpointfloor/001_independent_floor.sql` on an owned quiescent
-independent primary. It is not operationstore migration 023. The operator
-provisions a service/incarnation, an immutable checkpoint/enrollment, the initial
-exact canonical head/history/pointer, and separate writer and recovery LOGINs.
-Bind actual LOGIN name **and role OID**, service/incarnation and enrollment in
-`floor_core.principals`; grant the corresponding `aprime_floor_writer` or
-`aprime_floor_recovery` group. The fixture's `stand.py` shows the complete owned
-setup. Runtime has no enrollment, reset, delete or direct-table write API.
+Использование `bootstrap/checkpointfence.Config`: `Consumer` - это существующий строгий [текущий конфигуратор](../outcomecurrent/README.md), а `Authority` содержит UUID `ServiceID`, UUID `IncarnationID` и `Database` с явным IP `Address`, `Port`, `Name`, `User` и `TLS` (`CAFile`, `CertificateFile`, `KeyFile`, `ServerName`, `LeafSPKIDigest`). Не принимаются DSN, пароль, настройки среды PG, service/passfile, отказоустойчивость DNS или небезопасный запасной вариант. Клиент TLS закрытый ключ авторизует только свои возможности; это не корень подписи, KMS, Kubernetes или учетные данные базы данных производителя.
 
-The initial public head must already be valid under independently pinned roots,
-stream identity and active baselines. Use `trustcheckpointfile.Codec.EncodeHead`
-for exact bytes (typed Go JSON with UTC CheckedAt) and SHA-256, not JSONB output,
-JCS or formatted-file hashing. Existing Linux cache requirements still apply:
-0700 directory and 0600 regular head/lock owned by the process UID. Missing state
-never initializes. Enrollment, roots, clock, path ancestors and owner are trusted.
+Установите `sql/checkpointfloor/001_independent_floor.sql` на принадлежащий независимую первичную установку. Это не операционная миграция 023. Оператор предоставляет service/incarnation, неизменяемый checkpoint/enrollment, первоначальный точный канонический head/history/pointer и отдельные LOGIN. Свяжите фактическое имя LOGIN **Роль OID**, service/incarnation и регистрация в `floor_core.principals`; предоставьте соответствующую группу `aprime_floor_writer` или `aprime_floor_recovery`. тестовые данные's `stand.py` показывает полную собственную настройку. Время выполнения не имеет регистрация, сброса, удаления или записи с прямым столом API.
 
-## Commit and recovery protocol
+Первоначальный публичный руководитель уже должен быть действителен в соответствии с независимо закрепленными корнями, идентичностью потока и активными исходными линиями. Используйте `trustcheckpointfile.Codec.EncodeHead` для точных байтов (типируемый Go JSON с UTC CheckedAt) и SHA-256, а не выход JSONB, JCS или форматированный файл хеширования. Существующие требования к кэшу Linux по-прежнему применяются: каталог 0700 и обычный 0600 head/lock, принадлежащий процессу UID. Пропавшее государство никогда не инициализирует. регистрация, корням, часам, предкам и владельцу пути доверяют.
 
-A normal operation holds the local flock, reads the pinned writable primary in
-READ COMMITTED, requires exact cache sequence/digest equality, runs actual core
-validation, and commits a remote CAS against previous sequence **and digest**.
-It then persists the local head with file fsync, rename and directory fsync.
-The exact CAS response, saved bytes and a fresh post-persistence authority read
-must agree before a result. The core checks time again after I/O. Each confirmed
-assessment advances checkpoint sequence; signed revision/epoch remain separate.
+<a id="commit-and-recovery-protocol"></a>
 
-Remote COMMIT precedes local persistence. A lost reply, process crash or local
-write failure may leave the authority ahead, but grants no result. Normal use
-refuses that gap. `recover` requires the independently enrolled recovery LOGIN;
-it reads public bytes, verifies actual root signatures/identity and clock through
-the existing core, and installs the current head forward into the existing cache.
-It reconfirms authority afterward. Equal-sequence forks, local-ahead heads,
-foreign enrollment and invalid signatures refuse. Recovery cannot advance or
-reset the authority, cannot restore active trust, and grants no outcome clearance.
+### Commit и протокол восстановления
 
-SQL additionally enforces immutable history, CAS, stream identity, nondecreasing
-time/epoch/revision and deny severity, exact equal-revision envelopes and no
-active refresh. SQL structural checks are not signature verification. A stolen
-writer credential may poison availability with invalid signed data; every actual
-use/recovery still requires crypto. It cannot clear a retained deny by submitting
-an older valid active state. The authority is a fresh point-in-time fence, not a
-promise that no other consumer advances it after the final read.
+Обычная операция удерживает локальную стаю, считывает закреплённую записную первичную в READ COMMITTED, требует точного кэширования равенства sequence/digest, запускает фактическую валидацию ядра и совершает удаленную CAS против предыдущей последовательности **и дайджест**. Затем сохраняется локальная головка с файлом fsync, переименованием и каталогом fsync. Точный ответ CAS, сохраненные байты и свежий послепостоянный авторитет должны быть согласованы до результата. После I/O. ядро снова проверяется, каждая подтвержденная оценка продвигает последовательность контрольная точка; подписанный revision/epoch остается отдельным.
 
-## Qualification and limits
+Удаленный COMMIT предшествует локальной персистенции. Потерянный ответ, сбой процесса или локальный отказ записи могут оставить власть впереди, но не дает результата. Нормальное использование отказывает в этом. `recover` требует независимо зарегистрированного восстановления LOGIN; он считывает публичные байты, проверяет фактический корень signatures/identity и часы через существующее ядро и устанавливает текущую головку вперед в существующий кэш. После этого он вновь подтверждает свою власть. Вилки равной последовательности, местные головки, иностранные регистрация и недействительные подписи отказываются. Восстановление не может продвигать или сбрасывать полномочия, не может восстанавливать активное доверие и не дает разрешения на исход.
+
+SQL также обеспечивает неизменяемую историю, CAS, потоковую идентификацию, неуменьшение time/epoch/revision и отрицание серьезности, точные конверты с равным пересмотром и отсутствие активного обновления. Структурные проверки SQL не являются проверка подписи. Украденные учетные данные могут отравить доступность недействительными подписанными данными; каждый фактический use/recovery по-прежнему требует криптографии. Он не может очистить сохраненное отрицание, представив более старое действующее активное состояние. Авторитет — это новый забор времени, а не обещание, что ни один другой потребитель не продвинет его после окончательного прочтения.
+
+<a id="qualification-and-limits"></a>
+
+### Квалификация и пределы
 
 ```sh
 go test -buildvcs=false -count=1 -run '^TestFloor' ./conformance/observationmatch
@@ -83,31 +84,10 @@ python3 -I -B conformance/checkpointfloor/check.py --output <new-directory> \
   --build-cache /tmp/diplom-go-cache
 ```
 
-The owned Docker profile uses Debian Go/PostgreSQL and UBI OpenBao, actual
-PG/kind/KMS outcome production, actual SecurityOperator events and root-file
-publishers. Runtime floor clients mount public inputs plus only their scoped
-mTLS credential. A separate primary/CA/network/data volume survives producer
-shutdown. Replicas=0/no workload Pods; image rollout is not qualified.
+Принадлежащий профиль Docker использует Debian Go/PostgreSQL и UBI OpenBao, фактическое производство результатов PG/kind/KMS, фактические события SecurityOperator и издатели корневых файлов. Клиенты напольного покрытия устанавливают общедоступные входы плюс только их ограниченные учетные данные mTLS. Отдельный объем primary/CA/network/data выживает после закрытия производства. Replicas = 0 /no рабочие нагрузки Pods; развертывание изображения не квалифицировано.
 
-Checks cover active positive controls and bad TLS/enrollment, cache rollback
-above an old minimum, cache plus config rollback after deny, separate recovery
-permissions, actual SIGKILL after remote COMMIT before local persistence, losses
-of all three COMMIT responses through a TLS proxy, late SQL failure rollback,
-recreated LOGIN/OID refusal, outage without fallback and primary restart. A live
-SQL CAS guard removal must trigger a named semantic failure, then restored SQL
-must refuse again. Six Go controls separately remove service/incarnation pins,
-exact cache equality, confirmed CAS response, final equality or actual recovery
-root verification. Build/setup errors are not semantic detections.
+Проверки охватывают активные положительный контроль и плохие TLS/enrollment, кэш откат выше старого минимума, кэш плюс конфигурация откат после отказа, отдельные разрешения на восстановление, фактический SIGKILL после удаленного COMMIT до локальной персистенции, потери всех трех ответов COMMIT через прокси-сервер TLS, поздний отказ SQL откат, повторный отказ LOGIN/OID, отключение без резервного копирования и первичный перезапуск. Удаление защитной оболочки SQL CAS должно вызвать семантический сбой, а затем восстановленный SQL должен снова отказаться. Шесть элементов управления Go отдельно удаляют контакты service/incarnation, точное равенство кэша, подтвержденный ответ CAS, окончательное равенство или фактическую проверку корня восстановления. Ошибки Build/setup не являются семантическими.
 
-The Go tests use real signatures/files and explicitly modeled authority timing;
-the local-write failure test removes directory write permission after modeled
-remote COMMIT. It is not a disk or power-loss experiment. Actual SQL/driver/TLS
-and process-loss properties belong to the live profile.
+Тесты Go используют реальный signatures/files и явно смоделированный тайминг полномочий; тест сбоя локальной записи удаляет разрешение на запись каталога после смоделированного удаленного COMMIT. Это не эксперимент с диском или потерей мощности. Фактические свойства SQL/driver/TLS и процесс-потеря относятся к живому профилю.
 
-The authority primary, storage, operator and identity are trusted independently
-of consumer rollback. Rollback/cloning of that authority itself is outside this
-profile; backup restoration needs a separately anchored incarnation protocol.
-No multi-host HA, recurring network publication/refresh worker, new-root/key
-rotation, active restoration or globally unseen revocation guarantee is supplied.
-Historical public-only commands keep their separate contracts. Work and
-self-review are by one Implementation; general/independent audit remains deferred.
+Первичные полномочия, хранение, оператор и личность доверены независимо от потребителя откат. Rollback/cloning этого органа сам по себе находится вне этого профиля; Восстановление резервная копия требует отдельно закрепленного протокола инкарнации. Не предоставляется многохостовая HA, повторяющаяся сеть publication/refresh работник, вращение new-root/key, активное восстановление или глобально невидимая гарантия отзыв. Исторические публичные команды сохраняют свои отдельные контракты. Work и самообследование осуществляются посредством одной Реализации. Аудит general/independent откладывается.

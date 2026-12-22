@@ -137,6 +137,11 @@ class Stand(base.Stand):
  def request(self,who,method,path,data=None):
   """Fixture raw probes and Observe exact GET, with no proxy/redirect or retry."""
   class NoRedirect(urllib.request.HTTPRedirectHandler):
+   """Prevent the HTTP probe from following redirects.
+
+   This keeps an observed status and request attributable to the explicitly selected
+   fixture endpoint.
+   """
    def redirect_request(self,*args):return None
   opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=self.clients[who]),NoRedirect())
   headers={'Content-Type':'application/merge-patch+json' if method=='PATCH' else 'application/json','User-Agent':'aprime-executor-fixture/probe'}

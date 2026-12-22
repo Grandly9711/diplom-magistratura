@@ -46,6 +46,9 @@ func annotations(t *testing.T, object map[string]any) map[string]any {
 // differ, and any managedFields entry of another manager is a difference even
 // when the scope is unchanged.
 func TestWrittenDiffOracle(t *testing.T) {
+	// pair keeps the object returned by the write and the later observed object
+	// together. The comparison can distinguish allowed controller changes from a
+	// change to protected fields.
 	type pair struct{ written, after map[string]any }
 	recorded := func(t *testing.T) pair {
 		return pair{recordedObject(t, recordedA01Create), recordedObject(t, recordedA01Settled)}

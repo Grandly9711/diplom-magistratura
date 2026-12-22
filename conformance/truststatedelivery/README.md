@@ -1,8 +1,50 @@
-# One-shot signed trust-state delivery
+# Доставка одного подписанного состояния
 
-This slice serves one public publisher stream through an isolated read-only mTLS
-feed, then fetches one purpose into the existing floor-fenced consumer. It does
-not issue new active state, poll repeatedly or claim global latest knowledge.
+<details>
+<summary>На других языках</summary>
+
+**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
+</details>
+
+[Обзор](../../README.md) · [Справочник модулей](../../docs/wiki/modules.ru.md)
+
+Профиль закрепляет HTTPS-сервис, ключ сервера и учётные данные читателя. После Open клиент делает Fetch выбранным маршрутом и передаёт публикацию на проверку.
+
+У прямого клиента событие успешного TLS содержит идентификатор группы. У SOCKS-профиля раздельно считайте вызовы Dial на числовой прокси, прямые Dial, DNSStart и GET на сервисе. Истёкший или ещё не действующий сертификат читателя проверяется локально. Для каждого сертификата тест вычисляет собственный `CredentialDigest` из DER, чтобы не спутать срок с ошибкой закрепления.
+
+**Что проверить**
+
+При обязательном гибридном обмене классический сервер завершает TLS до GET. Отдельно учитывайте попытки соединения, HTTP-запросы и принятое подписанное состояние.
+
+**Объекты и поля**
+
+| Элемент | Как его читать |
+|---|---|
+| Поток и получатель | Назначение и идентификатор потока описывают ожидаемую публикацию. Профиль читателя отдельно задаёт, каким маршрутом и с какими полномочиями можно её читать. |
+| Точка измерения | Событие соединения видит клиент или прокси, HTTP-запрос — обработчик сервера, принятие состояния — потребитель. Указывайте участника и время каждого измерения. |
+
+Реализация · [pod.go · Valid](../../internal/aprime/bootstrap/truststatedelivery/pod.go#L44)
+
+Проверка или материалы · [handshake_test.go · TestFeedKeyExchange](handshake_test.go#L24)
+
+[Определения](../../docs/wiki/entities.ru.md#feed) · [Алгоритм](../../docs/wiki/workflows.ru.md#delivery) · [Криптография и допуск образов](../../docs/wiki/cryptography.ru.md)
+
+**Воспроизведение из корня проекта**
+
+Команда запускает локальную проверку. Сверьте набор выполненных случаев и сообщения о пропусках, прежде чем ссылаться на результат.
+
+```sh
+go test -count=1 -v -run '^TestFeedKeyExchange$' ./conformance/truststatedelivery
+```
+
+<a id="record"></a>
+
+<a id="one-shot-signed-trust-state-delivery"></a>
+
+## Однократная подписанная доверительная государственная поставка
+
+Этот срез служит одному потоку публичного издателя через изолированный канал только для чтения mTLS, а затем переносит одну цель в существующего потребителя. Он не выпускает новые активные государства, не проводит опросы и не претендует на новейшие мировые знания.
 
 ```sh
 aprime-trust-state-serve <serve-config>
@@ -10,71 +52,33 @@ aprime-trust-state-fetch <fetch-config> observation_witness
 aprime-trust-state-fetch <fetch-config> outcome_attestation
 ```
 
-Fetch exit 0 is administrative durable adoption only. Errors exit 1 with empty
-stdout; usage exits 2. No fetch result is an outcome/CI clearance. The ordinary
-fenced verifier retains valid absence exit 3 / CISuccess=false. A listening feed
-and HTTP 200 do not prove root trust, freshness or absence of newer revocations.
+Выход Fetch из 0 является исключительно административным и долговечным. Ошибки выходят из 1 с пустым стадом; использование выходит из 2. Результатом не является клиренс outcome/CI. Обычный огороженный верификатор сохраняет действительный выход без выхода 3 / CISuccess=false. Корм для прослушивания и HTTP 200 не доказывают доверие корней, свежесть или отсутствие новых отзывов.
 
-## Separate provisioning
+<a id="separate-provisioning"></a>
 
-`bootstrap/truststatedelivery.ServeConfig` contains concrete IP `Address`, `Port`,
-registered lower-case DNS `ServerName`, enrolled `StreamID`, `Directory`, and
-`TLS` with `CAFile`, `CertificateFile`, `KeyFile`, `ClientSPKIDigest`.
-The feed gets only the public publisher head/lock directory read-only, dedicated
-transport server certificate/key and explicit reader CA/pin. It gets no root
-signing key, publisher/producer DB, floor DB, KMS or Kubernetes credentials.
-The operator owns directory/path ancestors, 0700 directory and 0600 regular
-head/lock under the process UID; leaf symlink/hard-link/unknown JSON refuses.
-Missing streams are not initialized. Only Linux file security is qualified.
+### Отдельное обеспечение
 
-The server requires TLS 1.3, actual client CA/time/clientAuth verification and the
-registered client leaf SPKI. It exposes exactly `GET /v1/trust-state/<StreamID>`
-with registered `Host: <ServerName>:<Port>`. Non-GET, wrong Host, encoded aliases,
-absolute-form targets, query/empty-query targets refuse before reading the file.
-No directory listing, redirect, conditional/active-refresh endpoint or cookies
-are supplied. Session tickets are disabled. The ready JSON `Stage="listening"`
-means only listener bind; every request separately reads the bounded public file.
-Read captures one complete atomic publisher version without changing revision,
-signed time, status, TTL or delivery authority. It does not verify root crypto.
+`bootstrap/truststatedelivery.ServeConfig` содержит конкретные IP `Address`, `Port`, зарегистрированный нижний регистр DNS `ServerName`, зарегистрированные `StreamID`, `Directory` и `TLS` с `CAFile`, `CertificateFile`, `KeyFile`, `ClientSPKIDigest`. Корм получает только общедоступный издатель head/lock каталог только для чтения, выделенный транспорт сертификат сервера /key и явный читатель CA/pin. Он не получает корневых закрытый ключ, publisher/producer DB, пол DB, KMS или Kubernetes учетных данных. Оператор владеет предками directory/path, каталогом 0700 и 0600 обычного head/lock в процессе UID; лист symlink/hard-link/unknown JSON отказывается. Пропавшие потоки не инициализируются. Квалифицирована только безопасность файлов Linux.
 
-`bootstrap/truststatedelivery.FetchConfig` contains `Consumer`, which is the
-existing strict [fenced config](../checkpointfloor/README.md), and `Feed`:
-explicit IP `Address`, `Port` and normal `securetls.Options` (`CAFile`,
-`CertificateFile`, `KeyFile`, `ServerName`, `LeafSPKIDigest`). The fetcher mounts
-its public roots/baselines, one cache, scoped floor writer credential and a
-separate read-only feed mTLS credential. Server and reader transport keys are
-independent of purpose signing roots and floor transport credentials.
+Сервер требует проверки TLS 1.3, фактической проверки клиента CA/time/clientAuth и зарегистрированного листа клиента SPKI. В ней указаны именно `GET /v1/trust-state/<StreamID>` с зарегистрированным `Host: <ServerName>:<Port>`. Не-GET, неправильный хост, закодированные псевдонимы, цели абсолютной формы, цели query/empty-query отказываются перед чтением файла. Перечень каталогов, перенаправление, conditional/active-refresh конечная точка или файлы cookie не предоставляются. Билеты на сеанс отключены. Готовый JSON `Stage="listening"` означает только привязку слушателя; каждый запрос отдельно читает ограниченный общедоступный файл. Read фиксирует одну полную версию издателя без изменения времени, статуса, TTL или полномочий на доставку. Он не проверяет корневую криптографию.
 
-The purpose argument selects `Consumer.Consumer.Outcome.State.SnapshotID` or
-`Consumer.Consumer.Witness.State.SnapshotID`. No response body/header or feed
-configuration field may select the purpose/root/stream. There is no input URL,
-query, header override, DNS resolver/failover, ambient proxy/credential, plaintext,
-redirect, decompression, connection reuse or automatic retry. New connections
-must verify normal CA/name/time and exact registered server leaf SPKI. Trust and
-credential rotation require new explicit provisioning/processes.
+`bootstrap/truststatedelivery.FetchConfig` содержит `Consumer`, который является существующим строгим [огороженный конфигуратор](../checkpointfloor/README.md), и `Feed`: явный IP `Address`, `Port` и обычный `securetls.Options` (`CAFile`, `CertificateFile`, `KeyFile`, `ServerName`, `LeafSPKIDigest`). Fetcher монтирует свой публичный roots/baselines, один кэш, расширенный пол авторского удостоверения и отдельный только для чтения корма mTLS учетные данные. Серверные и считывающие транспортные ключи не зависят от корней подписи цели и транспортных учетных данных пола.
 
-## Transfer and adoption
+Аргумент цели выбирает `Consumer.Consumer.Outcome.State.SnapshotID` или `Consumer.Consumer.Witness.State.SnapshotID`. В поле конфигурации body/header или поле конфигурации корма не может быть выбрано purpose/root/stream. Нет ввода URL, запроса, переопределения заголовка, DNS resolver/failover, окружающего proxy/credential, простого текста, перенаправления, декомпрессии, повторного использования соединения или автоматической повторной записи. Новые соединения должны проверять нормальный CA/name/time и точный зарегистрированный серверный лист SPKI. Ротация доверия и учетных данных требует нового явного provisioning/processes.
 
-One fresh connection performs a fixed-route HTTPS GET. Only complete status 200
-`application/json` identity bytes, 1..65536 bytes, can reach adoption. 204/304,
-redirects, wrong type/encoding, oversized/truncated body, TLS/network/timeout
-uncertainty refuse with no partial delivery, file fallback or implicit recovery.
-Unsigned publisher State/Anchor/Source and HTTP Date/ETag do not confer authority.
+<a id="transfer-and-adoption"></a>
 
-The current core performs actual root signature/identity/stream/key/bundle/scope
-and epoch/revision/status checks under process clock and local lock. Unknown deny
-must be fresh; active refresh, older state/forks and weakened deny refuse. Known
-expired deny replay preserves the SAME signed bytes/window; HTTP does not renew
-it. The independent exact floor read/CAS commits before local fsync/rename/
-directory-fsync and fresh remote reconfirmation, with post-I/O core clock checks.
-Only that confirmed administrative receipt is printed.
+### Передача и усыновление
 
-A lost floor COMMIT after HTTP success may leave authority ahead and cache old.
-Fetch gives no receipt and does not retry/roll back. Further normal calls refuse;
-explicit recovery uses the separately enrolled read-only floor identity. A deny
-already persisted never disappears because later I/O or response delivery failed.
+Одно свежее соединение выполняет фиксированную маршрутку HTTPS GET. Только полные байты 200 `application/json` идентичности, 1.. 65536 байты, могут достичь принятия. 204/304, перенаправления, неправильные type/encoding, oversized/truncated тела, TLS/network/timeout неопределенности отказать без частичной доставки, резервного копирования файла или неявного восстановления. Неподписавшиеся издатели State/Anchor/Source и HTTP Date/ETag не предоставляют полномочий.
 
-## Qualification
+Текущее ядро выполняет фактические проверки корня signature/identity/stream/key/bundle/scope и epoch/revision/status в режиме рабочего времени и локальной блокировки. Неизвестное отрицание должно быть свежим; активное обновление, более старый state/forks и ослабленное отрицание отказывают. Известный просроченный отказ в воспроизведении сохраняет подписанный SAME bytes/window; HTTP не обновляется. Независимый точный пол read/CAS совершает перед локальным fsync/rename / каталогом-fsync и свежим удаленным подтверждением с помощью проверки основных часов post-I/O. Печатается только подтвержденный административный квитанция.
+
+Потерянный этаж COMMIT после успеха HTTP может оставить авторитет впереди и сохранить старый тайник. Fetch не дает квитанция и не возвращает retry/roll. Далее обычные звонки отклоняются; явное восстановление использует отдельно зарегистрированную личность пола только для чтения. Отрицание, которое уже сохранилось, никогда не исчезает, потому что позже I/O или доставка ответа не удалась.
+
+<a id="qualification"></a>
+
+### Квалификация
 
 ```sh
 go test -buildvcs=false -count=1 -run '^TestDelivery' ./conformance/observationmatch
@@ -86,45 +90,10 @@ python3 -I -B scripts/check-delivery-evidence.py
 python3 -I -B scripts/test-delivery-evidence.py
 ```
 
-For the preserved 8 November delivery packet, use the current
-`scripts/check-delivery-evidence.py` above. The packet's original verifier is
-historical and omits explicit failure rejection. The current checker pins that
-verifier to Git, keeps its original assertions and checks every claimed-green Go
-stream for failures and complete package/test lifecycles. Named RED streams must
-close the selected failed test and package with the expected diagnostic; a build
-failure cannot satisfy that oracle. Disposable-copy regressions rehash modified
-logs to ensure hashes and recorded exit codes alone cannot grant acceptance.
-This checks saved consistency, not log authenticity, fresh runtime or independent
-coverage. Historical packet files and manifests remain unchanged.
+Для сохраненного пакета доставки 8 ноября используйте текущий `scripts/check-delivery-evidence.py` выше. Оригинальный верификатор пакета является историческим и не содержит явного отказа. Текущий контрольный штифт, который проверяет Git, сохраняет свои первоначальные утверждения и проверяет каждый заявленный зеленый поток Go на наличие сбоев и полный жизненный цикл package/test. Названные потоки RED должны закрыть выбранный неудачный тест и пакет с ожидаемой диагностикой; отказ сборки не может удовлетворить этого оракула. Регрессии одноразовой копии перенастраивают измененные журналы, чтобы гарантировать, что хеши и записанные коды выхода сами по себе не могут обеспечить принятие. Эти проверки сохраняли согласованность, а не подлинность журнала, свежее время выполнения или независимое покрытие. Исторические файлы и манифесты остаются неизменными.
 
-Go tests use actual localhost TLS/X.509, production HTTP adapters, actual root
-signatures and real file persistence. Authority/transfer-error/cancellation
-wrappers are explicit models. Negative cases include both SPKI pins, name/route,
-HTTP status/redirect/type/encoding/size/truncation/timeout, actual wrong root,
-proxy environment and a leaf symlink. A raw authenticated HTTP regression has
-semantic RED before the canonical-target fix and GREEN afterward. Seven guard
-controls require named failures, baseline/restored PASS; setup/build failures
-are not detections.
+Тесты Go используют фактический локальный хост TLS/X.509, производственные адаптеры HTTP, фактические корневые сигнатуры и реальную устойчивость файлов. Обертки Authority/transfer-error/cancellation являются явными моделями. Отрицательные случаи включают как SPKI-пины, name/route, HTTP status/redirect/type/encoding/size/truncation/timeout, фактический неправильный корень, прокси-среду и симлинк листьев. Необработанная аутентифицированная регрессия HTTP имеет семантический RED перед каноническим целевым исправлением и GREEN после него. Семь защитных элементов управления требуют именованных отказов, baseline/restored PASS; Сбои setup/build не являются обнаружением.
 
-The owned live profile reuses actual PostgreSQL/kind/OpenBao outcome production,
-SecurityOperator events and purpose-root publishers. Feed processes mount only
-public output plus separate transport credentials and no writable source mount.
-Actual mTLS GET/root/floor/local adoption and sticky denial are exercised for both
-purposes, with bad CA/name/server SPKI/unenrolled client SPKI, malformed/bad-root
-files and unsigned misleading hints. Registered TLS fault endpoints (explicitly
-fixture responders, not production server behavior) send 202/304/type/gzip/size/
-truncated/slow responses. A compiled redirect mutant follows a second GET and
-actually adopts a valid known deny, triggering the named semantic oracle; the
-original client refuses again. Ambient proxy is ignored under a direct positive
-control. Real feed stop/restart and lost floor CAS COMMIT require no fallback and
-explicit read-only recovery. After producer shutdown, actual expiry rejects an
-unseen deny while known replay preserves its original signed window.
+Принадлежащий живой профиль повторно использует фактическое производство результатов PostgreSQL/kind/OpenBao, события SecurityOperator и целевые издатели. Кормовые процессы устанавливают только общедоступный выход плюс отдельные транспортные учетные данные и не имеют записи источника. Реальное принятие mTLS GET/root/floor/local и липкое отрицание осуществляются для обеих целей, с плохим клиентом CA/name/server SPKI/unenrolled SPKI, файлами malformed/bad-root и неподписанными вводящими в заблуждение подсказками. Зарегистрированные конечные точки отказа TLS (явно ответчики тестовые данные, а не поведение производственного сервера) отправляют ответы 202/304/type/gzip/size / truncated/slow. Компилированный мутант перенаправления следует за вторым GET и фактически принимает действительное известное отрицание, вызывая названный семантический оракул; первоначальный клиент снова отказывается. Прокси-сервер игнорируется в прямом положительный контроль. Реальные корма stop/restart и потерянный пол CAS COMMIT не требуют резервного копирования и явного восстановления только для чтения. После закрытия продюсера фактическое истечение срока действия отклоняет невидимое отрицание, в то время как известное воспроизведение сохраняет свое первоначальное подписанное окно.
 
-Replicas=0/no workload Pods; image execution/rollout are not qualified. External
-operator identity issuance, recurring polling/refresh/availability policy,
-active issuer/restoration/new-root rotation, globally unseen revocations,
-HA/load, physical storage/power loss and whole-world rollback are outside this
-profile. A compromised/restored feed can withhold updates. Initial roots,
-transport enrollment, independent floor authority, filesystem/owner and clock
-remain trust assumptions. Work/self-review are by one Implementation; general/independent
-audit remains deferred.
+Replicas = 0 /no рабочие нагрузки Pods; изображение execution/rollout не квалифицировано. Внешний оператор выдачи удостоверений личности, повторяющаяся политика polling/refresh/availability, активная ротация issuer/restoration/new-root, глобально невидимые аннулирования, HA/load, физическая потеря storage/power и весь мир откат находятся за пределами этого профиля. Корм compromised/restored может удерживать обновления. Первоначальные корни, транспорт регистрация, независимый орган этажа, filesystem/owner и часы остаются доверительными предположениями. Work /self-review выполняется одним способом; Аудит general/independent откладывается.

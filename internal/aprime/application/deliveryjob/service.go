@@ -17,8 +17,11 @@ var ErrJob = errors.New("trust state delivery job incomplete or unavailable")
 var id = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var digest = regexp.MustCompile("^sha256:[0-9a-f]{64}$")
 
-// Scope binds the job to an external floor incarnation, checkpoint enrollment
-// and one original consumer trust stream.
+// Scope identifies the consumer queue that a worker is allowed to read and claim.
+// ServiceID and IncarnationID identify the independent floor service instance.
+// CheckpointID and EnrollmentID select the reader's registered checkpoint there.
+// Purpose and SnapshotID select its outcome or witness stream. [RunNext] compares
+// all six fields with the stored job before passing its revision to [Store.Claim].
 type Scope struct {
 	ServiceID, IncarnationID, CheckpointID, EnrollmentID string
 	Purpose, SnapshotID                                  string
@@ -38,11 +41,17 @@ type Result struct {
 	Digest   string
 }
 
-// Status is the bounded administrative projection for an enrolled job.
+// Status is the queue's public record of one delivery. Pin identifies the exact
+// signed revision to fetch. ClaimedAt and Worker identify who took it. On a
+// completed job Result is the confirmed floor advance from PreviousSequence.
+// Operators can inspect this record after an interrupted invocation. Only the
+// holder of the separate [Claim] token can report the result to the store.
 type Status struct {
-	Scope                       Scope
-	Pin                         current.DeliveryPin
-	State, Worker               string
+	Scope         Scope
+	Pin           current.DeliveryPin
+	State, Worker string
+	// PreviousSequence records the recipient floor before this delivery. A completed
+	// result relates the adopted state to that starting point.
 	WorkerOID, PreviousSequence int64
 	EnqueuedAt                  time.Time
 	ClaimedAt, ReportedAt       time.Time `json:",omitzero"`
@@ -71,17 +80,26 @@ func (s Status) Valid() bool {
 			s.State == "completed" && s.Result.Sequence > s.PreviousSequence && digest.MatchString(s.Result.Digest) && s.Pin.LiveAt(s.ReportedAt))
 }
 
-// Claim discloses a token after confirmed claim COMMIT. Only the original
-// worker can report with it. Inspection omits the token.
+// Claim hands exclusive reporting authority for a committed job to its worker.
+// The worker checks Job against the selected revision before calling [Follower].
+// It supplies Token when reporting the outcome. A reader inspecting [Status]
+// can identify the revision and worker without acquiring that authority.
 type Claim struct {
-	Job   Status
+	Job Status
+	// Token is the capability required by Store.Report for this claim. It is
+	// delivered to the worker separately from the public Status returned by
+	// inspection.
 	Token string
 }
 
 // Store is an incarnation- and stream-scoped administrative connection. An
 // uncertain claim or report returns an error and is inspected separately.
 type Store interface {
+	// Claim requests this revision under the store's enrolled scope. Only a
+	// confirmed claim returns the worker token needed to report completion.
 	Claim(context.Context, int64) (Claim, error)
+	// Report submits a result under the claimed revision and token. A zero result
+	// asks the store to record that the delivery requires attention.
 	Report(context.Context, int64, string, Result) (Status, error)
 }
 
@@ -91,7 +109,9 @@ type Follower interface {
 	Deliver(context.Context, current.DeliveryPin) (current.Receipt, error)
 }
 
-// Clock supplies the worker wall time for the pinned event window.
+// Clock supplies the worker's observation time while processing an already claimed
+// revision. The job's pinned publication window is evaluated against this time before the
+// worker hands the event to the follower.
 type Clock interface{ Now() time.Time }
 
 // Run begins transfer after confirmed claim and sends at most one report.
@@ -118,8 +138,7 @@ func run(ctx context.Context, store Store, follower Follower, clock Clock, scope
 	if job.Pin.LiveAt(start) {
 		receipt, err := follower.Deliver(ctx, job.Pin)
 		checkedAt = clock.Now()
-		if err == nil && !checkedAt.Before(start) && job.Pin.LiveAt(checkedAt) &&
-			job.accepts(receipt, checkedAt) {
+		if err == nil && job.Pin.LiveAt(checkedAt) && job.accepts(receipt, start, checkedAt) {
 			result = Result{Sequence: receipt.Floor.Sequence, Digest: receipt.Floor.Digest}
 		}
 	}
@@ -137,12 +156,12 @@ func run(ctx context.Context, store Store, follower Follower, clock Clock, scope
 	return saved, nil
 }
 
-func (s Status) accepts(r current.Receipt, now time.Time) bool {
+func (s Status) accepts(r current.Receipt, start, end time.Time) bool {
 	cursor := r.Outcome
 	if s.Scope.Purpose == current.Witness {
 		cursor = r.Witness
 	}
-	return s.Pin.MatchesCursor(cursor) && s.Pin.LiveAt(r.CheckedAt) && !r.CheckedAt.After(now) &&
+	return s.Pin.MatchesCursor(cursor) && s.Pin.LiveAt(r.CheckedAt) && r.CheckedDuring(start, end) &&
 		r.Floor.CheckpointID == s.Scope.CheckpointID && r.Floor.EnrollmentID == s.Scope.EnrollmentID &&
 		r.Floor.Sequence > s.PreviousSequence && digest.MatchString(r.Floor.Digest)
 }
