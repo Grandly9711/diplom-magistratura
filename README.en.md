@@ -19,6 +19,8 @@
 
 [Operator guide in Russian](cmd/negnu/OPERATIONS.md) · [Argo CD manifests](k8s/argocd/negnu) · [Report checks](internal/aprime/application/argoverify/report.go)
 
+**PostgreSQL audit log.** Investigate by username, incident and four severity levels. The [dashboard](scripts/negnu-panel/README.en.md) separates administrator, operator and auditor permissions. Signed checkpoints live outside the database. [Setup and trust boundaries](sql/argoverify-audit/README.en.md).
+
 **In development** — Podman, FreeBSD Jails with BastilleBSD, and service availability checks over P2P networks.
 
 **Standalone mode.** The `SecureWorkload`, Guard and Executor path handles its own deployment. Keep one owner per Deployment.

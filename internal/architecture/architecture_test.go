@@ -81,6 +81,8 @@ func within(path, prefix string) bool {
 
 func layerOf(path string) string {
 	switch {
+	case path == "cmd/negnu/vault":
+		return "vault"
 	case within(path, "internal/architecture"):
 		return "check"
 	case within(path, "internal/aprime/application"):
@@ -102,6 +104,19 @@ func layerOf(path string) string {
 
 func checkImport(source, layer, dependency string, isTest bool) error {
 	deny := func() error { return fmt.Errorf("%s must not import %s", layer, dependency) }
+	// The offline signer must not depend on the database, network or application.
+	if layer == "vault" {
+		switch dependency {
+		case "crypto/ed25519", "crypto/rand", "encoding/hex", "encoding/json",
+			"errors", "fmt", "io", "os", "os/signal", "path/filepath", "strings", "syscall", "time":
+			return nil
+		case "testing", "bytes":
+			if isTest {
+				return nil
+			}
+		}
+		return deny()
+	}
 	if strings.HasPrefix(dependency, module) {
 		destination := strings.TrimPrefix(dependency, module)
 		target := layerOf(destination)

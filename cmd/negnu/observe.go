@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"time"
 
 	apps "k8s.io/api/apps/v1"
@@ -35,6 +38,7 @@ var (
 // dedicated client identity. It never uses the developer's current context.
 type observerProfile struct {
 	Cluster, TrustFile, WitnessPrivateKey string
+	AuditProfile, AuditTrace              string
 	Address, CADigest, CredentialDigest   string
 	TLS                                   securetls.Options
 }
@@ -45,17 +49,29 @@ func observe(ctx context.Context, path string) ([]byte, error) {
 	if read(path, &p) != nil || read(p.TrustFile, &t) != nil || p.Cluster != t.Target.Cluster || !t.Target.Valid() {
 		return nil, rejected
 	}
+	if p.AuditTrace == "" {
+		var id [16]byte
+		rand.Read(id[:])
+		p.AuditTrace = hex.EncodeToString(id[:])
+	}
+	subject := t.Target.Cluster + "/" + t.Target.Namespace + "/" + t.Target.Deployment
 	addr, err := netip.ParseAddrPort(p.Address)
 	if err != nil || addr.Port() == 0 || addr.Addr().IsUnspecified() || addr.Addr().Zone() != "" {
 		return nil, rejected
 	}
 	cfg, err := secureprofile.Client(p.TLS, p.CADigest, p.CredentialDigest, time.Now())
 	if err != nil {
+		if _, e := appendAudit(ctx, p.AuditProfile, "observer_error", subject, map[string]any{"trace": p.AuditTrace, "reason": "local_tls_profile"}); e != nil {
+			return nil, e
+		}
 		return nil, rejected
 	}
 	transport := &http.Transport{TLSClientConfig: cfg, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second}
 	defer transport.CloseIdleConnections()
 	httpClient := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if p.AuditProfile != "" {
+		httpClient.Transport = auditTransport{transport, p.AuditProfile, subject, p.AuditTrace}
+	}
 	mapper := meta.NewDefaultRESTMapper([]schema.GroupVersion{apps.SchemeGroupVersion, core.SchemeGroupVersion, verification.GroupVersion()})
 	for _, kind := range []schema.GroupVersionKind{apps.SchemeGroupVersion.WithKind("Deployment"), apps.SchemeGroupVersion.WithKind("ReplicaSet"), core.SchemeGroupVersion.WithKind("Pod"), verification} {
 		mapper.Add(kind, meta.RESTScopeNamespace)
@@ -64,17 +80,26 @@ func observe(ctx context.Context, path string) ([]byte, error) {
 	if err != nil {
 		return nil, unavailable
 	}
-	return reconcile(ctx, c, t, p.WitnessPrivateKey)
+	return reconcileAudited(ctx, c, t, p.WitnessPrivateKey, p.AuditProfile, p.AuditTrace)
 }
 
 // reconcile reads the named request before collection. UpdateStatus carries
 // that exact resourceVersion, so concurrent spec changes or replacement
 // cannot accept an earlier observation. Only confirmed writes reach stdout.
 func reconcile(ctx context.Context, c client.Client, t trust, keyPath string) ([]byte, error) {
+	return reconcileAudited(ctx, c, t, keyPath, "", "")
+}
+
+// reconcileAudited records the contemplated status before publishing and records the API result afterward.
+func reconcileAudited(ctx context.Context, c client.Client, t trust, keyPath, audit, trace string) ([]byte, error) {
 	target := t.Target
+	subject := target.Cluster + "/" + target.Namespace + "/" + target.Deployment
 	cr := &unstructured.Unstructured{}
 	cr.SetGroupVersionKind(verification)
 	if c.Get(ctx, client.ObjectKey{Namespace: target.Namespace, Name: target.Deployment}, cr) != nil || cr.GetDeletionTimestamp() != nil || cr.GetGeneration() < 1 || cr.GetUID() == "" || cr.GetResourceVersion() == "" {
+		if _, err := appendAudit(ctx, audit, "observer_error", subject, map[string]any{"trace": trace, "reason": "request unavailable", "target": target}); err != nil {
+			return nil, err
+		}
 		return nil, unavailable
 	}
 	uid, generation := string(cr.GetUID()), cr.GetGeneration()
@@ -91,9 +116,26 @@ func reconcile(ctx context.Context, c client.Client, t trust, keyPath string) ([
 	} else if errors.Is(err, pending) || errors.Is(err, unavailable) {
 		status["phase"] = "Progressing"
 	}
+	payload := map[string]any{"trace": trace, "target": target, "status": status}
+	if err != nil {
+		payload["reason"] = err.Error()
+	}
+	seq, auditErr := appendAudit(ctx, audit, "observation", subject, payload)
+	if auditErr != nil {
+		return nil, auditErr
+	}
 	cr.Object["status"] = status
-	if c.Status().Update(ctx, cr) != nil || string(cr.GetUID()) != uid || cr.GetGeneration() != generation || cr.GetDeletionTimestamp() != nil {
+	expected := cr.DeepCopy().Object["status"]
+	if c.Status().Update(ctx, cr) != nil || string(cr.GetUID()) != uid || cr.GetGeneration() != generation || cr.GetDeletionTimestamp() != nil ||
+		(audit != "" && !reflect.DeepEqual(expected, cr.Object["status"])) {
+		_, auditErr = appendAudit(ctx, audit, "status_failed", subject, map[string]any{"trace": trace, "observation": seq, "requestUID": uid, "generation": generation})
+		if auditErr != nil {
+			return nil, auditErr
+		}
 		return nil, unavailable
+	}
+	if _, auditErr = appendAudit(ctx, audit, "status_confirmed", subject, map[string]any{"trace": trace, "observation": seq, "requestUID": uid, "generation": generation, "phase": status["phase"]}); auditErr != nil {
+		return nil, auditErr
 	}
 	if err != nil {
 		return nil, err

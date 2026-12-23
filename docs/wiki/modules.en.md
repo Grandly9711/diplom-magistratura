@@ -55,6 +55,8 @@ Choose a task by what you want to learn. Each entry explains the decision, data 
 - [Writing uncertainty through PostgreSQL](../../conformance/uncertainpg/README.en.md) — The adapter passes expected versions and open-work scope to SQL. The caller receives the outcome of recording the transition for that attempt.
 - [Recovering from an ambiguous write](../../conformance/uncertaintyflowpg/README.en.md) — The application flow combines reading, a conditional write and a PostgreSQL reread. It checks both operation and attempt versions.
 - [Authority to write an attempt](../../conformance/writecontext/README.en.md) — The function locks the composite-key context and checks login grants, the current lease and active operation. A subsequent write requires that confirmed context.
+- [PostgreSQL audit log and external checkpoints](../../sql/argoverify-audit/README.en.md)
+- [NeGNU SHUE dashboard and operator permissions](../../scripts/negnu-panel/README.en.md)
 - [OperationStore migration chain](../../sql/operationstore/README.en.md) — OperationStore retains operations, attempt versions, evidence, jobs and SecureWorkload enrollment. Numbered migrations specify who can write and which transitions are permitted.
 
 <a id="proof"></a>

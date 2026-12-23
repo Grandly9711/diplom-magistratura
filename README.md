@@ -19,6 +19,8 @@
 
 [Руководство по запуску](cmd/negnu/OPERATIONS.md) · [Манифесты Argo CD](k8s/argocd/negnu) · [Проверка отчёта](internal/aprime/application/argoverify/report.go)
 
+**Аудит PostgreSQL.** Журнал поддерживает четыре уровня критичности и расследование по логину и инциденту. [Панель](scripts/negnu-panel/README.md) разделяет права администратора, оператора и аудитора. Подписанные контрольные точки хранятся отдельно от базы. [Настройка и границы защиты](sql/argoverify-audit/README.md).
+
 **Ведётся разработка** профилей Podman, FreeBSD Jails с BastilleBSD и проверки доступности сервисов в P2P-сетях.
 
 **Самостоятельный режим.** Сценарии с `SecureWorkload`, Guard и Executor используют собственный механизм исполнения. У одного Deployment должен быть один владелец.

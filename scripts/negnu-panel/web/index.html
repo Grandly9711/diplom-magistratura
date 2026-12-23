@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="session" content="__TOKEN__">
+<title>NeGNU SHUE · Верификация</title>
+<link rel="stylesheet" href="/style.css">
+<header><div class="wrap bar"><div class="brand"><svg width="34" height="38" viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M17 2 32 8V19Q32 28 17 36Q2 28 2 19V8Z"/><path d="m9 18 6 6 11-12"/></svg>NeGNU SHUE</div><span class="tag">K3s · GitOps</span><span id="session"></span><a target="_blank" href="https://127.0.0.1:19444/applications/argocd/negnu-app">Argo CD ↗</a><a target="_blank" rel="noopener" href="http://127.0.0.1:18767/service">Открыть сервис ↗</a><span id="identity"></span><button id="logout">Выйти</button></div></header>
+<main class="wrap">
+<div class="title"><div><h1>Проверка развёртывания</h1><p>Git → Argo CD → Kubernetes → NeGNU SHUE</p></div><button id="pause" data-id="pause">Автозамер</button><div id="clock"></div></div>
+<div id="warning" hidden></div>
+<section class="path">
+<div>Ветка main <b id="git">…</b></div>
+<div>Argo CD <b id="sync">…</b></div>
+<div>Узел <b id="node">…</b></div>
+<div>Pod <b id="pod">…</b></div>
+<div>Готовность <b id="ready">…</b></div>
+</section>
+<div id="external" role="status"></div>
+<section id="recovery" class="row" aria-live="polite">
+<b id="policy">Автооткат через Git</b><span id="target">Загрузка…</span>
+<button id="toggle" data-id="policy">Настроить</button>
+</section>
+<section class="metrics">
+<article><small>Сервис /health</small><strong id="http">—</strong><span id="latency">Проверяю…</span></article>
+<article><small>Наблюдение NeGNU</small><strong id="phase">—</strong><span id="observed"></span></article>
+<article><small>Argo CD · Application</small><strong id="argo">—</strong><span id="age"></span></article>
+<article><small>Проверка отчёта</small><strong id="verify">—</strong><span id="control"></span></article>
+</section>
+<section class="pair">
+<article><div class="row"><h2>Образ контейнера</h2><b id="match"></b></div>
+<div id="images"></div>
+<div class="row sub"><small>Состав образов · <span id="syft"></span></small><a href="/syft-A.json" target="_blank">SBOM A ↗</a><a href="/syft-B.json" target="_blank">SBOM B ↗</a></div>
+<div id="packages"></div></article>
+<article><h2>Сценарии проверки</h2>
+<div class="controls">
+<button data-id="a">Git · выпуск A</button><button data-id="b">Git · выпуск B</button><button data-id="scan">Сканировать</button>
+<button data-id="edit">Изменить отчёт</button><button data-id="sign">Чужая подпись</button><button data-id="replay">Повторить verify</button>
+<button data-id="down">Сбой готовности</button><button data-id="restore">Git · вернуть A</button><button data-id="sample">Новый замер</button>
+</div>
+<div id="note" role="status">Подключение к стенду…</div>
+</article>
+</section>
+<section class="events" id="audit-panel">
+<div class="row"><h2>Аудит PostgreSQL · история инцидентов</h2><b id="audit-health">Подключение…</b></div>
+<p id="audit-summary"></p>
+<div class="audit-tools">
+<select id="severity" aria-label="Критичность"><option value="">Все уровни</option><option value="critical">Критический</option><option value="high">Высокий</option><option value="warning">Предупреждение</option><option value="info">Информация</option></select>
+<select id="actor" aria-label="Источник"><option value="">Все источники</option><option value="negnu_audit_observer">Наблюдатель</option><option value="negnu_audit_panel">Панель</option><option value="negnu_audit_cli">Проверка подписи</option><option value="negnu_audit_checks">Испытания</option></select>
+<input id="search" type="search" maxlength="100" placeholder="Логин, коммит, UID, номер…" aria-label="Поиск по журналу">
+<button id="clear">Сбросить</button>
+<a href="/receipt.json" download>Контрольная точка ↓</a>
+<a href="/audit.jsonl" download>Весь журнал JSONL ↓</a>
+</div>
+<div class="scroll"><table><thead><tr><th>№</th><th>Время БД (UTC)</th><th>Критичность</th><th>Источник</th><th>Событие</th><th>Результат</th><th>Расследование</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+<div class="audit-tools pager"><span id="page"></span><button id="newer" disabled>← Новее</button><button id="older" disabled>Старее →</button></div>
+</section>
+<section class="events"><div class="row"><h2>Журнал верификации</h2><a href="/events.jsonl" download>Скачать JSONL ↓</a></div>
+<div class="scroll"><table><thead><tr><th>Время</th><th>Сценарий</th><th>Коммит</th><th>HTTP</th><th>Образ</th><th>NeGNU</th><th>Argo CD</th><th>verify</th><th>Детали</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<footer id="footer"></footer>
+</main>
+<dialog><div class="row"><h2>Данные события</h2><button id="close">Закрыть ×</button></div><pre id="json"></pre></dialog>
+<dialog id="investigation">
+<div class="row"><h2>Связанные события</h2><button id="case-export">Скачать JSONL</button><button id="done">Закрыть ×</button></div>
+<code id="trace"></code><p id="case-summary"></p><div id="timeline"></div>
+</dialog>
+<script src="/app.js"></script>
+</html>

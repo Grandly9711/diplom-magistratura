@@ -55,6 +55,8 @@
 - [经 PostgreSQL 写入不确定状态](../../conformance/uncertainpg/README.zh-CN.md) — 适配器把预期版本与未完成工作的范围传入 SQL，调用方得到写入指定尝试转换的结果。
 - [从结果不明的写操作中恢复](../../conformance/uncertaintyflowpg/README.zh-CN.md) — 应用流程将读取、条件写入和 PostgreSQL 复读结合起来，同时核对操作与尝试版本。
 - [写入尝试的上下文和权限](../../conformance/writecontext/README.zh-CN.md) — 函数锁定复合键上下文，核验登录权限、当前租约与操作的活动状态，之后才能依据已确认上下文写入。
+- [PostgreSQL 审计日志与外部检查点](../../sql/argoverify-audit/README.zh-CN.md)
+- [NeGNU SHUE 面板与操作员权限](../../scripts/negnu-panel/README.zh-CN.md)
 - [OperationStore 迁移链](../../sql/operationstore/README.zh-CN.md) — OperationStore 保存操作、尝试版本、证据、任务和 SecureWorkload 登记。编号迁移规定写入方和允许的转换。
 
 <a id="proof"></a>

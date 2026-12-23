@@ -2,7 +2,7 @@
 
 **SHUE** означает **Service Hosting and Unified Execution** — «Размещение и унифицированное исполнение сервисов».
 
-За Deployment отвечает Argo CD. В каталоге [application](../../k8s/argocd/negnu/application) лежат два документа. Первый описывает Deployment. Второй, `DeploymentVerification`, запрашивает независимую проверку выпуска. Наблюдатель работает отдельным процессом, получает доверенную конфигурацию вне Git и может изменить только статус именованного запроса. Этому профилю не нужны PostgreSQL, планировщик, Guard, Executor или финализатор Retain.
+За Deployment отвечает Argo CD. В каталоге [application](../../k8s/argocd/negnu/application) лежат два документа. Первый описывает Deployment. Второй, `DeploymentVerification`, запрашивает независимую проверку выпуска. Наблюдатель работает отдельным процессом, получает доверенную конфигурацию вне Git и может изменить только статус именованного запроса. Для аудита основного профиля предусмотрен PostgreSQL с отдельной схемой. Планировщик, Guard, Executor и финализатор Retain остаются в самостоятельном режиме.
 
 ```mermaid
 flowchart LR
@@ -109,3 +109,13 @@ python3 -I -B conformance/gitopshealth/check-negnu.py --snapshots "$NEGNU_SNAPSH
 | P2P | Ведётся разработка | Независимая проверка идентичности узла и доступности сервиса за заданное время. Поддержка Tor или I2P как транспорта не доказывает этот результат. |
 
 Argo CD работает с Kubernetes API. Для самостоятельных хостов Podman и FreeBSD рассматривается доставка из Git через Ansible с отдельными адаптерами наблюдения. См. [архитектуру Argo CD](https://argo-cd.readthedocs.io/en/stable/operator-manual/architecture/), [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html), [шаблоны Bastille](https://bastillebsd.org/learn/templates/) и [ansible-pull](https://docs.ansible.com/projects/ansible/latest/user_guide/playbooks_intro.html).
+
+## Аудит PostgreSQL
+
+Для непрерывной регистрации наблюдений настройте поле AuditProfile в OBSERVER.json. При включённом аудите публикация результата требует предварительной записи события. Роли БД, порядок установки, выгрузка и границы защиты описаны в [руководстве аудита](../../sql/argoverify-audit/README.md).
+
+В версии схемы 002 используйте `audit-query` для фильтрации всей истории, `--audit CLI.url` для approve и verify, отдельную роль испытаний для учебных событий. В [разделе поиска](../../sql/argoverify-audit/README.md#поиск-и-расследование) описаны уровни критичности, передача общего идентификатора и проверка миграции.
+
+### Персональный доступ и контрольные точки
+
+[Панель учебного профиля](../../scripts/negnu-panel/README.md) проверяет полномочия пользователей и использует [внешние подписанные точки](../../sql/argoverify-audit/README.md#внешняя-сверка). Для проверки истории используйте `./anchor.py check` из каталога стенда. Автономный запуск `negnu audit-check READER.url` проверяет внутреннюю целостность без обращения к хранилищу.

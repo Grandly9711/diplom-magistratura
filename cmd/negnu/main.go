@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -146,38 +147,41 @@ func verify(ctx context.Context, t trust, wire []byte, uid string, generation in
 
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "NeGNU SHUE · Service Hosting and Unified Execution")
-	fmt.Fprintln(w, "negnu approve TARGET.json RELEASE_PRIVATE.pem\nnegnu once OBSERVER.json\nnegnu watch OBSERVER.json\nnegnu verify TRUST.json REPORT.dsse UID GENERATION")
+	fmt.Fprintln(w, "negnu approve TARGET.json RELEASE_PRIVATE.pem [--audit PROFILE]\nnegnu once OBSERVER.json\nnegnu watch OBSERVER.json\nnegnu verify TRUST.json REPORT.dsse UID GENERATION [--audit PROFILE [TRACE]]\nnegnu audit-append PROFILE EVENT.json\nnegnu audit-check PROFILE [CHECKPOINT.json]\nnegnu audit-history PROFILE\nnegnu audit-query PROFILE < FILTER.json\nnegnu audit-export PROFILE")
 }
 
 func run(ctx context.Context, args []string, out, diagnostic io.Writer) int {
-	now := time.Now().UTC()
 	var wire []byte
 	var err error
+	// The optional DB credential belongs to this command, never to the input document.
+	profile, trace := "", ""
+	if len(args) == 5 && args[0] == "approve" && args[3] == "--audit" {
+		profile = args[4]
+		args = args[:3]
+	} else if (len(args) == 7 || len(args) == 8) && args[0] == "verify" && args[5] == "--audit" {
+		profile = args[6]
+		if len(args) == 8 {
+			trace = args[7]
+		}
+		args = args[:5]
+	} else if len(args) > 0 && (args[0] == "approve" || args[0] == "verify") {
+		return runEvidence(ctx, args, out, diagnostic, "", "")
+	}
+	if len(args) > 0 && (args[0] == "approve" || args[0] == "verify") {
+		if profile == "" || len(trace) > 160 {
+			return 2
+		}
+		return runEvidence(ctx, args, out, diagnostic, profile, trace)
+	}
 	switch {
+	case len(args) >= 1 && strings.HasPrefix(args[0], "audit-"):
+		err = auditCommand(ctx, args, out)
+		if err == nil {
+			return 0
+		}
 	case len(args) == 1 && args[0] == "--help":
 		usage(out)
 		return 0
-	case len(args) == 3 && args[0] == "approve":
-		var target app.Target
-		k, e := key(args[2], true)
-		if read(args[1], &target) != nil || !target.Valid() || e != nil {
-			err = rejected
-			break
-		}
-		wire, err = sign(ctx, approvalType, approval{target, now, now.Add(24 * time.Hour)}, k)
-	case len(args) == 5 && args[0] == "verify":
-		var t trust
-		raw, e := secureprofile.Read(args[2], limit)
-		g, parseErr := strconv.ParseInt(args[4], 10, 64)
-		if e != nil || parseErr != nil || read(args[1], &t) != nil {
-			err = rejected
-			break
-		}
-		var r app.Report
-		r, err = verify(ctx, t, raw, args[3], g, now)
-		if err == nil {
-			wire, err = json.Marshal(r)
-		}
 	case len(args) == 2 && (args[0] == "once" || args[0] == "watch"):
 		for {
 			round, cancel := context.WithTimeout(ctx, 25*time.Second)
@@ -219,4 +223,74 @@ func main() {
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	cancel()
 	os.Exit(code)
+}
+
+// runEvidence preserves the offline commands. In audited mode it records a
+// bounded verdict before releasing any signed output to the caller.
+func runEvidence(ctx context.Context, args []string, out, diagnostic io.Writer, profile, trace string) int {
+	now := time.Now().UTC()
+	var target app.Target
+	var wire []byte
+	var err error
+	var kind string
+	payload := map[string]any{"trace": trace}
+	switch {
+	case len(args) == 3 && args[0] == "approve":
+		kind = "approval_result"
+		k, e := key(args[2], true)
+		if read(args[1], &target) != nil || !target.Valid() || e != nil {
+			err = rejected
+			break
+		}
+		wire, err = sign(ctx, approvalType, approval{target, now, now.Add(24 * time.Hour)}, k)
+	case len(args) == 5 && args[0] == "verify":
+		kind = "verification_result"
+		var t trust
+		raw, e := secureprofile.Read(args[2], limit)
+		g, parseErr := strconv.ParseInt(args[4], 10, 64)
+		if e == nil {
+			payload["report_digest"] = releasecrypto.Digest(raw)
+		}
+		if len(args[3]) <= 128 {
+			payload["requestUID"] = args[3]
+		}
+		payload["generation"] = g
+		if read(args[1], &t) != nil || e != nil || parseErr != nil {
+			err = rejected
+			break
+		}
+		target = t.Target
+		var r app.Report
+		r, err = verify(ctx, t, raw, args[3], g, now)
+		if err == nil {
+			wire, err = json.Marshal(r)
+		}
+
+	default:
+		usage(diagnostic)
+		return 2
+	}
+	if profile != "" {
+		subject := "unavailable"
+		if target.Valid() {
+			subject = target.Cluster + "/" + target.Namespace + "/" + target.Deployment
+			payload["target"] = target
+		}
+		payload["passed"] = err == nil
+		if err == nil {
+			payload["output_digest"] = releasecrypto.Digest(wire)
+		}
+		if _, e := appendAudit(ctx, profile, kind, subject, payload); e != nil {
+			fmt.Fprintln(diagnostic, e)
+			return 1
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(diagnostic, err)
+		return 1
+	}
+	if _, err = fmt.Fprintln(out, string(wire)); err != nil {
+		return 1
+	}
+	return 0
 }

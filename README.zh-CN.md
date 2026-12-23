@@ -19,6 +19,8 @@
 
 [俄文操作指南](cmd/negnu/OPERATIONS.md) · [Argo CD 清单](k8s/argocd/negnu) · [报告核验](internal/aprime/application/argoverify/report.go)
 
+**PostgreSQL 审计日志。** 可按用户名、事件及四个严重级别调查。[面板](scripts/negnu-panel/README.zh-CN.md) 区分管理员、操作员和审计员权限。签名检查点独立于数据库存储。[配置和信任边界](sql/argoverify-audit/README.zh-CN.md)。
+
 **正在开发** Podman、FreeBSD Jails 与 BastilleBSD 配置以及 P2P 网络服务可用性检查。
 
 **独立模式。** `SecureWorkload`、Guard 和 Executor 采用独立部署流程。每个 Deployment 只指定一个管理方。
